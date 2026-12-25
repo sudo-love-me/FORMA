@@ -1,0 +1,283 @@
+# FORMA Android Physical-Device Acceptance Plan
+
+**Status:** Proposed test procedure; results are not yet recorded.  
+**Applies to:** Samsung Galaxy A33 and Samsung Galaxy A07.  
+**Purpose:** Provide a repeatable, non-programmer-friendly procedure for checking real-device behavior before accepting Android changes or considering a release.
+
+This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
+
+## 1. Authority and references
+
+Use this plan with:
+
+- The official FORMA Team Governance & AI-Assisted Development Policy.
+- FORMA Master Design & Engineering Standard v1.0, especially its verification/validation distinction and test-report record.
+- `docs/REQUIREMENTS_BASELINE.md`, particularly FRM-002, FRM-003, FRM-004, FRM-010 through FRM-015, FRM-020, FRM-030, FRM-032, FRM-040, FRM-041, FRM-043, FRM-044, and FRM-045.
+
+This procedure is a project test plan. It is not a claim of NASA, ECSS, Apple, or WPS certification or compliance.
+
+## 2. Test record — complete before testing
+
+Copy this block into the test report for each device/build:
+
+| Field | Value |
+|---|---|
+| Test run ID | `FORMA-ATP-YYYYMMDD-DEVICE-01` |
+| App version / version code | |
+| Git commit SHA / PR | |
+| APK source | CI artifact URL or release location |
+| Device | Galaxy A33 / Galaxy A07 |
+| Android version / security patch | |
+| Available storage before test | |
+| Network state | Wi-Fi / mobile / airplane mode |
+| Tester | |
+| Date and local time | |
+| Result summary | Pass / Fail / Blocked / Not Applicable |
+| Defect links | |
+| Evidence location | Redacted screenshots/logs; no private document content |
+
+Run the same applicable scenarios on both devices. Record differences rather than assuming the phones behave identically.
+
+## 3. Safety and preparation
+
+1. Back up any personal files that could be affected. Use disposable test documents, not private or irreplaceable files.
+2. Install the exact APK intended for the test and record its version and commit.
+3. Confirm the device has enough free storage for test copies.
+4. Prepare a small test set:
+   - a plain-text file;
+   - a CSV file with a header and several rows;
+   - a valid, ordinary PDF with multiple pages;
+   - a tall-page or unusually large PDF, if available;
+   - a valid image;
+   - a malformed or unsupported file for error handling.
+5. Use files whose contents are safe to disclose to the test team. Do not capture personal document content in evidence.
+6. Confirm the source files are backed up and note their names and sizes so that source preservation can be checked.
+7. Record whether each test provider is local device storage or a cloud-backed document provider. Cloud provider availability can depend on its own app/account and is not evidence of FORMA uploading content.
+
+## 4. Result rules
+
+- **Pass:** The observed behavior meets every stated expected result.
+- **Fail:** The behavior contradicts an expected result, data is lost/corrupted, the app crashes, or the user cannot recover.
+- **Blocked:** The scenario could not be completed because of a device, provider, account, environment, or build problem. Explain the blocker.
+- **Not Applicable — not implemented:** The feature is not present in the tested build. Do not count this as a pass.
+- **Not Run:** The scenario was not attempted.
+
+For every Fail or Blocked result, record the exact step, expected result, observed result, device, app version, and a redacted screenshot or log where useful. Do not include document contents, account details, tokens, or other sensitive information.
+
+## 5. Physical-device scenarios
+
+### ATP-001 — Install, launch, and basic stability
+
+**Traceability:** FRM-002, FRM-040
+
+1. Install the recorded APK.
+2. Launch FORMA from the app launcher.
+3. Navigate through each currently implemented bottom-navigation destination.
+4. Open and close the main available screens.
+5. Press Android Back from an open screen and from a nested workflow.
+6. Background the app, return to it, and repeat the basic navigation.
+
+**Expected:** The app installs and launches; available destinations respond; Back navigation is predictable; no crash, frozen screen, or unexpected loss of current work occurs.
+
+### ATP-002 — File selection and Storage Access Framework behavior
+
+**Traceability:** FRM-010, FRM-011, FRM-012
+
+1. Use FORMA's file-selection/import action to select a test file from device storage.
+2. Repeat using each available document provider (for example, the device's local document picker and any installed provider).
+3. Open a supported file.
+4. Return to the file list and reopen the same file.
+5. Where the provider supports it, remove or revoke access to the selected item, then try to open it again.
+6. Use the app's recovery action to select the file again.
+
+**Expected:** FORMA uses the provider-returned document access rather than assuming a raw filesystem path. It does not silently move, delete, or upload the source. If access is revoked or the provider item becomes unavailable, FORMA reports the problem and offers a clear reselection path.
+
+**Record:** Provider name/type, file type, whether persisted access was granted, and the observed recovery behavior.
+
+### ATP-003 — Recent-file list and source preservation
+
+**Traceability:** FRM-011, FRM-013
+
+1. Open several test documents.
+2. Return to the workspace and inspect Recent Files.
+3. Close FORMA and launch it again.
+4. Check that recent entries remain available.
+5. Remove a recent entry if the UI provides that action.
+6. Confirm the original source file still exists and can be opened independently through the provider.
+
+**Expected:** Recent entries behave as documented and survive restart where required. Removing a recent entry must not delete the source document.
+
+### ATP-004 — Save, Save As, cancellation, and failure behavior
+
+**Traceability:** FRM-011, FRM-015
+
+Execute only for editor/file types that the build actually supports.
+
+1. Open a disposable editable test document.
+2. Make a small, recognizable change.
+3. Use the normal Save action, if available.
+4. Reopen the saved document and verify the change.
+5. Use Save As/export to create a second copy in a provider destination.
+6. Cancel a Save As operation before confirming the destination.
+7. Where safely possible, attempt a write to a read-only or unavailable destination, or simulate provider unavailability.
+8. Reopen the original source and compare it with the pre-test copy.
+
+**Expected:** The app reports success only after the provider write completes. Cancellation does not create a misleading success message. A failed write is reported clearly; the source remains intact and recoverable. The exported copy can be reopened and checked.
+
+**Do not** deliberately fill a personal device's storage to force a failure. Use a controlled test destination or record Blocked if no safe failure simulation is available.
+
+### ATP-005 — Draft recovery across backgrounding and process restart
+
+**Traceability:** FRM-011, FRM-040
+
+1. Open the text-note editor if implemented.
+2. Enter a unique, non-sensitive test phrase.
+3. Wait for the app's normal autosave/debounce interval.
+4. Navigate away or background the app, then return.
+5. Force-stop the app through Android Settings (not merely swipe it away from Recents).
+6. Launch FORMA again and inspect draft recovery.
+7. Repeat after making a second edit and immediately backgrounding the app.
+
+**Expected:** The latest confirmed saved draft is restored according to the app's documented recovery behavior. The app does not claim a save that did not complete. Record any lost characters and the timing of the last edit.
+
+### ATP-006 — PDF reader rendering and navigation
+
+**Traceability:** FRM-020, FRM-032, FRM-042
+
+1. Open the valid multi-page PDF.
+2. Navigate to the next and previous pages.
+3. Enter the first page, last page, zero, a number beyond the page count, and non-numeric input where the UI allows it.
+4. Open the tall-page or unusually large PDF.
+5. Open the malformed/unsupported PDF.
+6. Close the reader and reopen the original file independently.
+
+**Expected:** Valid pages render and page navigation remains within document bounds. Invalid page input is rejected with understandable feedback. Large or unusual pages do not crash the app or freeze it indefinitely. Malformed input fails safely with an error; the source remains unchanged.
+
+**Record:** PDF page count, approximate file size, whether any page failed, and observed responsiveness. A successful preview does not prove all PDF features are supported.
+
+### ATP-007 — Image preview and resource handling
+
+**Traceability:** FRM-010, FRM-032
+
+1. Open a representative image.
+2. Confirm the image preview appears and can be closed.
+3. Repeat with a large image that is safe for the device's available memory.
+4. Try an unsupported or malformed image.
+5. Reopen the original image outside FORMA to confirm it remains unchanged.
+
+**Expected:** Supported images preview without a crash. Unsupported or malformed images produce a recoverable error. The source is not modified by previewing.
+
+### ATP-008 — CSV editor workflow
+
+**Traceability:** FRM-010, FRM-015, FRM-032
+
+Execute only if the CSV editor is present in the tested build.
+
+1. Open the test CSV.
+2. Inspect the header and several rows.
+3. Edit one cell and use Undo/Redo if available.
+4. Save/export a copy.
+5. Reopen the exported copy in FORMA or another trusted CSV viewer.
+6. Try an empty or malformed CSV if safe test data is available.
+
+**Expected:** Values remain associated with the correct rows/columns. Undo/Redo behaves as labelled. Exported data can be reopened. Errors do not silently overwrite the original.
+
+### ATP-009 — Offline behavior
+
+**Traceability:** FRM-030
+
+1. Enable airplane mode and ensure Wi-Fi/mobile data are off.
+2. Launch FORMA.
+3. Open a local test document through the local provider.
+4. Exercise supported local-only viewing/editing and save/export actions.
+5. Restore network connectivity after the test.
+
+**Expected:** Core local workflows that are represented as offline-capable continue without requiring an account or network connection. If a provider itself requires network access, record that provider limitation separately; do not attribute it to FORMA without evidence.
+
+This scenario checks offline usability only. It does not replace code review, network inspection, or a dedicated test that verifies no document content is transmitted.
+
+### ATP-010 — Keyboard, clipboard, and text input
+
+**Traceability:** FRM-004, FRM-045
+
+Execute in text/CSV editing screens that are implemented.
+
+1. Enter text using the on-screen keyboard.
+2. Move the cursor and select a word or range.
+3. Copy and paste harmless test text.
+4. Use Back while the keyboard is visible.
+5. Change focus between fields.
+6. Test a longer line and multiline text.
+
+**Expected:** Text input remains legible and editable; the keyboard does not permanently cover required controls; cursor, selection, copy, and paste behave predictably; Back dismisses the keyboard before unexpectedly leaving the editing task.
+
+### ATP-011 — Accessibility and touch interaction
+
+**Traceability:** FRM-004
+
+1. Enable Android TalkBack and navigate the primary workspace and implemented file workflows.
+2. Confirm interactive controls announce meaningful labels and state.
+3. Navigate without relying on color alone.
+4. Increase system font/display size.
+5. Check that important controls remain visible and reachable.
+6. Check touch targets and spacing on both devices.
+
+**Expected:** Core navigation and file actions can be identified and operated with accessibility services. Text remains readable at larger settings; controls are not clipped or made unreachable. Record any unlabeled icon, confusing reading order, contrast concern, or obstructed action.
+
+### ATP-012 — Compact layout, orientation, and system interruption
+
+**Traceability:** FRM-003, FRM-040
+
+1. Exercise the app in the normal portrait configuration on both phones.
+2. If the device/app supports it, rotate to landscape and inspect the same workflows.
+3. Change font/display size and repeat the main navigation and editor checks.
+4. Receive a harmless system interruption (for example, a notification) while viewing or editing a disposable test document.
+5. Return to FORMA.
+
+**Expected:** Core controls remain reachable and the current workflow remains understandable. Any unsupported orientation behavior is recorded as a limitation rather than silently marked Pass.
+
+### ATP-013 — Unsupported and malformed file recovery
+
+**Traceability:** FRM-012, FRM-014, FRM-032, FRM-041
+
+1. Select a file type not listed as supported by the tested build.
+2. Select a malformed test file.
+3. Observe the error and available recovery actions.
+4. Return to the file list and open a known-good supported file.
+
+**Expected:** FORMA does not misidentify unsupported content as a supported document. Errors are understandable and recoverable; the user can return to the file list and continue working.
+
+## 6. User acceptance review
+
+After technical scenarios, each brother may independently perform the core tasks they expect to use:
+
+- Find and open a local document.
+- Navigate the workspace.
+- View a supported PDF.
+- Create or edit a note if that capability is present.
+- Save/export a copy if that capability is present.
+- Recover from an unsupported file or unavailable permission.
+
+For each task, record: **Could the tester complete it? What was confusing? Was the result what they expected?** Product acceptance is a team decision; a technical Pass alone is not user acceptance.
+
+## 7. Defect severity guidance
+
+| Severity | Example | Required response |
+|---|---|---|
+| Critical | Source document lost/corrupted; private content transmitted without consent; app cannot launch | Stop acceptance; block release candidate; investigate immediately |
+| High | Save reports success but output is missing; repeatable crash in a core workflow; permission failure with no recovery | Block affected workflow/release gate until resolved |
+| Medium | Navigation, layout, or accessibility defect with a workaround | Record, assign, and agree whether it blocks the change |
+| Low | Cosmetic inconsistency with no functional impact | Record for prioritization |
+
+## 8. Completion and evidence
+
+A device test run is complete only when:
+
+- The tested APK and commit are identified.
+- Both Galaxy A33 and A07 results are recorded, or an explicit reason is given for a missing device.
+- Every applicable scenario has a result.
+- Failures and blockers have defect references or written explanations.
+- Evidence contains no private document content or credentials.
+- The tester records whether the intended user task was achieved.
+
+Attach the completed report to the relevant PR or release record. Update `docs/VERIFICATION_LOG.md` only with actual results. Never convert an unrun, blocked, or emulator-only scenario into a physical-device Pass.
