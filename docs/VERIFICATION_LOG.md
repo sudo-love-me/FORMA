@@ -105,3 +105,19 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - The parser now rejects quotation marks inside unquoted fields and quotation marks after a quoted field has closed. Whitespace after a closing quote remains accepted.
 - Added unit tests for both malformed cases and the permitted whitespace case.
 - Android CI verification is pending; no passing result is claimed.
+
+
+## CSV malformed-quote rejection — verified by CI
+
+- Source commits: `a95dc1b89659b20d8e5a806b862972ebfdf23d5f` and `8a1aebb909511a07509b58f5022852ebac4fc96d`.
+- Workflow run: [51726416506](https://github.com/sudo-love-me/FORMA/actions/runs/51726416506).
+- Result: success — Android debug build, unit tests, and debug APK upload completed successfully.
+- Scope: malformed quotes in unquoted fields and unexpected trailing text after a quoted field are rejected; permitted whitespace after a closing quote remains accepted.
+
+## Spreadsheet-safe CSV export — CI pending
+
+- Implementation commits: `e8ad02f2b44699b13347189154768762d3787f54`, `6fb159f9cd66f716d41dc0cece251b9cddbb3d6f`, and `cc81a24132c6fdf09164b0768f96fbde2096d8d4`.
+- Test commit: `42c10f591206b64ab2634c00f30bf62b915d1db5`.
+- CSV Save As now uses a spreadsheet-oriented serializer that prefixes formula-like text values with an apostrophe. Ordinary signed numeric values remain numeric. The normal serializer remains unchanged for draft recovery and exact data round trips.
+- Added tests for formula-like values, leading whitespace, ordinary text, signed numbers, and preservation by the non-spreadsheet serializer.
+- CI verification is pending; no passing result is claimed.
