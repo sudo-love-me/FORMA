@@ -818,12 +818,19 @@ private fun FormaWorkspace(
                 actionLabel = "Choose an existing file",
                 onAction = { openDocument.launch(arrayOf("*/*")) }
             )
-            WorkspaceTab.DISCOVER -> FormaUtilityContent(
+            WorkspaceTab.DISCOVER -> CreateContent(
                 modifier = Modifier.padding(padding),
-                title = "Discover",
-                description = "Explore FORMA tools and supported document workflows as they become available.",
-                actionLabel = "Browse files",
-                onAction = { selectedTab = WorkspaceTab.FILES }
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocsTutorial = { showDocsTutorial = true }
             )
             WorkspaceTab.ME -> SettingsContent(
                 modifier = Modifier.padding(padding),
