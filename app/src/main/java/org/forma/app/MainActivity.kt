@@ -374,6 +374,9 @@ private fun FormaWorkspace(
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
+    var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
+    var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
     var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
@@ -768,6 +771,16 @@ private fun FormaWorkspace(
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
+                recentFilesGrid = recentFilesGrid,
+                recentFilesExpanded = recentFilesExpanded,
+                onRecentFilesGridChange = { selected ->
+                    recentFilesGrid = selected
+                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
+                },
+                onRecentFilesExpandedChange = { expanded ->
+                    recentFilesExpanded = expanded
+                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
+                },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onCreateNote = {
@@ -784,6 +797,16 @@ private fun FormaWorkspace(
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
+                recentFilesGrid = recentFilesGrid,
+                recentFilesExpanded = recentFilesExpanded,
+                onRecentFilesGridChange = { selected ->
+                    recentFilesGrid = selected
+                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
+                },
+                onRecentFilesExpandedChange = { expanded ->
+                    recentFilesExpanded = expanded
+                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
+                },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
@@ -810,6 +833,10 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
     onCreatePresentation: () -> Unit,
     recentDocuments: List<RecentDocument>,
+    recentFilesGrid: Boolean,
+    recentFilesExpanded: Boolean,
+    onRecentFilesGridChange: (Boolean) -> Unit,
+    onRecentFilesExpandedChange: (Boolean) -> Unit,
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
@@ -840,14 +867,37 @@ private fun HomeContent(
         }
         if (recentDocuments.isNotEmpty()) {
             item {
-                Text("Recent files", style = MaterialTheme.typography.titleLarge)
-            }
-            items(recentDocuments.take(3), key = { it.uri }) { document ->
-                RecentDocumentCard(
-                    document,
-                    onClick = { onOpenRecent(document) },
-                    onRemove = { onRemoveRecent(document) }
+                RecentFilesControls(
+                    expanded = recentFilesExpanded,
+                    grid = recentFilesGrid,
+                    onExpandedChange = onRecentFilesExpandedChange,
+                    onGridChange = onRecentFilesGridChange
                 )
+            }
+            if (recentFilesExpanded) {
+                if (recentFilesGrid) {
+                    items(recentDocuments.take(3).chunked(2), key = { row -> row.first().uri }) { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { document ->
+                                RecentDocumentCard(
+                                    document,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onOpenRecent(document) },
+                                    onRemove = { onRemoveRecent(document) }
+                                )
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    items(recentDocuments.take(3), key = { it.uri }) { document ->
+                        RecentDocumentCard(
+                            document,
+                            onClick = { onOpenRecent(document) },
+                            onRemove = { onRemoveRecent(document) }
+                        )
+                    }
+                }
             }
         }
         item {
@@ -863,6 +913,10 @@ private fun HomeContent(
 private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
+    recentFilesGrid: Boolean,
+    recentFilesExpanded: Boolean,
+    onRecentFilesGridChange: (Boolean) -> Unit,
+    onRecentFilesExpandedChange: (Boolean) -> Unit,
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
@@ -884,17 +938,38 @@ private fun FilesContent(
             Button(onClick = onCreateNote) {
                 Text("New text note")
             }
-            Text("Recent files", style = MaterialTheme.typography.titleLarge)
+            RecentFilesControls(
+                expanded = recentFilesExpanded,
+                grid = recentFilesGrid,
+                onExpandedChange = onRecentFilesExpandedChange,
+                onGridChange = onRecentFilesGridChange
+            )
         }
         if (recentDocuments.isEmpty()) {
             item { Text("Files you open will appear here.") }
-        } else {
-            items(recentDocuments, key = { it.uri }) { document ->
-                RecentDocumentCard(
-                    document,
-                    onClick = { onOpenRecent(document) },
-                    onRemove = { onRemoveRecent(document) }
-                )
+        } else if (recentFilesExpanded) {
+            if (recentFilesGrid) {
+                items(recentDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { document ->
+                            RecentDocumentCard(
+                                document,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenRecent(document) },
+                                onRemove = { onRemoveRecent(document) }
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                items(recentDocuments, key = { it.uri }) { document ->
+                    RecentDocumentCard(
+                        document,
+                        onClick = { onOpenRecent(document) },
+                        onRemove = { onRemoveRecent(document) }
+                    )
+                }
             }
         }
         item {
@@ -982,13 +1057,33 @@ private fun TextNoteEditor(
 }
 
 @Composable
+private fun RecentFilesControls(
+    expanded: Boolean,
+    grid: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onGridChange: (Boolean) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Recent files", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onGridChange(false) }, enabled = grid) { Text("List") }
+            Button(onClick = { onGridChange(true) }, enabled = !grid) { Text("Grid") }
+            Button(onClick = { onExpandedChange(!expanded) }) {
+                Text(if (expanded) "Hide" else "Show")
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecentDocumentCard(
     document: RecentDocument,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
