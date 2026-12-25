@@ -20,10 +20,10 @@ class TextEditHistoryTest {
     @Test
     fun recordingNewEditClearsRedoHistory() {
         val history = TextEditHistory()
-        history.record("first")
-        assertEquals("current", history.undo("current"))
+        history.record("before edit")
+        assertEquals("before edit", history.undo("after edit"))
 
-        history.record("new edit")
+        history.record("before new edit")
         assertFalse(history.canRedo)
         assertNull(history.redo("latest"))
     }
