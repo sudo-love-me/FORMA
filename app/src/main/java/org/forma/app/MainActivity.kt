@@ -1066,11 +1066,7 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onRemoveRecent = { document ->
                     recentDocuments = RecentDocumentStore.remove(context, document)
-                    starredDocumentUris = RecentDocumentStore.setStarred(
-                        context,
-                        document.uri,
-                        false
-                    )
+                    starredDocumentUris = RecentDocumentStore.loadStarred(context)
                 },
                 onShareFile = { uri, displayName ->
                     try {
