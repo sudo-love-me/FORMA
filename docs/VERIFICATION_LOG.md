@@ -44,3 +44,20 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - PDF, image, and CSV editing views expose a reselection action for classified access failures.
 - Android CI run [51724358048](https://github.com/sudo-love-me/FORMA/actions/runs/51724358048) was in progress at the time of this entry. No passing result is claimed yet.
 - Physical-device and multiple-provider validation remain outstanding.
+
+
+## Document access recovery — verified
+
+- Workflow run: [51724463184](https://github.com/sudo-love-me/FORMA/actions/runs/51724463184)
+- Commit: `f9eb7af5ef270cb06d93e2c024d3f9ee50ca07a4`
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- Scope: persisted permission checks, recovery classification, reselection UI for PDF/image/CSV, and missing-provider-file classification.
+- Physical-device and multiple-provider validation remain outstanding.
+
+## Save As cancellation and failure preservation — pending CI
+
+- Commit: `e0c23cf02b0770d3181f8dd1fae8accba9e7f0ff`
+- Workflow run: [51724783030](https://github.com/sudo-love-me/FORMA/actions/runs/51724783030)
+- Result at entry: queued; no passing result is claimed.
+- CSV and presentation exports now retain pending content when the save picker is cancelled or a write fails. Text-note cancellation and write failures report that the local draft remains available. Pending export content is cleared only after the write succeeds.
+- Device-level verification of cancellation, provider write failures, and repeated Save As attempts remains outstanding.
