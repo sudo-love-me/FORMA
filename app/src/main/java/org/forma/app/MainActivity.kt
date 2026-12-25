@@ -391,6 +391,7 @@ private fun FormaWorkspace(
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -826,6 +827,8 @@ private fun FormaWorkspace(
             WorkspaceTab.HOME -> FormaHomeContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
+                starredDocuments = starredDocumentUris,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
@@ -868,6 +871,8 @@ private fun FormaWorkspace(
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
+                starredDocuments = starredDocumentUris,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
                 searchQuery = fileSearchQuery,
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
@@ -966,6 +971,8 @@ private fun FormaWorkspace(
 private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
+    starredDocuments: Set<String>,
+    onToggleStar: (RecentDocument) -> Unit,
     searchQuery: String,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
@@ -979,6 +986,7 @@ private fun FilesContent(
     val filteredDocuments = recentDocuments.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1015,7 +1023,9 @@ private fun FilesContent(
                                 document,
                                 modifier = Modifier.weight(1f),
                                 onClick = { onOpenRecent(document) },
-                                onRemove = { onRemoveRecent(document) }
+                                onRemove = { onRemoveRecent(document) },
+                                isStarred = document.uri in starredDocuments,
+                                onToggleStar = { onToggleStar(document) }
                             )
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -1026,7 +1036,9 @@ private fun FilesContent(
                     RecentDocumentCard(
                         document,
                         onClick = { onOpenRecent(document) },
-                        onRemove = { onRemoveRecent(document) }
+                        onRemove = { onRemoveRecent(document) },
+                        isStarred = document.uri in starredDocuments,
+                        onToggleStar = { onToggleStar(document) }
                     )
                 }
             }
@@ -1056,6 +1068,7 @@ private fun CreateContent(
     val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1365,7 +1378,9 @@ private fun RecentDocumentCard(
     document: RecentDocument,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    isStarred: Boolean,
+    onToggleStar: () -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -1385,8 +1400,12 @@ private fun RecentDocumentCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Button(onClick = onRemove) {
-                Text("Remove")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                TextButton(onClick = onToggleStar) {
+                    FormaSvgIcon(if (isStarred) "star" else "star_outline", null, Modifier.width(20.dp).height(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(if (isStarred) "Starred" else "Star")
+                }
+                Button(onClick = onRemove) { Text("Remove") }
             }
         }
     }
@@ -1415,6 +1434,7 @@ private fun SettingsContent(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
