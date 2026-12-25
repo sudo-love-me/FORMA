@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** The CSV editor, CSV parser unit tests, presentation outline editor, and PDF page-number navigation passed the Android debug build, unit tests, and APK artifact upload in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The follow-up recent-text reopening change also passed the Android build, unit tests, and APK artifact upload in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313).
+**Latest verified passing CI:** Recent-file permission validation, stale-entry pruning, and text-draft recovery passed the Android debug build, unit tests, and APK artifact upload in [run 51723870471](https://github.com/sudo-love-me/FORMA/actions/runs/51723870471). Document access recovery and reselection are implemented in source; the latest Android CI run is [51724358048](https://github.com/sudo-love-me/FORMA/actions/runs/51724358048) and is pending at this status update.
 
 ## Repository work completed
 
@@ -25,6 +25,7 @@ The public repository contains:
 - Basic multi-slide presentation outline editor with slide navigation, add/delete, and Markdown export (not PowerPoint; CI pending).
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - On-device text-draft autosave and recovery for the plain-text editor; drafts remain in app-private preferences and are cleared after successful save or explicit discard.
+- Recent-file recovery: checks persisted read access before reopening; revoked permissions are removed from Recents and the file picker is offered again. PDF, image, and CSV viewers offer a reselection action when the provider reports a missing file or access denial. Recovery classification deliberately excludes file-size and format errors.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
 - Local-AI-first architecture, model governance, and runtime evaluation documentation.
@@ -37,7 +38,7 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## What remains unverified or unimplemented
 
-- The SAF/recent-files workflow has passing CI evidence for the removal wiring, but has not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
+- The SAF/recent-files workflow and recovery decision logic have passing unit-test coverage; recent-file permission checks and recovery UI are awaiting the current CI run and have not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
 - PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Device and document-corpus verification remain outstanding.
 - No DOCX/XLSX/PPTX/ODF editing engine, raster-image editor, or vector-editing engine is integrated. CSV editing is a limited prototype, not an Excel-compatible workbook editor. The presentation tool exports Markdown outlines, not PPTX slides.
 - No file-format compatibility claims have been validated.
@@ -72,8 +73,7 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## Immediate priorities
 
-1. Verify the text-draft recovery integration in Android CI and retain the passing build/test evidence.
-2. Verify recent-file pruning and persisted SAF read-access rules in CI; then test permission revocation, missing files, CSV Save As, and text-file reading on physical Android devices and multiple providers.
+1. Complete CI verification of document access recovery and reselection; then test permission revocation, provider-side file removal, CSV Save As, and text-file reading on physical Android devices and multiple providers.
 3. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
 5. Implement a synthetic benchmark harness for local AI and specialist inference.
