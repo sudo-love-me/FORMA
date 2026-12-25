@@ -213,59 +213,81 @@ object FormaBackupRestore {
     }
 
     private fun encryptArchive(plainFile: File, encryptedFile: File, password: CharArray) {
+        FileInputStream(plainFile).use { input ->
+            FileOutputStream(encryptedFile).use { output ->
+                encryptArchiveStreams(input, output, password)
+            }
+        }
+    }
+
+    internal fun encryptArchiveStreams(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        password: CharArray
+    ) {
+        validatePassword(password)
         val random = SecureRandom()
         val salt = ByteArray(saltBytes).also(random::nextBytes)
         val iv = ByteArray(ivBytes).also(random::nextBytes)
-        val key = deriveKey(password, salt)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(tagBits, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(tagBits, iv))
         cipher.updateAAD(magic + byteArrayOf(formatVersion.toByte()))
-        DataOutputStream(BufferedOutputStream(FileOutputStream(encryptedFile))).use { raw ->
+        DataOutputStream(BufferedOutputStream(output)).use { raw ->
             raw.write(magic)
             raw.writeByte(formatVersion)
             raw.writeInt(kdfIterations)
             raw.write(salt)
             raw.write(iv)
             CipherOutputStream(raw, cipher).use { encrypted ->
-                FileInputStream(plainFile).use { input -> input.copyTo(encrypted, 32 * 1024) }
+                input.copyTo(encrypted, 32 * 1024)
             }
         }
     }
 
     private fun decryptArchive(context: Context, source: Uri, destination: File, password: CharArray) {
-        val raw = DataInputStream(BufferedInputStream(
-            context.contentResolver.openInputStream(source)
-                ?: throw IOException("The selected backup cannot be opened.")
-        ))
-        raw.use { input ->
+        val input = context.contentResolver.openInputStream(source)
+            ?: throw IOException("The selected backup cannot be opened.")
+        input.use { sourceStream ->
+            FileOutputStream(destination).use { output ->
+                decryptArchiveStreams(sourceStream, output, password)
+            }
+        }
+    }
+
+    internal fun decryptArchiveStreams(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        password: CharArray
+    ) {
+        validatePassword(password)
+        val raw = DataInputStream(BufferedInputStream(input))
+        raw.use { encrypted ->
             val foundMagic = ByteArray(magic.size)
-            input.readFully(foundMagic)
+            encrypted.readFully(foundMagic)
             require(foundMagic.contentEquals(magic)) { "This is not a FORMA backup archive." }
-            require(input.readUnsignedByte() == formatVersion) { "This backup format is not supported." }
-            val iterations = input.readInt()
+            require(encrypted.readUnsignedByte() == formatVersion) { "This backup format is not supported." }
+            val iterations = encrypted.readInt()
             require(iterations == kdfIterations) { "The backup uses unsupported encryption settings." }
-            val salt = ByteArray(saltBytes).also(input::readFully)
-            val iv = ByteArray(ivBytes).also(input::readFully)
+            val salt = ByteArray(saltBytes).also(encrypted::readFully)
+            val iv = ByteArray(ivBytes).also(encrypted::readFully)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(tagBits, iv))
             cipher.updateAAD(magic + byteArrayOf(formatVersion.toByte()))
-            var written = 0L
-            FileOutputStream(destination).use { output ->
-                val buffer = ByteArray(32 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    written += count
-                    require(written <= maximumArchiveBytes) {
-                        "The encrypted backup is larger than the allowed limit."
-                    }
-                    val plainChunk = cipher.update(buffer, 0, count)
-                    if (plainChunk != null && plainChunk.isNotEmpty()) output.write(plainChunk)
+            var encryptedBytes = 0L
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = encrypted.read(buffer)
+                if (count < 0) break
+                encryptedBytes += count
+                require(encryptedBytes <= maximumArchiveBytes) {
+                    "The encrypted backup is larger than the allowed limit."
                 }
-                // GCM authentication is checked here. Restore does not write to the chosen folder until this succeeds.
-                val finalChunk = cipher.doFinal()
-                if (finalChunk.isNotEmpty()) output.write(finalChunk)
+                val plainChunk = cipher.update(buffer, 0, count)
+                if (plainChunk != null && plainChunk.isNotEmpty()) output.write(plainChunk)
             }
+            // GCM authentication is checked here before the caller can use staged plaintext.
+            val finalChunk = cipher.doFinal()
+            if (finalChunk.isNotEmpty()) output.write(finalChunk)
         }
     }
 
