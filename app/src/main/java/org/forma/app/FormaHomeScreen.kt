@@ -1,6 +1,5 @@
 package org.forma.app
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,12 +58,27 @@ internal fun FormaHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.forma_launcher),
-                contentDescription = "FORMA logo",
-                modifier = Modifier.size(48.dp).clickable(onClick = onProfile),
-                contentScale = ContentScale.Fit
-            )
+            Surface(
+                modifier = Modifier.size(width = 72.dp, height = 48.dp).clickable(onClick = onProfile),
+                color = Color.Transparent
+            ) {
+                Box(contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        text = "FORMA",
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .width(42.dp)
+                            .height(3.dp)
+                            .background(FormaRust, RoundedCornerShape(2.dp))
+                    )
+                }
+            }
             Surface(
                 modifier = Modifier.weight(1f).clickable(onClick = onSearch),
                 shape = RoundedCornerShape(28.dp),
