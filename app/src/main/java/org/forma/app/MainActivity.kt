@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -115,6 +117,8 @@ private fun FormaWorkspace() {
     var isCreatingNote by rememberSaveable { mutableStateOf(false) }
     var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
     var noteBody by rememberSaveable { mutableStateOf("") }
+    var editorHeading by rememberSaveable { mutableStateOf("New text note") }
+    var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
 
     val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -139,7 +143,46 @@ private fun FormaWorkspace() {
         if (uri != null) {
             val updated = RecentDocumentStore.remember(context, uri)
             recentDocuments = updated
-            updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
+            val mimeType = context.contentResolver.getType(uri).orEmpty()
+            if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not read this file.")
+                    val bytes = input.use { stream ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 1_048_576) {
+                                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    val displayName = context.contentResolver.query(
+                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: "Text file"
+                    noteTitle = displayName.substringBeforeLast('.', displayName)
+                    noteBody = bytes.toString(Charsets.UTF_8)
+                    editorHeading = "Edit text file"
+                    saveButtonLabel = "Save as new file"
+                    isCreatingNote = true
+                } catch (error: Exception) {
+                    Toast.makeText(
+                        context,
+                        error.message ?: "FORMA could not read this text file.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } else {
+                updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
+            }
         }
     }
 
@@ -174,6 +217,8 @@ private fun FormaWorkspace() {
         if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
+                heading = editorHeading,
+                saveLabel = saveButtonLabel,
                 title = noteTitle,
                 body = noteBody,
                 onTitleChange = { noteTitle = it },
@@ -193,6 +238,8 @@ private fun FormaWorkspace() {
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
                 onOpenRecent = { openWithInstalledApp(context, it) },
@@ -319,6 +366,8 @@ private fun FilesContent(
 @Composable
 private fun TextNoteEditor(
     modifier: Modifier = Modifier,
+    heading: String,
+    saveLabel: String,
     title: String,
     body: String,
     onTitleChange: (String) -> Unit,
@@ -330,7 +379,7 @@ private fun TextNoteEditor(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("New text note", style = MaterialTheme.typography.headlineMedium)
+        Text(heading, style = MaterialTheme.typography.headlineMedium)
         Text(
             "Save a plain-text file to a location you choose. FORMA does not upload it.",
             style = MaterialTheme.typography.bodySmall,
@@ -352,7 +401,7 @@ private fun TextNoteEditor(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onSave) {
-                Text("Save note")
+                Text(saveLabel)
             }
             Button(onClick = onDiscard) {
                 Text("Discard draft")
