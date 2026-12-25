@@ -32,7 +32,7 @@ class FormaBackupRestoreTest {
     @Test
     fun sanitizesPathSeparatorsFromRestoredFileNames() {
         assertEquals("report.pdf", FormaBackupRestore.safeName("../report.pdf"))
-        assertEquals("myreport.pdf", FormaBackupRestore.safeName("my\\report.pdf"))
+        assertEquals("report.pdf", FormaBackupRestore.safeName("my\\report.pdf"))
     }
 
     @Test
