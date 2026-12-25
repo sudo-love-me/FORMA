@@ -76,14 +76,24 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
     }
 
+    fun exportMarkdown() {
+        val markdown = slides.mapIndexed { index, slide ->
+            "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\\n\\n${slide.body}"
+        }.joinToString("\\n\\n---\\n\\n")
+        onSave("# Presentation\\n\\n$markdown\\n")
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Slides", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = onClose) { Text("Close") }
-        }
+        EditorTopBar(
+            title = "Slides",
+            status = "Local recovery draft",
+            actionLabel = "Export",
+            onBack = onClose,
+            onAction = ::exportMarkdown
+        )
         if (recoveredSlides != null) {
             Text("Recovered your unsaved presentation from this device.", color = MaterialTheme.colorScheme.primary)
         }
