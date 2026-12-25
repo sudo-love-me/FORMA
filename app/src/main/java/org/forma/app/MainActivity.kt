@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -342,20 +343,41 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
-    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
-    var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
-    var noteBody by rememberSaveable { mutableStateOf("") }
-    var editorHeading by rememberSaveable { mutableStateOf("New text note") }
-    var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
+    var noteTitle by rememberSaveable { mutableStateOf(restoredDraft?.title ?: "Untitled note") }
+    var noteBody by rememberSaveable { mutableStateOf(restoredDraft?.body ?: "") }
+    var editorHeading by rememberSaveable { mutableStateOf(restoredDraft?.heading ?: "New text note") }
+    var saveButtonLabel by rememberSaveable { mutableStateOf(restoredDraft?.saveLabel ?: "Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(isCreatingNote, noteTitle, noteBody, editorHeading, saveButtonLabel) {
+        if (isCreatingNote) {
+            delay(500)
+            TextDraftStore.save(
+                context,
+                TextDraft(
+                    title = noteTitle,
+                    body = noteBody,
+                    heading = editorHeading,
+                    saveLabel = saveButtonLabel
+                )
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (restoredDraft != null) {
+            Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     val saveCsv = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -404,6 +426,7 @@ private fun FormaWorkspace(
                     ?: throw IllegalStateException("Could not open the selected save location.")
                 output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
                 recentDocuments = RecentDocumentStore.remember(context, uri)
+                TextDraftStore.clear(context)
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
             } catch (_: Exception) {
@@ -563,7 +586,10 @@ private fun FormaWorkspace(
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                     saveNote.launch(fileName)
                 },
-                onDiscard = { isCreatingNote = false }
+                onDiscard = {
+                    TextDraftStore.clear(context)
+                    isCreatingNote = false
+                }
             )
         } else when (selectedTab) {
             WorkspaceTab.HOME -> HomeContent(
