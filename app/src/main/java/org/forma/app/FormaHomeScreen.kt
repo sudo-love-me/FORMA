@@ -66,7 +66,7 @@ internal fun FormaHomeContent(
         FormaHomeAction("Edit PDF", "Add an annotation to a PDF") { onToolSelected(FormaDocumentTool.EDIT_PDF) },
         FormaHomeAction("Convert", "Extract text from a supported PDF") { onToolSelected(FormaDocumentTool.CONVERT) },
         FormaHomeAction("Create", "Start a new document") { onCreateNote() },
-        FormaHomeAction("PDF Signature", "Place a typed name on a PDF") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) },
+        FormaHomeAction("PDF Signature", "Draw, save and position a transparent signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) },
         FormaHomeAction("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) },
         FormaHomeAction("PDF to Word", "Extract selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) },
         FormaHomeAction("Slides", "Create a presentation outline") { onCreatePresentation() },
