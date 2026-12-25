@@ -118,6 +118,7 @@ internal fun FormaFilesScreen(
         }
     }
 
+    var recentSortByName by rememberSaveable { mutableStateOf(false) }
     val recentMatches = recentDocuments.filter { document ->
         val name = document.displayName
         val extension = name.substringAfterLast('.', "").lowercase()
@@ -131,6 +132,8 @@ internal fun FormaFilesScreen(
             else -> true
         }
         matchesSearch && matchesSection
+    }.let { filtered ->
+        if (recentSortByName) filtered.sortedBy { it.displayName.lowercase() } else filtered
     }
 
     LaunchedEffect(currentFolderUri, browsingFolders, section, searchQuery) {
@@ -608,19 +611,34 @@ internal fun FormaFilesScreen(
             }
         } else {
             item {
-                Text(
-                    when (section) {
-                        "Recent" -> "Recent files"
-                        "Starred" -> "Starred files"
-                        else -> section
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    recentMatches.size.toString() + " files in FORMA's recent library",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        when (section) {
+                            "Recent" -> "Recent files"
+                            "Starred" -> "Starred files"
+                            else -> section
+                        },
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        recentMatches.size.toString() + " files in FORMA's recent library",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { gridMode = false }) { Text(if (gridMode) "List" else "✓ List") }
+                        TextButton(onClick = { gridMode = true }) { Text(if (gridMode) "✓ Grid" else "Grid") }
+                    }
+                    TextButton(onClick = { recentSortByName = !recentSortByName }) {
+                        Text(if (recentSortByName) "Sort: Name" else "Sort: Recent")
+                    }
+                }
             }
             if (recentMatches.isEmpty()) {
                 item {
@@ -632,14 +650,24 @@ internal fun FormaFilesScreen(
                     )
                 }
             } else {
-                items(recentMatches, key = { it.uri }) { document ->
-                    RecentFormaFileRow(
-                        document = document,
-                        starred = document.uri in starredDocuments,
-                        onOpen = { onOpenRecent(document) },
-                        onToggleStar = { onToggleStar(document) },
-                        onRemove = { onRemoveRecent(document) }
-                    )
+                items(
+                    recentMatches.chunked(if (gridMode) 2 else 1),
+                    key = { row -> row.first().uri }
+                ) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        row.forEach { document ->
+                            RecentFormaFileRow(
+                                modifier = Modifier.weight(1f),
+                                gridMode = gridMode,
+                                document = document,
+                                starred = document.uri in starredDocuments,
+                                onOpen = { onOpenRecent(document) },
+                                onToggleStar = { onToggleStar(document) },
+                                onRemove = { onRemoveRecent(document) }
+                            )
+                        }
+                        if (gridMode && row.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -754,6 +782,8 @@ private fun FormaSafFileRow(
 
 @Composable
 private fun RecentFormaFileRow(
+    modifier: Modifier = Modifier,
+    gridMode: Boolean,
     document: RecentDocument,
     starred: Boolean,
     onOpen: () -> Unit,
@@ -762,25 +792,58 @@ private fun RecentFormaFileRow(
 ) {
     var expanded by remember(document.uri) { mutableStateOf(false) }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            FormaSvgIcon(formaSafIcon(document.displayName, ""), null, Modifier.size(27.dp), tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
-                Text(document.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (gridMode) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(11.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FormaSvgIcon(
+                        formaSafIcon(document.displayName, ""),
+                        null,
+                        Modifier.size(27.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onToggleStar) { Text(if (starred) "★" else "☆") }
+                    Box {
+                        TextButton(onClick = { expanded = true }) { Text("⋮") }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
+                            DropdownMenuItem(text = { Text("Remove from recent") }, onClick = { expanded = false; onRemove() })
+                        }
+                    }
+                }
+                Text(
+                    document.displayName,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text("Recent document", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onToggleStar) { Text(if (starred) "★" else "☆") }
-            Box {
-                TextButton(onClick = { expanded = true }) { Text("⋮") }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
-                    DropdownMenuItem(text = { Text("Remove from recent") }, onClick = { expanded = false; onRemove() })
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FormaSvgIcon(formaSafIcon(document.displayName, ""), null, Modifier.size(27.dp), tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
+                    Text(document.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Recent document", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onToggleStar) { Text(if (starred) "★" else "☆") }
+                Box {
+                    TextButton(onClick = { expanded = true }) { Text("⋮") }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
+                        DropdownMenuItem(text = { Text("Remove from recent") }, onClick = { expanded = false; onRemove() })
+                    }
                 }
             }
         }
