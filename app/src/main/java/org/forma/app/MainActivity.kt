@@ -133,11 +133,12 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     )
 }
 
-private enum class WorkspaceTab(val label: String, val symbol: String) {
-    HOME("Home", "⌂"),
-    FILES("Files", "▤"),
-    CREATE("Create", "+"),
-    SETTINGS("Settings", "⚙")
+private enum class WorkspaceTab(val label: String, val iconAsset: String) {
+    HOME("Home", "home"),
+    FILES("Files", "folder_open"),
+    SCAN("Scan", "document_scanner"),
+    CREATE("Discover", "explore"),
+    SETTINGS("Settings", "settings")
 }
 
 private data class FormaModule(
@@ -698,7 +699,13 @@ private fun FormaWorkspace(
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
-                            icon = { Text(tab.symbol, style = MaterialTheme.typography.titleMedium) },
+                            icon = {
+                                FormaSvgIcon(
+                                    assetName = tab.iconAsset,
+                                    contentDescription = null,
+                                    tint = if (selectedTab == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
                             label = { Text(tab.label) }
                         )
                     }
@@ -817,6 +824,11 @@ private fun FormaWorkspace(
                 },
                 onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+            )
+            WorkspaceTab.SCAN -> FormaScanScreen(
+                modifier = Modifier.padding(padding),
+                onClose = { selectedTab = WorkspaceTab.HOME },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
             )
             WorkspaceTab.CREATE -> CreateContent(
                 modifier = Modifier.padding(padding),
@@ -1099,9 +1111,9 @@ private fun CreateContent(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("CREATE CENTRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("What would you like to make?", style = MaterialTheme.typography.headlineMedium)
-            Text("Choose a starting point for your next project.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Explore your workspace.", style = MaterialTheme.typography.headlineMedium)
+            Text("Discover the tools and workflows available in FORMA.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
