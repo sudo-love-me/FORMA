@@ -10,16 +10,25 @@ import java.util.Base64
 object EditorDraftStore {
     private const val PREFERENCES = "forma_editor_drafts"
     private const val PRESENTATION_KEY = "presentation"
+    private const val LAST_CSV_URI_KEY = "last_csv_uri"
 
     fun loadCsv(context: Context, documentUri: String): String? =
         preferences(context).getString(csvKey(documentUri), null)
 
     fun saveCsv(context: Context, documentUri: String, content: String) {
-        preferences(context).edit().putString(csvKey(documentUri), content).apply()
+        preferences(context).edit()
+            .putString(csvKey(documentUri), content)
+            .putString(LAST_CSV_URI_KEY, documentUri)
+            .apply()
     }
 
+    fun loadLatestCsvUri(context: Context): String? =
+        preferences(context).getString(LAST_CSV_URI_KEY, null)
+
     fun clearCsv(context: Context, documentUri: String) {
-        preferences(context).edit().remove(csvKey(documentUri)).apply()
+        val editor = preferences(context).edit().remove(csvKey(documentUri))
+        if (loadLatestCsvUri(context) == documentUri) editor.remove(LAST_CSV_URI_KEY)
+        editor.apply()
     }
 
     fun loadPresentation(context: Context): String? =
