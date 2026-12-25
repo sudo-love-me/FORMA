@@ -51,6 +51,7 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onOpenDocument: () -> Unit,
+    onImportDocuments: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
@@ -97,7 +98,7 @@ internal fun FormaFilesScreen(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onOpenDocument, modifier = Modifier.weight(1f)) {
+                        Button(onClick = onImportDocuments, modifier = Modifier.weight(1f)) {
                             FormaSvgIcon("upload_file", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
                             Spacer(Modifier.width(7.dp))
                             Text("Import files")
@@ -168,7 +169,7 @@ internal fun FormaFilesScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (recentDocuments.isEmpty()) Button(onClick = onOpenDocument) { Text("Import your first file") }
+                        if (recentDocuments.isEmpty()) Button(onClick = onImportDocuments) { Text("Import your first file") }
                     }
                 }
             }
