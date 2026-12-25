@@ -707,7 +707,7 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            if (activeToolName == null) {
+            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 TopAppBar(
                     title = {
                         if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
