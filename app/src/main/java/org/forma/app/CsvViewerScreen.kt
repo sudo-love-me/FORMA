@@ -57,17 +57,14 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
-    var canReselect by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         loading = true
         error = null
-        canReselect = false
         try {
             rows = loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
-            canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
         }
@@ -125,14 +122,17 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
+    var canReselect by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         loading = true
         error = null
+        canReselect = false
         try {
             rows = loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
+            canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
         }
