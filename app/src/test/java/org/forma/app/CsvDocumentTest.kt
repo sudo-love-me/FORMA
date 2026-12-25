@@ -37,4 +37,23 @@ class CsvDocumentTest {
         assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse("a\nb", maxRows = 1) }
         assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse("a,b", maxColumns = 1) }
     }
+
+    @Test fun rejectsQuotesInsideUnquotedFields() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.parse("na\"me,value")
+        }
+    }
+
+    @Test fun rejectsTextAfterAClosedQuotedField() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.parse("\"name\"suffix,value")
+        }
+    }
+
+    @Test fun allowsWhitespaceAfterAClosedQuotedField() {
+        assertEquals(
+            listOf(listOf("name", "value")),
+            CsvDocument.parse("\"name\"  ,value")
+        )
+    }
 }
