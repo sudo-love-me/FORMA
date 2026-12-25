@@ -748,14 +748,14 @@ private fun FormaWorkspace(
         } else if (pdfUri != null) {
             PdfReaderScreen(
                 uri = Uri.parse(pdfUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { pdfUri = null },
                 onReselect = { recoverRecentDocument(pdfUri) }
             )
         } else if (imageUri != null) {
             ImageViewerScreen(
                 uri = Uri.parse(imageUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { imageUri = null },
                 onReselect = { recoverRecentDocument(imageUri) }
             )
@@ -782,10 +782,10 @@ private fun FormaWorkspace(
                 }
             )
         } else if (showDocsTutorial) {
-            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()), onClose = { showDocsTutorial = false })
+            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
         } else if (isCreatingNote) {
             TextNoteEditor(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 heading = editorHeading,
                 saveLabel = saveButtonLabel,
                 title = noteTitle,
@@ -824,7 +824,7 @@ private fun FormaWorkspace(
             )
         } else when (selectedTab) {
             WorkspaceTab.HOME -> FormaHomeContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
@@ -844,12 +844,12 @@ private fun FormaWorkspace(
                 onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { selectedTab = WorkspaceTab.HOME },
                 onSaved = { recentDocuments = RecentDocumentStore.load(context) }
             )
             WorkspaceTab.CREATE -> CreateContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -866,7 +866,7 @@ private fun FormaWorkspace(
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.FILES -> FilesContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 searchQuery = fileSearchQuery,
                 recentFilesGrid = recentFilesGrid,
@@ -892,7 +892,7 @@ private fun FormaWorkspace(
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 themeMode = themeMode,
                 fontScale = fontScale,
                 onFontScaleChange = onFontScaleChange,
