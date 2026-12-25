@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
+internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
     val input = context.contentResolver.openInputStream(uri)
         ?: throw IllegalStateException("FORMA could not open this CSV file.")
     val bytes = input.use { stream ->
@@ -104,6 +105,88 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
                                         maxLines = 4
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit) {
+    val context = LocalContext.current
+    var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
+    var error by remember(uri) { mutableStateOf<String?>(null) }
+    var loading by remember(uri) { mutableStateOf(true) }
+
+    LaunchedEffect(uri) {
+        loading = true
+        error = null
+        try {
+            rows = loadCsv(context, uri)
+        } catch (failure: Exception) {
+            error = failure.message ?: "FORMA could not read this CSV file."
+        } finally {
+            loading = false
+        }
+    }
+
+    fun updateCell(rowIndex: Int, columnIndex: Int, value: String) {
+        rows = rows.mapIndexed { index, row ->
+            if (index != rowIndex) row
+            else row.toMutableList().also { it[columnIndex] = value }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Edit CSV", style = MaterialTheme.typography.headlineSmall)
+            Button(onClick = onClose) { Text("Close") }
+        }
+        Text(
+            "Edits stay local. Save creates a new CSV copy; the original is not overwritten.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when {
+            loading -> Text("Loading table…")
+            error != null -> Text(error!!)
+            else -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        if (rows.size < 5000) {
+                            val columns = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
+                            rows = rows + listOf(List(columns) { "" })
+                        }
+                    }, enabled = rows.size < 5000) { Text("Add row") }
+                    Button(onClick = {
+                        if (rows.all { it.size < 100 }) {
+                            rows = if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" }
+                        }
+                    }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
+                    Button(onClick = { onSave(CsvDocument.serialize(rows)) }) { Text("Save as…") }
+                }
+                Text("\${rows.size} rows · \${rows.maxOfOrNull { it.size } ?: 0} columns")
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    itemsIndexed(rows, key = { index, _ -> index }) { rowIndex, cells ->
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            cells.forEachIndexed { columnIndex, cell ->
+                                OutlinedTextField(
+                                    value = cell,
+                                    onValueChange = { updateCell(rowIndex, columnIndex, it) },
+                                    modifier = Modifier.width(170.dp),
+                                    label = { Text(if (rowIndex == 0) "Header \${columnIndex + 1}" else "Cell \${columnIndex + 1}") },
+                                    singleLine = true
+                                )
                             }
                         }
                     }
