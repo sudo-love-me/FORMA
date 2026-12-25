@@ -1,7 +1,27 @@
 package org.forma.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
+import android.graphics.Color as AndroidColor
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.pointerinput.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -15,6 +35,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -26,13 +51,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
+import java.io.File
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 internal enum class FormaDocumentTool(val title: String, val description: String) {
     EDIT_PDF("Edit PDF", "Add a text annotation to the first page of a PDF."),
-    PDF_SIGNATURE("PDF Signature", "Add a typed name to the first page. This is not a certificate-backed digital signature."),
+    PDF_SIGNATURE("PDF Signature", "Draw your signature, position it on the PDF, and optionally save it for reuse."),
     CONVERT("Convert", "Convert a text-based PDF into an editable Word document or plain text."),
     IMAGE_TO_PDF("Image to PDF", "Create a PDF from one image."),
     PDF_TO_WORD("PDF to Word", "Extract selectable PDF text into a simple Word document.")
@@ -50,6 +78,28 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var pendingOutput by remember { mutableStateOf<ToolOutput?>(null) }
+    var signatureStrokes by remember { mutableStateOf<List<List<Offset>>>(emptyList()) }
+    var signaturePng by remember { mutableStateOf<ByteArray?>(null) }
+    var selectedPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pdfPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var signaturePosition by remember { mutableStateOf(Offset(0.30f, 0.72f)) }
+    var signatureWidth by remember { mutableStateOf(0.36f) }
+    val saveSignature = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val png = signaturePng
+        if (uri != null && png != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(png) }
+                            ?: error("The selected location could not be opened.")
+                    }
+                    status = "Signature saved for future use."
+                } catch (failure: Exception) {
+                    status = "Could not save signature. ${failure.message ?: ""}"
+                }
+            }
+        }
+    }
 
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         saveToolOutput(context, scope, uri, pendingOutput, { busy = it }, { status = it }, onSaved) { pendingOutput = null }
@@ -66,13 +116,21 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
             status = "Processing locally on this device…"
             scope.launch {
                 try {
-                    val result = withContext(Dispatchers.IO) { createToolOutput(context, uri, tool, annotation, conversionTarget) }
-                    pendingOutput = result
-                    status = "Ready to save. Choose a destination."
-                    when (result.mimeType) {
-                        "application/pdf" -> savePdf.launch(result.fileName)
-                        "text/plain" -> saveText.launch(result.fileName)
-                        else -> saveWord.launch(result.fileName)
+                    if (tool == FormaDocumentTool.PDF_SIGNATURE) {
+                        val bytes = withContext(Dispatchers.IO) { readDocumentBytes(context, uri) }
+                        val preview = withContext(Dispatchers.IO) { renderPdfPreview(context, bytes) }
+                        selectedPdfBytes = bytes
+                        pdfPreview = preview
+                        status = "Drag the transparent signature to position it on the page."
+                    } else {
+                        val result = withContext(Dispatchers.IO) { createToolOutput(context, uri, tool, annotation, conversionTarget) }
+                        pendingOutput = result
+                        status = "Ready to save. Choose a destination."
+                        when (result.mimeType) {
+                            "application/pdf" -> savePdf.launch(result.fileName)
+                            "text/plain" -> saveText.launch(result.fileName)
+                            else -> saveWord.launch(result.fileName)
+                        }
                     }
                 } catch (failure: Exception) {
                     status = failure.message ?: "FORMA could not process this file."
@@ -83,7 +141,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
         } else status = "No file selected."
     }
 
-    val needsText = tool == FormaDocumentTool.EDIT_PDF || tool == FormaDocumentTool.PDF_SIGNATURE
+    val needsText = tool == FormaDocumentTool.EDIT_PDF
     val isImageInput = tool == FormaDocumentTool.IMAGE_TO_PDF
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -92,41 +150,250 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                 TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
             }
             Text(tool.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (needsText) {
-                OutlinedTextField(
-                    value = annotation,
-                    onValueChange = { annotation = it.take(120) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (tool == FormaDocumentTool.PDF_SIGNATURE) "Name to place on PDF" else "Annotation text") },
-                    supportingText = { Text(if (tool == FormaDocumentTool.PDF_SIGNATURE) "Typed signature only; not a verified digital signature." else "Placed near the bottom of page one.") },
-                    singleLine = true
-                )
-            }
-            if (tool == FormaDocumentTool.CONVERT) {
-                Text("Output format", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    RadioButton(selected = conversionTarget == ConversionTarget.WORD, onClick = { conversionTarget = ConversionTarget.WORD })
-                    Text("Word document (.docx)")
+            if (tool == FormaDocumentTool.PDF_SIGNATURE) {
+                Text("1. Draw your signature", style = MaterialTheme.typography.titleMedium)
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Canvas(
+                            Modifier.fillMaxWidth().height(150.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White)
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { point ->
+                                            signatureStrokes = signatureStrokes + listOf(listOf(Offset(point.x / size.width, point.y / size.height)))
+                                        },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            if (signatureStrokes.isNotEmpty()) {
+                                                val updated = signatureStrokes.toMutableList()
+                                                updated[updated.lastIndex] = updated.last() + Offset(change.position.x / size.width, change.position.y / size.height)
+                                                signatureStrokes = updated
+                                            }
+                                        }
+                                    )
+                                }
+                        ) {
+                            signatureStrokes.forEach { stroke ->
+                                if (stroke.size > 1) {
+                                    val path = Path().apply {
+                                        moveTo(stroke.first().x * size.width, stroke.first().y * size.height)
+                                        stroke.drop(1).forEach { lineTo(it.x * size.width, it.y * size.height) }
+                                    }
+                                    drawPath(path, Color.Black, style = Stroke(width = 3.2.dp.toPx()))
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { signatureStrokes = emptyList(); signaturePng = null }) { Text("Clear") }
+                            Button(
+                                enabled = signatureStrokes.any { it.size > 1 },
+                                onClick = {
+                                    signaturePng = createSignaturePng(signatureStrokes)
+                                    status = "Signature ready. You can save it for reuse or place it on a PDF."
+                                }
+                            ) { Text("Use signature") }
+                            OutlinedButton(
+                                enabled = signaturePng != null,
+                                onClick = { saveSignature.launch("FORMA-signature.png") }
+                            ) { Text("Save signature") }
+                        }
+                        Text("Your signature is drawn locally and exported as a transparent PNG.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    RadioButton(selected = conversionTarget == ConversionTarget.TEXT, onClick = { conversionTarget = ConversionTarget.TEXT })
-                    Text("Plain text (.txt)")
+                if (signaturePng != null) {
+                    Text("2. Choose a PDF and position your signature", style = MaterialTheme.typography.titleMedium)
+                    Button(
+                        onClick = { status = null; openInput.launch(arrayOf("application/pdf")) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (pdfPreview == null) "Choose PDF" else "Choose a different PDF") }
+                    val preview = pdfPreview
+                    val png = signaturePng
+                    if (preview != null && png != null) {
+                        val signatureBitmap = remember(png) { BitmapFactory.decodeByteArray(png, 0, png.size) }
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height.toFloat()),
+                            contentAlignment = Alignment.TopStart
+                        ) {
+                            androidx.compose.foundation.Image(
+                                preview.asImageBitmap(),
+                                contentDescription = "PDF first page preview",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.FillBounds
+                            )
+                            if (signatureBitmap != null) {
+                                val imageWidth = maxWidth * signatureWidth
+                                val imageHeight = imageWidth * signatureBitmap.height / signatureBitmap.width
+                                androidx.compose.foundation.Image(
+                                    signatureBitmap.asImageBitmap(),
+                                    contentDescription = "Transparent signature. Drag to reposition.",
+                                    modifier = Modifier
+                                        .offset(x = maxWidth * signaturePosition.x, y = maxHeight * signaturePosition.y)
+                                        .width(imageWidth)
+                                        .height(imageHeight)
+                                        .pointerInput(maxWidth, maxHeight) {
+                                            detectDragGestures { change, drag ->
+                                                change.consume()
+                                                val dx = drag.x / size.width
+                                                val dy = drag.y / size.height
+                                                signaturePosition = Offset(
+                                                    (signaturePosition.x + dx).coerceIn(0f, 0.78f),
+                                                    (signaturePosition.y + dy).coerceIn(0f, 0.92f)
+                                                )
+                                            }
+                                        },
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                        }
+                        Text("Drag the signature on the page to place it. The output is a separate PDF copy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Signature size", style = MaterialTheme.typography.labelLarge)
+                        Slider(value = signatureWidth, onValueChange = { signatureWidth = it }, valueRange = 0.18f..0.62f)
+                        Button(
+                            enabled = !busy && selectedPdfBytes != null && png != null,
+                            onClick = {
+                                busy = true
+                                status = "Applying signature…"
+                                scope.launch {
+                                    try {
+                                        val output = withContext(Dispatchers.IO) {
+                                            applySignatureToPdf(context, selectedPdfBytes!!, png, signaturePosition, signatureWidth)
+                                        }
+                                        pendingOutput = ToolOutput(output, "application/pdf", "FORMA-signed-copy.pdf")
+                                        status = "Signature placed. Choose where to save the signed PDF."
+                                        savePdf.launch("FORMA-signed-copy.pdf")
+                                    } catch (failure: Exception) {
+                                        status = failure.message ?: "Could not apply the signature."
+                                    } finally { busy = false }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Apply signature and save PDF") }
+                    }
                 }
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your files stay on this device", style = MaterialTheme.typography.titleMedium)
-                    Text("FORMA creates a separate output file. It does not upload your document or overwrite the original.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                if (needsText) {
+                    OutlinedTextField(
+                        value = annotation,
+                        onValueChange = { annotation = it.take(120) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Annotation text") },
+                        supportingText = { Text("Placed near the bottom of page one.") },
+                        singleLine = true
+                    )
                 }
+                if (tool == FormaDocumentTool.CONVERT) {
+                    Text("Output format", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = conversionTarget == ConversionTarget.WORD, onClick = { conversionTarget = ConversionTarget.WORD })
+                        Text("Word document (.docx)")
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = conversionTarget == ConversionTarget.TEXT, onClick = { conversionTarget = ConversionTarget.TEXT })
+                        Text("Plain text (.txt)")
+                    }
+                }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Your files stay on this device", style = MaterialTheme.typography.titleMedium)
+                        Text("FORMA creates a separate output file. It does not upload your document or overwrite the original.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Button(
+                    onClick = { status = null; openInput.launch(if (isImageInput) arrayOf("image/*") else arrayOf("application/pdf")) },
+                    enabled = !busy && (!needsText || annotation.isNotBlank()),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isImageInput) "Choose image" else "Choose PDF") }
             }
-            Button(
-                onClick = { status = null; openInput.launch(if (isImageInput) arrayOf("image/*") else arrayOf("application/pdf")) },
-                enabled = !busy && (!needsText || annotation.isNotBlank()),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (isImageInput) "Choose image" else "Choose PDF") }
             if (busy) Text("Working…", color = MaterialTheme.colorScheme.primary)
             status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+}
+
+private fun readDocumentBytes(context: Context, uri: Uri): ByteArray {
+    return context.contentResolver.openInputStream(uri)?.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= 25 * 1024 * 1024) { "This prototype accepts PDFs up to 25 MB." }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    } ?: error("FORMA could not read the selected PDF.")
+}
+
+private fun renderPdfPreview(context: Context, bytes: ByteArray): Bitmap {
+    val file = File.createTempFile("forma-signature-preview-", ".pdf", context.cacheDir)
+    try {
+        file.writeBytes(bytes)
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                require(renderer.pageCount > 0) { "This PDF has no pages." }
+                renderer.openPage(0).use { page ->
+                    val width = 1200
+                    val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
+                    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
+                }
+            }
+        }
+    } finally { file.delete() }
+}
+
+private fun createSignaturePng(strokes: List<List<Offset>>): ByteArray {
+    val bitmap = Bitmap.createBitmap(1200, 360, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        style = Paint.Style.STROKE
+        strokeWidth = 9f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    strokes.forEach { stroke ->
+        if (stroke.isNotEmpty()) {
+            val path = AndroidPath()
+            path.moveTo(stroke.first().x * bitmap.width, stroke.first().y * bitmap.height)
+            stroke.drop(1).forEach { path.lineTo(it.x * bitmap.width, it.y * bitmap.height) }
+            canvas.drawPath(path, paint)
+        }
+    }
+    return ByteArrayOutputStream().use { output ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+        output.toByteArray()
+    }
+}
+
+private fun applySignatureToPdf(
+    context: Context,
+    pdfBytes: ByteArray,
+    signaturePng: ByteArray,
+    position: Offset,
+    widthFraction: Float
+): ByteArray {
+    PDFBoxResourceLoader.init(context)
+    PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
+        require(document.numberOfPages > 0) { "This PDF has no pages." }
+        val page = document.getPage(0)
+        val box = page.cropBox
+        val image = PDImageXObject.createFromByteArray(document, signaturePng, "FORMA signature")
+        val drawWidth = box.width * widthFraction
+        val drawHeight = drawWidth * image.height / image.width
+        val x = (box.lowerLeftX + box.width * position.x).coerceIn(box.lowerLeftX, box.upperRightX - drawWidth)
+        val topY = box.upperRightY - box.height * position.y
+        val y = (topY - drawHeight).coerceIn(box.lowerLeftY, box.upperRightY - drawHeight)
+        PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
+            stream.drawImage(image, x, y, drawWidth, drawHeight)
+        }
+        return ByteArrayOutputStream().use { output -> document.save(output); output.toByteArray() }
     }
 }
 
@@ -173,7 +440,7 @@ private fun createToolOutput(context: Context, uri: Uri, tool: FormaDocumentTool
     return when (tool) {
         FormaDocumentTool.IMAGE_TO_PDF -> ToolOutput(imageToPdf(bytes), "application/pdf", "FORMA-image.pdf")
         FormaDocumentTool.EDIT_PDF -> ToolOutput(addPdfText(context, bytes, annotation, false), "application/pdf", "FORMA-edited.pdf")
-        FormaDocumentTool.PDF_SIGNATURE -> ToolOutput(addPdfText(context, bytes, annotation, true), "application/pdf", "FORMA-signed-copy.pdf")
+        FormaDocumentTool.PDF_SIGNATURE -> error("Draw and position your signature in the signature workspace.")
         FormaDocumentTool.PDF_TO_WORD -> ToolOutput(createDocx(extractPdfText(context, bytes)), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "FORMA-converted.docx")
         FormaDocumentTool.CONVERT -> {
             val extracted = extractPdfText(context, bytes)
