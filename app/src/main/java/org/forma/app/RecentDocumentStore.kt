@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
@@ -11,8 +12,21 @@ data class RecentDocument(
     val uri: String,
     val displayName: String
 ) {
-    fun hasPersistedReadAccess(persistedReadUris: Set<String>): Boolean =
-        uri.isNotBlank() && uri in persistedReadUris
+    fun hasPersistedReadAccess(persistedReadUris: Set<String>): Boolean {
+        if (uri.isBlank()) return false
+        if (uri in persistedReadUris) return true
+        return try {
+            val documentUri = Uri.parse(uri)
+            if (!DocumentsContract.isTreeUri(documentUri)) return false
+            val rootTreeUri = DocumentsContract.buildTreeDocumentUri(
+                documentUri.authority,
+                DocumentsContract.getTreeDocumentId(documentUri)
+            )
+            rootTreeUri.toString() in persistedReadUris
+        } catch (_: Exception) {
+            false
+        }
+    }
 }
 
 object RecentDocumentStore {
@@ -96,16 +110,28 @@ object RecentDocumentStore {
         }
     }
 
+    fun hasPersistedReadAccess(context: Context, uri: Uri): Boolean {
+        val persistedUris = context.contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri.toString() }
+            .toSet()
+        return RecentDocument(uri.toString(), "").hasPersistedReadAccess(persistedUris)
+    }
+
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
-        try {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: SecurityException) {
-            return load(context)
-        } catch (_: IllegalArgumentException) {
-            return load(context)
+        // Child document URIs inside a selected tree inherit the tree grant and are not
+        // independently persistable. Only request a new grant when no existing tree grant covers it.
+        if (!hasPersistedReadAccess(context, uri)) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                return load(context)
+            } catch (_: IllegalArgumentException) {
+                return load(context)
+            }
         }
 
         val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
