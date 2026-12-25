@@ -223,7 +223,8 @@ private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
-    onOpenRecent: (RecentDocument) -> Unit
+    onOpenRecent: (RecentDocument) -> Unit,
+    onRemoveRecent: (RecentDocument) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
@@ -244,7 +245,11 @@ private fun FilesContent(
             item { Text("Files you open will appear here.") }
         } else {
             items(recentDocuments, key = { it.uri }) { document ->
-                RecentDocumentCard(document, onClick = { onOpenRecent(document) })
+                RecentDocumentCard(
+                    document,
+                    onClick = { onOpenRecent(document) },
+                    onRemove = { onRemoveRecent(document) }
+                )
             }
         }
         item {
@@ -264,7 +269,7 @@ private fun RecentDocumentCard(
     onRemove: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
