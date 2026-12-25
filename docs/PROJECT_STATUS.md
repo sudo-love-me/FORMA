@@ -5,61 +5,74 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No public release  
-**Build status:** CI build queued/in progress; no successful build verified yet
+**Latest known CI:** Failed during dependency/compileSdk validation; corrective dependency alignment committed afterward, awaiting a new run
 
 ## Repository work completed
 
-The public repository now contains:
-- Project overview, product direction, staged roadmap, and requirements baseline.
+The public repository contains:
+- Project overview, product direction, staged roadmap, and initial requirements/architecture documentation.
 - Apache-2.0 licence for project-owned code.
-- Architecture baseline, PDF module specification, and PDF viewer evaluation ADR.
-- Requirements traceability framework.
 - Licensing review policy.
 - Contribution guide, Code of Conduct, security policy, and issue/PR templates.
 - Initial Android Gradle project scaffold.
 - Initial Kotlin/Compose workspace with Home, Files, and Settings destinations.
 - Android document picker integration using SAF.
 - GitHub Actions Android build and test workflow.
+- Product differentiation strategy.
+- Product quality standards.
+- Cross-module workflow specification.
+- Phone, tablet, foldable, and desktop experience specification.
+- Document compatibility test programme.
+- Optional, provider-independent, privacy-first AI architecture proposal.
 
-The Android source is an initial application scaffold. It is not yet a verified, installable product.
+The strategy/specification documents describe intended behaviour. They do not mean those features are implemented.
 
-## What has not been verified
+## Latest CI evidence
 
-- CI has not yet reported a successful APK build and unit-test run.
-- No APK has been confirmed installable or tested on a physical device.
+Workflow run [51714796907](https://github.com/sudo-love-me/FORMA/actions/runs/51714796907) reached the Android build task but failed because the resolved Compose 1.12.1 libraries require compileSdk 37 or later while the project targets compileSdk 36. SDK setup and Gradle setup completed; unit tests and APK upload were skipped.
+
+A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 baseline. A new CI run is required to verify that this resolves dependency validation and produces an APK.
+
+## What has not been verified or implemented
+
+- No successful CI build and unit-test run has yet been verified after the dependency correction.
+- No APK is confirmed installable or tested on a physical device.
 - The selected document URI is currently transient UI state; persistent permissions and recent-file storage are not implemented.
 - No PDF renderer or editor is integrated.
 - No office, raster, or vector editing engine is integrated.
 - No file-format compatibility claims have been validated.
+- No AI provider, cloud model, or on-device model is integrated.
 - No Windows or Linux application has been built.
 
 ## Milestone register
 
 | ID | Milestone | Status | Exit evidence |
 | --- | --- | --- | --- |
-| M0 | Repository and governance baseline | Licence selected; baseline established | Apache-2.0 and repository governance files committed |
-| M1 | Product and architecture review | In progress | Reviewed requirements, architecture decisions, risk and dependency audits |
-| M2 | Android workspace foundation | Initial source scaffold committed; CI pending | Successful reproducible build, navigation tests, accessibility review |
-| M3 | File management and SAF integration | Picker prototype only | Persisted URI permissions, recent-file store, provider and recovery tests |
-| M4 | PDF reader foundation | Design baseline drafted | Working reader prototype, supported-device matrix, PDF corpus and device verification |
-| M5 | Office engine feasibility | Not started | Prototype results, licence review, performance measurements |
-| M6 | Creative modules | Not started | Separate reviewed module plans and working prototypes |
+| M0 | Repository and governance baseline | Established | Licence and governance files committed |
+| M1 | Product and architecture baseline | Strategy/specifications committed; review ongoing | Approved requirements, ADRs, risk and dependency audits |
+| M2 | Android workspace foundation | Initial scaffold committed; CI correction awaiting verification | Passing reproducible build, tests, and device verification |
+| M3 | File management and SAF | Picker prototype only | Persisted URI permissions, recent-file store, provider and recovery tests |
+| M4 | PDF reader foundation | Design direction established | Working reader prototype and device/corpus verification |
+| M5 | Office engine feasibility | Not started | Prototype, licence review, performance and fidelity evidence |
+| M6 | Creative modules | Not started | Reviewed module plans and working prototypes |
 | M7 | Desktop expansion | Not started | Platform-specific architecture and release verification |
+| M8 | Optional AI | Architecture proposal committed; no integration | Consent/privacy review, provider or local-model pilot, tests |
 
 ## Working rules
 
-1. Drafted source is not the same as implemented source.
-2. Implemented source is not the same as a passing build.
-3. A passing build is not the same as device verification.
-4. A dependency is not approved until its licence, security, maintenance, and distribution conditions are reviewed.
+1. Drafted source is not implemented source.
+2. Implemented source is not a passing build.
+3. A passing build is not device verification.
+4. A dependency is not approved until licence, security, maintenance, and distribution conditions are reviewed.
 5. A milestone cannot be marked complete without evidence.
-6. Product and architecture decisions with material cost, licence, or security consequences require review before they become binding.
+6. Core workflows must remain useful without accounts, cloud services, or AI.
+7. Material architecture, cost, licence, and security decisions require documented review.
 
 ## Immediate priorities
 
-1. Obtain a successful Android CI build and resolve any failures.
-2. Add a reproducible Gradle wrapper for local Android Studio builds.
+1. Verify the Compose dependency correction through a new CI run.
+2. Add a reproducible Gradle wrapper.
 3. Implement persistent SAF permissions and recent-file metadata.
 4. Build and verify the first PDF reader prototype.
-5. Review product requirements and architecture with evidence from the working application.
+5. Review requirements and architecture against working prototypes.
 6. Evaluate office engine candidates before integration.
