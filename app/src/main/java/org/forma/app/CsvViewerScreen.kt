@@ -211,7 +211,8 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
             status = "Local recovery draft",
             actionLabel = "Save as…",
             onBack = onClose,
-            onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }
+            onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) },
+            actionEnabled = !loading && error == null
         )
         Text(
             "Edits stay local and recover automatically after an app restart. Save creates a new CSV copy; the original is not overwritten.",
