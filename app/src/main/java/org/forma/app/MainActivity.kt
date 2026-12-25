@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -46,6 +47,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
@@ -602,6 +604,25 @@ private fun FormaWorkspace(
         }
     }
 
+    val shareDocument = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
+            } catch (failure: Exception) {
+                Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
         try {
             val uri = Uri.parse(document.uri)
@@ -696,6 +717,11 @@ private fun FormaWorkspace(
                                     singleLine = true,
                                     placeholder = { Text("Search recent files and tools") }
                                 )
+                            }
+                            if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                                IconButton(onClick = { selectedTab = WorkspaceTab.SCAN }) {
+                                    FormaSvgIcon("document_scanner", "Scan document")
+                                }
                             }
                         }
                     }
@@ -805,24 +831,11 @@ private fun FormaWorkspace(
                 }
             )
         } else when (selectedTab) {
-            WorkspaceTab.HOME -> HomeContent(
+            WorkspaceTab.HOME -> FormaHomeContent(
                 modifier = Modifier.padding(padding),
-                searchQuery = fileSearchQuery,
-                onToolSelected = { activeToolName = it.name },
                 recentDocuments = recentDocuments,
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
+                searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocsTutorial = { showDocsTutorial = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -831,8 +844,10 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
+                onCreatePresentation = { isCreatingPresentation = true },
                 onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onToolSelected = { activeToolName = it.name },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(padding),
