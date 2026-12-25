@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -122,10 +123,12 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 @Composable
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var canReselect by remember(uri) { mutableStateOf(false) }
+    var pasteMessage by remember(uri) { mutableStateOf<String?>(null) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
     var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
     var editHistory by remember(uri) { mutableStateOf(CsvEditHistory()) }
@@ -217,6 +220,36 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
                     Button(onClick = onDiscard) { Text("Discard draft") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val selection = selectedCell
+                            val clipboardText = clipboardManager.getText()?.text
+                            if (selection == null) {
+                                pasteMessage = "Select a starting cell before pasting."
+                            } else if (clipboardText.isNullOrEmpty()) {
+                                pasteMessage = "The clipboard is empty."
+                            } else {
+                                try {
+                                    val pastedRows = CsvDocument.parseClipboardTable(clipboardText)
+                                    commitRows(CsvDocument.paste(rows, selection.first, selection.second, pastedRows))
+                                    pasteMessage = "Pasted \${pastedRows.size} rows from the clipboard."
+                                } catch (failure: Exception) {
+                                    pasteMessage = failure.message ?: "FORMA could not paste this clipboard table."
+                                }
+                            }
+                        },
+                        enabled = selectedCell != null
+                    ) { Text("Paste table") }
+                    Text(
+                        "Paste tab-separated cells starting at the selected cell.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                pasteMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
