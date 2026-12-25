@@ -80,3 +80,11 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Added codec tests for multi-slide round trips, blank fields, punctuation, newlines, Unicode, empty drafts, and malformed data.
 - Latest Android CI workflow: pending; no passing result is claimed.
 - Device/process-kill and multiple-provider validation remains outstanding.
+
+
+## Activity background draft flush — CI pending
+
+- Change: the plain-text editor now writes its latest draft on the activity `ON_STOP` lifecycle event, alongside the existing debounced autosave.
+- Purpose: reduce the window in which edits made shortly before app backgrounding could be lost if Android reclaims the process before the debounce completes.
+- Workspace tab, active PDF/image/CSV URI, note fields, and presentation visibility already use saveable Compose state; document bodies remain in app-private draft storage rather than the saved-state Bundle.
+- Android CI verification is pending. Background/restore behaviour, force-stop behaviour, and permission-revocation handling still require physical-device validation.
