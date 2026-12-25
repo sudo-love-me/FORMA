@@ -800,6 +800,20 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
+            WorkspaceTab.CREATE -> CreateContent(
+                modifier = Modifier.padding(padding),
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocsTutorial = { showDocsTutorial = true }
+            )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
@@ -1027,6 +1041,67 @@ private fun FilesContent(
 }
 
 
+@Composable
+private fun CreateContent(
+    modifier: Modifier = Modifier,
+    onCreateNote: () -> Unit,
+    onCreatePresentation: () -> Unit,
+    onOpenDocument: () -> Unit,
+    onOpenDocsTutorial: () -> Unit
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("CREATE CENTRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("What would you like to make?", style = MaterialTheme.typography.headlineMedium)
+            Text("Choose a starting point for your next project.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("DOCS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("New text document", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Create and save a plain-text note.", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Create document  →", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SLIDES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Presentation outline", style = MaterialTheme.typography.titleLarge)
+                    Text("Organize slide titles and notes, then export a Markdown outline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Start presentation  →", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("OPEN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Open an existing file", style = MaterialTheme.typography.titleLarge)
+                    Text("Choose a document, spreadsheet, PDF or image from your device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Browse files  →", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocsTutorial), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("LEARN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Getting started with Docs", style = MaterialTheme.typography.titleMedium)
+                    Text("A short guide to creating and saving your first document.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text("More creation tools are planned. Full Word, Excel and PowerPoint file creation and editing are not yet available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 @Composable
 private fun TextNoteEditor(
     modifier: Modifier = Modifier,
