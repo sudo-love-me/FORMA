@@ -132,8 +132,9 @@ internal fun FormaFilesScreen(
         matchesSearch && matchesSection
     }
 
-    LaunchedEffect(currentFolderUri, browsingFolders, section) {
+    LaunchedEffect(currentFolderUri, browsingFolders, section, searchQuery) {
         selectedUris = emptySet()
+        if (!browsingFolders) selectionMode = false
         if (browsingFolders && currentFolderUri != null) {
             loading = true
             folderError = null
