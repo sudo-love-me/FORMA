@@ -198,8 +198,8 @@ internal fun DocumentStudioPdfReader(
 
             Button(
                 onClick = {
-                    val requestedPage = pageInput.toIntOrNull()
-                    if (requestedPage != null && requestedPage in 1..pageCount) {
+                    val requestedPage = parseDocumentStudioPageNumber(pageInput, pageCount)
+                    if (requestedPage != null) {
                         pageIndex = requestedPage - 1
                     } else {
                         errorMessage = "Enter a page from 1 to $pageCount."
@@ -389,3 +389,9 @@ private suspend fun loadDocumentDisplayName(context: Context, uri: Uri): String 
             "PDF document"
         }
     } ?: "PDF document"
+
+internal fun parseDocumentStudioPageNumber(input: String, pageCount: Int): Int? {
+    if (pageCount !in 1..PDF_READER_MAX_PAGES) return null
+    val requestedPage = input.trim().toIntOrNull() ?: return null
+    return requestedPage.takeIf { it in 1..pageCount }
+}
