@@ -40,14 +40,17 @@ object TextDraftStore {
         if (encrypted != null) {
             return try {
                 val draft = decode(RecentDocumentCrypto.decrypt(encrypted, PURPOSE))
-                prefs.edit()
+                val legacyRemoved = prefs.edit()
                     .remove(LEGACY_TITLE)
                     .remove(LEGACY_BODY)
                     .remove(LEGACY_HEADING)
                     .remove(LEGACY_SAVE_LABEL)
                     .remove(LEGACY_URI)
                     .commit()
-                draft.takeIf { it.hasUserContent() }
+                if (legacyRemoved) draft.takeIf { it.hasUserContent() } else {
+                    prefs.edit().clear().commit()
+                    null
+                }
             } catch (_: Exception) {
                 // Never fall back to plaintext after an authentication or key failure.
                 prefs.edit().clear().commit()
@@ -78,7 +81,10 @@ object TextDraftStore {
                     .remove(LEGACY_SAVE_LABEL)
                     .remove(LEGACY_URI)
                     .commit()
-                if (committed) legacyDraft else null
+                if (committed) legacyDraft else {
+                    prefs.edit().clear().commit()
+                    null
+                }
             }
         } catch (_: Exception) {
             // Draft content is sensitive. Do not leave it in plaintext when encryption fails.
