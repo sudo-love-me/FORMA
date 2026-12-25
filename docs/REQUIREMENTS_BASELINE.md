@@ -76,3 +76,11 @@ Priority: P0 = essential foundation, P1 = core product, P2 = later capability.
 | FRM-053 | P1 | Users shall choose a separate Downloads folder location if they want it surfaced in FORMA. | Downloads browsing uses a separately user-granted SAF tree and does not claim to enumerate all device downloads automatically. |
 | FRM-054 | P1 | The PDF reader shall occupy the available app content area without being obscured by workspace chrome or Android system bars. | PDF/image viewing hides workspace navigation/search chrome, respects Scaffold insets, and supports bounded zoom and validated page navigation. |
 
+
+## Settings information architecture
+
+| ID | Priority | Requirement | Acceptance criteria |
+| --- | --- | --- | --- |
+| FRM-055 | P1 | Settings shall be presented as a searchable category hub with dedicated detail pages. | Appearance, Permissions & Privacy, Help & Feedback, and About FORMA are discoverable; search matches category titles, descriptions and relevant setting keywords; Android Back returns to the category hub. |
+| FRM-056 | P1 | Appearance settings shall expose supported theme and font-size choices without implying unavailable localization. | Auto/Light/Dark theme choices work; font size has exactly Small, Medium and Large stops; language is honestly labelled as system default until translations exist. |
+
