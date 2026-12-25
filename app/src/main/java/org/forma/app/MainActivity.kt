@@ -86,7 +86,7 @@ private data class FormaModule(
 
 private val plannedModules = listOf(
     FormaModule("Docs", "Write and edit documents", "Planned"),
-    FormaModule("Sheets", "Work with tables and data", "Planned"),
+    FormaModule("Sheets", "Preview CSV tables; spreadsheet editing planned", "CSV preview prototype"),
     FormaModule("Slides", "Create presentations", "Planned"),
     FormaModule("PDF", "Read and work with PDF files", "Reader in development"),
     FormaModule("Image Studio", "Edit raster images", "Planned"),
