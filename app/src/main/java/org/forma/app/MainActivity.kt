@@ -1554,6 +1554,7 @@ private fun SettingsContent(
         }
         item {
             SettingsGroup("About FORMA Office", "Application information") {
+                FormaBrandLogo(Modifier.fillMaxWidth().height(82.dp))
                 Text("FORMA Office", style = MaterialTheme.typography.titleLarge)
                 Text("Build $versionInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("An offline-first workspace for documents and creative work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
