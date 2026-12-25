@@ -1449,10 +1449,30 @@ private fun SettingsContent(
     }
 
     val categories = listOf(
-        SettingsCategory("Appearance", "Theme, language and text size", "settings"),
-        SettingsCategory("Permissions & Privacy", "App permissions and how your data is handled", "description"),
-        SettingsCategory("Help & Feedback", "Guides and ways to reach the FORMA team", "send"),
-        SettingsCategory("About FORMA", "Version and application information", "home")
+        SettingsCategory(
+            "Appearance",
+            "Theme, language and text size",
+            "settings",
+            "appearance theme auto automatic system light dark language display font size small medium large"
+        ),
+        SettingsCategory(
+            "Permissions & Privacy",
+            "App permissions and how your data is handled",
+            "description",
+            "permissions permission camera access privacy data policy legal terms storage files"
+        ),
+        SettingsCategory(
+            "Help & Feedback",
+            "Guides and ways to reach the FORMA team",
+            "send",
+            "help guide support troubleshooting feedback contact facebook"
+        ),
+        SettingsCategory(
+            "About FORMA",
+            "Version and application information",
+            "home",
+            "about version build app information offline workspace"
+        )
     )
 
     LazyColumn(
@@ -1489,10 +1509,12 @@ private fun SettingsContent(
                     }
                 )
             }
-            val visibleCategories = categories.filter {
-                searchQuery.isBlank() ||
-                    it.title.contains(searchQuery, ignoreCase = true) ||
-                    it.subtitle.contains(searchQuery, ignoreCase = true)
+            val normalizedSearch = searchQuery.trim()
+            val visibleCategories = categories.filter { category ->
+                normalizedSearch.isBlank() ||
+                    category.title.contains(normalizedSearch, ignoreCase = true) ||
+                    category.subtitle.contains(normalizedSearch, ignoreCase = true) ||
+                    category.searchTerms.contains(normalizedSearch, ignoreCase = true)
             }
             if (visibleCategories.isEmpty()) {
                 item {
@@ -1717,7 +1739,8 @@ private fun SettingsContent(
 private data class SettingsCategory(
     val title: String,
     val subtitle: String,
-    val iconAsset: String
+    val iconAsset: String,
+    val searchTerms: String
 )
 
 @Composable
