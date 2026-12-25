@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.Context
 import androidx.activity.ComponentActivity
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -179,6 +180,15 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
+    fun closeEditor() {
+        if (!loading && error == null && shouldPersistDraft) {
+            EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
+        }
+        onClose()
+    }
+
+    BackHandler { closeEditor() }
+
     fun commitRows(nextRows: List<List<String>>) {
         rows = editHistory.record(nextRows)
     }
@@ -210,7 +220,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
             title = "Edit CSV",
             status = "Local recovery draft",
             actionLabel = "Save as…",
-            onBack = onClose,
+            onBack = ::closeEditor,
             onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) },
             actionEnabled = !loading && error == null
         )
