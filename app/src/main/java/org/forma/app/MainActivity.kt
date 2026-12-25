@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.provider.Settings as AndroidSettings
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -17,7 +19,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,12 +31,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
@@ -46,6 +54,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
@@ -67,6 +76,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -86,18 +96,26 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember {
                 mutableStateOf(preferences.getString("theme_mode", "dark") ?: "dark")
             }
+            var fontScale by remember {
+                mutableStateOf(preferences.getFloat("font_scale", 1f))
+            }
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            FormaTheme(darkTheme = darkTheme) {
+            FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     FormaWorkspace(
                         themeMode = themeMode,
+                        fontScale = fontScale,
+                        onFontScaleChange = { selected ->
+                            fontScale = selected
+                            preferences.edit().putFloat("font_scale", selected).apply()
+                        },
                         onThemeModeChange = { selected ->
                             themeMode = selected
                             preferences.edit().putString("theme_mode", selected).apply()
@@ -110,51 +128,45 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val lightColors = lightColorScheme(
-        primary = Color(0xFF315C75),
+        primary = Color(0xFFB5380C),
         onPrimary = Color.White,
-        secondary = Color(0xFF557D78),
-        background = Color(0xFFF5F7F8),
+        secondary = Color(0xFF80513D),
+        background = Color(0xFFFAF8F6),
         surface = Color(0xFFFFFFFF),
-        surfaceContainer = Color(0xFFEAF0F2)
+        surfaceContainer = Color(0xFFF1E9E4),
+        primaryContainer = Color(0xFFF8E3D8),
+        onPrimaryContainer = Color(0xFF4C1A08)
     )
     val darkColors = darkColorScheme(
-        primary = Color(0xFF9BC9E2),
-        onPrimary = Color(0xFF102B3A),
-        secondary = Color(0xFFA5CEC4),
-        background = Color(0xFF10171D),
-        surface = Color(0xFF172129),
-        surfaceContainer = Color(0xFF202D37)
+        primary = Color(0xFFFFB59A),
+        onPrimary = Color(0xFF5C1B00),
+        secondary = Color(0xFFE5B9A7),
+        background = Color(0xFF17110F),
+        surface = Color(0xFF211815),
+        surfaceContainer = Color(0xFF30221D),
+        primaryContainer = Color(0xFF72331C),
+        onPrimaryContainer = Color(0xFFFFDBCC)
     )
-    MaterialTheme(
-        colorScheme = if (darkTheme) darkColors else lightColors,
-        content = content
-    )
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) darkColors else lightColors,
+            content = content
+        )
+    }
 }
 
-private enum class WorkspaceTab(val label: String) {
-    HOME("Home"),
-    FILES("Files"),
-    CREATE("Create"),
-    SETTINGS("Settings")
+private enum class WorkspaceTab(val label: String, val iconAsset: String) {
+    HOME("Home", "home"),
+    FILES("Files", "folder_open"),
+    SCAN("Scan", "document_scanner"),
+    CREATE("Discover", "explore"),
+    SETTINGS("Settings", "settings")
 }
-
-private data class FormaModule(
-    val name: String,
-    val description: String,
-    val status: String
-)
-
-private val plannedModules = listOf(
-    FormaModule("Docs", "Write and edit documents", "Planned"),
-    FormaModule("Sheets", "Edit CSV tables and export copies", "CSV editor prototype"),
-    FormaModule("Slides", "Create simple slide decks and export Markdown", "Starter prototype"),
-    FormaModule("PDF", "Read and work with PDF files", "Reader in development"),
-    FormaModule("Image Studio", "Edit raster images", "Planned"),
-    FormaModule("Vector Studio", "Create and edit vector artwork", "Planned")
-)
-
 
 private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
@@ -175,7 +187,7 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
 }
 
 @Composable
-private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit, onReselect: () -> Unit) {
+private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: () -> Unit, onReselect: () -> Unit) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
@@ -197,7 +209,7 @@ private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit, onReselect: () -> U
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Button(onClick = onClose) { Text("Close image") }
@@ -253,6 +265,7 @@ private suspend fun renderPdfPage(
 @Composable
 private fun PdfReaderScreen(
     uri: Uri,
+    modifier: Modifier = Modifier,
     onClose: () -> Unit,
     onReselect: () -> Unit
 ) {
@@ -284,7 +297,7 @@ private fun PdfReaderScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -369,12 +382,17 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
 @Composable
 private fun FormaWorkspace(
     themeMode: String,
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
+    var fileSearchQuery by rememberSaveable { mutableStateOf("") }
+    var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -392,10 +410,11 @@ private fun FormaWorkspace(
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
 
-    val hasOpenWorkspace = pdfUri != null || imageUri != null || csvUri != null ||
+    val hasOpenWorkspace = activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
         isCreatingPresentation || isCreatingNote || showDocsTutorial || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
+            activeToolName != null -> activeToolName = null
             showDocsTutorial -> showDocsTutorial = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
@@ -594,6 +613,25 @@ private fun FormaWorkspace(
         }
     }
 
+    val shareDocument = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
+            } catch (failure: Exception) {
+                Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
         try {
             val uri = Uri.parse(document.uri)
@@ -671,41 +709,55 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("FORMA")
-                        Text(
-                            "One workspace. Every format.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+                TopAppBar(
+                    title = {
+                        if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                            OutlinedTextField(
+                                value = fileSearchQuery,
+                                onValueChange = { fileSearchQuery = it },
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                placeholder = {
+                                    Text(
+                                        if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
+                                        else "Search recent files"
+                                    )
+                                },
+                                leadingIcon = {
+                                    FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            )
+                        } else {
+                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
+                        }
                     }
-                }
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                WorkspaceTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        icon = {},
-                        label = { Text(tab.label) }
-                    )
-                }
+                )
             }
-        }
+        },
+        bottomBar = {}
     ) { padding ->
-        if (pdfUri != null) {
+        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+        if (activeToolName != null) {
+            FormaDocumentToolScreen(
+                tool = FormaDocumentTool.valueOf(activeToolName!!),
+                onClose = { activeToolName = null },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+        } else if (pdfUri != null) {
             PdfReaderScreen(
                 uri = Uri.parse(pdfUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { pdfUri = null },
                 onReselect = { recoverRecentDocument(pdfUri) }
             )
         } else if (imageUri != null) {
             ImageViewerScreen(
                 uri = Uri.parse(imageUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { imageUri = null },
                 onReselect = { recoverRecentDocument(imageUri) }
             )
@@ -732,10 +784,10 @@ private fun FormaWorkspace(
                 }
             )
         } else if (showDocsTutorial) {
-            DocsTutorialScreen(modifier = Modifier.padding(padding), onClose = { showDocsTutorial = false })
+            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
         } else if (isCreatingNote) {
             TextNoteEditor(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 heading = editorHeading,
                 saveLabel = saveButtonLabel,
                 title = noteTitle,
@@ -773,22 +825,13 @@ private fun FormaWorkspace(
                 }
             )
         } else when (selectedTab) {
-            WorkspaceTab.HOME -> HomeContent(
-                modifier = Modifier.padding(padding),
+            WorkspaceTab.HOME -> FormaHomeContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
+                starredDocuments = starredDocumentUris,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocsTutorial = { showDocsTutorial = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -797,11 +840,20 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
+                onCreatePresentation = { isCreatingPresentation = true },
                 onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
+            )
+            WorkspaceTab.SCAN -> FormaScanScreen(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                onClose = { selectedTab = WorkspaceTab.HOME },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
             )
             WorkspaceTab.CREATE -> CreateContent(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -812,11 +864,17 @@ private fun FormaWorkspace(
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenDocsTutorial = { showDocsTutorial = true }
+                onOpenDocsTutorial = { showDocsTutorial = true },
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.FILES -> FilesContent(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
+                starredDocuments = starredDocumentUris,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                searchQuery = fileSearchQuery,
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
                 onRecentFilesGridChange = { selected ->
@@ -840,121 +898,81 @@ private fun FormaWorkspace(
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange
+                fontScale = fontScale,
+                onFontScaleChange = onFontScaleChange,
+                onThemeModeChange = onThemeModeChange,
+                onOpenHelp = { showDocsTutorial = true }
             )
         }
-    }
-}
-
-@Composable
-private fun HomeContent(
-    modifier: Modifier = Modifier,
-    onCreatePresentation: () -> Unit,
-    onOpenDocsTutorial: () -> Unit,
-    recentDocuments: List<RecentDocument>,
-    recentFilesGrid: Boolean,
-    recentFilesExpanded: Boolean,
-    onRecentFilesGridChange: (Boolean) -> Unit,
-    onRecentFilesExpandedChange: (Boolean) -> Unit,
-    onOpenDocument: () -> Unit,
-    onCreateNote: () -> Unit,
-    onOpenRecent: (RecentDocument) -> Unit,
-    onRemoveRecent: (RecentDocument) -> Unit
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Everything starts here.", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Create, find and continue your work in one place.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("FORMA WORKSPACE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Make room for great work.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Your documents and creative projects, organized around the way you work.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Button(onClick = onCreateNote) { Text("Create a document") }
-                }
             }
-        }
-        item {
-            Text("Quick actions", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("＋", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Document", style = MaterialTheme.typography.titleSmall)
-                        Text("Write a note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("▤", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Slides", style = MaterialTheme.typography.titleSmall)
-                        Text("Build an outline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("↗", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Open", style = MaterialTheme.typography.titleSmall)
-                        Text("Browse files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        if (recentDocuments.isNotEmpty()) {
-            item {
-                RecentFilesControls(
-                    expanded = recentFilesExpanded,
-                    grid = recentFilesGrid,
-                    onExpandedChange = onRecentFilesExpandedChange,
-                    onGridChange = onRecentFilesGridChange
-                )
-            }
-            if (recentFilesExpanded) {
-                if (recentFilesGrid) {
-                    items(recentDocuments.take(3).chunked(2), key = { row -> row.first().uri }) { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { document ->
-                                RecentDocumentCard(
-                                    document,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onOpenRecent(document) },
-                                    onRemove = { onRemoveRecent(document) }
+            if (navVisible) {
+                val navShape = RoundedCornerShape(28.dp)
+                Box(
+                    modifier = Modifier
+                        .align(androidx.compose.ui.Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .shadow(18.dp, navShape)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                                )
+                            ),
+                            navShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                            shape = navShape
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        WorkspaceTab.entries.forEach { tab ->
+                            val isSelected = selectedTab == tab
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxSize()
+                                    .clickable { selectedTab = tab }
+                                    .padding(horizontal = 1.dp, vertical = 3.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier.width(34.dp).height(34.dp)
+                                        .background(
+                                            Color.White.copy(alpha = if (isSelected) 1f else 0f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    FormaSvgIcon(
+                                        assetName = tab.iconAsset,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.width(21.dp).height(21.dp),
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    tab.label,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
-                    }
-                } else {
-                    items(recentDocuments.take(3), key = { it.uri }) { document ->
-                        RecentDocumentCard(
-                            document,
-                            onClick = { onOpenRecent(document) },
-                            onRemove = { onRemoveRecent(document) }
-                        )
                     }
                 }
             }
-        }
-        item {
-            Text("Your tools", style = MaterialTheme.typography.titleLarge)
-        }
-        items(plannedModules) { module ->
-            ModuleCard(module, onLearnDocs = if (module.name == "Docs") onOpenDocsTutorial else null)
         }
     }
 }
@@ -963,6 +981,9 @@ private fun HomeContent(
 private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
+    starredDocuments: Set<String>,
+    onToggleStar: (RecentDocument) -> Unit,
+    searchQuery: String,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
     onRecentFilesGridChange: (Boolean) -> Unit,
@@ -972,10 +993,10 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
-    val filteredDocuments = recentDocuments.filter { it.displayName.contains(query, ignoreCase = true) }
+    val filteredDocuments = recentDocuments.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -984,13 +1005,6 @@ private fun FilesContent(
             Text(
                 "Choose a document from your device or a connected document provider.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Search recent files") }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onOpenDocument) { Text("Browse files") }
@@ -1004,7 +1018,12 @@ private fun FilesContent(
             )
         }
         if (filteredDocuments.isEmpty()) {
-            item { Text("Files you open will appear here.") }
+            item {
+                Text(
+                    if (searchQuery.isBlank()) "Files you open will appear here." else "No recent files match \"$searchQuery\".",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else if (recentFilesExpanded) {
             if (recentFilesGrid) {
                 items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
@@ -1014,7 +1033,9 @@ private fun FilesContent(
                                 document,
                                 modifier = Modifier.weight(1f),
                                 onClick = { onOpenRecent(document) },
-                                onRemove = { onRemoveRecent(document) }
+                                onRemove = { onRemoveRecent(document) },
+                                isStarred = document.uri in starredDocuments,
+                                onToggleStar = { onToggleStar(document) }
                             )
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -1025,7 +1046,9 @@ private fun FilesContent(
                     RecentDocumentCard(
                         document,
                         onClick = { onOpenRecent(document) },
-                        onRemove = { onRemoveRecent(document) }
+                        onRemove = { onRemoveRecent(document) },
+                        isStarred = document.uri in starredDocuments,
+                        onToggleStar = { onToggleStar(document) }
                     )
                 }
             }
@@ -1047,61 +1070,155 @@ private fun CreateContent(
     onCreateNote: () -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocument: () -> Unit,
-    onOpenDocsTutorial: () -> Unit
+    onOpenDocsTutorial: () -> Unit,
+    onToolSelected: (FormaDocumentTool) -> Unit,
+    onScan: () -> Unit,
+    onShareDocument: () -> Unit
 ) {
+    val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("CREATE CENTRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("What would you like to make?", style = MaterialTheme.typography.headlineMedium)
-            Text("Choose a starting point for your next project.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Tools, features & templates", style = MaterialTheme.typography.headlineMedium)
+            Text("Explore creative tools and document workflows in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("DOCS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("New text document", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Create and save a plain-text note.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Create document  →", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("AI TOOLS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Work smarter with AI", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("These capabilities are planned and are not active in this build.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AI Extraction", style = MaterialTheme.typography.titleMedium)
+                            Text("Recognize printed text and multilingual handwriting in images.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Planned · OCR engine not integrated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AI Translation", style = MaterialTheme.typography.titleMedium)
+                            Text("Translate selected text between supported languages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Planned · Translation engine not integrated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("AI Spell Checker", style = MaterialTheme.typography.titleSmall)
+                                Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("AI Text to Speech", style = MaterialTheme.typography.titleSmall)
+                                Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                 }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SLIDES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Presentation outline", style = MaterialTheme.typography.titleLarge)
-                    Text("Organize slide titles and notes, then export a Markdown outline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Start presentation  →", color = MaterialTheme.colorScheme.primary)
+            Text("OTHER TOOLS", style = MaterialTheme.typography.titleLarge)
+            Text("Available document and file tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormaToolActionCard("Edit PDF", "Add a text annotation to page one") { onToolSelected(FormaDocumentTool.EDIT_PDF) }
+                FormaToolActionCard("PDF Signature", "Draw, position and save a signature image") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
+                FormaToolActionCard("PDF to Word", "Create a basic DOCX from selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                FormaToolActionCard("Export as PDF", "Export documents to PDF · coming soon") {
+                    Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
                 }
+                FormaToolActionCard("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                FormaToolActionCard("Scan documents", "Capture multiple paper pages into a PDF") { onScan() }
+                FormaToolActionCard("Share a file", "Open Android's installed sharing options") { onShareDocument() }
+                FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
+                FormaToolActionCard("PDF Reader", "Open and navigate PDF documents") { onOpenDocument() }
+                FormaToolActionCard("CSV Editor", "Open and edit supported CSV tables") { onOpenDocument() }
+                FormaToolActionCard("Image Preview", "Open supported image files") { onOpenDocument() }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("OPEN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Open an existing file", style = MaterialTheme.typography.titleLarge)
-                    Text("Choose a document, spreadsheet, PDF or image from your device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Browse files  →", color = MaterialTheme.colorScheme.primary)
+            Text("TEMPLATES", style = MaterialTheme.typography.titleLarge)
+            Text("Explore ready-made starting points for everyday work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val templateCards = listOf(
+                Triple("Resume", "PERSONAL", Color(0xFFE9DCD2)),
+                Triple("Business Proposal", "BUSINESS", Color(0xFFD9E4E7)),
+                Triple("Meeting Notes", "PRODUCTIVITY", Color(0xFFE4E5D8)),
+                Triple("Invoice", "BUSINESS", Color(0xFFEADFC9)),
+                Triple("Project Plan", "PLANNING", Color(0xFFDCD8E9)),
+                Triple("Presentation", "SLIDES", Color(0xFFE8D7D5))
+            )
+            templateCards.chunked(2).forEach { rowCards ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowCards.forEach { (title, category, accent) ->
+                        FormaTemplatePreviewCard(
+                            title = title,
+                            category = category,
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                Toast.makeText(context, "$title template is coming soon.", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+                    if (rowCards.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocsTutorial), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("LEARN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Getting started with Docs", style = MaterialTheme.typography.titleMedium)
-                    Text("A short guide to creating and saving your first document.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormaToolActionCard("Document starter", "Start a new text document") { onCreateNote() }
+                FormaToolActionCard("Presentation outline", "Start a slide-by-slide outline") { onCreatePresentation() }
+                FormaToolActionCard("Getting started with Docs", "Learn the current document workflow") { onOpenDocsTutorial() }
             }
-        }
-        item {
-            Text("More creation tools are planned. Full Word, Excel and PowerPoint file creation and editing are not yet available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
+
+
+@Composable
+private fun FormaTemplatePreviewCard(
+    title: String,
+    category: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(116.dp),
+                color = accent,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth(0.55f).height(8.dp).background(Color(0xFF49433F).copy(alpha = 0.78f), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxWidth(0.88f).height(5.dp).background(Color(0xFF49433F).copy(alpha = 0.24f), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxWidth(0.72f).height(5.dp).background(Color(0xFF49433F).copy(alpha = 0.24f), RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.height(2.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.weight(1f).height(43.dp).background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(5.dp)))
+                        Box(Modifier.weight(1f).height(43.dp).background(Color(0xFF49433F).copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
+                    }
+                }
+            }
+            Text(category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text("Preview template", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 private fun TextNoteEditor(
     modifier: Modifier = Modifier,
@@ -1271,7 +1388,9 @@ private fun RecentDocumentCard(
     document: RecentDocument,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    isStarred: Boolean,
+    onToggleStar: () -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -1291,8 +1410,12 @@ private fun RecentDocumentCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Button(onClick = onRemove) {
-                Text("Remove")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                TextButton(onClick = onToggleStar) {
+                    FormaSvgIcon(if (isStarred) "star" else "star_outline", null, Modifier.width(20.dp).height(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(if (isStarred) "Starred" else "Star")
+                }
+                Button(onClick = onRemove) { Text("Remove") }
             }
         }
     }
@@ -1302,61 +1425,153 @@ private fun RecentDocumentCard(
 private fun SettingsContent(
     modifier: Modifier = Modifier,
     themeMode: String,
-    onThemeModeChange: (String) -> Unit
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
+    onThemeModeChange: (String) -> Unit,
+    onOpenHelp: () -> Unit
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    val context = LocalContext.current
+    val versionInfo = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
+                (info.versionName ?: "Unknown") + " (" + info.versionCode + ")"
+            }
+        }.getOrDefault("Unknown")
+    }
+    val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+        context, android.Manifest.permission.CAMERA
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Appearance", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Choose how FORMA looks. Your choice is saved on this device.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        listOf("system" to "Use device setting", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-                androidx.compose.material3.RadioButton(
-                    selected = themeMode == value,
-                    onClick = { onThemeModeChange(value) }
-                )
+        item {
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
+            Text("Personalize and manage FORMA.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            SettingsGroup("General Settings", "Appearance, language and display") {
+                Text("Appearance", style = MaterialTheme.typography.titleSmall)
+                listOf("system" to "Automatic", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(label)
+                        androidx.compose.material3.RadioButton(
+                            selected = themeMode == value,
+                            onClick = { onThemeModeChange(value) }
+                        )
+                    }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Text("Display Language", style = MaterialTheme.typography.titleSmall)
+                Text("System default", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("More languages will be available as translations are added.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.HorizontalDivider()
+                Text("Font Size", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Small" to 0.85f, "Medium" to 1.0f, "Large" to 1.2f).forEach { (label, scale) ->
+                        val selected = kotlin.math.abs(fontScale - scale) < 0.02f
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { onFontScaleChange(scale) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                        ) {
+                            Text(
+                                label,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Clear Cache", style = MaterialTheme.typography.titleSmall)
+                        Text("Remove temporary files stored by FORMA.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = {
+                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                        Toast.makeText(context, "Temporary cache cleared.", Toast.LENGTH_SHORT).show()
+                    }) { Text("Clear") }
+                }
             }
         }
-        Text("Privacy", style = MaterialTheme.typography.titleLarge)
-        Text("FORMA is being built as an offline-first, user-controlled workspace.")
-        Text("Privacy and local file control are core project principles.")
-        Text("No account or cloud service is required for the current file workflow.")
+        item {
+            SettingsGroup("System Permission Settings", "Review Android permissions for FORMA") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Camera")
+                        Text(if (cameraGranted) "Allowed" else "Not allowed", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = {
+                        val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.parse("package:" + context.packageName)
+                        }
+                        context.startActivity(intent)
+                    }) { Text("Manage") }
+                }
+                Text("Android controls access to camera and other protected features. FORMA does not override system permission choices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            SettingsGroup("Privacy Policy & Legal Terms", "How FORMA handles your information") {
+                Text("Privacy Policy", style = MaterialTheme.typography.titleSmall)
+                Text("This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android document providers that you choose. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.HorizontalDivider()
+                Text("Legal Terms", style = MaterialTheme.typography.titleSmall)
+                Text("FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. You are responsible for reviewing generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            SettingsGroup("Help & Feedback", "Get help and share suggestions") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Help Centre", style = MaterialTheme.typography.titleSmall)
+                        Text("Guides and troubleshooting for the current prototype.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = onOpenHelp) { Text("Open") }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Facebook")
+                        Text("Open Facebook to reach the FORMA page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/indoscorpius"))
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { Toast.makeText(context, "Facebook could not be opened.", Toast.LENGTH_SHORT).show() }
+                    }) { Text("Open") }
+                }
+            }
+        }
+        item {
+            SettingsGroup("About FORMA Office", "Application information") {
+                Text("FORMA Office", style = MaterialTheme.typography.titleLarge)
+                Text("Build $versionInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("An offline-first workspace for documents and creative work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
 @Composable
-private fun ModuleCard(module: FormaModule, onLearnDocs: (() -> Unit)? = null) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(module.name, style = MaterialTheme.typography.titleMedium)
-            Text(
-                module.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                module.status,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            if (onLearnDocs != null) {
-                Button(onClick = onLearnDocs, modifier = Modifier.fillMaxWidth()) {
-                    Text("Learn FORMA Docs")
-                }
-            }
+private fun SettingsGroup(title: String, subtitle: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
         }
     }
 }

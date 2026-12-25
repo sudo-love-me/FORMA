@@ -19,6 +19,22 @@ object RecentDocumentStore {
     private const val preferencesName = "forma_recent_documents"
     private const val documentsKey = "documents"
     private const val maximumRecentDocuments = 15
+    private const val starredKey = "starred_documents"
+
+    fun loadStarred(context: Context): Set<String> = context
+        .getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        .getStringSet(starredKey, emptySet())?.toSet().orEmpty()
+
+    fun isStarred(context: Context, uri: String): Boolean = uri in loadStarred(context)
+
+    fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
+        val updated = loadStarred(context).toMutableSet().apply {
+            if (starred) add(uri) else remove(uri)
+        }
+        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+            .edit().putStringSet(starredKey, updated).apply()
+        return updated
+    }
 
     fun load(context: Context): List<RecentDocument> {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
