@@ -163,7 +163,7 @@ internal fun FormaHomeContent(
                                         "Templates" -> "folder_open"
                                         else -> "slideshow"
                                     },
-                                    modifier = Modifier.width(148.dp),
+                                    modifier = Modifier.width(116.dp),
                                     onClick = click,
                                     onMoveEarlier = {
                                         if (index > 0) quickActionOrder = quickActionOrder.toMutableList().apply {
@@ -346,20 +346,20 @@ private fun HomeQuickToolCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Surface(
-                modifier = Modifier.size(38.dp).clickable(onClick = onClick),
+                modifier = Modifier.size(30.dp).clickable(onClick = onClick),
                 shape = RoundedCornerShape(11.dp),
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    FormaSvgIcon(iconAsset, null, Modifier.size(22.dp), tint = FormaRust)
+                    FormaSvgIcon(iconAsset, null, Modifier.size(18.dp), tint = FormaRust)
                 }
             }
             Text(
                 title,
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 minLines = 2,
