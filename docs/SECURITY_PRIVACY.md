@@ -1,0 +1,46 @@
+# FORMA security and privacy baseline
+
+**Status:** Initial working baseline; this is not a completed threat model or security certification.
+
+## Product security posture
+
+FORMA is intended to be privacy-focused and offline-first. Local document operations should not require an account or network connection unless the feature inherently requires it. No production cloud document-processing path is approved by this baseline.
+
+## Data and trust boundaries
+
+Treat as untrusted:
+- User-selected files and their contents, filenames, extensions, MIME metadata, and embedded objects.
+- SAF provider metadata, returned URIs, and provider errors.
+- Clipboard content, imported archives, external links, and any future network responses.
+- AI model files, prompts, extracted text, and tool outputs.
+
+The Android app is a client boundary, not a trusted authority. Any future server-side feature must independently authenticate and authorize requests and validate all inputs.
+
+## Required controls
+
+- Request only user-authorized SAF access; do not assume a URI remains accessible after restart.
+- Verify content and supported format before invoking complex parsers; do not trust file extension alone.
+- Bound file sizes, dimensions, page counts, recursion, decompression, allocations, and processing time where applicable.
+- Preserve source files until a replacement/export has been fully written and verified.
+- Keep temporary document data in app-private storage and define cleanup/recovery behavior.
+- Do not place credentials or sensitive tokens in ordinary preferences, logs, source control, or saved-state bundles. Use Android Keystore-backed platform mechanisms for secrets and sensitive token material where applicable.
+- Use least-privilege component export and Android permissions.
+- Do not silently transmit documents, filenames, metadata, or extracted text. Any cloud feature requires clear disclosure, explicit user action, and consent for the specific transfer.
+- Do not silently fall back from local processing to cloud processing.
+- Logs must avoid document content, filenames, tokens, and unnecessary personal data.
+- Review direct and transitive dependencies, licences, known vulnerabilities, update cadence, and distribution obligations.
+- Add regression tests for security-relevant defects and record residual risks.
+
+## Threat-model work required
+
+Before production release or any network/account/sync/AI integration, document:
+1. Assets and data classification.
+2. Actors, trust boundaries, entry points, and abuse cases.
+3. Data-flow diagrams for local storage, temporary files, exports, and any network boundary.
+4. Threats to confidentiality, integrity, availability, and user control.
+5. Mitigations, residual risks, owners, and verification evidence.
+6. Incident response and dependency update responsibilities.
+
+## Scope limitations
+
+This document does not claim a completed penetration test, formal threat model, encryption-at-rest audit, compliance certification, or production security approval. Feature-specific reviews remain mandatory.
