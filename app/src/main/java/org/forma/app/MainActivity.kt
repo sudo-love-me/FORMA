@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
@@ -92,6 +93,61 @@ private val plannedModules = listOf(
     FormaModule("Vector Studio", "Create and edit vector artwork", "Planned")
 )
 
+
+private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        ?: throw IllegalStateException("FORMA could not open this image.")
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        throw IllegalArgumentException("This image format could not be decoded.")
+    }
+    val maxDimension = 2048
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: throw IllegalStateException("FORMA could not read this image.")
+}
+
+@Composable
+private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
+    var error by remember(uri) { mutableStateOf<String?>(null) }
+    var loading by remember(uri) { mutableStateOf(true) }
+
+    LaunchedEffect(uri) {
+        loading = true
+        error = null
+        try {
+            bitmap = loadImagePreview(context, uri)
+        } catch (failure: Exception) {
+            error = failure.message ?: "FORMA could not display this image."
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(onClick = onClose) { Text("Close image") }
+        when {
+            loading -> Text("Loading image…")
+            error != null -> Text(error!!)
+            bitmap != null -> Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Image preview",
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+}
 
 private data class PdfPageResult(
     val bitmap: Bitmap,
@@ -231,6 +287,7 @@ private fun FormaWorkspace() {
     var editorHeading by rememberSaveable { mutableStateOf("New text note") }
     var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
 
     val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -258,6 +315,8 @@ private fun FormaWorkspace() {
             val mimeType = context.contentResolver.getType(uri).orEmpty()
             if (mimeType == "application/pdf" || uri.lastPathSegment.orEmpty().endsWith(".pdf", true)) {
                 pdfUri = uri.toString()
+            } else if (mimeType.startsWith("image/")) {
+                imageUri = uri.toString()
             } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
                 try {
                     val input = context.contentResolver.openInputStream(uri)
@@ -300,6 +359,16 @@ private fun FormaWorkspace() {
         }
     }
 
+    val openRecentDocument: (RecentDocument) -> Unit = { document ->
+        val uri = Uri.parse(document.uri)
+        val type = context.contentResolver.getType(uri).orEmpty()
+        when {
+            type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
+            type.startsWith("image/") -> imageUri = document.uri
+            else -> openWithInstalledApp(context, document)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -330,6 +399,8 @@ private fun FormaWorkspace() {
     ) { padding ->
         if (pdfUri != null) {
             PdfReaderScreen(uri = Uri.parse(pdfUri), onClose = { pdfUri = null })
+        } else if (imageUri != null) {
+            ImageViewerScreen(uri = Uri.parse(imageUri), onClose = { imageUri = null })
         } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
@@ -358,15 +429,7 @@ private fun FormaWorkspace() {
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
-                onOpenRecent = { document ->
-                    val uri = Uri.parse(document.uri)
-                    val type = context.contentResolver.getType(uri).orEmpty()
-                    if (type == "application/pdf" || document.displayName.endsWith(".pdf", true)) {
-                        pdfUri = document.uri
-                    } else {
-                        openWithInstalledApp(context, document)
-                    }
-                },
+                onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.FILES -> FilesContent(
@@ -380,7 +443,7 @@ private fun FormaWorkspace() {
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
-                onOpenRecent = { openWithInstalledApp(context, it) },
+                onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
