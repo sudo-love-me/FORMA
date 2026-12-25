@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest known CI:** Passing — Android debug build, unit tests, and APK artifact upload (run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222))
+**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload (run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222)); newer runs for the recent-file implementation are pending.
 
 ## Repository work completed
 
@@ -25,7 +25,7 @@ Specifications describe intended behaviour; they are not evidence that the corre
 
 ## Latest CI evidence
 
-Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222) passed the debug build, unit tests, and APK artifact upload for the current main-branch commit. CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
+Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222) passed the debug build, unit tests, and APK artifact upload before the recent-file implementation commits. CI runs [51717057862](https://github.com/sudo-love-me/FORMA/actions/runs/51717057862), [51717062522](https://github.com/sudo-love-me/FORMA/actions/runs/51717062522), and [51717067145](https://github.com/sudo-love-me/FORMA/actions/runs/51717067145) are validating the new changes and were still in progress at the time of this update. CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
 
 ## What remains unverified or unimplemented
 
