@@ -78,18 +78,21 @@ FORMA must be trustworthy with user files, usable on ordinary devices, accessibl
 
 **Acceptance:** A new contributor can follow the documented setup and run the supported verification tasks without undocumented manual changes.
 
-## QL-08 — AI safety, privacy, and graceful fallback (P0 for any AI feature)
+## QL-08 — Local-AI-first safety, privacy, and graceful fallback (P0 for any AI feature)
 
-- AI is disabled unless the user enables or invokes it.
-- Explain the selected provider, data sent, and relevant retention or processing terms as far as known.
-- Never upload a document automatically merely because it is open.
+- On-device processing is the preferred default where a suitable, approved local implementation exists.
+- AI remains optional; users can disable it globally and per module.
+- Core file access, editing, saving, export, and recovery work without AI, a model download, an account, or a network connection.
+- Local inference must not transmit document content. Cloud processing is off by default and requires clear, explicit, just-in-time consent for each document-content transfer.
+- Never silently fall back from a local model to a cloud provider.
+- Disclose model/provider identity, processing location, content scope, and relevant licence or provider terms.
+- Model versions, provenance, download sources, and licences must be reviewable; distinguish open weights from open-source models.
 - Keep credentials in platform-appropriate secure storage; never embed provider secrets in the app.
-- Provide cancel, retry, and clear error states.
-- Do not make core file access, editing, or export dependent on AI availability.
+- Provide cancellation, progress, retry, and clear failure states. Respect memory, battery, and thermal limits on Android.
 - Treat model output as untrusted content; require confirmation before destructive edits, external sharing, or overwriting source files.
 - Do not represent generated text or analysis as verified fact.
 
-**Acceptance:** Privacy review, consent-flow tests, failure/fallback tests, and confirmation tests pass before an AI feature ships.
+**Acceptance:** Local/offline tests, remote-consent tests, no-silent-fallback tests, model licence review, low-resource device tests, failure tests, and confirmation tests pass before an AI feature ships.
 
 ## Release quality gate
 
