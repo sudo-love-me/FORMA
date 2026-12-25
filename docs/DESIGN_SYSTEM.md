@@ -479,6 +479,247 @@ The following sources are identified in the FORMA Master Design & Engineering St
 - ECSS-E-ST-40C Rev.1 — Software: https://ecss.nl/standard/ecss-e-st-40c-rev-1-software-30-april-2025/
 - ECSS-Q-ST-80C Rev.2 — Software product assurance: https://ecss.nl/standard/ecss-q-st-80c-rev-2-software-product-assurance-30-april-2025/
 
+
+## 21. WPS-inspired office interface specification
+
+This section makes the WPS influence concrete at the workflow level. FORMA should adopt familiar office-suite patterns where they improve speed and discoverability, while retaining its own identity, Android conventions, and restrained visual language. It must not copy WPS branding, artwork, proprietary layouts, or exact visual compositions.
+
+### 21.1 Suite-wide workspace model
+
+FORMA is one suite with task-specific workspaces:
+- **Home:** resume work, open files, and start a supported task.
+- **Files:** browse and search user-authorized content.
+- **Create:** choose a real creation workflow.
+- **Settings:** configure the application.
+
+Within an open document, the document workspace takes priority over global navigation. The user should be able to identify the current file, understand whether changes are saved, and reach the tools relevant to the current task without returning to Home.
+
+### 21.2 Home workspace
+
+The Home screen should behave like a practical office start centre, not a promotional landing page.
+
+Recommended hierarchy:
+1. Compact app identity and a clear Home title.
+2. A prominent **Continue working** or **Recent** section.
+3. Primary actions such as **Open file** and supported creation actions.
+4. Optional file categories or pinned locations only when backed by real data and behavior.
+
+Requirements:
+- Recent items show useful file context and open the selected document.
+- Search is a real query field with visible query state, clear action, and predictable results.
+- Do not duplicate the same recent-file collection under different names.
+- Shared, Starred, cloud, transfer, and scan features remain absent or explicitly marked unavailable until implemented.
+- No advertising, upsell panel, or cloud prompt should compete with user documents.
+- Avoid horizontal carousels for essential actions on compact phones.
+
+### 21.3 Writer workspace
+
+Writer should use a document-first canvas with compact, task-oriented controls.
+
+**Phone layout**
+- Top app bar: Back, document name, save/sync state (local save state only unless sync exists), and a concise overflow menu.
+- Editing surface: readable page/document canvas with clear margins and visible cursor/selection.
+- Contextual formatting row: appears when text is selected or the keyboard/editor context requires it.
+- Common formatting actions: text style, bold, italic, underline, alignment, lists, and undo/redo only when implemented.
+- Less frequent actions belong in labelled menus or a secondary tool sheet.
+- The keyboard must not obscure the active line or essential controls.
+
+**Expanded layout**
+- Provide a persistent tool area or ribbon-like grouped toolbar when width permits.
+- Group commands by task (Text, Paragraph, Insert, Review) only as those groups become functional.
+- Keep the document canvas central and constrain line length for comfortable reading.
+- Tool groups may collapse into overflow rather than shrinking touch targets.
+
+### 21.4 Sheets workspace
+
+Sheets should prioritize cell navigation, selection, and formula entry.
+
+**Phone layout**
+- Top bar: Back, workbook name, save state, and overflow.
+- Formula/input bar: clearly labelled and associated with the selected cell.
+- Grid: primary content area with legible row/column headers and selection state.
+- Contextual bottom toolbar: common cell actions such as formatting, alignment, insert/delete, and sheet navigation when implemented.
+- Avoid placing every spreadsheet command on screen simultaneously; group advanced operations in a labelled tool panel.
+
+**Expanded layout**
+- Show a wider grouped toolbar with common spreadsheet actions.
+- Keep formula bar and grid visible together where practical.
+- Preserve selected cell, scroll position, and edit state during layout changes.
+- Do not claim formula, chart, pivot, or compatibility support until each capability is implemented and tested.
+
+### 21.5 Slides workspace
+
+Slides should make slide structure and presentation content easy to navigate.
+
+**Phone layout**
+- Top bar: Back, presentation name, save state, and overflow.
+- Main area: current slide canvas, scaled without cropping.
+- Slide navigation: compact thumbnail strip or clearly labelled slide list, with the active slide obvious.
+- Contextual editing controls: show only the actions relevant to the selected object or slide.
+- Presentation/playback is a separate action from editing and must not be implied unless implemented.
+
+**Expanded layout**
+- Use a three-region arrangement where space allows: slide thumbnails, central canvas, and contextual inspector/tool panel.
+- A grouped ribbon may expose slide, insert, arrange, and format commands as they become functional.
+- Keep selection and object handles visible and accessible.
+- Avoid tiny thumbnails or controls that cannot be operated accurately.
+
+### 21.6 PDF workspace
+
+PDF is a reading and document utility workspace first. Reading, annotation, form filling, signing, and editing are distinct capabilities and must be represented honestly.
+
+**Phone layout**
+- Top bar: Back, file name, page position, and overflow.
+- Document canvas: page content with stable zoom and page navigation.
+- Contextual toolbar: only show supported actions such as find, zoom, page navigation, or annotation.
+- Use a bottom sheet or overflow menu for secondary actions when needed.
+- Do not label a generic file picker as PDF editing, signing, conversion, or annotation.
+
+**Expanded layout**
+- Consider a page thumbnail/navigation pane and a contextual tool panel.
+- Keep the PDF page as the dominant surface.
+- Preserve zoom and page position when panels open or close.
+
+### 21.7 Cross-editor command behavior
+
+- Keep Back, file identity, and save state in predictable locations.
+- Use consistent command names and icon semantics across editors.
+- Undo/Redo must reflect actual command history and be disabled when unavailable.
+- Commands that cannot run in the current selection or file state must be disabled with an understandable reason where practical.
+- Use contextual controls for selection-specific operations; do not leave irrelevant controls permanently visible.
+- Put infrequent or destructive commands in overflow or a clearly labelled menu.
+- Saving, exporting, converting, printing, signing, and sharing are separate operations. Never use one label to imply another.
+- Preserve the document and editor state through ordinary navigation, rotation, and adaptive layout changes.
+- No editor should show cloud status, collaboration presence, or AI processing unless the corresponding service is implemented and explicitly enabled.
+
+### 21.8 Ribbon-inspired controls: desktop and expanded windows
+
+WPS-like ribbon organization is most appropriate on wide screens, not as a miniature desktop ribbon squeezed onto a phone.
+
+When FORMA reaches expanded/desktop layouts:
+- Use a compact title/command area with file identity and common actions.
+- Group tools under task-oriented tabs only when each tab contains implemented commands.
+- Keep command groups visually separated and consistently ordered.
+- Support keyboard navigation, visible focus, tooltips, and accessible names.
+- Allow secondary groups to collapse or move into overflow.
+- Provide a simple/collapsed mode where it improves document visibility.
+- Keep the document canvas central; the ribbon must not consume disproportionate vertical space.
+- Avoid copying WPS-specific labels, graphics, exact tab arrangements, or branding.
+
+### 21.9 WPS influence acceptance
+
+A screen may be described as WPS-inspired only when it demonstrates:
+- Efficient access to real office actions.
+- Clear document identity and save state.
+- Task-specific tool grouping.
+- Contextual controls that reduce clutter.
+- A document-first editing canvas.
+- Predictable behavior across Writer, Sheets, Slides, and PDF.
+
+A screen does not qualify merely because it contains many icons, a toolbar, or a ribbon.
+
+## 22. Refined Android bottom navigation specification
+
+The bottom navigation bar is a persistent orientation control for the four primary phone destinations. It must feel deliberate, balanced, quiet, and unmistakably native to FORMA. It is not a shortcut tray for every feature.
+
+### 22.1 Approved proposal for review
+
+Use exactly four peer destinations, in this order:
+
+| Position | Label | Icon concept | Destination |
+|---|---|---|---|
+| 1 | Home | Home/house outline | Resume work and workspace overview |
+| 2 | Files | Folder outline | Browse and search local/user-authorized files |
+| 3 | Create | Plus inside a restrained document/create symbol | Supported creation workflows |
+| 4 | Settings | Gear outline | App preferences and appearance |
+
+This is the recommended design baseline, subject to product-owner review. Do not add Scan, Discover, Me/Profile, Shared, or Starred as bottom tabs until each is a distinct, implemented destination with acceptance criteria.
+
+### 22.2 Visual construction
+
+- Use a full-width bottom navigation surface that is visually distinct from the content canvas through a subtle top divider or semantic surface tone—not a heavy shadow.
+- Respect system navigation/gesture insets. The bar must not overlap Android's gesture area or content.
+- Use one consistent SVG icon family and optical weight. Material Symbols Rounded remains the candidate pending licence and asset review.
+- Use 24 dp icon artwork inside a minimum 48 dp interactive target.
+- Use short, visible text labels for all four destinations; do not switch to icon-only navigation on compact phones.
+- Align icons and labels consistently. Avoid inconsistent vertical positions or differing icon sizes.
+- Selected destination: use the approved semantic brand accent with a restrained filled/tonal indicator or compact pill behind the icon. The selected label should receive stronger emphasis.
+- Unselected destinations: use a neutral semantic content color. Do not render all icons in the brand accent.
+- Selected state must remain distinguishable without relying on color alone; use shape, weight, and accessibility state as well.
+- Avoid a large floating Create button that visually competes with the navigation bar. Create is a peer destination in this four-item proposal. If a contextual create action is later needed, justify it separately and avoid duplication.
+- Do not put badges, counts, promotional labels, or decorative animation on tabs unless they communicate meaningful, current information.
+
+### 22.3 Sizing and responsive behavior
+
+- Each item receives an equal share of the available bar width.
+- Maintain at least 48 dp touch height and adequate horizontal hit area.
+- Keep labels readable under system font scaling; allow the bar to grow or adapt rather than clipping labels.
+- Use a stable bar height based on the platform component and system insets; do not hard-code a total height that ignores gesture/navigation insets.
+- On very narrow widths or large text settings, prioritize visible labels and touch targets; test the actual layout rather than shrinking text below the shared type scale.
+- On tablets and expanded windows, replace the bottom bar with a navigation rail or sidebar when that better fits the available width. Do not stretch four phone tabs across a desktop window.
+
+### 22.4 Interaction and state
+
+- Tapping a tab navigates to its named destination and updates selected state.
+- Reselecting the current tab should follow a consistent policy: return to that destination's root or scroll its main list to the top only if this behavior is deliberately implemented and tested.
+- Switching tabs should preserve expected in-progress state, including editor content and file selection, unless the user explicitly closes or discards it.
+- Back behavior must be predictable and must not unexpectedly exit an editor or discard work.
+- The bar should be hidden in focused full-screen tasks only when the task benefits from it (for example, a presentation or immersive document view); otherwise keep it consistent.
+- Do not show bottom navigation inside transient dialogs or sheets.
+- Navigation must not reset search text, filters, scroll position, or draft state without a clear product reason.
+
+### 22.5 Accessibility and verification
+
+- Expose each item as a navigation destination with correct role, label, and selected state.
+- Decorative SVGs must not be separately announced.
+- Verify TalkBack announces each destination and its selected state once, without duplicate icon descriptions.
+- Verify keyboard/focus traversal and switch access.
+- Verify contrast for selected and unselected icons/labels in Light and Dark themes.
+- Test on Galaxy A33 and Galaxy A07 at default and enlarged text sizes, including Android gesture navigation and three-button navigation where available.
+- Capture screenshots with non-private test content and record Android version, theme, text scale, and navigation mode.
+
+### 22.6 Bottom navigation acceptance checklist
+
+- [ ] Exactly four destinations are shown: Home, Files, Create, Settings.
+- [ ] Each tab opens a real destination with a matching label.
+- [ ] No placeholder or duplicate destination is exposed.
+- [ ] Icons come from the approved, licensed SVG family.
+- [ ] Selected and unselected states are clear in Light and Dark themes.
+- [ ] All items meet touch-target requirements.
+- [ ] System gesture/navigation insets are respected.
+- [ ] Labels remain legible at enlarged text settings.
+- [ ] TalkBack and keyboard/focus behavior are verified.
+- [ ] Tab switching preserves expected user and editor state.
+- [ ] Compact phones and expanded windows use the appropriate navigation pattern.
+
+## 23. Interface implementation sequence
+
+To avoid a visually inconsistent partial redesign, implement the approved system in the following order:
+
+1. Confirm the four-destination information architecture and bottom navigation behavior.
+2. Reconcile the brand accent and semantic Light/Dark palettes.
+3. Implement central Compose design tokens and the reusable bottom navigation component.
+4. Implement shared app bars, buttons, fields, lists, and feedback states.
+5. Refine Home and Files around real, working workflows.
+6. Apply task-specific phone toolbars and document canvases to existing editors.
+7. Add expanded-window ribbon/rail/pane behavior when the corresponding workflows exist.
+8. Run build, tests, lint, accessibility checks, and the Galaxy A33/A07 acceptance plan.
+
+Do not implement a visual shell for features that do not exist. Each editor command and navigation destination must be connected to a real capability or clearly disabled/labelled as unavailable.
+
+## 24. Additional traceability
+
+| Requirement ID | Requirement | Verification evidence |
+|---|---|---|
+| DS-WORKSPACE-001 | Home and Files prioritize user work and working actions over promotion. | Screen review and task walkthrough |
+| DS-EDITOR-001 | Writer, Sheets, Slides, and PDF use document-first layouts with task-specific controls. | Per-editor UI review and workflow tests |
+| DS-RIBBON-001 | Ribbon-like grouped controls appear only on sufficiently wide layouts. | Window-size screenshots and keyboard test |
+| DS-BNAV-001 | Phone navigation exposes exactly Home, Files, Create, and Settings, each with a real destination. | Compose UI navigation tests |
+| DS-BNAV-002 | Bottom navigation respects insets, touch targets, font scaling, and selected-state semantics. | Device screenshots, TalkBack, and large-text tests |
+| DS-BNAV-003 | Tab changes preserve expected editor, search, and draft state. | Navigation regression tests |
+| DS-EDITOR-002 | Save, export, convert, sign, print, and share are distinct truthful operations. | Action-to-capability traceability review |
+
+
 ---
 
 **End of proposed FORMA Design System v1.0**
