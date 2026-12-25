@@ -23,7 +23,7 @@ The public repository contains:
 - Cross-module workflow specification.
 - Phone, tablet, foldable, and desktop experience specification.
 - Document compatibility test programme.
-- Optional, provider-independent, privacy-first AI architecture proposal.
+- Local-AI-first intelligence architecture proposal, including model governance, Android resource strategy, and optional cloud-provider policy.
 
 The strategy/specification documents describe intended behaviour. They do not mean those features are implemented.
 
@@ -41,7 +41,7 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 - No PDF renderer or editor is integrated.
 - No office, raster, or vector editing engine is integrated.
 - No file-format compatibility claims have been validated.
-- No AI provider, cloud model, or on-device model is integrated.
+- No AI runtime, cloud provider, or on-device model is integrated or approved. The architecture now prioritises local inference; cloud processing is optional, off by default, and requires explicit consent.
 - No Windows or Linux application has been built.
 
 ## Milestone register
@@ -56,7 +56,7 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 | M5 | Office engine feasibility | Not started | Prototype, licence review, performance and fidelity evidence |
 | M6 | Creative modules | Not started | Reviewed module plans and working prototypes |
 | M7 | Desktop expansion | Not started | Platform-specific architecture and release verification |
-| M8 | Optional AI | Architecture proposal committed; no integration | Consent/privacy review, provider or local-model pilot, tests |
+| M8 | FORMA Local Intelligence | Local-AI-first architecture committed; no integration | Model governance, local runtime/device benchmarks, offline pilot, privacy and licence tests |
 
 ## Working rules
 
@@ -66,6 +66,7 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 4. A dependency is not approved until licence, security, maintenance, and distribution conditions are reviewed.
 5. A milestone cannot be marked complete without evidence.
 6. Core workflows must remain useful without accounts, cloud services, or AI.
+7. Local AI is the preferred architecture; cloud AI must remain opt-in with explicit per-request consent and no silent fallback.
 7. Material architecture, cost, licence, and security decisions require documented review.
 
 ## Immediate priorities
@@ -76,3 +77,4 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 4. Build and verify the first PDF reader prototype.
 5. Review requirements and architecture against working prototypes.
 6. Evaluate office engine candidates before integration.
+7. Define the model approval checklist and benchmark local OCR/runtime candidates before selecting any AI dependency.
