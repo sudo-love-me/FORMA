@@ -136,6 +136,7 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 private enum class WorkspaceTab(val label: String) {
     HOME("Home"),
     FILES("Files"),
+    CREATE("Create"),
     SETTINGS("Settings")
 }
 
@@ -799,6 +800,20 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
+            WorkspaceTab.CREATE -> CreateContent(
+                modifier = Modifier.padding(padding),
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocsTutorial = { showDocsTutorial = true }
+            )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
@@ -853,22 +868,51 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Your creative workspace", style = MaterialTheme.typography.headlineMedium)
+            Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Everything starts here.", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "A local-first home for documents, PDFs, and creative work.",
+                "Create, find and continue your work in one place.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         item {
-            Button(onClick = onOpenDocument, modifier = Modifier.fillMaxWidth()) {
-                Text("Open a file")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("FORMA WORKSPACE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Make room for great work.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Your documents and creative projects, organized around the way you work.", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Button(onClick = onCreateNote) { Text("Create a document") }
+                }
             }
-            Button(onClick = onCreateNote, modifier = Modifier.fillMaxWidth()) {
-                Text("New text note")
-            }
-            Button(onClick = onCreatePresentation, modifier = Modifier.fillMaxWidth()) {
-                Text("New presentation")
+        }
+        item {
+            Text("Quick actions", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("＋", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Document", style = MaterialTheme.typography.titleSmall)
+                        Text("Write a note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("▤", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Slides", style = MaterialTheme.typography.titleSmall)
+                        Text("Build an outline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("↗", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Open", style = MaterialTheme.typography.titleSmall)
+                        Text("Browse files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         if (recentDocuments.isNotEmpty()) {
@@ -928,21 +972,29 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    val filteredDocuments = recentDocuments.filter { it.displayName.contains(query, ignoreCase = true) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
+            Text("YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text("Files", style = MaterialTheme.typography.headlineMedium)
             Text(
                 "Choose a document from your device or a connected document provider.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onOpenDocument) {
-                Text("Browse files")
-            }
-            Button(onClick = onCreateNote) {
-                Text("New text note")
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search recent files") }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onOpenDocument) { Text("Browse files") }
+                TextButton(onClick = onCreateNote) { Text("New document") }
             }
             RecentFilesControls(
                 expanded = recentFilesExpanded,
@@ -951,11 +1003,11 @@ private fun FilesContent(
                 onGridChange = onRecentFilesGridChange
             )
         }
-        if (recentDocuments.isEmpty()) {
+        if (filteredDocuments.isEmpty()) {
             item { Text("Files you open will appear here.") }
         } else if (recentFilesExpanded) {
             if (recentFilesGrid) {
-                items(recentDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+                items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { document ->
                             RecentDocumentCard(
@@ -969,7 +1021,7 @@ private fun FilesContent(
                     }
                 }
             } else {
-                items(recentDocuments, key = { it.uri }) { document ->
+                items(filteredDocuments, key = { it.uri }) { document ->
                     RecentDocumentCard(
                         document,
                         onClick = { onOpenRecent(document) },
@@ -989,6 +1041,67 @@ private fun FilesContent(
 }
 
 
+@Composable
+private fun CreateContent(
+    modifier: Modifier = Modifier,
+    onCreateNote: () -> Unit,
+    onCreatePresentation: () -> Unit,
+    onOpenDocument: () -> Unit,
+    onOpenDocsTutorial: () -> Unit
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("CREATE CENTRE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("What would you like to make?", style = MaterialTheme.typography.headlineMedium)
+            Text("Choose a starting point for your next project.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("DOCS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("New text document", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Create and save a plain-text note.", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Create document  →", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SLIDES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Presentation outline", style = MaterialTheme.typography.titleLarge)
+                    Text("Organize slide titles and notes, then export a Markdown outline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Start presentation  →", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("OPEN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Open an existing file", style = MaterialTheme.typography.titleLarge)
+                    Text("Choose a document, spreadsheet, PDF or image from your device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Browse files  →", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocsTutorial), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("LEARN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Getting started with Docs", style = MaterialTheme.typography.titleMedium)
+                    Text("A short guide to creating and saving your first document.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text("More creation tools are planned. Full Word, Excel and PowerPoint file creation and editing are not yet available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 @Composable
 private fun TextNoteEditor(
     modifier: Modifier = Modifier,
