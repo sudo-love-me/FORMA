@@ -164,7 +164,7 @@ private fun createToolOutput(context: Context, uri: Uri, tool: FormaDocumentTool
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= 30 * 1024 * 1024) { "This prototype accepts source files up to 30 MB." }
+            require(total <= 15 * 1024 * 1024) { "This prototype accepts source files up to 15 MB to protect device memory." }
             output.write(buffer, 0, count)
         }
         output.toByteArray()
@@ -211,7 +211,16 @@ private fun extractPdfText(context: Context, bytes: ByteArray): String {
 }
 
 private fun imageToPdf(bytes: ByteArray): ByteArray {
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("FORMA could not decode this image format.")
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "FORMA could not read this image's dimensions." }
+    var sampleSize = 1
+    while ((bounds.outWidth / sampleSize).toLong() * (bounds.outHeight / sampleSize).toLong() > 12_000_000L) {
+        sampleSize *= 2
+    }
+    val bitmap = BitmapFactory.decodeByteArray(
+        bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    ) ?: error("FORMA could not decode this image format.")
     try {
         val pageWidth = 595
         val pageHeight = 842
@@ -256,7 +265,10 @@ private fun createDocx(text: String): ByteArray {
     }
 }
 
-private fun xmlEscape(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+private fun xmlEscape(value: String): String = value
+    .filter { it == '\\t' || it == '\\n' || it == '\\r' || it >= ' ' }
+    .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    .replace("\"", "&quot;").replace("'", "&apos;")
 
 @Composable
 internal fun FormaToolActionCard(
