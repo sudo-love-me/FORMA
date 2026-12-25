@@ -78,3 +78,8 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 5. Review requirements and architecture against working prototypes.
 6. Evaluate office engine candidates before integration.
 7. Define the model approval checklist and benchmark local OCR/runtime candidates before selecting any AI dependency.
+
+
+## Local AI evaluation status
+
+The local runtime and model evaluation framework is documented in [the evaluation plan](18-local-ai-runtime-evaluation-plan.md). Candidate roles are separated: llama.cpp and LiteRT-LM are to be compared for suitable on-device language-model workloads, while ONNX Runtime is evaluated for specialist models. No candidate has been selected, approved, or integrated. Physical-device benchmarks, model licence/provenance review, and a recorded architecture decision are required before a production dependency is introduced.
