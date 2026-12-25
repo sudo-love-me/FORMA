@@ -61,3 +61,26 @@ Priority: P0 = essential foundation, P1 = core product, P2 = later capability.
 | FRM-044 | P1 | Users shall be able to show or hide the Recent Files section. | A clearly labelled, accessible disclosure control expands and collapses the section without deleting or changing recent-file records; the preference is remembered. |
 | FRM-045 | P1 | Each user-facing module shall provide discoverable, module-specific in-app guidance. | A user can open and revisit concise instructions for the current module; guidance explains core actions and does not block normal work. Initial coverage includes FORMA Docs. |
 | FRM-046 | P1 | The Presentation module shall provide finished sample presentations as templates/examples. | Users can preview and open clearly labelled sample presentations, inspect a complete multi-slide result, and start their own work without modifying the bundled original sample. |
+
+
+## Files workspace and document management
+
+| ID | Priority | Requirement | Acceptance criteria |
+| --- | --- | --- | --- |
+| FRM-047 | P1 | Users shall browse a folder tree they explicitly authorize through Android SAF. | FORMA lists only direct children of the selected tree/document folder, handles revoked grants, and never assumes raw filesystem paths. |
+| FRM-048 | P1 | Users shall create folders and request rename/delete operations for provider-backed items. | Actions are shown only when provider capabilities permit; every operation reports provider failure and destructive actions require confirmation. |
+| FRM-049 | P1 | Users shall copy or move supported files between accessible folders. | FORMA uses provider-supported DocumentsContract operations, verifies returned results, and reports unsupported operations without simulating success. |
+| FRM-050 | P1 | Users shall search and filter recent documents and the active selected folder. | Search is case-insensitive; type filters operate on the active folder's direct children; empty and permission-error states provide recovery actions. |
+| FRM-051 | P1 | Users shall choose list/grid layouts, sort files, and perform confirmed multi-select deletion. | Layout and sort choices are usable on compact screens; bulk deletion confirms intent and reports partial provider failures. |
+| FRM-052 | P0 | Recent document identifiers, filenames, and Starred identifiers shall not be stored as plaintext preferences. | Metadata is encrypted with an Android Keystore-managed AES-GCM key; legacy plaintext values are migrated and removed; encryption failure never falls back to plaintext. |
+| FRM-053 | P1 | Users shall choose a separate Downloads folder location if they want it surfaced in FORMA. | Downloads browsing uses a separately user-granted SAF tree and does not claim to enumerate all device downloads automatically. |
+| FRM-054 | P1 | The PDF reader shall occupy the available app content area without being obscured by workspace chrome or Android system bars. | PDF/image viewing hides workspace navigation/search chrome, respects Scaffold insets, and supports bounded zoom and validated page navigation. |
+
+
+## Settings information architecture
+
+| ID | Priority | Requirement | Acceptance criteria |
+| --- | --- | --- | --- |
+| FRM-055 | P1 | Settings shall be presented as a searchable category hub with dedicated detail pages. | Appearance, Permissions & Privacy, Help & Feedback, and About FORMA are discoverable; search matches category titles, descriptions and relevant setting keywords; Android Back returns to the category hub. |
+| FRM-056 | P1 | Appearance settings shall expose supported theme and font-size choices without implying unavailable localization. | Auto/Light/Dark theme choices work; font size has exactly Small, Medium and Large stops; language is honestly labelled as system default until translations exist. |
+
