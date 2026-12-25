@@ -1,8 +1,5 @@
 package org.forma.app
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +38,6 @@ import androidx.compose.ui.unit.dp
 
 private val FormaRust = Color(0xFFB5380C)
 private val FormaMetal = Color(0xFF9A9DA1)
-private val FormaBlue = Color(0xFFB5380C)
 
 private data class FormaHomeAction(
     val title: String,
@@ -206,7 +199,7 @@ internal fun FormaHomeContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = FormaBlue, modifier = Modifier.size(52.dp)) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = FormaRust, modifier = Modifier.size(52.dp)) {
                         Box(contentAlignment = Alignment.Center) {
                             FormaSvgIcon("send", null, Modifier.size(26.dp), tint = Color.White)
                         }
@@ -257,7 +250,7 @@ internal fun FormaHomeContent(
         ExtendedFloatingActionButton(
             onClick = onCreateNote,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 18.dp),
-            containerColor = FormaBlue,
+            containerColor = FormaRust,
             contentColor = Color.White,
             shape = RoundedCornerShape(28.dp)
         ) {
