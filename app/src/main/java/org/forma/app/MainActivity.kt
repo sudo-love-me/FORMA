@@ -3,8 +3,11 @@ package org.forma.app
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
@@ -20,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,14 +41,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +92,107 @@ private val plannedModules = listOf(
     FormaModule("Vector Studio", "Create and edit vector artwork", "Planned")
 )
 
+
+private data class PdfPageResult(
+    val bitmap: Bitmap,
+    val pageCount: Int
+)
+
+private suspend fun renderPdfPage(
+    context: Context,
+    uri: Uri,
+    pageIndex: Int
+): PdfPageResult = withContext(Dispatchers.IO) {
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+        ?: throw IllegalStateException("FORMA could not open this PDF.")
+    descriptor.use { fileDescriptor ->
+        PdfRenderer(fileDescriptor).use { renderer ->
+            if (pageIndex !in 0 until renderer.pageCount) {
+                throw IndexOutOfBoundsException("That PDF page does not exist.")
+            }
+            renderer.openPage(pageIndex).use { page ->
+                val targetWidth = 1400
+                val targetHeight = (targetWidth.toFloat() * page.height / page.width)
+                    .toInt().coerceAtLeast(1)
+                val bitmap = Bitmap.createBitmap(
+                    targetWidth,
+                    targetHeight,
+                    Bitmap.Config.ARGB_8888
+                )
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                PdfPageResult(bitmap, renderer.pageCount)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfReaderScreen(
+    uri: Uri,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
+    var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
+    var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
+    var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
+    var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
+
+    LaunchedEffect(uri, pageIndex) {
+        isLoading = true
+        errorMessage = null
+        try {
+            val result = renderPdfPage(context, uri, pageIndex)
+            pageBitmap = result.bitmap
+            pageCount = result.pageCount
+        } catch (error: Exception) {
+            pageBitmap = null
+            errorMessage = error.message ?: "FORMA could not render this PDF page."
+        } finally {
+            isLoading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Button(onClick = onClose) { Text("Close PDF") }
+            if (pageCount > 0) {
+                Text("Page ${pageIndex + 1} of $pageCount")
+            }
+        }
+        when {
+            isLoading -> Text("Loading PDF page…")
+            errorMessage != null -> Text(errorMessage!!)
+            pageBitmap != null -> Image(
+                bitmap = pageBitmap!!.asImageBitmap(),
+                contentDescription = "PDF page ${pageIndex + 1}",
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentScale = ContentScale.Fit
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
+                Text("Previous")
+            }
+            Button(
+                onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
+                enabled = pageCount > 0 && pageIndex < pageCount - 1
+            ) {
+                Text("Next")
+            }
+        }
+    }
+}
+
 private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     val uri = Uri.parse(document.uri)
     val mimeType = context.contentResolver.getType(uri) ?: "*/*"
@@ -119,6 +230,7 @@ private fun FormaWorkspace() {
     var noteBody by rememberSaveable { mutableStateOf("") }
     var editorHeading by rememberSaveable { mutableStateOf("New text note") }
     var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
+    var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
 
     val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -144,7 +256,9 @@ private fun FormaWorkspace() {
             val updated = RecentDocumentStore.remember(context, uri)
             recentDocuments = updated
             val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
+            if (mimeType == "application/pdf" || uri.lastPathSegment.orEmpty().endsWith(".pdf", true)) {
+                pdfUri = uri.toString()
+            } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
                 try {
                     val input = context.contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("Could not read this file.")
@@ -214,7 +328,9 @@ private fun FormaWorkspace() {
             }
         }
     ) { padding ->
-        if (isCreatingNote) {
+        if (pdfUri != null) {
+            PdfReaderScreen(uri = Uri.parse(pdfUri), onClose = { pdfUri = null })
+        } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
                 heading = editorHeading,
@@ -252,6 +368,8 @@ private fun FormaWorkspace() {
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
                 onOpenRecent = { openWithInstalledApp(context, it) },
