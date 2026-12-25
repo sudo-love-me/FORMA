@@ -46,74 +46,6 @@ private val FormaRust = Color(0xFFB5380C)
 private val FormaMetal = Color(0xFF9A9DA1)
 private val FormaBlue = Color(0xFFB5380C)
 
-@Composable
-internal fun FormaHeader(
-    onSearch: () -> Unit,
-    onScan: () -> Unit,
-    onProfile: () -> Unit
-) {
-    Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 0.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(width = 72.dp, height = 48.dp).clickable(onClick = onProfile),
-                color = Color.Transparent
-            ) {
-                Box(contentAlignment = Alignment.CenterStart) {
-                    Text(
-                        text = "FORMA",
-                        color = MaterialTheme.colorScheme.onBackground,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .width(42.dp)
-                            .height(3.dp)
-                            .background(FormaRust, RoundedCornerShape(2.dp))
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier.weight(1f).clickable(onClick = onSearch),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, FormaMetal.copy(alpha = 0.55f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("⌕", color = FormaMetal, style = MaterialTheme.typography.headlineMedium)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Search", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("▣", color = FormaMetal, style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            Surface(
-                modifier = Modifier.clickable(onClick = onScan),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, FormaMetal.copy(alpha = 0.55f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("♧", color = FormaMetal, style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.width(8.dp))
-                    Text("✦", color = FormaRust, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        }
-    }
-}
-
 private data class FormaHomeAction(
     val title: String,
     val description: String,
@@ -381,23 +313,5 @@ private fun QuickAction(iconAsset: String, label: String, onClick: () -> Unit) {
             FormaSvgIcon(iconAsset, null, Modifier.size(20.dp), tint = FormaRust)
             Text(label, color = MaterialTheme.colorScheme.onSurface)
         }
-    }
-}
-
-@Composable
-internal fun FormaUtilityContent(
-    modifier: Modifier = Modifier,
-    title: String,
-    description: String,
-    actionLabel: String,
-    onAction: () -> Unit
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
-        Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onAction) { Text(actionLabel) }
     }
 }
