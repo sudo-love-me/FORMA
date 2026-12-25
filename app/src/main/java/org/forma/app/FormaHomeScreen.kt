@@ -157,8 +157,8 @@ internal fun FormaHomeContent(
                                             "PDF Signature" -> "signature"
                                             "Image to PDF" -> "picture_as_pdf"
                                             "PDF to Word" -> "description"
-                                            "Export as PDF" -> "file_download"
-                                            "Templates" -> "dashboard"
+                                            "Export as PDF" -> "picture_as_pdf"
+                                            "Templates" -> "folder_open"
                                             else -> "slideshow"
                                         },
                                         modifier = Modifier.weight(1f),
@@ -358,7 +358,7 @@ private fun HomeQuickToolCard(
             }
             Text(
                 title,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
