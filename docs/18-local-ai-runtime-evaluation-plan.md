@@ -1,27 +1,27 @@
 # Local AI Runtime and Model Evaluation Plan
 
-**Status:** Evaluation framework; no runtime or model selected  
+**Status:** llama.cpp selected for the first isolated LLM prototype; no production runtime or model approved  
 **Owner:** FORMA project  
 **Scope:** Android-first, with replaceable interfaces for future desktop targets
 
 ## 1. Purpose
-
 Select suitable on-device inference components using repeatable evidence rather than brand preference. Compare language-model runtimes separately from specialist-model runtimes: they solve different problems and may both be used behind FORMA-owned interfaces.
 
-No candidate becomes an approved dependency until its technical, security, maintenance, packaging, and licence reviews are complete.
+**Current decision:** ADR-001 selects llama.cpp for the first isolated LLM prototype. ONNX Runtime remains the preferred candidate for suitable specialist models. LiteRT-LM remains a challenger. This is not production dependency approval and does not select or approve any model.
 
 ## 2. Candidate landscape
 
-| Candidate | Primary evaluation role | Strengths to test | Risks and questions |
+| Candidate | Evaluation role | Strengths to test | Risks and questions |
 | --- | --- | --- | --- |
-| llama.cpp | Local language-model inference | Android native build path; quantised GGUF model ecosystem; CPU and selected accelerator backends | Native integration and ABI maintenance; GPU/NPU availability varies; memory and thermal costs; model-specific compatibility |
-| Google AI Edge / LiteRT-LM | Android on-device ML and LLM orchestration | Android/Kotlin-oriented integration; accelerator options; broader edge deployment direction | Model and accelerator compatibility; runtime packaging; device/vendor variation; dependency and distribution terms |
+| llama.cpp | Selected first LLM prototype | Android, Windows and Linux target builds; quantised GGUF ecosystem; CPU and selected accelerator backends | Native integration and ABI maintenance; GPU/NPU availability varies; memory and thermal costs; model-specific compatibility |
+| Google AI Edge / LiteRT-LM | Challenger | Android/Kotlin-oriented integration; Apache-2.0 upstream; edge deployment and accelerator options | Model and accelerator compatibility; runtime packaging; device/vendor variation; platform coverage and format trade-offs |
 | ONNX Runtime Mobile | Specialist models and compatible exported models | Android package; CPU, XNNPACK and Android acceleration-provider options | Model conversion/operator support; provider partitioning can reduce performance; not a like-for-like LLM runtime comparison in every workflow |
 
-These are candidates, not approved dependencies. The initial comparison should benchmark llama.cpp and LiteRT-LM for language-model tasks, and ONNX Runtime for suitable specialist models. Do not force all tasks into one runtime.
+Do not force all tasks into one runtime. A challenger may replace the prototype choice only on repeatable evidence from FORMA's workload and device matrix.
 
 ## 3. Evidence sources
 
+- llama.cpp: https://github.com/ggml-org/llama.cpp
 - llama.cpp Android build and backend documentation: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md and https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENCL.md
 - LiteRT overview and Android integration: https://developers.google.com/edge/litert/overview
 - LiteRT-LM overview: https://developers.google.com/edge/litert-lm/overview
@@ -45,58 +45,44 @@ These are test categories, not promises that a particular model will fit or run 
 
 ## 5. Benchmark workload
 
-Use a fixed, versioned, locally stored test corpus containing synthetic or permission-cleared material. Do not use private user documents as benchmark data.
+Use the versioned synthetic/permission-cleared corpus and scoring rubric in [docs/20-local-ai-benchmark-corpus-and-scoring.md](20-local-ai-benchmark-corpus-and-scoring.md). Do not use private user documents as benchmark data.
 
-### Language-model tasks
-- Rewrite a short paragraph while preserving meaning and key facts.
-- Summarise a multi-page sample and identify unsupported claims.
-- Answer questions using supplied context and abstain when the answer is absent.
-- Suggest a spreadsheet formula from a plain-language request.
-- Follow structured output constraints without inventing fields.
+LLM tasks: rewrite with fact preservation; summarise with contradiction handling; grounded Q&A with abstention; spreadsheet formula suggestion; structured output validation.
 
-### Specialist tasks
-- OCR on clean and degraded scans, multiple scripts, and varied page layouts.
-- Text embedding and semantic retrieval over a fixed document set.
-- Image classification or document-layout task only where a real FORMA feature requires it.
+Specialist tasks: OCR on clean/degraded scans and multiple scripts; text embeddings and semantic retrieval; image/document-layout inference only where a real FORMA feature requires it.
 
-Score task quality with a documented rubric and human review. Measure factual preservation, groundedness, language coverage, format validity, and failure behaviour—not just speed.
+Score factual preservation, groundedness, task completion, output validity, safe failure, OCR error rates, and retrieval quality—not just speed.
 
 ## 6. Measurements
 
 For every runtime, model, device, and task, capture:
 - App and native library size contribution.
 - Model download size and installed storage footprint.
-- Cold initialisation time and warm start time.
+- Cold and warm initialisation time.
 - Time to first useful result/token and total completion time.
 - Throughput where meaningful.
 - Peak resident memory and memory pressure.
 - Battery impact and device temperature before/during/after.
-- Accelerator used, fallback behaviour, and any CPU/GPU/NPU partitioning.
+- Accelerator used, fallback behaviour, and CPU/GPU/NPU partitioning.
 - Cancellation responsiveness, crash rate, and repeatability.
 - Output quality against the fixed task rubric.
 - Offline behaviour and proof that document content is not transmitted.
 
-Run each case multiple times under documented conditions. Publish raw results, device details, runtime/model versions, test scripts, and known limitations. Avoid presenting a single best run as representative.
+Run repeated cases under documented conditions. Publish raw results, device details, runtime/model versions, test scripts, and known limitations. Avoid presenting a single best run as representative.
 
 ## 7. Decision gates
 
 A candidate may proceed only if it:
-1. Supports the target Android versions and required ABIs.
-2. Has a maintained, reproducible build and a credible security-update path.
-3. Meets the feature's quality threshold on the fixed corpus.
-4. Meets memory, latency, battery, thermal, and package-size budgets on target devices.
+1. Supports target Android versions and required ABIs.
+2. Has a maintained, reproducible build and credible security-update path.
+3. Meets feature quality thresholds on the fixed corpus.
+4. Meets memory, latency, battery, thermal, and package-size budgets.
 5. Fails safely under low memory, cancellation, malformed input, and unsupported hardware.
-6. Can operate fully offline for local tasks.
-7. Has a compatible licence and acceptable redistribution, attribution, and notice obligations.
-8. Can be isolated behind a FORMA-owned adapter so it can be replaced.
+6. Operates fully offline for local tasks.
+7. Has compatible licensing and acceptable redistribution, attribution, and notice obligations.
+8. Is isolated behind a FORMA-owned adapter.
 
-Suggested initial product guardrails (to validate and adjust after baseline measurements):
-- No mandatory model in the base APK.
-- No model initialisation at app launch.
-- No unbounded inference on the UI thread.
-- Entry-tier devices must retain useful non-LLM alternatives.
-- A local task must not trigger network access for inference.
-- Any model download is opt-in, integrity-checked, cancellable, and removable.
+No mandatory model in the base APK; no model initialisation at app launch; no inference on the UI thread; entry-tier devices retain useful non-LLM alternatives; model downloads are opt-in, integrity-checked, cancellable, and removable.
 
 ## 8. Model selection and open-source policy
 
@@ -106,19 +92,19 @@ Do not label a model open source solely because weights can be downloaded. Asses
 
 Do not redistribute model weights until legal review approves the exact artefact and delivery method. Prefer an in-app catalogue of metadata and user-initiated downloads from authoritative sources over bundling weights.
 
-## 9. Proposed evaluation sequence
+## 9. Evaluation sequence
 
-**E0 — Harness and baseline:** define corpus, rubric, device inventory, measurement method, and offline network verification.
+**E0 — Harness and baseline:** implement the fixed corpus, scoring rubric, device inventory, measurement method, and offline network verification.
 
-**E1 — Specialist inference:** test ONNX Runtime on one or more actual specialist tasks, comparing CPU/XNNPACK and available Android acceleration paths.
+**E1 — Specialist inference:** evaluate ONNX Runtime on a real specialist task, comparing CPU/XNNPACK and available Android acceleration paths.
 
-**E2 — LLM runtime comparison:** run the same suitable model or comparable model variants through llama.cpp and LiteRT-LM where formats and supported operations allow. Document when a perfectly matched comparison is not possible.
+**E2 — LLM prototype:** build an isolated llama.cpp proof of concept behind a FORMA-owned interface; compare LiteRT-LM only if the target-device evaluation warrants it.
 
-**E3 — Model shortlist:** shortlist models only after licence and provenance review; compare quality/resource trade-offs rather than parameter count alone.
+**E3 — Model shortlist:** shortlist models only after exact licence and provenance review; compare quality/resource trade-offs rather than parameter count alone.
 
-**E4 — Architecture decision:** publish results and an ADR selecting runtime(s) per task, or record that evidence is insufficient and continue evaluation.
+**E4 — Production architecture decision:** publish results and a final ADR, or record that evidence is insufficient and continue evaluation.
 
-**E5 — Prototype:** only after approval, create an isolated proof of concept that is not yet a production dependency. Test removal, offline operation, cancellation, and resource handling.
+**E5 — Prototype hardening:** test removal, offline operation, cancellation, low-memory handling, and packaging before any production dependency proposal.
 
 ## 10. Required outputs
 
@@ -127,9 +113,9 @@ Do not redistribute model weights until legal review approves the exact artefact
 - Runtime comparison results with raw measurements.
 - Model candidate register with licence/provenance records.
 - Threat-model update and data-flow diagram.
-- Architecture Decision Record with alternatives, evidence, trade-offs, and revisit triggers.
-- Explicit go/no-go recommendation for a limited prototype.
+- Final architecture decision with alternatives, evidence, trade-offs, and revisit triggers.
+- Explicit go/no-go recommendation for production integration.
 
 ## 11. Non-goals
 
-This plan does not select a model, promise that every Android phone can run an LLM, approve cloud processing, add runtime dependencies to the app, or claim any AI feature is implemented.
+This plan does not approve a production runtime or model, promise that every Android phone can run an LLM, approve cloud processing, add runtime dependencies to the app, or claim any AI feature is implemented.
