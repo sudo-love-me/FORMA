@@ -73,7 +73,7 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 ## Immediate priorities
 
 1. Verify the text-draft recovery integration in Android CI and retain the passing build/test evidence.
-2. Test persistent SAF permissions, CSV Save As, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
+2. Verify recent-file pruning and persisted SAF read-access rules in CI; then test permission revocation, missing files, CSV Save As, and text-file reading on physical Android devices and multiple providers.
 3. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
 5. Implement a synthetic benchmark harness for local AI and specialist inference.
