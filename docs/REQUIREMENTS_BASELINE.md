@@ -56,3 +56,8 @@ Priority: P0 = essential foundation, P1 = core product, P2 = later capability.
 - Do not remove or reuse IDs; mark superseded requirements and add replacement IDs.
 - Every requirement change should include rationale and impact on design, tests, and roadmap.
 - Acceptance criteria must be observable and verifiable.
+
+| FRM-043 | P1 | Users shall be able to choose List or Grid presentation for Recent Files. | The selected layout is applied consistently, remains usable on compact screens and with accessibility services, and the preference is remembered. |
+| FRM-044 | P1 | Users shall be able to show or hide the Recent Files section. | A clearly labelled, accessible disclosure control expands and collapses the section without deleting or changing recent-file records; the preference is remembered. |
+| FRM-045 | P1 | Each user-facing module shall provide discoverable, module-specific in-app guidance. | A user can open and revisit concise instructions for the current module; guidance explains core actions and does not block normal work. Initial coverage includes FORMA Docs. |
+| FRM-046 | P1 | The Presentation module shall provide finished sample presentations as templates/examples. | Users can preview and open clearly labelled sample presentations, inspect a complete multi-slide result, and start their own work without modifying the bundled original sample. |
