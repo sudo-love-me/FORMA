@@ -1504,7 +1504,7 @@ private fun SettingsContent(
                         Text("Open Facebook to reach the FORMA page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/"))
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/indoscorpius"))
                         runCatching { context.startActivity(intent) }
                             .onFailure { Toast.makeText(context, "Facebook could not be opened.", Toast.LENGTH_SHORT).show() }
                     }) { Text("Open") }
