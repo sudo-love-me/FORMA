@@ -133,11 +133,7 @@ internal fun FormaHomeContent(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Quick tools", style = MaterialTheme.typography.titleMedium)
-                                Text("Move cards to arrange your workspace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text("CUSTOMIZE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text("Quick tools", style = MaterialTheme.typography.titleMedium)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
