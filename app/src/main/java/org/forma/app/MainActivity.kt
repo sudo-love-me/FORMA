@@ -745,12 +745,17 @@ private fun FormaWorkspace(
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .shadow(18.dp, navShape)
                         .background(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.66f),
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f)
+                                )
+                            ),
                             navShape
                         )
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
                             shape = navShape
                         )
                 ) {
