@@ -869,7 +869,7 @@ private fun FormaWorkspace(
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
-            WorkspaceTab.FILES -> FilesContent(
+            WorkspaceTab.FILES -> FormaFilesScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
