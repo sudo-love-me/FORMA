@@ -133,11 +133,11 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     )
 }
 
-private enum class WorkspaceTab(val label: String) {
-    HOME("Home"),
-    FILES("Files"),
-    CREATE("Create"),
-    SETTINGS("Settings")
+private enum class WorkspaceTab(val label: String, val symbol: String) {
+    HOME("Home", "⌂"),
+    FILES("Files", "▤"),
+    CREATE("Create", "+"),
+    SETTINGS("Settings", "⚙")
 }
 
 private data class FormaModule(
@@ -374,6 +374,8 @@ private fun FormaWorkspace(
     val context = LocalContext.current
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
+    var fileSearchQuery by rememberSaveable { mutableStateOf("") }
+    var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
@@ -392,10 +394,11 @@ private fun FormaWorkspace(
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
 
-    val hasOpenWorkspace = pdfUri != null || imageUri != null || csvUri != null ||
+    val hasOpenWorkspace = activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
         isCreatingPresentation || isCreatingNote || showDocsTutorial || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
+            activeToolName != null -> activeToolName = null
             showDocsTutorial -> showDocsTutorial = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
@@ -671,33 +674,45 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("FORMA")
-                        Text(
-                            "One workspace. Every format.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            if (activeToolName == null) {
+                TopAppBar(
+                    title = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
+                            OutlinedTextField(
+                                value = fileSearchQuery,
+                                onValueChange = { fileSearchQuery = it },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                                singleLine = true,
+                                placeholder = { Text("Search files") }
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         },
         bottomBar = {
-            NavigationBar {
-                WorkspaceTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        icon = {},
-                        label = { Text(tab.label) }
-                    )
+            if (activeToolName == null) {
+                NavigationBar {
+                    WorkspaceTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = { Text(tab.symbol, style = MaterialTheme.typography.titleMedium) },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
-        if (pdfUri != null) {
+        if (activeToolName != null) {
+            FormaDocumentToolScreen(
+                tool = FormaDocumentTool.valueOf(activeToolName!!),
+                onClose = { activeToolName = null },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+        } else if (pdfUri != null) {
             PdfReaderScreen(
                 uri = Uri.parse(pdfUri),
                 onClose = { pdfUri = null },
@@ -775,6 +790,9 @@ private fun FormaWorkspace(
         } else when (selectedTab) {
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
+                searchQuery = fileSearchQuery,
+                onSearchQueryChange = { fileSearchQuery = it },
+                onToolSelected = { activeToolName = it.name },
                 recentDocuments = recentDocuments,
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
@@ -817,6 +835,8 @@ private fun FormaWorkspace(
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
+                searchQuery = fileSearchQuery,
+                onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
                 onRecentFilesGridChange = { selected ->
@@ -851,6 +871,9 @@ private fun FormaWorkspace(
 @Composable
 private fun HomeContent(
     modifier: Modifier = Modifier,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onToolSelected: (FormaDocumentTool) -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
     recentDocuments: List<RecentDocument>,
@@ -863,6 +886,9 @@ private fun HomeContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
+    val visibleRecentDocuments = recentDocuments.filter {
+        it.displayName.contains(searchQuery, ignoreCase = true)
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -915,7 +941,25 @@ private fun HomeContent(
                 }
             }
         }
-        if (recentDocuments.isNotEmpty()) {
+        item {
+            Text("PDF & conversion tools", style = MaterialTheme.typography.titleLarge)
+            Text("Work on a copy. Original files are never overwritten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FormaToolActionCard("Edit PDF", "Add a text annotation", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.EDIT_PDF) }
+                    FormaToolActionCard("PDF Signature", "Add a typed signature", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FormaToolActionCard("Convert", "PDF to Word or text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.CONVERT) }
+                    FormaToolActionCard("Image to PDF", "Create a PDF from an image", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FormaToolActionCard("PDF to Word", "Extract selectable text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        if (visibleRecentDocuments.isNotEmpty() || searchQuery.isNotBlank()) {
             item {
                 RecentFilesControls(
                     expanded = recentFilesExpanded,
@@ -926,7 +970,7 @@ private fun HomeContent(
             }
             if (recentFilesExpanded) {
                 if (recentFilesGrid) {
-                    items(recentDocuments.take(3).chunked(2), key = { row -> row.first().uri }) { row ->
+                    items(visibleRecentDocuments.take(3).chunked(2), key = { row -> row.first().uri }) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { document ->
                                 RecentDocumentCard(
@@ -940,7 +984,7 @@ private fun HomeContent(
                         }
                     }
                 } else {
-                    items(recentDocuments.take(3), key = { it.uri }) { document ->
+                    items(visibleRecentDocuments.take(3), key = { it.uri }) { document ->
                         RecentDocumentCard(
                             document,
                             onClick = { onOpenRecent(document) },
@@ -963,6 +1007,8 @@ private fun HomeContent(
 private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
     onRecentFilesGridChange: (Boolean) -> Unit,
@@ -972,8 +1018,7 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
-    val filteredDocuments = recentDocuments.filter { it.displayName.contains(query, ignoreCase = true) }
+    val filteredDocuments = recentDocuments.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -986,8 +1031,8 @@ private fun FilesContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = { Text("Search recent files") }
