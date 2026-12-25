@@ -1500,7 +1500,7 @@ private fun SettingsContent(
         SettingsCategory(
             "Backup & Restore",
             "Create encrypted backups and restore document contents",
-            "backup",
+            "description",
             "backup restore archive encrypted password export import recover files documents"
         ),
         SettingsCategory(
@@ -1738,7 +1738,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Privacy") {
                             Text(
-                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android's system document picker; FORMA receives access only to files you select and does not request unrestricted all-files access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.",
+                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android's system document picker; FORMA receives access only to files you select and does not request unrestricted all-files access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file names and document identifiers are encrypted at rest with a hardware-backed Android Keystore key. If secure hardware is unavailable, FORMA does not expose or persist recent-file metadata. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -1746,7 +1746,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Legal information") {
                             Text(
-                                "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. Review generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
+                                "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent copies of important files. FORMA's encrypted backup exports the contents of files currently in your library; verify each backup and retain its password separately. Review generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
