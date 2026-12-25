@@ -159,19 +159,22 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
 }
 
 @Composable
-private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit) {
+private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit, onReselect: () -> Unit) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
+    var canReselect by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         loading = true
         error = null
+        canReselect = false
         try {
             bitmap = loadImagePreview(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not display this image."
+            canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
         }
@@ -184,7 +187,10 @@ private fun ImageViewerScreen(uri: Uri, onClose: () -> Unit) {
         Button(onClick = onClose) { Text("Close image") }
         when {
             loading -> Text("Loading image…")
-            error != null -> Text(error!!)
+            error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(error!!)
+                if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
+            }
             bitmap != null -> Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = "Image preview",
@@ -231,7 +237,8 @@ private suspend fun renderPdfPage(
 @Composable
 private fun PdfReaderScreen(
     uri: Uri,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onReselect: () -> Unit
 ) {
     val context = LocalContext.current
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
@@ -240,10 +247,12 @@ private fun PdfReaderScreen(
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
+    var canReselect by remember(uri.toString(), pageIndex) { mutableStateOf(false) }
 
     LaunchedEffect(uri, pageIndex) {
         isLoading = true
         errorMessage = null
+        canReselect = false
         try {
             val result = renderPdfPage(context, uri, pageIndex)
             pageBitmap = result.bitmap
@@ -252,6 +261,7 @@ private fun PdfReaderScreen(
         } catch (error: Exception) {
             pageBitmap = null
             errorMessage = error.message ?: "FORMA could not render this PDF page."
+            canReselect = isRecoverableDocumentAccessFailure(error)
         } finally {
             isLoading = false
         }
@@ -272,7 +282,10 @@ private fun PdfReaderScreen(
         }
         when {
             isLoading -> Text("Loading PDF page…")
-            errorMessage != null -> Text(errorMessage!!)
+            errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(errorMessage!!)
+                if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
+            }
             pageBitmap != null -> Image(
                 bitmap = pageBitmap!!.asImageBitmap(),
                 contentDescription = "PDF page ${pageIndex + 1}",
@@ -547,6 +560,23 @@ private fun FormaWorkspace(
         }
     }
 
+    val recoverRecentDocument: (String?) -> Unit = { failedUri ->
+        failedUri?.let { value ->
+            recentDocuments.firstOrNull { it.uri == value }?.let { document ->
+                recentDocuments = RecentDocumentStore.remove(context, document)
+            }
+        }
+        pdfUri = null
+        imageUri = null
+        csvUri = null
+        Toast.makeText(
+            context,
+            "The document is no longer available. Select it again to restore access.",
+            Toast.LENGTH_LONG
+        ).show()
+        openDocument.launch(arrayOf("*/*"))
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -576,14 +606,27 @@ private fun FormaWorkspace(
         }
     ) { padding ->
         if (pdfUri != null) {
-            PdfReaderScreen(uri = Uri.parse(pdfUri), onClose = { pdfUri = null })
+            PdfReaderScreen(
+                uri = Uri.parse(pdfUri),
+                onClose = { pdfUri = null },
+                onReselect = { recoverRecentDocument(pdfUri) }
+            )
         } else if (imageUri != null) {
-            ImageViewerScreen(uri = Uri.parse(imageUri), onClose = { imageUri = null })
+            ImageViewerScreen(
+                uri = Uri.parse(imageUri),
+                onClose = { imageUri = null },
+                onReselect = { recoverRecentDocument(imageUri) }
+            )
         } else if (csvUri != null) {
-            CsvEditorScreen(uri = Uri.parse(csvUri), onClose = { csvUri = null }, onSave = { content ->
-                pendingCsvContent = content
-                saveCsv.launch("FORMA-table.csv")
-            })
+            CsvEditorScreen(
+                uri = Uri.parse(csvUri),
+                onClose = { csvUri = null },
+                onSave = { content ->
+                    pendingCsvContent = content
+                    saveCsv.launch("FORMA-table.csv")
+                },
+                onReselect = { recoverRecentDocument(csvUri) }
+            )
         } else if (isCreatingPresentation) {
             PresentationEditorScreen(
                 onClose = { isCreatingPresentation = false },
