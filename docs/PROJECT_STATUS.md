@@ -14,7 +14,7 @@ The public repository contains:
 - Product direction, staged roadmap, requirements, architecture, and product-quality documentation.
 - Apache-2.0 licence for project-owned code and a third-party licensing review policy.
 - Contribution guide, Code of Conduct, security policy, and issue/PR templates.
-- Initial Kotlin/Jetpack Compose Android workspace with Home, Files, and Settings destinations.
+- Initial Kotlin/Jetpack Compose Android workspace with Home, Files, and Settings destinations, including persisted System/Light/Dark appearance selection.
 - Android Storage Access Framework (SAF) file picker.
 - Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
 - Plain-text note creation with a user-selected local save destination.
