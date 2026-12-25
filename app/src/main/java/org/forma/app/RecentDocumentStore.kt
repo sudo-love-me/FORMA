@@ -10,7 +10,10 @@ import org.json.JSONObject
 data class RecentDocument(
     val uri: String,
     val displayName: String
-)
+) {
+    fun hasPersistedReadAccess(persistedReadUris: Set<String>): Boolean =
+        uri.isNotBlank() && uri in persistedReadUris
+}
 
 object RecentDocumentStore {
     private const val preferencesName = "forma_recent_documents"
@@ -27,17 +30,23 @@ object RecentDocumentStore {
 
         return try {
             val array = JSONArray(saved)
-            buildList {
+            val validDocuments = buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
-                    val uri = item.optString("uri")
-                    val name = item.optString("name")
-                    if (uri.isNotBlank() && uri in persistedUris) {
-                        add(RecentDocument(uri, name.ifBlank { "Untitled file" }))
-                    }
+                    val document = RecentDocument(
+                        uri = item.optString("uri"),
+                        displayName = item.optString("name").ifBlank { "Untitled file" }
+                    )
+                    if (document.hasPersistedReadAccess(persistedUris)) add(document)
                 }
-            }.take(maximumRecentDocuments)
+            }.distinctBy { it.uri }.take(maximumRecentDocuments)
+
+            // Persist the pruned list so revoked or malformed entries do not reappear.
+            if (validDocuments.size != array.length()) save(context, validDocuments)
+            validDocuments
         } catch (_: Exception) {
+            // Remove corrupt preference data instead of retrying the same broken payload.
+            preferences.edit().remove(documentsKey).apply()
             emptyList()
         }
     }
