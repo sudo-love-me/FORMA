@@ -90,19 +90,6 @@ internal fun BackupRestorePanel(
         }
     }
 
-    val chooseBackup = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { source ->
-        if (source == null) {
-            pendingPassword?.fill('\u0000')
-            pendingPassword = null
-            Toast.makeText(context, "Restore cancelled. No files were changed.", Toast.LENGTH_SHORT).show()
-        } else {
-            restoreSource = source
-            chooseDestination.launch(null)
-        }
-    }
-
     val chooseDestination = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { destination ->
@@ -138,6 +125,19 @@ internal fun BackupRestorePanel(
                     busy = false
                 }
             }
+        }
+    }
+
+    val chooseBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { source ->
+        if (source == null) {
+            pendingPassword?.fill('\u0000')
+            pendingPassword = null
+            Toast.makeText(context, "Restore cancelled. No files were changed.", Toast.LENGTH_SHORT).show()
+        } else {
+            restoreSource = source
+            chooseDestination.launch(null)
         }
     }
 
