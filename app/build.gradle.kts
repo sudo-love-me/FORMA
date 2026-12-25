@@ -34,7 +34,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     // Local PDF text extraction and page-content editing; Apache License 2.0.
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") {
+        // These crypto providers are not used by the local annotation/text-extraction paths.
+        // Excluding them avoids pulling in the library's old transitive crypto stack.
+        exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
+        exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
+        exclude(group = "org.bouncycastle", module = "bcutil-jdk15to18")
+    }
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
