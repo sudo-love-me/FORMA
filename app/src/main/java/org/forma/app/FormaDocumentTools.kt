@@ -185,6 +185,9 @@ private fun createToolOutput(context: Context, uri: Uri, tool: FormaDocumentTool
 
 private fun addPdfText(context: Context, bytes: ByteArray, text: String, signature: Boolean): ByteArray {
     require(text.isNotBlank()) { "Enter the text to add before choosing a PDF." }
+    require(text.all { it.code in 32..126 }) {
+        "For now, PDF annotations and typed signatures support basic English letters, numbers and punctuation only."
+    }
     PDFBoxResourceLoader.init(context)
     PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
         require(document.numberOfPages > 0) { "This PDF has no pages." }
@@ -193,7 +196,7 @@ private fun addPdfText(context: Context, bytes: ByteArray, text: String, signatu
             stream.setFont(if (signature) PDType1Font.HELVETICA_OBLIQUE else PDType1Font.HELVETICA, if (signature) 18f else 12f)
             stream.setNonStrokingColor(181, 83, 12)
             stream.newLineAtOffset(54f, 54f)
-            stream.showText(text.filter { it.code in 32..126 }.take(120).ifBlank { " " })
+            stream.showText(text.take(120))
             stream.endText()
         }
         return ByteArrayOutputStream().use { output -> document.save(output); output.toByteArray() }
