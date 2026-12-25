@@ -6,20 +6,24 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [x] Initialize public repository.
 - [x] Add project overview and initial governance documents.
 - [x] Add issue and pull request templates.
-- [ ] Select and publish the project source licence.
+- [x] Select and publish Apache-2.0 for project-owned code.
 - [ ] Review and approve the product requirements baseline.
 - [ ] Review architecture decisions and dependency policy.
 
 ## Stage 1 — Android workspace
-- [ ] Establish reproducible Android build and CI.
-- [ ] Implement adaptive application shell and navigation.
-- [ ] Implement theme, accessibility foundations, and settings.
-- [ ] Implement workspace and recent-file experience.
-- [ ] Implement SAF-based import and export.
-- [ ] Add document metadata persistence and migrations.
+- [x] Commit initial Android Gradle application scaffold.
+- [x] Add initial Compose workspace with Home, Files, and Settings destinations.
+- [x] Add initial SAF document picker flow.
+- [x] Add GitHub Actions Android build workflow.
+- [ ] Obtain successful CI build and unit-test results.
+- [ ] Add reproducible Gradle wrapper for Android Studio and local builds.
+- [ ] Implement persistent SAF URI permissions.
+- [ ] Implement recent-file metadata persistence and migrations.
+- [ ] Implement adaptive layouts, accessibility, and settings.
 - [ ] Add automated unit and instrumented tests.
 
 ## Stage 2 — PDF foundation
+- [ ] Prototype Jetpack PDF reader candidate.
 - [ ] Implement PDF document opening and page rendering.
 - [ ] Add page navigation, zoom, fit modes, and rotation.
 - [ ] Add robust handling for large and malformed files.
