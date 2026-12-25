@@ -895,7 +895,10 @@ private fun FormaWorkspace(
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenDocsTutorial = { showDocsTutorial = true }
+                onOpenDocsTutorial = { showDocsTutorial = true },
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
@@ -1018,61 +1021,85 @@ private fun CreateContent(
     onCreateNote: () -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocument: () -> Unit,
-    onOpenDocsTutorial: () -> Unit
+    onOpenDocsTutorial: () -> Unit,
+    onToolSelected: (FormaDocumentTool) -> Unit,
+    onScan: () -> Unit,
+    onShareDocument: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Explore your workspace.", style = MaterialTheme.typography.headlineMedium)
-            Text("Discover the tools and workflows available in FORMA.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Tools, features & templates", style = MaterialTheme.typography.headlineMedium)
+            Text("Explore creative tools and document workflows in one place.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("DOCS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("New text document", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Create and save a plain-text note.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Create document  →", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("AI TOOLS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Work smarter with AI", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("These capabilities are planned and are not active in this build.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AI Extraction", style = MaterialTheme.typography.titleMedium)
+                            Text("Recognize printed text and multilingual handwriting in images.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Planned · OCR engine not integrated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AI Translation", style = MaterialTheme.typography.titleMedium)
+                            Text("Translate selected text between supported languages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Planned · Translation engine not integrated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("AI Spell Checker", style = MaterialTheme.typography.titleSmall)
+                                Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("AI Text to Speech", style = MaterialTheme.typography.titleSmall)
+                                Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                 }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SLIDES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Presentation outline", style = MaterialTheme.typography.titleLarge)
-                    Text("Organize slide titles and notes, then export a Markdown outline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Start presentation  →", color = MaterialTheme.colorScheme.primary)
-                }
+            Text("OTHER TOOLS", style = MaterialTheme.typography.titleLarge)
+            Text("Available document and file tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormaToolActionCard("Edit PDF", "Add a text annotation to page one") { onToolSelected(FormaDocumentTool.EDIT_PDF) }
+                FormaToolActionCard("PDF Signature", "Draw, position and save a signature image") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
+                FormaToolActionCard("PDF to Word", "Create a basic DOCX from selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                FormaToolActionCard("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                FormaToolActionCard("Scan documents", "Capture multiple paper pages into a PDF") { onScan() }
+                FormaToolActionCard("Share a file", "Open Android's installed sharing options") { onShareDocument() }
+                FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("OPEN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Open an existing file", style = MaterialTheme.typography.titleLarge)
-                    Text("Choose a document, spreadsheet, PDF or image from your device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Browse files  →", color = MaterialTheme.colorScheme.primary)
-                }
+            Text("TEMPLATES", style = MaterialTheme.typography.titleLarge)
+            Text("Starter points for common work. A full Canva-style template library is a future expansion.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormaToolActionCard("Document starter", "Start a new text document") { onCreateNote() }
+                FormaToolActionCard("Presentation outline", "Start a slide-by-slide outline") { onCreatePresentation() }
+                FormaToolActionCard("Getting started with Docs", "Learn the current document workflow") { onOpenDocsTutorial() }
             }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocsTutorial), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("LEARN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("Getting started with Docs", style = MaterialTheme.typography.titleMedium)
-                    Text("A short guide to creating and saving your first document.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            Text("More creation tools are planned. Full Word, Excel and PowerPoint file creation and editing are not yet available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
+
 @Composable
 private fun TextNoteEditor(
     modifier: Modifier = Modifier,
