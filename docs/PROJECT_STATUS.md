@@ -163,3 +163,15 @@ Only hardware/provider-dependent checks remain:
 4. Physical keyboard, clipboard, accessibility, and compact-screen behaviour across device manufacturers and Android versions.
 
 The emulator launch smoke test is automated and is not part of this remaining manual list. A passing emulator smoke test does not constitute release certification.
+
+
+## Files workspace and Settings hub — 2026-12-26
+
+Two independent feature branches are being developed and reviewed in parallel:
+
+- **Settings PR #27** — searchable category hub with Appearance, Permissions & Privacy, Help & Feedback and About FORMA. Search matches setting keywords; Auto/Light/Dark and exactly three font-size stops are retained. Android CI #372 passed build, tests, lint, APK upload, emulator boot and app launch smoke test.
+- **Files PR #28** — SAF-backed folder workspace with Recent, Starred, Folders, a separately selected Downloads folder, type filters, search, list/grid modes, sorting, file details, share, provider-backed create/rename/delete/copy/move, and confirmed multi-select deletion. Recent/Starred identifiers and names are encrypted using Android Keystore AES-GCM. The PDF viewer also has corrected app/system insets and contextual controls.
+
+The first full Files CI attempt, [run #387](https://github.com/sudo-love-me/FORMA/actions/runs/51813771968), failed at Kotlin compilation because the share chooser used an unresolved `startActivity` receiver. The source correction is committed as `651931528cc1f98d711f1b487f96070666a3516c`; a fresh CI run is required. Do not treat Files as verified until that run and subsequent device/provider checks pass.
+
+Important remaining Files limitations are recorded in PR #28 and ADR-0008: direct-child browsing only, Downloads requires a separately selected folder, file copy only, move to parent only, no arbitrary move destination picker, and no PDF text search/rotation/thumbnail/annotation feature yet. Android SAF provider behavior varies and must be tested on Samsung Galaxy A33 and A07 as well as representative providers.
