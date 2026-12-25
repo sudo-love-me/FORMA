@@ -126,6 +126,7 @@ internal fun FormaFilesScreen(
     }
 
     LaunchedEffect(currentFolderUri, browsingFolders, section) {
+        selectedUris = emptySet()
         if (browsingFolders && currentFolderUri != null) {
             loading = true
             folderError = null
@@ -160,6 +161,16 @@ internal fun FormaFilesScreen(
                 android.widget.Toast.makeText(context, successMessage, android.widget.Toast.LENGTH_SHORT).show()
             } catch (failure: Exception) {
                 operationError = failure.message ?: "The document provider could not complete this operation."
+                val folder = currentFolderUri
+                if (folder != null) {
+                    try {
+                        entries = withContext(Dispatchers.IO) {
+                            FormaSafFiles.listChildren(context, folder)
+                        }
+                    } catch (_: Exception) {
+                        // Preserve the original operation error; the next folder refresh can recover.
+                    }
+                }
             } finally {
                 busy = false
             }
@@ -402,7 +413,7 @@ internal fun FormaFilesScreen(
                         TextButton(onClick = {
                             selectedUris = if (selectedUris.size == visibleEntries.size) emptySet()
                             else visibleEntries.filter { it.canWrite }.map { it.uri.toString() }.toSet()
-                        }) { Text(if (selectedUris.size == visibleEntries.size) "Clear" else "Select all") }
+                        }) { Text(if (selectedUris.size == visibleEntries.count { it.canWrite }) "Clear" else "Select all") }
                         TextButton(
                             enabled = selectedUris.isNotEmpty() && !busy,
                             onClick = { confirmBulkDelete = true }
@@ -432,6 +443,12 @@ internal fun FormaFilesScreen(
                 entries.isEmpty() -> item {
                     EmptyFormaFilesState("This folder is empty", "Create a folder or choose another location.", "New folder") {
                         createFolderOpen = true
+                    }
+                }
+                visibleEntries.isEmpty() -> item {
+                    EmptyFormaFilesState("No matching files", "No items in this folder match the selected category or search.", "Clear search") {
+                        // The workspace search field is controlled by the app bar; changing section resets the category filter.
+                        section = "Folders"
                     }
                 }
                 else -> items(
