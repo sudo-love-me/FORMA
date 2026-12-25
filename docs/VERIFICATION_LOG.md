@@ -185,3 +185,12 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
 - An earlier intermediate CSV lifecycle commit failed because the new Compose state import was missing; the import correction is included in the passing run.
 - Physical-device process-reclaim, background/restore, and file-picker lifecycle checks remain outstanding.
+
+
+## CSV copy selected cell — verified by CI
+
+- Implementation commit: `55a59ef509a57f26c54b3ce749607e97cf3ddc01`.
+- Added a Copy cell action for the currently selected cell. It places the cell's plain text on the Android clipboard and reports completion in the editor.
+- Workflow run: [51730768404](https://github.com/sudo-love-me/FORMA/actions/runs/51730768404).
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- Physical-device clipboard integration and layout checks remain outstanding.
