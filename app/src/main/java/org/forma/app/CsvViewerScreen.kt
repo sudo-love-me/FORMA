@@ -124,6 +124,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var canReselect by remember(uri) { mutableStateOf(false) }
+    var recoveredDraft by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         loading = true
@@ -131,6 +132,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         canReselect = false
         try {
             val recovered = EditorDraftStore.loadCsv(context, uri.toString())
+            recoveredDraft = recovered != null
             rows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
@@ -174,6 +176,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                 if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
             }
             else -> {
+                if (recoveredDraft) {
+                    Text("Recovered your unsaved CSV edits from this device.", color = MaterialTheme.colorScheme.primary)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         if (rows.size < 5000) {
