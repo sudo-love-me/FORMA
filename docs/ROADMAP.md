@@ -98,3 +98,12 @@ No stage is complete solely because tasks are checked off. Each release must inc
 - Security and privacy review appropriate to the change.
 - Compatibility evidence for every advertised file operation.
 - Release notes and migration notes.
+
+
+## Stage 1 — onboarding and workspace personalization additions
+- [ ] Add a collapsible Recent Files section on Home so users can show or hide the recent-items area.
+- [ ] Add List and Grid display modes for Recent Files, with a remembered user preference and accessible controls.
+- [ ] Add in-app, module-specific tutorials/help entry points (starting with FORMA Docs); explain core workflows in short, contextual steps and allow users to revisit or dismiss guidance.
+- [ ] Add finished sample presentation templates that users can preview and open as examples before creating their own presentation. Samples must be clearly labelled as examples and must not overwrite user work.
+
+These are planned onboarding and usability capabilities. They are not implemented merely by appearing in this roadmap; each requires design, implementation, accessibility checks, and physical-device verification.
