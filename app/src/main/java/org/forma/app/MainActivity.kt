@@ -1118,8 +1118,10 @@ private fun TextNoteEditor(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
     var showDiscardConfirmation by remember { mutableStateOf(false) }
-    var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
-    var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    val editHistory = remember { TextEditHistory() }
+    var historyVersion by remember { mutableStateOf(0) }
+    val canUndo = remember(historyVersion) { editHistory.canUndo }
+    val canRedo = remember(historyVersion) { editHistory.canRedo }
     val wordCount = body.trim().takeIf { it.isNotEmpty() }
         ?.split(Regex("\\s+"))?.size ?: 0
 
@@ -1167,24 +1169,20 @@ private fun TextNoteEditor(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
-                        enabled = undoHistory.isNotEmpty(),
+                        enabled = canUndo,
                         onClick = {
-                            val previous = undoHistory.lastOrNull()
-                            if (previous != null) {
-                                redoHistory = (redoHistory + body).takeLast(50)
-                                undoHistory = undoHistory.dropLast(1)
+                            editHistory.undo(body)?.let { previous ->
                                 onBodyChange(previous)
+                                historyVersion++
                             }
                         }
                     ) { Text("Undo") }
                     TextButton(
-                        enabled = redoHistory.isNotEmpty(),
+                        enabled = canRedo,
                         onClick = {
-                            val next = redoHistory.lastOrNull()
-                            if (next != null) {
-                                undoHistory = (undoHistory + body).takeLast(50)
-                                redoHistory = redoHistory.dropLast(1)
+                            editHistory.redo(body)?.let { next ->
                                 onBodyChange(next)
+                                historyVersion++
                             }
                         }
                     ) { Text("Redo") }
@@ -1193,8 +1191,8 @@ private fun TextNoteEditor(
                     value = body,
                     onValueChange = { updated ->
                         if (updated != body) {
-                            undoHistory = (undoHistory + body).takeLast(50)
-                            redoHistory = emptyList()
+                            editHistory.record(body)
+                            historyVersion++
                             onBodyChange(updated)
                         }
                     },
