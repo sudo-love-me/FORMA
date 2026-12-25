@@ -135,7 +135,10 @@ object RecentDocumentStore {
         }
         return try {
             val ciphertext = RecentDocumentCrypto.encrypt(encodeStringSet(updated), encryptedStarredKey)
-            if (preferences(context).edit().putString(encryptedStarredKey, ciphertext).commit()) {
+            if (preferences(context).edit()
+                .putString(encryptedStarredKey, ciphertext)
+                .remove(legacyStarredKey)
+                .commit()) {
                 updated
             } else {
                 loadStarred(context)
@@ -257,7 +260,10 @@ object RecentDocumentStore {
                 }
             }
             val ciphertext = RecentDocumentCrypto.encrypt(array.toString(), encryptedDocumentsKey)
-            preferences(context).edit().putString(encryptedDocumentsKey, ciphertext).commit()
+            preferences(context).edit()
+                .putString(encryptedDocumentsKey, ciphertext)
+                .remove(legacyDocumentsKey)
+                .commit()
         } catch (_: Exception) {
             false
         }
@@ -265,7 +271,7 @@ object RecentDocumentStore {
 
     private fun encodeStringSet(values: Set<String>): String {
         val array = JSONArray()
-        values.filter(::isValidDocumentUri).forEach(array::put)
+        values.filter(::isValidDocumentUri).forEach { value -> array.put(value) }
         return array.toString()
     }
 
