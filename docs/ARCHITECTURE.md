@@ -1,27 +1,32 @@
 # FORMA architecture baseline
 
-**Decision status:** Proposed; requires review before production implementation.
+**Decision status:** Current Android implementation baseline; target architecture remains subject to the ADR and review gates below.  
+**Last reconciled:** 2026-12-25
+
+## Current implementation facts
+
+The repository's current Android application is Kotlin with Jetpack Compose. Android platform integrations, including file selection through the Storage Access Framework (SAF), are owned by the Kotlin application. The current PDF prototype uses Android framework `PdfRenderer`. The application is offline-first; no production cloud document-processing path or production AI runtime is approved.
+
+These statements describe the inspected Android implementation. They do not imply that all planned modules, file formats, or release requirements are complete.
+
+| Area | Current implementation / decision | Status |
+| --- | --- | --- |
+| Android host and UI | Kotlin, Android SDK, Jetpack Compose | Implemented baseline |
+| File selection | Android Storage Access Framework | Implemented prototype; provider/device validation remains |
+| PDF viewing | Android framework `PdfRenderer` | Prototype; page rendering and navigation implemented; advanced editing absent |
+| Local metadata and drafts | Existing app-private/local mechanisms | Implemented in selected workflows; not a general document database |
+| Background work | No general WorkManager architecture baselined | Evaluate per use case |
+| Office engine | No DOCX/XLSX/PPTX/ODF editing engine integrated | Not approved |
+| Local AI | llama.cpp selected only for isolated prototype evaluation by ADR-001; no production runtime/model | Evaluation only |
+| Rust | ADR-0007 permits selective evaluation only; no Rust runtime/NDK/JNI dependency approved | Not integrated |
+| SVG icons | PR #17 proposes locally bundled Material Symbols SVG source assets and AndroidSVG rasterization | Draft PR; not merged |
+| Desktop | No Windows/Linux application | Not implemented |
 
 ## Architectural approach
 
-FORMA should be a modular host application with replaceable specialist-engine adapters.
+FORMA is a modular host application with replaceable specialist-engine adapters.
 
 The host owns application navigation, file access, document lifecycle, user settings, accessibility, and shared workflows. Engine adapters isolate third-party implementation details from the rest of the application.
-
-## Initial Android stack
-
-| Area | Direction | Status |
-| --- | --- | --- |
-| Language | Kotlin | Proposed |
-| Android UI | Jetpack Compose and Material 3 | Proposed |
-| Android file access | Storage Access Framework | Proposed |
-| Local metadata | Room/SQLite after schema review | Proposed |
-| Background work | WorkManager where appropriate | To evaluate |
-| PDF baseline | Android PdfRenderer for initial viewing prototype | Proposed |
-| Office engine | LibreOfficeKit feasibility study | Not approved |
-| PDF advanced engine | PDFium and alternatives review | Not approved |
-| Raster editor | Mobile-native workflow; engine study required | Not selected |
-| Vector editor | SVG-centred model and renderer study | Not selected |
 
 ## Logical components
 
@@ -76,3 +81,13 @@ Production integration of a third-party engine requires:
 5. Performance and memory measurements.
 6. Document fidelity and regression tests.
 7. Written architecture decision record.
+
+## Related controlled records
+
+- Requirements: `docs/REQUIREMENTS_BASELINE.md` (canonical current filename).
+- Traceability: `docs/TRACEABILITY.md`.
+- Test strategy: `docs/TEST_STRATEGY.md`.
+- Security and privacy: `docs/SECURITY_PRIVACY.md`.
+- ADRs: `docs/adr/` (canonical directory; use sequential `ADR-NNNN` identifiers).
+- Verification evidence: `docs/VERIFICATION_LOG.md`.
+- Current implementation and limitations: `docs/PROJECT_STATUS.md`.
