@@ -137,47 +137,47 @@ internal fun FormaHomeContent(
                             }
                             Text("CUSTOMIZE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
-                        quickActionOrder.chunked(2).forEachIndexed { rowIndex, rowItems ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                rowItems.forEach { title ->
-                                    val index = quickActionOrder.indexOf(title)
-                                    val click: () -> Unit = when (title) {
-                                        "PDF Signature" -> ({ onToolSelected(FormaDocumentTool.PDF_SIGNATURE) })
-                                        "Image to PDF" -> ({ onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) })
-                                        "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
-                                        "Templates" -> onOpenDiscover
-                                        "Slides" -> onCreatePresentation
-                                        else -> ({
-                                            Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
-                                        })
-                                    }
-                                    HomeQuickToolCard(
-                                        title = title,
-                                        iconAsset = when (title) {
-                                            "PDF Signature" -> "signature"
-                                            "Image to PDF" -> "picture_as_pdf"
-                                            "PDF to Word" -> "description"
-                                            "Export as PDF" -> "picture_as_pdf"
-                                            "Templates" -> "folder_open"
-                                            else -> "slideshow"
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        onClick = click,
-                                        onMoveEarlier = {
-                                            if (index > 0) quickActionOrder = quickActionOrder.toMutableList().apply {
-                                                add(index - 1, removeAt(index))
-                                            }
-                                        },
-                                        onMoveLater = {
-                                            if (index < quickActionOrder.lastIndex) quickActionOrder = quickActionOrder.toMutableList().apply {
-                                                add(index + 1, removeAt(index))
-                                            }
-                                        },
-                                        canMoveEarlier = index > 0,
-                                        canMoveLater = index < quickActionOrder.lastIndex
-                                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            quickActionOrder.forEach { title ->
+                                val index = quickActionOrder.indexOf(title)
+                                val click: () -> Unit = when (title) {
+                                    "PDF Signature" -> ({ onToolSelected(FormaDocumentTool.PDF_SIGNATURE) })
+                                    "Image to PDF" -> ({ onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) })
+                                    "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
+                                    "Templates" -> onOpenDiscover
+                                    "Slides" -> onCreatePresentation
+                                    else -> ({
+                                        Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
+                                    })
                                 }
-                                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                                HomeQuickToolCard(
+                                    title = title,
+                                    iconAsset = when (title) {
+                                        "PDF Signature" -> "signature"
+                                        "Image to PDF" -> "picture_as_pdf"
+                                        "PDF to Word" -> "description"
+                                        "Export as PDF" -> "picture_as_pdf"
+                                        "Templates" -> "folder_open"
+                                        else -> "slideshow"
+                                    },
+                                    modifier = Modifier.width(148.dp),
+                                    onClick = click,
+                                    onMoveEarlier = {
+                                        if (index > 0) quickActionOrder = quickActionOrder.toMutableList().apply {
+                                            add(index - 1, removeAt(index))
+                                        }
+                                    },
+                                    onMoveLater = {
+                                        if (index < quickActionOrder.lastIndex) quickActionOrder = quickActionOrder.toMutableList().apply {
+                                            add(index + 1, removeAt(index))
+                                        }
+                                    },
+                                    canMoveEarlier = index > 0,
+                                    canMoveLater = index < quickActionOrder.lastIndex
+                                )
                             }
                         }
                     }
