@@ -18,6 +18,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
@@ -69,6 +72,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -687,31 +691,25 @@ private fun FormaWorkspace(
             if (activeToolName == null) {
                 TopAppBar(
                     title = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
-                            if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
-                                OutlinedTextField(
-                                    value = fileSearchQuery,
-                                    onValueChange = { fileSearchQuery = it },
-                                    modifier = Modifier.weight(1f).height(56.dp),
-                                    singleLine = true,
-                                    placeholder = {
-                                        Text(
-                                            if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
-                                            else "Search recent files"
-                                        )
-                                    }
-                                )
-                            }
-                            if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
-                                IconButton(onClick = { selectedTab = WorkspaceTab.SCAN }) {
-                                    FormaSvgIcon("document_scanner", "Scan document")
+                        if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                            OutlinedTextField(
+                                value = fileSearchQuery,
+                                onValueChange = { fileSearchQuery = it },
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                placeholder = {
+                                    Text(
+                                        if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
+                                        else "Search recent files"
+                                    )
+                                },
+                                leadingIcon = {
+                                    FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                            }
+                            )
+                        } else {
+                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 )
@@ -719,20 +717,45 @@ private fun FormaWorkspace(
         },
         bottomBar = {
             if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
-                NavigationBar {
-                    WorkspaceTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
-                            icon = {
-                                FormaSvgIcon(
-                                    assetName = tab.iconAsset,
-                                    contentDescription = null,
-                                    tint = if (selectedTab == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            label = { Text(tab.label) }
+                val navShape = RoundedCornerShape(28.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .shadow(18.dp, navShape)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                            shape = navShape
                         )
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                            navShape
+                        )
+                ) {
+                    NavigationBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        tonalElevation = 0.dp,
+                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+                    ) {
+                        WorkspaceTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == tab,
+                                onClick = { selectedTab = tab },
+                                icon = {
+                                    FormaSvgIcon(
+                                        assetName = tab.iconAsset,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.width(24.dp).height(24.dp),
+                                        tint = if (selectedTab == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                label = { Text(tab.label) },
+                                alwaysShowLabel = true
+                            )
+                        }
                     }
                 }
             }
