@@ -5,7 +5,12 @@ package org.forma.app
  * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
  */
 object CsvDocument {
-    fun parse(source: String, maxRows: Int = 5000, maxColumns: Int = 100): List<List<String>> {
+    fun parse(
+        source: String,
+        maxRows: Int = 5000,
+        maxColumns: Int = 100,
+        delimiter: Char = ','
+    ): List<List<String>> {
         require(maxRows > 0 && maxColumns > 0) { "CSV limits must be positive." }
         val rows = mutableListOf<List<String>>()
         val row = mutableListOf<String>()
@@ -44,7 +49,7 @@ object CsvDocument {
                 }
             } else {
                 when {
-                    ch == ',' -> finishField()
+                    ch == delimiter -> finishField()
                     ch == '\n' -> finishRow()
                     ch == '\r' -> {
                         finishRow()
@@ -64,7 +69,7 @@ object CsvDocument {
             i++
         }
         require(!quoted) { "This CSV contains an unclosed quoted field." }
-        if (field.isNotEmpty() || row.isNotEmpty() || closedQuote || (source.isNotEmpty() && source.last() == ',')) {
+        if (field.isNotEmpty() || row.isNotEmpty() || closedQuote || (source.isNotEmpty() && source.last() == delimiter)) {
             finishRow()
         }
         return rows
@@ -87,6 +92,48 @@ object CsvDocument {
         return if (trigger in listOf('=', '@') || (trigger in listOf('+', '-') && !numericSign)) {
             "'" + value
         } else value
+    }
+
+
+    /** Parses tab-separated clipboard text using the same quoting rules as CSV. */
+    fun parseClipboardTable(source: String): List<List<String>> =
+        parse(source, delimiter = '\\t')
+
+    /**
+     * Pastes a rectangular or ragged block at the selected cell, expanding the
+     * table as needed while enforcing the editor's row and column limits.
+     */
+    fun paste(
+        rows: List<List<String>>,
+        startRow: Int,
+        startColumn: Int,
+        pastedRows: List<List<String>>
+    ): List<List<String>> {
+        require(startRow >= 0 && startColumn >= 0) { "Select a valid cell before pasting." }
+        require(pastedRows.isNotEmpty() && pastedRows.any { it.isNotEmpty() }) {
+            "The clipboard does not contain a table to paste."
+        }
+        val pastedHeight = pastedRows.size
+        val pastedWidth = pastedRows.maxOfOrNull { it.size } ?: 0
+        val requiredRows = startRow + pastedHeight
+        val requiredColumns = startColumn + pastedWidth
+        require(requiredRows <= 5000) { "Pasting would exceed the 5,000 row limit." }
+        require(requiredColumns <= 100) { "Pasting would exceed the 100 column limit." }
+
+        val existingWidth = rows.maxOfOrNull { it.size } ?: 0
+        val width = maxOf(existingWidth, requiredColumns)
+        val result = MutableList(maxOf(rows.size, requiredRows)) { rowIndex ->
+            rows.getOrNull(rowIndex)?.toMutableList() ?: mutableListOf()
+        }
+        result.forEach { row ->
+            while (row.size < width) row.add("")
+        }
+        pastedRows.forEachIndexed { pastedRowIndex, pastedCells ->
+            pastedCells.forEachIndexed { pastedColumnIndex, value ->
+                result[startRow + pastedRowIndex][startColumn + pastedColumnIndex] = value
+            }
+        }
+        return result.map { it.toList() }
     }
 
     /** Inserts a blank row immediately before the selected row. */
