@@ -114,6 +114,12 @@ internal fun FormaHeader(
     }
 }
 
+private data class FormaHomeAction(
+    val title: String,
+    val description: String,
+    val action: () -> Unit
+)
+
 @Composable
 internal fun FormaHomeContent(
     modifier: Modifier = Modifier,
@@ -130,53 +136,88 @@ internal fun FormaHomeContent(
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
+    val homeActions = listOf(
+        FormaHomeAction("Edit PDF", "Add an annotation to a PDF") { onToolSelected(FormaDocumentTool.EDIT_PDF) },
+        FormaHomeAction("Convert", "Extract text from a supported PDF") { onToolSelected(FormaDocumentTool.CONVERT) },
+        FormaHomeAction("Create", "Start a new document") { onCreateNote() },
+        FormaHomeAction("PDF Signature", "Place a typed name on a PDF") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) },
+        FormaHomeAction("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) },
+        FormaHomeAction("PDF to Word", "Extract selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) },
+        FormaHomeAction("Slides", "Create a presentation outline") { onCreatePresentation() },
+        FormaHomeAction("Browse files", "Open a file from this device") { onOpenDocument() },
+        FormaHomeAction("Share a file", "Use Android's installed sharing options") { onShareDocument() }
+    )
+    val matchingActions = homeActions.filter {
+        searchQuery.isBlank() || it.title.contains(searchQuery, true) || it.description.contains(searchQuery, true)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    FeatureCard(
-                        title = "Edit PDF",
-                        subtitle = "Add an annotation to a PDF",
-                        tint = Color(0xFFE7DAD8),
-                        foreground = Color(0xFF292321),
-                        symbol = "✎",
-                        onClick = { onToolSelected(FormaDocumentTool.EDIT_PDF) }
-                    )
-                    FeatureCard(
-                        title = "Convert",
-                        subtitle = "Extract text from a supported PDF",
-                        tint = Color(0xFFD8E5EA),
-                        foreground = Color(0xFF202A30),
-                        symbol = "⇄",
-                        onClick = { onToolSelected(FormaDocumentTool.CONVERT) }
-                    )
-                    FeatureCard(
-                        title = "Create",
-                        subtitle = "Start a new document",
-                        tint = Color(0xFFE5DED3),
-                        foreground = Color(0xFF292321),
-                        symbol = "＋",
-                        onClick = onCreateNote
-                    )
+            if (searchQuery.isBlank()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        FeatureCard(
+                            title = "Edit PDF",
+                            subtitle = "Add an annotation to a PDF",
+                            tint = Color(0xFFE7DAD8),
+                            foreground = Color(0xFF292321),
+                            symbol = "✎",
+                            onClick = { onToolSelected(FormaDocumentTool.EDIT_PDF) }
+                        )
+                        FeatureCard(
+                            title = "Convert",
+                            subtitle = "Extract text from a supported PDF",
+                            tint = Color(0xFFD8E5EA),
+                            foreground = Color(0xFF202A30),
+                            symbol = "⇄",
+                            onClick = { onToolSelected(FormaDocumentTool.CONVERT) }
+                        )
+                        FeatureCard(
+                            title = "Create",
+                            subtitle = "Start a new document",
+                            tint = Color(0xFFE5DED3),
+                            foreground = Color(0xFF292321),
+                            symbol = "＋",
+                            onClick = onCreateNote
+                        )
+                    }
                 }
-            }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickAction("✎", "PDF Signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
-                    QuickAction("▧", "Image to PDF") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
-                    QuickAction("⇄", "PDF to Word") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
-                    QuickAction("▤", "New document", onCreateNote)
-                    QuickAction("▥", "Slides", onCreatePresentation)
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        QuickAction("✎", "PDF Signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                        QuickAction("▧", "Image to PDF") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                        QuickAction("⇄", "PDF to Word") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                        QuickAction("▥", "Slides", onCreatePresentation)
+                    }
+                }
+            } else {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Search results", style = MaterialTheme.typography.titleLarge)
+                        if (matchingActions.isEmpty() && visibleRecent.isEmpty()) {
+                            Text("No recent files or actions match \"$searchQuery\".", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        matchingActions.forEach { result ->
+                            FormaToolActionCard(
+                                result.title,
+                                result.description,
+                                Modifier.fillMaxWidth(),
+                                onClick = result.action
+                            )
+                        }
+                    }
                 }
             }
             item {
