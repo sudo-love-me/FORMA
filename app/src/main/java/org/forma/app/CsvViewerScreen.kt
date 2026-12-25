@@ -172,7 +172,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit) {
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serialize(rows)) }) { Text("Save as…") }
                 }
-                Text("\${rows.size} rows · \${rows.maxOfOrNull { it.size } ?: 0} columns")
+                Text("${rows.size} rows · ${rows.maxOfOrNull { it.size } ?: 0} columns")
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     itemsIndexed(rows, key = { index, _ -> index }) { rowIndex, cells ->
                         Row(
@@ -184,7 +184,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit) {
                                     value = cell,
                                     onValueChange = { updateCell(rowIndex, columnIndex, it) },
                                     modifier = Modifier.width(170.dp),
-                                    label = { Text(if (rowIndex == 0) "Header \${columnIndex + 1}" else "Cell \${columnIndex + 1}") },
+                                    label = { Text(if (rowIndex == 0) "Header ${columnIndex + 1}" else "Cell ${columnIndex + 1}") },
                                     singleLine = true
                                 )
                             }
