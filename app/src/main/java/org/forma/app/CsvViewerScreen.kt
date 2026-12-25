@@ -168,10 +168,14 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     }
 
     fun updateCell(rowIndex: Int, columnIndex: Int, value: String) {
-        commitRows(rows.mapIndexed { index, row ->
-            if (index != rowIndex) row
-            else row.toMutableList().also { it[columnIndex] = value }
-        })
+        rows = editHistory.recordCellEdit(
+            rows.mapIndexed { index, row ->
+                if (index != rowIndex) row
+                else row.toMutableList().also { it[columnIndex] = value }
+            },
+            rowIndex,
+            columnIndex
+        )
     }
 
     Column(
@@ -286,7 +290,10 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                     value = cell,
                                     onValueChange = { updateCell(rowIndex, columnIndex, it) },
                                     modifier = Modifier.width(170.dp).onFocusChanged { focus ->
-                                        if (focus.isFocused) selectedCell = rowIndex to columnIndex
+                                        if (focus.isFocused) {
+                                            editHistory.endEditGroup()
+                                            selectedCell = rowIndex to columnIndex
+                                        }
                                     },
                                     label = {
                                         Text(
