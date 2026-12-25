@@ -57,14 +57,17 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
+    var canReselect by remember(uri) { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         loading = true
         error = null
+        canReselect = false
         try {
             rows = loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
+            canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
         }
@@ -117,7 +120,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 
 
 @Composable
-fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit) {
+fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit) {
     val context = LocalContext.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
@@ -157,7 +160,10 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit) {
         )
         when {
             loading -> Text("Loading table…")
-            error != null -> Text(error!!)
+            error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(error!!)
+                if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
+            }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
