@@ -703,7 +703,7 @@ private fun FormaWorkspace(
             }
         },
         bottomBar = {
-            if (activeToolName == null) {
+            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 NavigationBar {
                     WorkspaceTab.entries.forEach { tab ->
                         NavigationBarItem(
