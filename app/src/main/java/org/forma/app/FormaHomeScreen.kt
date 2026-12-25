@@ -97,6 +97,18 @@ internal fun FormaHomeContent(
         ) {
             if (searchQuery.isBlank()) {
                 item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFFF7F3EF),
+                        shadowElevation = 1.dp
+                    ) {
+                        FormaBrandLogo(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp).height(104.dp)
+                        )
+                    }
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
