@@ -33,7 +33,7 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 - **Interoperability:** support common file formats through carefully evaluated engines and compatibility tests.
 - **One coherent workspace:** modules share navigation, file management, accessibility, and interaction patterns.
 - **Privacy by default:** networked features are opt-in and clearly disclosed.
-- **Optional AI:** provider-independent assistance may be added, but core editing and file management will not depend on AI.
+- **Local-AI-first:** optional on-device intelligence is the preferred direction; cloud providers, if ever added, are opt-in extensions and never silent fallbacks. No document content is sent remotely without explicit consent.
 - **Honest compatibility claims:** format support is documented and tested, not assumed.
 
 ## Platform direction
@@ -52,15 +52,17 @@ The initial application direction is native Android with Kotlin and Jetpack Comp
 4. Office-engine feasibility and integration.
 5. Connected image and vector workflows.
 6. Cross-platform expansion and optional self-hosted sync.
-7. Optional AI assistance after core workflows are stable.
+7. FORMA Local Intelligence after core workflows are stable, beginning with offline specialist tools and on-device model evaluation.
 
 A milestone is not complete until its acceptance criteria and verification evidence are recorded.
 
-## AI direction
+## FORMA Local Intelligence
 
-AI is planned as an optional assistant across modules—not a required runtime dependency. Users should choose when to invoke it, which provider to use, and what content to share. On-device models may be evaluated for selected offline tasks, but will only be adopted if performance, licensing, privacy, and device requirements are acceptable.
+FORMA's AI direction is **local-AI-first**. The project will prioritise offline specialist tools and on-device models where licensing, quality, and Android device resources permit. Cloud AI is a possible opt-in extension, disabled by default, never a silent fallback, and never required. No document content should leave the device without clear, explicit user consent. Users should be able to inspect model versions, licences, provenance, and download sources, and remove models or disable AI entirely.
 
-See [AI integration architecture](docs/17-ai-integration-architecture.md).
+Core editing and file management must remain useful without AI, an account, an internet connection, or a model download. No AI runtime or model is currently integrated or approved.
+
+See [FORMA Local Intelligence architecture](docs/17-ai-integration-architecture.md).
 
 ## Licence
 
