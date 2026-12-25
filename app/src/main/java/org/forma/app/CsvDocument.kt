@@ -1,7 +1,7 @@
 package org.forma.app
 
 /**
- * Small, dependency-free CSV reader for the first native FORMA table preview.
+ * Small, dependency-free CSV reader and writer for FORMA's first table workflow.
  * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
  */
 object CsvDocument {
@@ -65,11 +65,14 @@ object CsvDocument {
         return rows
     }
 
-    fun serialize(rows: List<List<String>>): String = rows.joinToString("\\n") { row ->
-        row.joinToString(",") { value ->
-            if (value.any { it == ',' || it == '"' || it == '\\n' || it == '\\r' }) {
-                "\"" + value.replace("\"", "\"\"") + "\""
-            } else value
-        }
-    }.let { if (rows.isEmpty()) "" else "$it\\n" }
+    fun serialize(rows: List<List<String>>): String {
+        if (rows.isEmpty()) return ""
+        return rows.joinToString("\n") { row ->
+            row.joinToString(",") { value ->
+                if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+                    "\"" + value.replace("\"", "\"\"") + "\""
+                } else value
+            }
+        } + "\n"
+    }
 }
