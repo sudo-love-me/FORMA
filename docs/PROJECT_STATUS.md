@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No public release  
-**Latest known CI:** Failed during dependency/compileSdk validation; corrective dependency alignment committed afterward, awaiting a new run
+**Latest known CI:** Passing — Android debug build, unit tests, and APK artifact upload completed successfully (run 51716173835)
 
 ## Repository work completed
 
@@ -35,13 +35,13 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 
 ## What has not been verified or implemented
 
-- No successful CI build and unit-test run has yet been verified after the dependency correction.
+- Latest CI run passed the debug build, unit tests, and APK artifact upload; physical-device installation and verification remain outstanding.
 - No APK is confirmed installable or tested on a physical device.
 - The selected document URI is currently transient UI state; persistent permissions and recent-file storage are not implemented.
 - No PDF renderer or editor is integrated.
 - No office, raster, or vector editing engine is integrated.
 - No file-format compatibility claims have been validated.
-- No AI runtime, cloud provider, or on-device model is integrated or approved. The architecture now prioritises local inference; cloud processing is optional, off by default, and requires explicit consent.
+- llama.cpp is selected only for an isolated local LLM prototype by ADR-001; no runtime is yet integrated into the app, no model is selected or approved, and no AI feature is implemented. ONNX Runtime remains a specialist-model candidate. Cloud processing is optional, off by default, and requires explicit consent.
 - No Windows or Linux application has been built.
 
 ## Milestone register
@@ -56,7 +56,7 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 | M5 | Office engine feasibility | Not started | Prototype, licence review, performance and fidelity evidence |
 | M6 | Creative modules | Not started | Reviewed module plans and working prototypes |
 | M7 | Desktop expansion | Not started | Platform-specific architecture and release verification |
-| M8 | FORMA Local Intelligence | Local-AI-first architecture committed; no integration | Model governance, local runtime/device benchmarks, offline pilot, privacy and licence tests |
+| M8 | FORMA Local Intelligence | Local-AI-first architecture committed; llama.cpp prototype candidate selected; no app integration | Model governance, local runtime/device benchmarks, offline pilot, privacy and licence tests |
 
 ## Working rules
 
@@ -71,10 +71,10 @@ A corrective change pins the Compose BOM to 2025.12.00 to align with the SDK 36 
 
 ## Immediate priorities
 
-1. Verify the Compose dependency correction through a new CI run.
-2. Add a reproducible Gradle wrapper.
-3. Implement persistent SAF permissions and recent-file metadata.
-4. Build and verify the first PDF reader prototype.
+1. Add a reproducible Gradle wrapper.
+2. Implement persistent SAF permissions and recent-file metadata.
+3. Build and verify the first PDF reader prototype.
+4. Implement the benchmark harness and record physical Android device inventory.
 5. Review requirements and architecture against working prototypes.
 6. Evaluate office engine candidates before integration.
 7. Define the model approval checklist and benchmark local OCR/runtime candidates before selecting any AI dependency.
