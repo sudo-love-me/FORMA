@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** The Gradle wrapper and documentation update passed Android debug APK assembly, unit tests, and APK upload in [run 51733398901](https://github.com/sudo-love-me/FORMA/actions/runs/51733398901). Dependency locking, SHA-256 verification metadata generation, lint, and Android emulator launch checks have since been added to CI and are awaiting their first run. CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
+**Latest verified passing CI:** Expanded verification passed in [run 51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822) on commit `acc28e96691bc173ce4d3cc434e84c62cea07cc3`. The run generated dependency locks and SHA-256 verification metadata, verified dependencies in strict mode, built the debug APK, ran unit tests and Android lint, committed generated metadata, uploaded the APK, booted an Android 15 emulator, installed FORMA, and confirmed successful launch without a fatal startup exception. Remaining Phase 1 verification is limited to real-device and provider-specific behaviour. CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
 
 ## Lifecycle and navigation restoration
 
@@ -47,8 +47,8 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## What remains unverified or unimplemented
 
-- The SAF/recent-files workflow and recovery decision logic have passing unit-test coverage, and the recovery UI passed Android CI. Permission revocation, missing files, and provider behaviour have not yet been exercised on a physical Android device or across different document providers. Save As resilience passed CI in run [51724842477](https://github.com/sudo-love-me/FORMA/actions/runs/51724842477). CSV and presentation restart recovery is awaiting CI; no physical-device testing has been performed.
-- PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Device and document-corpus verification remain outstanding.
+- Automated verification is green, including recovery classification and editor unit tests, debug build, lint, and Android 15 emulator installation/launch. Still requires physical-device checks across real storage providers: persisted SAF permission after process/device restart, permission revocation, provider-side file removal, and provider-specific Save As failures/cancellation.
+- PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Physical-device rendering and a representative document-corpus review remain outstanding.
 - No DOCX/XLSX/PPTX/ODF editing engine, raster-image editor, or vector-editing engine is integrated. CSV editing is a limited prototype, not an Excel-compatible workbook editor. The presentation tool exports Markdown outlines, not PPTX slides.
 - No file-format compatibility claims have been validated.
 - llama.cpp is selected only for an isolated local LLM prototype by ADR-001. No runtime is integrated, no model is selected or approved, and no AI feature is implemented. ONNX Runtime remains a candidate for specialist models.
@@ -82,11 +82,10 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## Immediate priorities
 
-1. Complete CI verification of CSV and presentation restart recovery; then test permission revocation, provider-side file removal, CSV Save As, draft restoration, and text-file reading on physical Android devices and multiple providers.
-2. Verify native PDF and image rendering on physical devices and varied files/providers.
-4. Add a reproducible Gradle wrapper and improve build reproducibility.
-5. Implement a synthetic benchmark harness for local AI and specialist inference.
-6. Evaluate office-engine candidates before integration.
+1. Validate SAF permission persistence/revocation, missing-file recovery, and Save As behaviour on physical Android devices and multiple storage providers.
+2. Verify background/force-stop recovery, PDF and image rendering, clipboard/keyboard behaviour, accessibility, and compact layouts on physical devices.
+3. Implement a synthetic benchmark harness for local AI and specialist inference.
+4. Evaluate office-engine candidates before integration.
 
 ## Local AI evaluation status
 
@@ -135,3 +134,32 @@ The repository now includes the official Gradle 9.6.0 wrapper for Linux/macOS an
 - Android CI now provisions an Android 15 emulator, installs the debug APK, launches FORMA, and checks for a fatal startup crash.
 - The expanded workflow is pending its first result. Until it passes, dependency locking, strict verification, lint, and emulator smoke testing are implementation-in-progress, not verified milestones.
 - A CI emulator smoke test does not replace physical-device/provider testing. Real-device installation, permission revocation, file-provider edge cases, lifecycle recovery, PDF/image rendering, and accessibility/layout review remain open.
+
+
+## Expanded automated verification — passed 2026-12-25
+
+The expanded Android CI pipeline passed in [run 51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822) on commit `acc28e96691bc173ce4d3cc434e84c62cea07cc3`.
+
+Verified automatically:
+- Checked-in Gradle wrapper validation and pinned Gradle distribution.
+- Dependency lock generation and SHA-256 verification metadata generation.
+- Strict dependency verification.
+- Android debug APK assembly.
+- Android unit tests.
+- Android lint.
+- Generated dependency metadata commit.
+- Debug APK artifact upload.
+- Android 15 emulator provisioning and boot.
+- APK installation and FORMA launch, with a fatal-startup-exception check.
+
+The CI workflow also now serializes main-branch runs and rebases generated metadata before pushing, avoiding races between overlapping CI runs. Emulator provisioning uses an explicit AVD home and enables the runner's KVM device where available.
+
+### Remaining Phase 1 physical-device validation
+
+Only hardware/provider-dependent checks remain:
+1. SAF permissions and file operations across real document providers, including persisted access, revocation, provider-side deletion, and write failures.
+2. Backgrounding, process reclamation, force-stop/restart, and recovery on physical Android devices.
+3. PDF and image rendering on representative physical devices and varied real files.
+4. Physical keyboard, clipboard, accessibility, and compact-screen behaviour across device manufacturers and Android versions.
+
+The emulator launch smoke test is automated and is not part of this remaining manual list. A passing emulator smoke test does not constitute release certification.
