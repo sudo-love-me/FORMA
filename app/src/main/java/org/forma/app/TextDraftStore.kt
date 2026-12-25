@@ -6,7 +6,8 @@ data class TextDraft(
     val title: String,
     val body: String,
     val heading: String,
-    val saveLabel: String
+    val saveLabel: String,
+    val uri: String? = null
 ) {
     fun hasUserContent(): Boolean =
         body.isNotEmpty() || (title.isNotBlank() && title != "Untitled note")
@@ -22,6 +23,7 @@ object TextDraftStore {
     private const val BODY = "body"
     private const val HEADING = "heading"
     private const val SAVE_LABEL = "save_label"
+    private const val URI = "document_uri"
 
     fun load(context: Context): TextDraft? {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -30,7 +32,8 @@ object TextDraftStore {
             title = preferences.getString(TITLE, "Untitled note") ?: "Untitled note",
             body = preferences.getString(BODY, "") ?: "",
             heading = preferences.getString(HEADING, "New text note") ?: "New text note",
-            saveLabel = preferences.getString(SAVE_LABEL, "Save note") ?: "Save note"
+            saveLabel = preferences.getString(SAVE_LABEL, "Save note") ?: "Save note",
+            uri = preferences.getString(URI, null)
         )
         return draft.takeIf { it.hasUserContent() }
     }
@@ -46,6 +49,7 @@ object TextDraftStore {
             .putString(BODY, draft.body)
             .putString(HEADING, draft.heading)
             .putString(SAVE_LABEL, draft.saveLabel)
+            .putString(URI, draft.uri)
             .apply()
     }
 

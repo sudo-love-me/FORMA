@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +38,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.darkColorScheme
@@ -374,6 +381,7 @@ private fun FormaWorkspace(
     var noteBody by rememberSaveable { mutableStateOf(restoredDraft?.body ?: "") }
     var editorHeading by rememberSaveable { mutableStateOf(restoredDraft?.heading ?: "New text note") }
     var saveButtonLabel by rememberSaveable { mutableStateOf(restoredDraft?.saveLabel ?: "Save note") }
+    var noteUri by rememberSaveable { mutableStateOf(restoredDraft?.uri) }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
@@ -401,7 +409,8 @@ private fun FormaWorkspace(
                     title = noteTitle,
                     body = noteBody,
                     heading = editorHeading,
-                    saveLabel = saveButtonLabel
+                    saveLabel = saveButtonLabel,
+                    uri = noteUri
                 )
             )
         }
@@ -416,7 +425,8 @@ private fun FormaWorkspace(
             title = noteTitle,
             body = noteBody,
             heading = editorHeading,
-            saveLabel = saveButtonLabel
+            saveLabel = saveButtonLabel,
+            uri = noteUri
         )
     )
     val latestIsCreatingNote by rememberUpdatedState(isCreatingNote)
@@ -496,7 +506,7 @@ private fun FormaWorkspace(
         }
     }
 
-    val saveNote = rememberLauncherForActivityResult(
+    val saveNoteAs = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         if (uri == null) {
@@ -507,6 +517,7 @@ private fun FormaWorkspace(
                     ?: throw IllegalStateException("The selected location could not be opened.")
                 output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
                 recentDocuments = RecentDocumentStore.remember(context, uri)
+                noteUri = uri.toString()
                 TextDraftStore.clear(context)
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
@@ -560,8 +571,9 @@ private fun FormaWorkspace(
                     } ?: "Text file"
                     noteTitle = displayName.substringBeforeLast('.', displayName)
                     noteBody = bytes.toString(Charsets.UTF_8)
+                    noteUri = uri.toString()
                     editorHeading = "Edit text file"
-                    saveButtonLabel = "Save as new file"
+                    saveButtonLabel = "Save"
                     isCreatingNote = true
                 } catch (error: Exception) {
                     Toast.makeText(
@@ -608,8 +620,9 @@ private fun FormaWorkspace(
                     }
                     noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
                     noteBody = bytes.toString(Charsets.UTF_8)
+                    noteUri = uri.toString()
                     editorHeading = "Edit text file"
-                    saveButtonLabel = "Save as new file"
+                    saveButtonLabel = "Save"
                     isCreatingNote = true
                 }
                 else -> openWithInstalledApp(context, document)
@@ -722,9 +735,29 @@ private fun FormaWorkspace(
                 onTitleChange = { noteTitle = it },
                 onBodyChange = { noteBody = it },
                 onSave = {
+                    val existingUri = noteUri
+                    if (existingUri == null) {
+                        val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                        val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                        saveNoteAs.launch(fileName)
+                    } else {
+                        try {
+                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
+                                ?: throw IllegalStateException("The original file could not be opened for saving.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
+                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
+                            TextDraftStore.clear(context)
+                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                            isCreatingNote = false
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                    saveNote.launch(fileName)
+                    saveNoteAs.launch(fileName)
                 },
                 onDiscard = {
                     TextDraftStore.clear(context)
@@ -740,6 +773,7 @@ private fun FormaWorkspace(
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
+                    noteUri = null
                     editorHeading = "New text note"
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
@@ -754,6 +788,7 @@ private fun FormaWorkspace(
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
+                    noteUri = null
                     editorHeading = "New text note"
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
@@ -883,8 +918,12 @@ private fun TextNoteEditor(
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onSave: () -> Unit,
+    onSaveAs: () -> Unit,
     onDiscard: () -> Unit
 ) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -906,17 +945,39 @@ private fun TextNoteEditor(
             value = body,
             onValueChange = onBodyChange,
             label = { Text("Write your note") },
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        coroutineScope.launch {
+                            delay(250)
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
+                },
             minLines = 10
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onSave) {
-                Text(saveLabel)
-            }
-            Button(onClick = onDiscard) {
-                Text("Discard draft")
-            }
+            Button(onClick = onSave) { Text("Save") }
+            Button(onClick = onSaveAs) { Text("Save as") }
+            Button(onClick = { showDiscardConfirmation = true }) { Text("Discard draft") }
         }
+    }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Discard this draft?") },
+            text = { Text("Your unsaved changes will be permanently discarded.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirmation = false
+                    onDiscard()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
