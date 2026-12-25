@@ -35,7 +35,7 @@ Be clear when something is a prototype, incomplete, or unverified.
 
 ## Licensing
 
-By submitting a contribution, you agree that it may be distributed under the project licence once that licence is formally established. Do not submit material whose ownership or redistribution rights you cannot confirm.
+Project-owned FORMA code is licensed under Apache-2.0. By intentionally submitting a contribution for inclusion, you agree that it is submitted under Apache-2.0 unless a separate written agreement applies. You must have the right to submit the material and must identify third-party material and dependencies. Do not submit code, assets, or documentation whose ownership or redistribution rights you cannot confirm.
 
 ## Conduct
 
