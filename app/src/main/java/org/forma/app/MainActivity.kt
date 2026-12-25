@@ -395,18 +395,27 @@ private fun FormaWorkspace(
     val saveCsv = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri: Uri? ->
-        if (uri != null && pendingCsvContent != null) {
-            try {
-                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(pendingCsvContent!!)
-                } ?: throw IllegalStateException("Could not open the selected save location.")
-                RecentDocumentStore.remember(context, uri)
-                recentDocuments = RecentDocumentStore.load(context)
-                Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
-            } catch (failure: Exception) {
-                Toast.makeText(context, failure.message ?: "CSV could not be saved.", Toast.LENGTH_LONG).show()
-            } finally {
-                pendingCsvContent = null
+        if (uri == null) {
+            Toast.makeText(context, "Save cancelled. Your CSV edits are still here.", Toast.LENGTH_LONG).show()
+        } else {
+            val content = pendingCsvContent
+            if (content != null) {
+                try {
+                    val output = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw IllegalStateException("The selected location could not be opened.")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                    RecentDocumentStore.remember(context, uri)
+                    recentDocuments = RecentDocumentStore.load(context)
+                    pendingCsvContent = null
+                    Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
+                } catch (failure: Exception) {
+                    val detail = failure.message ?: "The storage provider could not write the file."
+                    Toast.makeText(
+                        context,
+                        "CSV wasn't saved. Your edits are still open. $detail",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -414,18 +423,27 @@ private fun FormaWorkspace(
     val savePresentation = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri: Uri? ->
-        if (uri != null && pendingPresentationContent != null) {
-            try {
-                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(pendingPresentationContent!!)
-                } ?: throw IllegalStateException("Could not open the selected save location.")
-                RecentDocumentStore.remember(context, uri)
-                recentDocuments = RecentDocumentStore.load(context)
-                Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
-            } catch (failure: Exception) {
-                Toast.makeText(context, failure.message ?: "Presentation could not be saved.", Toast.LENGTH_LONG).show()
-            } finally {
-                pendingPresentationContent = null
+        if (uri == null) {
+            Toast.makeText(context, "Export cancelled. Your slides are still here.", Toast.LENGTH_LONG).show()
+        } else {
+            val content = pendingPresentationContent
+            if (content != null) {
+                try {
+                    val output = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw IllegalStateException("The selected location could not be opened.")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                    RecentDocumentStore.remember(context, uri)
+                    recentDocuments = RecentDocumentStore.load(context)
+                    pendingPresentationContent = null
+                    Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
+                } catch (failure: Exception) {
+                    val detail = failure.message ?: "The storage provider could not write the file."
+                    Toast.makeText(
+                        context,
+                        "Export failed. Your slides are still here. $detail",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -433,17 +451,24 @@ private fun FormaWorkspace(
     val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
-        if (uri != null) {
+        if (uri == null) {
+            Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
+        } else {
             try {
                 val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("Could not open the selected save location.")
+                    ?: throw IllegalStateException("The selected location could not be opened.")
                 output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
                 recentDocuments = RecentDocumentStore.remember(context, uri)
                 TextDraftStore.clear(context)
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
-            } catch (_: Exception) {
-                Toast.makeText(context, "The note could not be saved. Try another location.", Toast.LENGTH_LONG).show()
+            } catch (failure: Exception) {
+                val detail = failure.message ?: "The storage provider could not write the file."
+                Toast.makeText(
+                    context,
+                    "Note wasn't saved. Your draft is still available. $detail",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
