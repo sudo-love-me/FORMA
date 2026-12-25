@@ -123,6 +123,21 @@ class CsvDocumentTest {
         assertThrows(IllegalArgumentException::class.java) { CsvDocument.removeColumn(rows, 3) }
     }
 
+    @Test fun clearsSelectedCellWithoutChangingOriginalTable() {
+        val rows = listOf(listOf("a", "b"), listOf("c", "d"))
+        assertEquals(
+            listOf(listOf("a", ""), listOf("c", "d")),
+            CsvDocument.clearCell(rows, 0, 1)
+        )
+        assertEquals("b", rows[0][1])
+    }
+
+    @Test fun rejectsInvalidCellWhenClearing() {
+        val rows = listOf(listOf("a", "b"))
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.clearCell(rows, 1, 0) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.clearCell(rows, 0, 2) }
+    }
+
     @Test fun insertsBlankRowAboveSelectedRow() {
         val rows = listOf(listOf("a", "b"), listOf("c", "d"))
         assertEquals(
