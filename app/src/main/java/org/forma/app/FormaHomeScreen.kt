@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -154,14 +153,9 @@ internal fun FormaHomeContent(
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("This Device", "Recent", "Shared", "Starred").forEach { tab ->
+                    listOf("Recent", "Shared", "Starred").forEach { tab ->
                         Column(
-                            modifier = Modifier.clickable {
-                                if (tab == "This Device") {
-                                    activeFileTab = "Recent"
-                                    onOpenDocument()
-                                } else activeFileTab = tab
-                            }.padding(vertical = 8.dp),
+                            modifier = Modifier.clickable { activeFileTab = tab }.padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
@@ -177,21 +171,6 @@ internal fun FormaHomeContent(
                             )
                         }
                     }
-                }
-            }
-            if (searchQuery.isBlank()) item {
-                Button(
-                    onClick = onOpenDocument,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(64.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    FormaSvgIcon("upload_file", null, Modifier.size(24.dp), tint = FormaRust)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Browse this device", style = MaterialTheme.typography.titleMedium)
                 }
             }
             if (searchQuery.isBlank()) item {
@@ -248,19 +227,7 @@ internal fun FormaHomeContent(
             }
             item { Spacer(Modifier.height(90.dp)) }
         }
-        ExtendedFloatingActionButton(
-            onClick = onCreateNote,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 18.dp),
-            containerColor = FormaRust,
-            contentColor = Color.White,
-            shape = RoundedCornerShape(28.dp)
-        ) {
-            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FormaSvgIcon("add", null, Modifier.size(24.dp), tint = Color.White)
-                Spacer(Modifier.width(8.dp))
-                Text("New document", style = MaterialTheme.typography.labelLarge)
-            }
-        }
+
     }
 }
 
