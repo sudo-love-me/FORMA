@@ -226,9 +226,9 @@ internal fun FormaHomeContent(
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("On device", "Recent", "Shared", "Starred").forEach { tab ->
+                    listOf("This Device", "Recent", "Shared", "Starred").forEach { tab ->
                         Column(
-                            modifier = Modifier.clickable { if (tab == "On device") onOpenDocument() else activeFileTab = tab }.padding(vertical = 8.dp),
+                            modifier = Modifier.clickable { if (tab == "This Device") onOpenDocument() else activeFileTab = tab }.padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
@@ -246,7 +246,7 @@ internal fun FormaHomeContent(
                     }
                 }
             }
-            item {
+            if (searchQuery.isBlank()) item {
                 Button(
                     onClick = onOpenDocument,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(64.dp),
@@ -261,7 +261,7 @@ internal fun FormaHomeContent(
                     Text("Browse this device", style = MaterialTheme.typography.titleMedium)
                 }
             }
-            item {
+            if (searchQuery.isBlank()) item {
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onShareDocument).padding(horizontal = 22.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -276,29 +276,6 @@ internal fun FormaHomeContent(
                         Text("Share a file", style = MaterialTheme.typography.titleMedium)
                         Text("Send using Android's installed sharing options", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-            }
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
-                        .border(1.dp, FormaMetal.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 18.dp, vertical = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        "Open files from supported Android document providers",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Text(
-                        "Choose a file from your device or a connected document provider. Available actions depend on the file type.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Button(onClick = onOpenDocument) { Text("Import") }
                 }
             }
             if (activeFileTab == "Recent") {
