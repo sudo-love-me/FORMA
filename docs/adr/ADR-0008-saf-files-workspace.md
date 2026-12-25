@@ -46,7 +46,7 @@ Rejected because document URIs and names can reveal private information. Encrypt
 - Folder listing is limited to direct children of the selected tree/document folder.
 - Provider capability flags are advisory; every operation still handles runtime failure.
 - Copy is file-only in the current implementation.
-- Move currently targets the parent folder; an arbitrary destination picker is deferred.
+- File copy and move use a folder destination picker within the active SAF tree. Folder copy remains unsupported; provider support is required for file copy/move.
 - Multi-select bulk deletion is confirmed and may partially fail; failures must identify that the provider rejected some items.
 - A persisted URI grant does not itself restore the app's selected root after process recreation; the location may need to be selected again.
 - Recent/Starred metadata is encrypted, but this ADR does not claim that every existing editor draft store has been migrated to Keystore encryption.
