@@ -88,3 +88,20 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Purpose: reduce the window in which edits made shortly before app backgrounding could be lost if Android reclaims the process before the debounce completes.
 - Workspace tab, active PDF/image/CSV URI, note fields, and presentation visibility already use saveable Compose state; document bodies remain in app-private draft storage rather than the saved-state Bundle.
 - Android CI verification is pending. Background/restore behaviour, force-stop behaviour, and permission-revocation handling still require physical-device validation.
+
+
+## Activity background draft flush — verified by CI
+
+- Source commit: `64199e27f6b40479e2134885120eb6b994c3f2e7`.
+- Workflow run: [51725888442](https://github.com/sudo-love-me/FORMA/actions/runs/51725888442).
+- Result: success — Android debug APK build, unit tests, and APK artifact upload completed successfully.
+- Scope: flushes the current plain-text note draft when the activity receives `ON_STOP`, in addition to the existing debounce.
+- Physical-device checks for background/restore, force-stop, activity recreation, and permission revocation remain outstanding.
+
+## CSV malformed-quote rejection — CI pending
+
+- Parser change commit: `a95dc1b89659b20d8e5a806b862972ebfdf23d5f`.
+- Test commit: `8a1aebb909511a07509b58f5022852ebac4fc96d`.
+- The parser now rejects quotation marks inside unquoted fields and quotation marks after a quoted field has closed. Whitespace after a closing quote remains accepted.
+- Added unit tests for both malformed cases and the permitted whitespace case.
+- Android CI verification is pending; no passing result is claimed.
