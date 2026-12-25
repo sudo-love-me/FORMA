@@ -909,7 +909,6 @@ private fun FormaWorkspace(
                     recentFilesExpanded = expanded
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
