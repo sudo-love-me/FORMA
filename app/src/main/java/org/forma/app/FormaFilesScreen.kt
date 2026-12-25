@@ -94,7 +94,7 @@ internal fun FormaFilesScreen(
     val visibleEntries = entries.filter { entry ->
         val extension = entry.name.substringAfterLast('.', "").lowercase()
         val matchesType = when (section) {
-            "Folders" -> entry.isDirectory
+            "Folders" -> true
             "PDFs" -> !entry.isDirectory && (extension == "pdf" || entry.mimeType == "application/pdf")
             "Documents" -> !entry.isDirectory && extension in setOf("txt", "doc", "docx", "odt", "rtf")
             "Sheets" -> !entry.isDirectory && extension in setOf("csv", "xls", "xlsx", "ods")
@@ -446,8 +446,7 @@ internal fun FormaFilesScreen(
                     }
                 }
                 visibleEntries.isEmpty() -> item {
-                    EmptyFormaFilesState("No matching files", "No items in this folder match the selected category or search.", "Clear search") {
-                        // The workspace search field is controlled by the app bar; changing section resets the category filter.
+                    EmptyFormaFilesState("No matching files", "No items in this folder match the selected category or search.", "Browse folders") {
                         section = "Folders"
                     }
                 }
