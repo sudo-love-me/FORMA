@@ -235,12 +235,10 @@ private suspend fun renderPdfPage(
                 throw IndexOutOfBoundsException("That PDF page does not exist.")
             }
             renderer.openPage(pageIndex).use { page ->
-                val targetWidth = 1400
-                val targetHeight = (targetWidth.toFloat() * page.height / page.width)
-                    .toInt().coerceAtLeast(1)
+                val renderSize = calculatePdfRenderSize(page.width, page.height)
                 val bitmap = Bitmap.createBitmap(
-                    targetWidth,
-                    targetHeight,
+                    renderSize.width,
+                    renderSize.height,
                     Bitmap.Config.ARGB_8888
                 )
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
