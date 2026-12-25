@@ -175,7 +175,8 @@ internal fun FormaScanScreen(
 
     if (previewPageIndex != null && previewPageIndex!! in pages.indices) {
         val pageIndex = previewPageIndex!!
-        val previewBitmap by produceState<Bitmap?>(initialValue = null, key1 = pages[pageIndex].file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(pages[pageIndex].file, 1800) } }
+        val previewBitmapState by produceState<Bitmap?>(initialValue = null, key1 = pages[pageIndex].file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(pages[pageIndex].file, 1800) } }
+        val previewBitmap = previewBitmapState
         AlertDialog(
             onDismissRequest = { previewPageIndex = null },
             title = { Text("Captured page ${pageIndex + 1} of ${pages.size}") },
@@ -269,7 +270,8 @@ internal fun FormaScanScreen(
                 if (pages.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         pages.forEachIndexed { index, page ->
-                            val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = page.file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(page.file, 240) } }
+                            val thumbnailState by produceState<Bitmap?>(initialValue = null, key1 = page.file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(page.file, 240) } }
+                            val thumbnail = thumbnailState
                             Box(
                                 Modifier.size(width = 54.dp, height = 66.dp).clip(RoundedCornerShape(8.dp))
                                     .background(Color(0xFF303030)).border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
