@@ -72,9 +72,14 @@ object EditorDraftStore {
                 .remove(legacyKey!!)
                 .commit()
             if (!committed) {
-                prefs.edit().remove(csvEncryptedKey(documentUri)).remove(legacyKey).commit()
+                prefs.edit()
+                    .remove(csvEncryptedKey(documentUri))
+                    .remove(legacyKey)
+                    .remove(LEGACY_LAST_CSV_URI_KEY)
+                    .commit()
             }
         } catch (_: Exception) {
+            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).apply()
             legacyKey?.let { prefs.edit().remove(it).commit() }
         }
     }
