@@ -95,12 +95,15 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember {
                 mutableStateOf(preferences.getString("theme_mode", "dark") ?: "dark")
             }
+            var fontScale by remember {
+                mutableStateOf(preferences.getFloat("font_scale", 1f))
+            }
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
-            FormaTheme(darkTheme = darkTheme) {
+            FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -119,7 +122,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val lightColors = lightColorScheme(
         primary = Color(0xFFB5380C),
         onPrimary = Color.White,
@@ -140,10 +143,15 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
         primaryContainer = Color(0xFF72331C),
         onPrimaryContainer = Color(0xFFFFDBCC)
     )
-    MaterialTheme(
-        colorScheme = if (darkTheme) darkColors else lightColors,
-        content = content
-    )
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides density.copy(fontScale = density.fontScale * fontScale)
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) darkColors else lightColors,
+            content = content
+        )
+    }
 }
 
 private enum class WorkspaceTab(val label: String, val iconAsset: String) {
@@ -1389,7 +1397,7 @@ private fun SettingsContent(
 }
 
 @Composable
-private fun SettingsGroup(title: String, subtitle: String, content: @Composable Column.() -> Unit) {
+private fun SettingsGroup(title: String, subtitle: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
