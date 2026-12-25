@@ -30,6 +30,7 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [x] Prototype native Android PDF viewing with offline page rendering.
 - [x] Implement PDF opening, page rendering, previous/next navigation, and direct page-number navigation.
 - [ ] Implement zoom, rotation, and additional navigation tools.
+- [ ] Run an isolated Rust PDF-processing feasibility spike against the Android/Kotlin baseline; measure correctness, APK impact, startup, throughput, peak memory, CPU, and battery on the A33 and A07 before considering production integration.
 - [ ] Add robust handling for large, malformed, and encrypted files as supported.
 - [ ] Add text search and selection where supported.
 - [ ] Define annotation model and persistence.
@@ -101,8 +102,8 @@ No stage is complete solely because tasks are checked off. Each release must inc
 
 
 ## Stage 1 — onboarding and workspace personalization additions
-- [ ] Add a collapsible Recent Files section on Home so users can show or hide the recent-items area.
-- [ ] Add List and Grid display modes for Recent Files, with a remembered user preference and accessible controls.
+- [x] Add a collapsible Recent Files section on Home so users can show or hide the recent-items area (implementation merged; physical-device verification pending).
+- [x] Add List and Grid display modes for Recent Files, with a remembered user preference and accessible controls (implementation merged; physical-device verification pending).
 - [ ] Add in-app, module-specific tutorials/help entry points (starting with FORMA Docs); explain core workflows in short, contextual steps and allow users to revisit or dismiss guidance.
 - [ ] Add finished sample presentation templates that users can preview and open as examples before creating their own presentation. Samples must be clearly labelled as examples and must not overwrite user work.
 
