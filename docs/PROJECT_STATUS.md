@@ -1,13 +1,25 @@
 # FORMA project status
 
 **Status date:** 2026-12-25  
-**Overall phase:** Initiation and architecture definition  
+**Overall phase:** Initiation, product definition, and architecture evaluation  
+**Repository:** Public GitHub repository  
 **Release status:** No public release  
 **Build status:** No verified build
 
-## What exists in this repository
+## Repository work completed
 
-This repository is being initialized with the project overview, product direction, architecture baseline, governance, and security reporting guidance.
+The public repository now contains the initial project foundation:
+- README and product direction.
+- Project status, staged roadmap, and requirements baseline.
+- Architecture baseline and PDF module specification.
+- Architecture decision record for PDF viewer evaluation.
+- Requirements traceability framework.
+- Licensing review policy.
+- Contribution guide, Code of Conduct, and security policy.
+- Bug report, feature request, and pull request templates.
+- Android/IDE ignore rules.
+
+These are project documents and governance files. They are not a compiled application.
 
 ## What has not been verified
 
@@ -22,11 +34,11 @@ This repository is being initialized with the project overview, product directio
 
 | ID | Milestone | Status | Exit evidence |
 | --- | --- | --- | --- |
-| M0 | Repository and governance baseline | In progress | Initial files, licence decision, contribution and security processes |
+| M0 | Repository and governance baseline | In progress | Initial public repository files; source licence decision remains open |
 | M1 | Product and architecture review | In progress | Reviewed requirements, architecture decisions, risk and dependency audits |
 | M2 | Android workspace foundation | Not started | Reproducible build, navigation tests, accessibility review |
 | M3 | File management and SAF integration | Not started | Provider tests, permission and recovery tests |
-| M4 | PDF reader foundation | Not started | Rendering, navigation, rotation and device verification |
+| M4 | PDF reader foundation | Design baseline drafted | Prototype, supported-device matrix, PDF corpus and device verification |
 | M5 | Office engine feasibility | Not started | Prototype results, licence review, performance measurements |
 | M6 | Creative modules | Not started | Separate reviewed module plans and working prototypes |
 | M7 | Desktop expansion | Not started | Platform-specific architecture and release verification |
@@ -42,8 +54,9 @@ This repository is being initialized with the project overview, product directio
 
 ## Immediate priorities
 
-1. Confirm the project-owned source licence.
+1. Select and publish the project-owned source licence.
 2. Review the product requirements and architecture baseline.
 3. Establish a reproducible Android build and CI checks.
-4. Implement the workspace and file lifecycle in small, testable increments.
-5. Evaluate the PDF and office engine candidates before integration.
+4. Prototype the PDF viewer candidate and confirm device compatibility.
+5. Implement the workspace and file lifecycle in small, testable increments.
+6. Evaluate office engine candidates before integration.
