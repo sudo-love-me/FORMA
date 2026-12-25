@@ -1,0 +1,56 @@
+# FORMA test and verification strategy
+
+**Status:** Working baseline; acceptance criteria and coverage should be expanded alongside requirements.
+
+## Verification principles
+
+- Verification asks whether the implementation meets its requirements; validation asks whether it solves the users' actual task.
+- A passing build is not equivalent to passing tests, emulator testing, physical-device testing, or user acceptance.
+- Record commit SHA, app/build variant, workflow/test run, environment, exact result, defects, and limitations.
+- Never use real private documents or personal data as test fixtures. Prefer synthetic or permission-cleared corpus files.
+
+## Test levels
+
+| Level | Purpose | Minimum evidence |
+| --- | --- | --- |
+| Static checks | Find source/configuration defects without running the app | Lint/static-analysis result |
+| Unit | Verify isolated parsing, validation, calculations, and state transitions | Named test cases and result |
+| Integration | Verify connected storage, document, and engine boundaries | Reproducible scenario and result |
+| UI/system | Verify user workflows end-to-end | Steps, expected/actual result, screenshots where useful |
+| Emulator | Verify installation, launch, lifecycle, and representative Android behavior | Emulator image/API, commit, workflow result |
+| Physical device | Verify OEM, hardware, provider, keyboard, and performance behavior | Exact device model, Android build, test cases, evidence |
+| User acceptance | Verify that the brothers can complete intended tasks | Tester, scenario, outcome, issues |
+
+## Required workflow coverage
+
+1. Install, launch, navigate, and recover from activity recreation.
+2. Select local files through SAF; test read-only and writable providers.
+3. Reopen recent files after process restart and permission revocation.
+4. Handle missing, moved, unsupported, malformed, and oversized files without destructive side effects.
+5. Save/export, cancel, simulate provider write failure, retry, and confirm source preservation.
+6. Exercise PDF rendering and page navigation with ordinary, large, tall, malformed, and encrypted samples where supported.
+7. Exercise editor draft autosave, background flush, force-stop/restart, explicit discard, and successful save.
+8. Verify clipboard, keyboard, accessibility, font scaling, contrast, touch targets, compact layouts, and light/dark themes.
+9. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
+
+## Current physical test devices
+
+- Samsung Galaxy A33.
+- Samsung Galaxy A07.
+
+Record exact model variant, Android version/build, app commit, provider app, and available storage state in each test report. These two devices do not establish coverage for every supported Android version or OEM.
+
+## Exit criteria
+
+A release candidate requires:
+- All release-blocking requirements implemented or explicitly deferred by a recorded decision.
+- Required CI checks passing on the exact candidate commit.
+- No unresolved critical/high data-loss, privacy, or security defect without explicit risk acceptance.
+- Physical-device coverage for the release's key workflows.
+- Accessibility and compatibility review for the claimed support range.
+- Known limitations, release notes, dependency/licence inventory, and recovery guidance.
+- Recorded user acceptance for critical user workflows.
+
+## Evidence record
+
+Use the test report template in the master engineering standard and record results in `docs/VERIFICATION_LOG.md`. Requirement links and test identifiers belong in `docs/TRACEABILITY.md`.

@@ -163,3 +163,20 @@ Only hardware/provider-dependent checks remain:
 4. Physical keyboard, clipboard, accessibility, and compact-screen behaviour across device manufacturers and Android versions.
 
 The emulator launch smoke test is automated and is not part of this remaining manual list. A passing emulator smoke test does not constitute release certification.
+
+
+## Governance and engineering reconciliation — 2026-12-25
+
+The repository documentation is being reconciled with the team's uploaded governance policy and Master Design & Engineering Standard. The proposed documentation set is in [ENGINEERING_BASELINE_RECONCILIATION.md](ENGINEERING_BASELINE_RECONCILIATION.md). The source governance policy remains authoritative until the brothers adopt any proposed clarification.
+
+### Current open implementation PRs and CI
+
+| PR | Head commit | Latest Android CI | Status |
+| --- | --- | --- | --- |
+| [#15 Home workspace](https://github.com/sudo-love-me/FORMA/pull/15) | `9316f6136c36e5a13eee8f695e9493b182e6c9f4` | [51775956666 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51775956666) | Draft; physical-device review and known placeholders remain |
+| [#16 PDF memory/navigation](https://github.com/sudo-love-me/FORMA/pull/16) | `0d69ed3651dd847b5320c5c7388d3e99cbb2152d` | [51778364543 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51778364543) | Draft; physical-device and PDF-corpus review remain |
+| [#17 SVG icon system](https://github.com/sudo-love-me/FORMA/pull/17) | `64e6e7e90f040c1a231f2d101c8d24ffa4f83954` | [51779529445 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51779529445) | Draft; depends on #15 and needs post-parent integration review |
+
+All three listed workflow runs completed successfully on the stated heads. This is automated CI evidence only. It does not establish physical-device testing, user acceptance, release readiness, or approval to merge.
+
+Older entries in this status document and verification log are historical snapshots. Where an older paragraph says a check is pending, consult the newest dated verification entry for the same feature before treating that status as current.

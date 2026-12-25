@@ -244,3 +244,16 @@ These checks require real Android hardware, OEM behaviour, or actual document-pr
 4. Physical keyboard/clipboard integration, accessibility, and compact-screen behaviour across Android versions and device manufacturers.
 
 The emulator launch smoke test is automated and must not be listed as a physical-device-only task.
+
+
+## Latest feature pull-request verification — 2026-12-25
+
+The following Android CI workflow runs completed successfully on the exact current PR head commits checked during this reconciliation:
+
+| PR / scope | Commit | Workflow run | Result |
+| --- | --- | --- | --- |
+| [PR #15 — Home workspace and navigation](https://github.com/sudo-love-me/FORMA/pull/15) | `9316f6136c36e5a13eee8f695e9493b182e6c9f4` | [51775956666](https://github.com/sudo-love-me/FORMA/actions/runs/51775956666) | Success |
+| [PR #16 — PDF preview memory bounds and page navigation](https://github.com/sudo-love-me/FORMA/pull/16) | `0d69ed3651dd847b5320c5c7388d3e99cbb2152d` | [51778364543](https://github.com/sudo-love-me/FORMA/actions/runs/51778364543) | Success |
+| [PR #17 — Material Symbols SVG icon system](https://github.com/sudo-love-me/FORMA/pull/17) | `64e6e7e90f040c1a231f2d101c8d24ffa4f83954` | [51779529445](https://github.com/sudo-love-me/FORMA/actions/runs/51779529445) | Success |
+
+These results verify the Android CI workflow for those commits. They do not certify physical Samsung Galaxy A33/A07 behavior, user acceptance, all file-provider integrations, release signing, or production readiness. PR #17 remains dependent on PR #15. Record physical-device tests separately when performed.
