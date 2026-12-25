@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +78,7 @@ internal fun FormaScanScreen(
     var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val latestProvider by rememberUpdatedState(boundProvider)
     var busy by remember { mutableStateOf(false) }
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Scan one or more paper pages, then save them as a PDF.") }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
     val latestPendingPdf by rememberUpdatedState(pendingPdf)
@@ -113,6 +116,10 @@ internal fun FormaScanScreen(
         }
     }
 
+    BackHandler(enabled = true) {
+        if (pages.isNotEmpty() || pendingPdf != null) showDiscardConfirmation = true else onClose()
+    }
+
     LaunchedEffect(cameraGranted, previewView) {
         val view = previewView
         if (cameraGranted && view != null) {
@@ -141,11 +148,28 @@ internal fun FormaScanScreen(
         }
     }
 
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Discard this scan?") },
+            text = { Text("Captured pages that have not been saved will be deleted from this temporary scan.") },
+            confirmButton = {
+                Button(onClick = { showDiscardConfirmation = false; onClose() }) { Text("Discard scan") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showDiscardConfirmation = false }) { Text("Keep scanning") }
+            }
+        )
+    }
+
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Scan documents", style = MaterialTheme.typography.headlineSmall)
-                OutlinedButton(onClick = onClose, enabled = !busy) { Text("Close") }
+                OutlinedButton(
+                    onClick = { if (pages.isNotEmpty() || pendingPdf != null) showDiscardConfirmation = true else onClose() },
+                    enabled = !busy
+                ) { Text("Close") }
             }
             Text("Turn paper documents into a PDF. Captures stay on this device until you choose where to save the PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("This first version creates image-based PDFs. Automatic edge cropping and searchable text recognition (OCR) are not included yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
