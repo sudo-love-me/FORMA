@@ -392,11 +392,14 @@ private fun FormaWorkspace(
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
+    var showCreateCentre by rememberSaveable { mutableStateOf(false) }
 
     val hasOpenWorkspace = pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || showDocsTutorial || selectedTab != WorkspaceTab.HOME
+        isCreatingPresentation || isCreatingNote || showDocsTutorial || showCreateCentre ||
+        selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
+            showCreateCentre -> showCreateCentre = false
             showDocsTutorial -> showDocsTutorial = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
@@ -724,6 +727,31 @@ private fun FormaWorkspace(
                     csvUri = null
                 }
             )
+        } else if (showCreateCentre) {
+            CreateCentreScreen(
+                modifier = Modifier.padding(padding),
+                onCreateNote = {
+                    showCreateCentre = false
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = {
+                    showCreateCentre = false
+                    isCreatingPresentation = true
+                },
+                onOpenFile = {
+                    showCreateCentre = false
+                    openDocument.launch(arrayOf("*/*"))
+                },
+                onBrowseRecent = {
+                    showCreateCentre = false
+                    selectedTab = WorkspaceTab.FILES
+                }
+            )
         } else if (isCreatingPresentation) {
             PresentationEditorScreen(
                 onClose = { isCreatingPresentation = false },
@@ -778,6 +806,7 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenCreateCentre = { showCreateCentre = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""

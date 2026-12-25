@@ -39,6 +39,7 @@ internal fun WorkspaceHomeScreen(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
+    onOpenCreateCentre: () -> Unit,
     onCreateNote: () -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
@@ -107,6 +108,12 @@ internal fun WorkspaceHomeScreen(
                     Button(onClick = onOpenDocument) { Text("Open a file") }
                 }
             }
+        }
+        item {
+            Button(
+                onClick = onOpenCreateCentre,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Open creation centre") }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
