@@ -15,7 +15,7 @@ FORMA welcomes code, documentation, research, design feedback, accessibility tes
 
 - Inspect the current implementation before proposing a change.
 - Keep each branch focused on one logical task.
-- Start independent work from the latest approved `main`.
+- Start every task branch from the latest approved `main`.
 - Include tests for behaviour changes where practical.
 - Update requirements, architecture, traceability, test strategy, security/privacy notes, and project status when affected.
 - Record material technical choices in `docs/adr/` using sequential ADR identifiers.
@@ -27,10 +27,10 @@ FORMA welcomes code, documentation, research, design feedback, accessibility tes
 
 - Never develop directly on `main`.
 - Use a dedicated branch per logical task (for example, `feature/pdf-search`, `fix/save-recovery`, or `docs/test-strategy`).
-- The normal target for every pull request is `main`.
-- **Dependent stacked pull requests are a controlled exception**, used only when a change cannot be reviewed or tested independently of an unmerged parent change. The PR must name the parent PR, explain the dependency, target the parent branch, and remain Draft until the parent is merged. After the parent is merged, retarget the child PR to `main`, rebase/update it, and rerun all required checks. Do not use stacked PRs merely to group unrelated work.
+- Every pull request must target `main` and its task branch must start from the latest approved `main`.
+- Do not use stacked/dependent pull requests under the current official policy. If work depends on an unmerged feature, coordinate sequencing: wait until the prerequisite is merged, then create a fresh branch from the updated `main` and reapply only the dependent change. Do not create a PR that bundles unrelated prerequisite work just to avoid waiting.
 - Do not merge, close, retarget, or otherwise alter another contributor's PR without coordination.
-- All PRs must use the repository template and state requirements addressed, user-visible impact, scope, tests and exact results, security/privacy/accessibility/compatibility impact, dependencies/licences, limitations, and physical-device status.
+- All PRs must state requirements addressed, user-visible impact, scope, tests and exact results, security/privacy/accessibility/compatibility impact, dependencies/licences, limitations, and physical-device status.
 - A passing CI run does not establish physical-device verification or user acceptance.
 - Only the repository owner may authorize and perform the final merge to `main`.
 
