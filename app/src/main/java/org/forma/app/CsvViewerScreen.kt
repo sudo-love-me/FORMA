@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -242,6 +243,16 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            selectedCell?.let { (rowIndex, columnIndex) ->
+                                val value = rows.getOrNull(rowIndex)?.getOrNull(columnIndex).orEmpty()
+                                clipboardManager.setText(AnnotatedString(value))
+                                pasteMessage = "Copied selected cell."
+                            }
+                        },
+                        enabled = selectedCell != null
+                    ) { Text("Copy cell") }
                     Button(
                         onClick = {
                             val selection = selectedCell
