@@ -101,7 +101,7 @@ internal object FormaSafFiles {
         return directory
     }
 
-    private fun validateName(rawName: String): String {
+    internal fun validateName(rawName: String): String {
         val name = rawName.trim()
         require(name.isNotEmpty()) { "Enter a name." }
         require(name.length <= 128) { "Names must be 128 characters or fewer." }
