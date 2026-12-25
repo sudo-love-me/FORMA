@@ -128,6 +128,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var canReselect by remember(uri) { mutableStateOf(false) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
     var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var editHistory by remember(uri) { mutableStateOf(CsvEditHistory()) }
 
     LaunchedEffect(uri) {
         loading = true
@@ -136,7 +137,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         try {
             val recovered = EditorDraftStore.loadCsv(context, uri.toString())
             recoveredDraft = recovered != null
-            rows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
+            val loadedRows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
+            rows = loadedRows
+            editHistory = CsvEditHistory(loadedRows)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
             canReselect = isRecoverableDocumentAccessFailure(failure)
@@ -152,11 +155,23 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         }
     }
 
+    fun commitRows(nextRows: List<List<String>>) {
+        rows = editHistory.record(nextRows)
+    }
+
+    fun undoEdit() {
+        rows = editHistory.undo() ?: rows
+    }
+
+    fun redoEdit() {
+        rows = editHistory.redo() ?: rows
+    }
+
     fun updateCell(rowIndex: Int, columnIndex: Int, value: String) {
-        rows = rows.mapIndexed { index, row ->
+        commitRows(rows.mapIndexed { index, row ->
             if (index != rowIndex) row
             else row.toMutableList().also { it[columnIndex] = value }
-        }
+        })
     }
 
     Column(
@@ -183,15 +198,17 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Text("Recovered your unsaved CSV edits from this device.", color = MaterialTheme.colorScheme.primary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = ::undoEdit, enabled = editHistory.canUndo) { Text("Undo") }
+                    Button(onClick = ::redoEdit, enabled = editHistory.canRedo) { Text("Redo") }
                     Button(onClick = {
                         if (rows.size < 5000) {
                             val columns = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
-                            rows = rows + listOf(List(columns) { "" })
+                            commitRows(rows + listOf(List(columns) { "" }))
                         }
                     }, enabled = rows.size < 5000) { Text("Add row") }
                     Button(onClick = {
                         if (rows.all { it.size < 100 }) {
-                            rows = if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" }
+                            commitRows(if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" })
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
@@ -201,7 +218,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Button(
                         onClick = {
                             selectedCell?.let { (rowIndex, columnIndex) ->
-                                rows = CsvDocument.insertRow(rows, rowIndex)
+                                commitRows(CsvDocument.insertRow(rows, rowIndex))
                                 selectedCell = rowIndex to columnIndex.coerceAtMost(rows[rowIndex].lastIndex)
                             }
                         },
@@ -210,7 +227,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Button(
                         onClick = {
                             selectedCell?.let { (rowIndex, columnIndex) ->
-                                rows = CsvDocument.insertColumn(rows, columnIndex)
+                                commitRows(CsvDocument.insertColumn(rows, columnIndex))
                                 selectedCell = rowIndex to columnIndex
                             }
                         },
@@ -224,7 +241,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Button(
                         onClick = {
                             selectedCell?.let { (rowIndex, _) ->
-                                rows = CsvDocument.removeRow(rows, rowIndex)
+                                commitRows(CsvDocument.removeRow(rows, rowIndex))
                                 selectedCell = null
                             }
                         },
@@ -233,7 +250,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     Button(
                         onClick = {
                             selectedCell?.let { (_, columnIndex) ->
-                                rows = CsvDocument.removeColumn(rows, columnIndex)
+                                commitRows(CsvDocument.removeColumn(rows, columnIndex))
                                 selectedCell = null
                             }
                         },
