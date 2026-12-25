@@ -137,3 +137,5 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Operations preserve existing values, handle uneven row lengths, and enforce the existing 5,000-row and 100-column limits.
 - Unit tests cover insertion positions, ragged rows, and invalid/over-limit operations.
 - Android CI verification and physical-device layout checks are pending.
+
+- Follow-up UI correctness fix: `b32e6681db5dced07bf08d5016cc3dd36a34b447` keeps focus on the inserted row using that row's actual width, including uneven-width tables.
