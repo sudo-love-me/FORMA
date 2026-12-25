@@ -173,3 +173,15 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
 - Earlier intermediate commits failed compilation due to an invalid escaped tab character literal; the final correction is included in the passing run above.
 - Physical-device clipboard integration, keyboard, and narrow-screen layout checks remain outstanding.
+
+
+## CSV and presentation background draft flush — verified by CI
+
+- CSV implementation commits: `54ac0e4e66d23afccf10ad4f36699288650e5efc` and `65edad5809fa1f0817a07e09ac28df5aad8f8962`.
+- Presentation implementation commit: `0ce345c901bca96f4c043e0f5ab4d0e6a11b5b73`.
+- CSV and presentation editors now flush their latest local drafts on the activity `ON_STOP` lifecycle event, alongside the existing 400 ms debounced autosave.
+- CSV draft flushing is suppressed after explicit discard; presentation draft flushing is likewise suppressed after explicit discard.
+- Latest workflow run: [51730392161](https://github.com/sudo-love-me/FORMA/actions/runs/51730392161).
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- An earlier intermediate CSV lifecycle commit failed because the new Compose state import was missing; the import correction is included in the passing run.
+- Physical-device process-reclaim, background/restore, and file-picker lifecycle checks remain outstanding.
