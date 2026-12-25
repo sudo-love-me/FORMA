@@ -78,9 +78,9 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
 
     fun exportMarkdown() {
         val markdown = slides.mapIndexed { index, slide ->
-            "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\\n\\n${slide.body}"
-        }.joinToString("\\n\\n---\\n\\n")
-        onSave("# Presentation\\n\\n$markdown\\n")
+            "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\n\n${slide.body}"
+        }.joinToString("\n\n---\n\n")
+        onSave("# Presentation\n\n$markdown\n")
     }
 
     Column(
