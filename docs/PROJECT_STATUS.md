@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload (run [51718542226](https://github.com/sudo-love-me/FORMA/actions/runs/51718542226), covering recent-file removal wiring). Newer note/editor changes are awaiting CI verification.
+**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload for the native PDF reader and recent-PDF reopening (runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528)). The native image-viewer change is committed and its CI run is pending.
 
 ## Repository work completed
 
@@ -18,6 +18,8 @@ The public repository contains:
 - Android Storage Access Framework (SAF) file picker.
 - Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
 - Plain-text note creation with a user-selected local save destination.
+- Native, offline PDF page rendering with previous/next navigation (prototype; CI passed, physical-device testing pending).
+- Native local image preview for supported Android-decoded image formats, with downsampling for large images (prototype; CI pending).
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
@@ -27,12 +29,12 @@ Specifications describe intended behaviour; they are not evidence that the corre
 
 ## Latest CI evidence
 
-Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222) passed the debug build, unit tests, and APK artifact upload before the recent-file implementation commits. CI runs [51717057862](https://github.com/sudo-love-me/FORMA/actions/runs/51717057862), [51717062522](https://github.com/sudo-love-me/FORMA/actions/runs/51717062522), and [51717067145](https://github.com/sudo-love-me/FORMA/actions/runs/51717067145) are validating the new changes and were still in progress at the time of this update. CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
+The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image-viewer commit is being checked in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
 
 ## What remains unverified or unimplemented
 
 - The SAF/recent-files workflow has passing CI evidence for the removal wiring, but has not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
-- No PDF renderer or editor is integrated.
+- PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Device and document-corpus verification remain outstanding.
 - No office, raster-image, or vector-editing engine is integrated.
 - No file-format compatibility claims have been validated.
 - llama.cpp is selected only for an isolated local LLM prototype by ADR-001. No runtime is integrated, no model is selected or approved, and no AI feature is implemented. ONNX Runtime remains a candidate for specialist models.
@@ -68,7 +70,7 @@ Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/
 
 1. Verify the note/editor commits in CI and resolve any build or test failures.
 2. Test persistent SAF permissions, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
-3. Add a basic in-app PDF reader prototype.
+3. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
 5. Implement a synthetic benchmark harness for local AI and specialist inference.
 6. Evaluate office-engine candidates before integration.
