@@ -88,7 +88,8 @@ private object RecentDocumentCrypto {
 
     private fun requireHardwareBacked(secretKey: SecretKey) {
         val factory = SecretKeyFactory.getInstance(secretKey.algorithm, "AndroidKeyStore")
-        val keyInfo = factory.getKeySpec(secretKey, KeyInfo::class.java)
+        val keyInfo = factory.getKeySpec(secretKey, KeyInfo::class.java) as? KeyInfo
+            ?: throw GeneralSecurityException("Keystore hardware security metadata is unavailable.")
         if (!keyInfo.isInsideSecureHardware) {
             throw GeneralSecurityException("Hardware-backed secure storage is unavailable.")
         }
