@@ -1104,12 +1104,74 @@ private fun CreateContent(
         }
         item {
             Text("TEMPLATES", style = MaterialTheme.typography.titleLarge)
-            Text("Starter points for common work. A full Canva-style template library is a future expansion.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Explore ready-made starting points for everyday work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val templateCards = listOf(
+                Triple("Resume", "PERSONAL", Color(0xFFE9DCD2)),
+                Triple("Business Proposal", "BUSINESS", Color(0xFFD9E4E7)),
+                Triple("Meeting Notes", "PRODUCTIVITY", Color(0xFFE4E5D8)),
+                Triple("Invoice", "BUSINESS", Color(0xFFEADFC9)),
+                Triple("Project Plan", "PLANNING", Color(0xFFDCD8E9)),
+                Triple("Presentation", "SLIDES", Color(0xFFE8D7D5))
+            )
+            templateCards.chunked(2).forEach { rowCards ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowCards.forEach { (title, category, accent) ->
+                        FormaTemplatePreviewCard(
+                            title = title,
+                            category = category,
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                Toast.makeText(context, "$title template is coming soon.", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+                    if (rowCards.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormaToolActionCard("Document starter", "Start a new text document") { onCreateNote() }
                 FormaToolActionCard("Presentation outline", "Start a slide-by-slide outline") { onCreatePresentation() }
                 FormaToolActionCard("Getting started with Docs", "Learn the current document workflow") { onOpenDocsTutorial() }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun FormaTemplatePreviewCard(
+    title: String,
+    category: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(116.dp),
+                color = accent,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth(0.55f).height(8.dp).background(Color(0xFF49433F).copy(alpha = 0.78f), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxWidth(0.88f).height(5.dp).background(Color(0xFF49433F).copy(alpha = 0.24f), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxWidth(0.72f).height(5.dp).background(Color(0xFF49433F).copy(alpha = 0.24f), RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.height(2.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.weight(1f).height(43.dp).background(Color.White.copy(alpha = 0.52f), RoundedCornerShape(5.dp)))
+                        Box(Modifier.weight(1f).height(43.dp).background(Color(0xFF49433F).copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
+                    }
+                }
+            }
+            Text(category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text("Preview template", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
