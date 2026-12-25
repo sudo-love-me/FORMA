@@ -39,8 +39,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -393,13 +393,13 @@ private suspend fun loadDocumentDisplayName(context: Context, uri: Uri): String 
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIndex >= 0) cursor.getString(nameIndex)?.take(160)
+                    if (nameIndex >= 0) cursor.getString(nameIndex)?.take(160) else null
                 } else null
             } ?: "PDF document"
         } catch (_: Exception) {
             "PDF document"
         }
-    } ?: "PDF document"
+    }
 
 internal fun parseDocumentStudioPageNumber(input: String, pageCount: Int): Int? {
     if (pageCount !in 1..PDF_READER_MAX_PAGES) return null
