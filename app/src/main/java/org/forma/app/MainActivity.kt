@@ -358,7 +358,15 @@ private fun FormaWorkspace() {
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
-                onOpenRecent = { openWithInstalledApp(context, it) },
+                onOpenRecent = { document ->
+                    val uri = Uri.parse(document.uri)
+                    val type = context.contentResolver.getType(uri).orEmpty()
+                    if (type == "application/pdf" || document.displayName.endsWith(".pdf", true)) {
+                        pdfUri = document.uri
+                    } else {
+                        openWithInstalledApp(context, document)
+                    }
+                },
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.FILES -> FilesContent(
