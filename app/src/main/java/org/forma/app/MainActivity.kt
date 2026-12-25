@@ -150,7 +150,7 @@ private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Comp
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides density.copy(fontScale = density.fontScale * fontScale)
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) darkColors else lightColors,
