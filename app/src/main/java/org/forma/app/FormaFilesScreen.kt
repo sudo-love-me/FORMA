@@ -50,7 +50,6 @@ internal fun FormaFilesScreen(
     recentFilesExpanded: Boolean,
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
-    onOpenDocument: () -> Unit,
     onImportDocuments: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
