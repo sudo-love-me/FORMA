@@ -1,5 +1,7 @@
 package org.forma.app
 
+import android.widget.Toast
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,9 +63,12 @@ internal fun FormaHomeContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
     onScan: () -> Unit,
-    onShareDocument: () -> Unit
+    onShareDocument: () -> Unit,
+    onOpenDiscover: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
+    val context = LocalContext.current
+    var quickActionOrder by remember { mutableStateOf(listOf("PDF Signature", "Image to PDF", "PDF to Word", "Export as PDF", "Templates", "Slides")) }
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
@@ -116,14 +126,60 @@ internal fun FormaHomeContent(
                     }
                 }
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        QuickAction("signature", "PDF Signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
-                        QuickAction("picture_as_pdf", "Image to PDF") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
-                        QuickAction("description", "PDF to Word") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
-                        QuickAction("slideshow", "Slides", onCreatePresentation)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Quick tools", style = MaterialTheme.typography.titleMedium)
+                                Text("Move cards to arrange your workspace", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("CUSTOMIZE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        quickActionOrder.chunked(2).forEachIndexed { rowIndex, rowItems ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rowItems.forEach { title ->
+                                    val index = quickActionOrder.indexOf(title)
+                                    val click: () -> Unit = when (title) {
+                                        "PDF Signature" -> ({ onToolSelected(FormaDocumentTool.PDF_SIGNATURE) })
+                                        "Image to PDF" -> ({ onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) })
+                                        "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
+                                        "Templates" -> onOpenDiscover
+                                        "Slides" -> onCreatePresentation
+                                        else -> ({
+                                            Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
+                                        })
+                                    }
+                                    HomeQuickToolCard(
+                                        title = title,
+                                        iconAsset = when (title) {
+                                            "PDF Signature" -> "signature"
+                                            "Image to PDF" -> "picture_as_pdf"
+                                            "PDF to Word" -> "description"
+                                            "Export as PDF" -> "file_download"
+                                            "Templates" -> "dashboard"
+                                            else -> "slideshow"
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        onClick = click,
+                                        onMoveEarlier = {
+                                            if (index > 0) quickActionOrder = quickActionOrder.toMutableList().apply {
+                                                add(index - 1, removeAt(index))
+                                            }
+                                        },
+                                        onMoveLater = {
+                                            if (index < quickActionOrder.lastIndex) quickActionOrder = quickActionOrder.toMutableList().apply {
+                                                add(index + 1, removeAt(index))
+                                            }
+                                        },
+                                        canMoveEarlier = index > 0,
+                                        canMoveLater = index < quickActionOrder.lastIndex
+                                    )
+                                }
+                                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             } else {
@@ -275,19 +331,52 @@ private fun FeatureCard(
 }
 
 @Composable
-private fun QuickAction(iconAsset: String, label: String, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(12.dp)
+private fun HomeQuickToolCard(
+    title: String,
+    iconAsset: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onMoveEarlier: () -> Unit,
+    onMoveLater: () -> Unit,
+    canMoveEarlier: Boolean,
+    canMoveLater: Boolean
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FormaSvgIcon(iconAsset, null, Modifier.size(20.dp), tint = FormaRust)
-            Text(label, color = MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                modifier = Modifier.size(38.dp).clickable(onClick = onClick),
+                shape = RoundedCornerShape(11.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    FormaSvgIcon(iconAsset, null, Modifier.size(22.dp), tint = FormaRust)
+                }
+            }
+            Text(
+                title,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "↑",
+                    modifier = Modifier.clickable(enabled = canMoveEarlier, onClick = onMoveEarlier).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = if (canMoveEarlier) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.surfaceVariant
+                )
+                Text(
+                    "↓",
+                    modifier = Modifier.clickable(enabled = canMoveLater, onClick = onMoveLater).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = if (canMoveLater) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
         }
     }
 }
