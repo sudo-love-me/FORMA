@@ -1506,15 +1506,28 @@ private fun SettingsContent(
                             modifier = Modifier.width(20.dp).height(20.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            TextButton(onClick = { searchQuery = "" }) {
+                                Text("Clear")
+                            }
+                        }
                     }
                 )
             }
-            val normalizedSearch = searchQuery.trim()
+            val searchTerms = searchQuery
+                .trim()
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter(String::isNotBlank)
             val visibleCategories = categories.filter { category ->
-                normalizedSearch.isBlank() ||
-                    category.title.contains(normalizedSearch, ignoreCase = true) ||
-                    category.subtitle.contains(normalizedSearch, ignoreCase = true) ||
-                    category.searchTerms.contains(normalizedSearch, ignoreCase = true)
+                val searchableText = listOf(
+                    category.title,
+                    category.subtitle,
+                    category.searchTerms
+                ).joinToString(" ").lowercase()
+                searchTerms.isEmpty() || searchTerms.all(searchableText::contains)
             }
             if (visibleCategories.isEmpty()) {
                 item {
