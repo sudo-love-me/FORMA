@@ -938,7 +938,8 @@ private fun FormaWorkspace(
                 themeMode = themeMode,
                 fontScale = fontScale,
                 onFontScaleChange = onFontScaleChange,
-                onThemeModeChange = onThemeModeChange
+                onThemeModeChange = onThemeModeChange,
+                onOpenHelp = { showDocsTutorial = true }
             )
         }
     }
@@ -1311,7 +1312,8 @@ private fun SettingsContent(
     themeMode: String,
     fontScale: Float,
     onFontScaleChange: (Float) -> Unit,
-    onThemeModeChange: (String) -> Unit
+    onThemeModeChange: (String) -> Unit,
+    onOpenHelp: () -> Unit
 ) {
     val context = LocalContext.current
     val versionInfo = remember {
@@ -1401,8 +1403,13 @@ private fun SettingsContent(
         }
         item {
             SettingsGroup("Help & Feedback", "Get help and share suggestions") {
-                Text("Help Centre", style = MaterialTheme.typography.titleSmall)
-                Text("Guides and troubleshooting for the current prototype.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Help Centre", style = MaterialTheme.typography.titleSmall)
+                        Text("Guides and troubleshooting for the current prototype.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = onOpenHelp) { Text("Open") }
+                }
                 androidx.compose.material3.HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
