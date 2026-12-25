@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.Context
 import androidx.activity.ComponentActivity
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -131,6 +132,13 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val documentTitle = remember(uri) {
+        runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "CSV spreadsheet"
+    }
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -217,8 +225,8 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         EditorTopBar(
-            title = "Edit CSV",
-            status = "Local recovery draft",
+            title = documentTitle,
+            status = "CSV · Local recovery draft",
             actionLabel = "Save as…",
             onBack = ::closeEditor,
             onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) },
