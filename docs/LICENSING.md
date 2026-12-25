@@ -51,3 +51,12 @@ No third-party engine may be shipped until the project has:
 6. Approval recorded in an architecture decision record.
 
 This document is a project process statement, not legal advice.
+
+
+## AI model and dataset licensing
+
+AI models are separate artefacts and are not automatically covered by FORMA's Apache-2.0 licence. Before bundling, recommending, or enabling a model download, record the exact model name and version, publisher, source, checksum, licence text, provenance, attribution obligations, redistribution and modification rights, acceptable-use restrictions, and any commercial-use or field-of-use limits.
+
+Distinguish genuinely open-source AI models from open-weight releases and from models available only under custom or restricted terms. A downloadable weight file is not, by itself, evidence of an open-source licence. Prefer models whose terms align with FORMA's open-source goals; do not imply that FORMA's code licence applies to third-party weights.
+
+Apply the same review discipline to OCR, embedding, speech, vision, and other specialist model assets, as well as datasets where FORMA distributes or modifies them. Publish model metadata and the authoritative licence/source links in the model manager. Do not bundle a model until its redistribution and Android packaging conditions have been approved and recorded.
