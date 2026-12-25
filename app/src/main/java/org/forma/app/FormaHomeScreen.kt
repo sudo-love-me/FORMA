@@ -70,7 +70,6 @@ internal fun FormaHomeContent(
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
     val context = LocalContext.current
-    var quickActionOrder by remember { mutableStateOf(listOf("PDF Signature", "Image to PDF", "PDF to Word", "Export as PDF", "Templates", "Slides")) }
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
@@ -142,10 +141,17 @@ internal fun FormaHomeContent(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            quickActionOrder.forEach { title ->
-                                val index = quickActionOrder.indexOf(title)
+                            val quickTools = listOf(
+                                "PDF Signature" to "signature",
+                                "Image to PDF" to "picture_as_pdf",
+                                "PDF to Word" to "description",
+                                "Export as PDF" to "picture_as_pdf",
+                                "Templates" to "folder_open",
+                                "Slides" to "slideshow"
+                            )
+                            quickTools.forEach { (title, iconAsset) ->
                                 val click: () -> Unit = when (title) {
                                     "PDF Signature" -> ({ onToolSelected(FormaDocumentTool.PDF_SIGNATURE) })
                                     "Image to PDF" -> ({ onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) })
@@ -158,28 +164,9 @@ internal fun FormaHomeContent(
                                 }
                                 HomeQuickToolCard(
                                     title = title,
-                                    iconAsset = when (title) {
-                                        "PDF Signature" -> "signature"
-                                        "Image to PDF" -> "picture_as_pdf"
-                                        "PDF to Word" -> "description"
-                                        "Export as PDF" -> "picture_as_pdf"
-                                        "Templates" -> "folder_open"
-                                        else -> "slideshow"
-                                    },
-                                    modifier = Modifier.width(116.dp),
-                                    onClick = click,
-                                    onMoveEarlier = {
-                                        if (index > 0) quickActionOrder = quickActionOrder.toMutableList().apply {
-                                            add(index - 1, removeAt(index))
-                                        }
-                                    },
-                                    onMoveLater = {
-                                        if (index < quickActionOrder.lastIndex) quickActionOrder = quickActionOrder.toMutableList().apply {
-                                            add(index + 1, removeAt(index))
-                                        }
-                                    },
-                                    canMoveEarlier = index > 0,
-                                    canMoveLater = index < quickActionOrder.lastIndex
+                                    iconAsset = iconAsset,
+                                    modifier = Modifier.width(112.dp),
+                                    onClick = click
                                 )
                             }
                         }
@@ -346,48 +333,29 @@ private fun HomeQuickToolCard(
     title: String,
     iconAsset: String,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-    onMoveEarlier: () -> Unit,
-    onMoveLater: () -> Unit,
-    canMoveEarlier: Boolean,
-    canMoveLater: Boolean
+    onClick: () -> Unit
 ) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.height(68.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Surface(
-                modifier = Modifier.size(30.dp).clickable(onClick = onClick),
-                shape = RoundedCornerShape(11.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    FormaSvgIcon(iconAsset, null, Modifier.size(18.dp), tint = FormaRust)
-                }
-            }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        ) {
+            FormaSvgIcon(iconAsset, null, Modifier.size(20.dp), tint = FormaRust)
             Text(
                 title,
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Clip
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "↑",
-                    modifier = Modifier.clickable(enabled = canMoveEarlier, onClick = onMoveEarlier).padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = if (canMoveEarlier) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.surfaceVariant
-                )
-                Text(
-                    "↓",
-                    modifier = Modifier.clickable(enabled = canMoveLater, onClick = onMoveLater).padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = if (canMoveLater) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.surfaceVariant
-                )
-            }
         }
     }
 }
