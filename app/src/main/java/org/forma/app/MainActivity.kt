@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -44,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -62,16 +66,55 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            val preferences = getSharedPreferences("forma_preferences", Context.MODE_PRIVATE)
+            var themeMode by remember {
+                mutableStateOf(preferences.getString("theme_mode", "system") ?: "system")
+            }
+            val darkTheme = when (themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            FormaTheme(darkTheme = darkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    FormaWorkspace()
+                    FormaWorkspace(
+                        themeMode = themeMode,
+                        onThemeModeChange = { selected ->
+                            themeMode = selected
+                            preferences.edit().putString("theme_mode", selected).apply()
+                        }
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+    val lightColors = lightColorScheme(
+        primary = Color(0xFF315C75),
+        onPrimary = Color.White,
+        secondary = Color(0xFF557D78),
+        background = Color(0xFFF5F7F8),
+        surface = Color(0xFFFFFFFF),
+        surfaceContainer = Color(0xFFEAF0F2)
+    )
+    val darkColors = darkColorScheme(
+        primary = Color(0xFF9BC9E2),
+        onPrimary = Color(0xFF102B3A),
+        secondary = Color(0xFFA5CEC4),
+        background = Color(0xFF10171D),
+        surface = Color(0xFF172129),
+        surfaceContainer = Color(0xFF202D37)
+    )
+    MaterialTheme(
+        colorScheme = if (darkTheme) darkColors else lightColors,
+        content = content
+    )
 }
 
 private enum class WorkspaceTab(val label: String) {
@@ -294,7 +337,10 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormaWorkspace() {
+private fun FormaWorkspace(
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit
+) {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
@@ -550,7 +596,9 @@ private fun FormaWorkspace() {
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
-                modifier = Modifier.padding(padding)
+                modifier = Modifier.padding(padding),
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange
             )
         }
     }
@@ -738,16 +786,38 @@ private fun RecentDocumentCard(
 }
 
 @Composable
-private fun SettingsContent(modifier: Modifier = Modifier) {
+private fun SettingsContent(
+    modifier: Modifier = Modifier,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("Appearance", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Choose how FORMA looks. Your choice is saved on this device.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        listOf("system" to "Use device setting", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                androidx.compose.material3.RadioButton(
+                    selected = themeMode == value,
+                    onClick = { onThemeModeChange(value) }
+                )
+            }
+        }
+        Text("Privacy", style = MaterialTheme.typography.titleLarge)
         Text("FORMA is being built as an offline-first, user-controlled workspace.")
         Text("Privacy and local file control are core project principles.")
         Text("No account or cloud service is required for the current file workflow.")
-        Text("More settings will be added as the application foundation develops.")
     }
 }
 
