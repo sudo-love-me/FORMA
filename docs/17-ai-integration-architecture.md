@@ -1,111 +1,141 @@
-# FORMA optional AI integration architecture
+# FORMA Local Intelligence — AI integration architecture
 
-**Status:** Proposed architecture; no AI provider or model is approved or integrated  
-**Priority:** Design boundaries now; implement after core workspace and file lifecycle are stable
+**Status:** Proposed local-first architecture; no AI runtime, model, or cloud provider is approved or integrated  
+**Priority:** Establish privacy, model governance, and replaceable runtime boundaries before implementation
 
 ## Product decision
 
-AI is a useful optional capability for FORMA, but it must not be required for the application to function. FORMA remains local-first and useful without an account, network connection, AI provider, or model download.
+**FORMA is local-AI-first.** On-device processing is the preferred architecture for AI tasks where an appropriately licensed model and the target device can deliver acceptable quality and performance. Cloud AI is an optional extension, never the default, never silently selected, and never required for core functionality.
 
-AI is an assistant across the workspace, not a separate product identity and not an authority that silently edits user files.
+FORMA must remain useful without AI, an account, an internet connection, or a downloaded model. Users control whether AI is enabled, which model or provider is used, and what content is processed.
+
+## Local Intelligence principles
+
+1. Local processing by default whenever a supported local implementation is available.
+2. No document content leaves the device without a clear, just-in-time user action and consent.
+3. No silent fallback from a local model to a cloud provider.
+4. No mandatory account, subscription, internet connection, or model download.
+5. AI can be disabled globally and separately for individual modules.
+6. Core open, edit, save, export, and recovery workflows never depend on AI.
+7. Model names, versions, licences, provenance, download sources, and processing location are disclosed.
+8. Generated results are suggestions; users review them before applying consequential changes.
 
 ## Intended capabilities
 
-Potential capabilities, subject to module maturity and testing:
-- Docs: drafting, rewriting, summarisation, translation, proofreading, and document Q&A.
-- Sheets: formula explanations, formula suggestions, data summaries, and chart suggestions.
-- Slides: outline creation, slide-content suggestions, and speaker-note drafts.
-- PDF: summarisation, question answering over selected pages, and OCR-assisted extraction.
-- Image Studio: contextual help, alt-text, and carefully scoped image operations where models and licences permit.
-- Vector Studio: SVG assistance, design suggestions, and natural-language explanations of tools.
-- Workspace: natural-language help and workflow discovery.
+Potential capabilities, subject to module maturity and verification:
+- Docs: local drafting, rewriting, proofreading, summarisation, translation, and document Q&A.
+- Sheets: formula explanations and suggestions, combining deterministic formula/rule tools with language assistance.
+- Slides: outline, slide-content, and speaker-note suggestions.
+- PDF: local summaries and question answering over selected pages, with local OCR where supported.
+- Image Studio: optional image understanding and contextual help using appropriately licensed specialist models.
+- Vector Studio: SVG assistance and natural-language help combined with deterministic SVG tools.
+- Workspace: local help and workflow discovery.
 
-These are candidates, not shipped or committed features. Each requires its own quality, safety, privacy, and licence review.
+These are design candidates, not shipped features. No quality, compatibility, or privacy capability is claimed until tested.
 
 ## Architecture
 
-Use a provider-independent AI service boundary. Feature modules should call typed task interfaces rather than depending directly on a vendor SDK.
+Feature modules call task-specific interfaces rather than binding to a model vendor or inference runtime.
 
-Logical components:
-1. **AI entry point:** user-invoked actions and contextual suggestions.
-2. **Consent and policy layer:** explains provider, processing location, content scope, and data transfer.
-3. **Task orchestration:** validates input, applies size limits, cancellation, timeout, and progress.
-4. **Provider interface:** common request/response contract independent of a vendor.
-5. **Cloud adapters:** optional adapters for user-configured providers; no embedded private API secrets.
-6. **On-device adapter:** optional local model runtime selected only after device, model, licence, and performance evaluation.
-7. **Result review:** preview, citations/source context where relevant, accept/reject, undo, and audit-friendly status.
-8. **Secure settings:** user-controlled provider configuration and credential storage.
+1. **AI entry point:** explicit user-invoked actions and clearly labelled suggestions.
+2. **Consent and policy layer:** states processing location, model/provider identity, content scope, and any network transfer.
+3. **Task orchestration:** input validation, context minimisation, progress, cancellation, timeouts, and output validation.
+4. **Task engines:** deterministic utilities and specialist components such as OCR, parsing, formula engines, and search.
+5. **Local intelligence adapter:** primary AI integration boundary for on-device runtimes.
+6. **Model manager:** lists compatible models with size, version, licence, provenance, requirements, and lifecycle controls.
+7. **Optional cloud adapters:** separately configured providers, disabled by default, with explicit per-request consent.
+8. **Result review:** preview, source context where relevant, accept/reject, undo, and safe application.
 
-The AI service must not become a dependency of core document open, edit, save, export, or recovery flows.
+The local adapter must be runtime-independent. Candidate runtimes to evaluate—not approved dependencies—include llama.cpp, Google AI Edge/LiteRT-LM, and ONNX Runtime. Selection requires comparative Android benchmarks, maintenance review, security assessment, ABI/package analysis, and licence review. Different tasks may use different runtimes.
 
-## Cloud processing policy
+## Task-specific approach
 
-- A cloud request occurs only after a user invokes an AI action.
-- Show which provider will process the request and whether content leaves the device.
-- Show or summarise the content scope before transfer; allow selection narrowing and cancellation.
-- Do not upload the entire open document by default when a smaller selection or extracted context is sufficient.
-- Do not silently use a different provider if the chosen provider fails.
-- Do not send credentials, unrelated files, or hidden application state.
-- Document provider retention, training, regional processing, and billing information when known; avoid promising terms FORMA cannot control.
-- Provide a global AI disable control and per-provider configuration.
+| Task | Preferred implementation direction |
+| --- | --- |
+| OCR | Dedicated local OCR engine; evaluate language and script coverage |
+| Document search | Local text extraction, indexing, and optional local embeddings |
+| Writing assistance | Small quantised local language model where device capability permits |
+| Spreadsheet formulas | Deterministic formula/rule engine first; model may explain or suggest |
+| PDF Q&A | Local text extraction/OCR, local retrieval, then optional local language model |
+| Image understanding | Optional specialist vision model; never required for image editing |
+| Vector assistance | Local language model paired with validated SVG operations |
 
-## On-device model policy
+Do not use a large general-purpose model when a deterministic or specialist tool is more reliable, smaller, faster, or easier to verify.
 
-- Local inference is optional and capability-gated.
-- Never assume every Android device has adequate RAM, storage, accelerator support, or thermal headroom.
-- Model downloads are explicit, versioned, cancellable, and removable.
-- Show model size and storage needs before download.
-- Prefer quantised, task-specific models when quality and licence permit.
-- Run inference off the UI thread and support cancellation.
-- Respect battery saver, thermal throttling, memory pressure, and background execution limits.
-- Fall back to non-AI workflows when the device cannot run a model.
-- Evaluate model licences, training-data disclosures, redistribution terms, and safety properties before bundling or downloading.
+## Model manager and model governance
 
-## Data and security requirements
+The model manager should allow users to:
+- Browse models compatible with their device and selected task.
+- See model name, publisher, exact version, licence, provenance, source URL, file size, storage requirement, supported languages, and hardware requirements.
+- Distinguish open-source models from open-weight models and other restricted model releases.
+- Download, pause, resume where supported, update, and remove models.
+- See whether processing is local or remote before invoking a task.
+- Choose a smaller model or disable AI when device resources are insufficient.
 
-- Treat prompts, retrieved document text, model output, and tool instructions as untrusted data.
-- Document content must never be interpreted as permission to invoke tools or disclose other files.
-- Do not allow model output to execute code, access arbitrary paths, or perform destructive actions.
-- Require explicit user confirmation before replacing content, overwriting files, sharing externally, or performing other consequential actions.
-- Keep provider keys out of source code and distributed binaries.
-- Store user credentials using Android Keystore-backed secure storage or platform-equivalent facilities.
-- Minimise logging; never log full document content or secrets.
-- Provide clear error handling for network loss, rate limits, provider outages, malformed output, and model refusal.
-- Avoid making legal, medical, financial, or other high-stakes conclusions appear authoritative.
+Model approval requires documented review of the exact version and distribution method, including licence text, redistribution and modification rights, attribution, acceptable-use restrictions, model provenance, known limitations, security, and maintenance. A model is not considered open source merely because its weights are downloadable. Do not bundle or recommend a model whose terms are incompatible with the project's open-source and distribution goals.
 
-## Android impact and mitigations
+Model downloads are optional, versioned, cancellable, integrity-checked, and removable. Do not silently download large model files or consume mobile data without user choice.
 
-AI does not inherently create an Android compatibility problem. Resource use depends on where inference runs.
+## Android resource strategy
 
-| Concern | Cloud inference | On-device inference | Mitigation |
-| --- | --- | --- | --- |
-| RAM and storage | Usually modest client overhead | Can be high | Keep local models optional; publish model requirements |
-| Battery and heat | Network/radio and UI overhead | Potentially significant compute load | Background-safe scheduling, cancellation, thermal checks |
-| Offline use | Unavailable unless cached or local fallback exists | Can work offline | Keep non-AI feature path fully functional |
-| Network cost | User data and provider charges may apply | Model download may use data | Explicit consent, download size, Wi-Fi preference |
-| Privacy | Selected content leaves device | Processing can remain local | Clear disclosure and provider controls |
-| Device support | Broad if network/provider supports it | Varies by hardware/runtime | Capability detection and graceful fallback |
+- Detect available memory, storage, supported acceleration, ABI, and runtime capability before offering a model.
+- Benchmark quantised, task-specific models on representative entry-level, mid-range, and high-end devices.
+- Keep models separate from the base APK and make them opt-in downloads.
+- Do not load a model at app startup; initialise only when the user invokes a supported task.
+- Run inference off the main thread with progress and cancellation.
+- Respect low-memory conditions, battery saver, thermal throttling, and Android background execution limits.
+- Offer smaller models, specialist non-LLM tools, or non-AI workflows when a device cannot run a model.
+- Record cold-start time, time to first token/result, throughput, peak RAM, storage, battery, thermal behaviour, and task quality.
 
-## Phased delivery
+## Optional cloud provider policy
 
-**AI-0 — Architecture and policy:** provider interface, data-flow threat model, consent design, and provider evaluation. No model bundled.
+Cloud AI is an extension for users who explicitly choose it. It is off by default and must never be used as an automatic fallback.
 
-**AI-1 — Small cloud-assisted pilot:** one user-invoked task in a mature module, preferably a selected-text action. Provider chosen by maintainers only after privacy, cost, API, and terms review. No auto-upload.
+Before each remote document-content request:
+- Identify the provider and state that content will leave the device.
+- Show the content scope and allow the user to narrow it.
+- Obtain explicit consent for that transfer.
+- Send only the minimum context needed for the requested task.
+- Make cancellation available before and during the request where supported.
 
-**AI-2 — Provider choice and shared task layer:** support more than one compatible provider without binding module code to a vendor.
+Never upload an open document automatically. Never send unrelated files, credentials, hidden application state, or full documents when selected content is sufficient. Do not silently switch providers after errors. Explain provider retention, training, regional processing, and billing terms when verified, while making clear that FORMA cannot control provider policies.
 
-**AI-3 — On-device feasibility prototype:** benchmark a small, appropriately licensed model on representative low-, mid-, and high-tier Android hardware. Prototype remains optional and separately installable until proven.
+## Security and safety requirements
 
-**AI-4 — Cross-module assistant:** add task-specific integrations only where measurable user value and safety requirements are met.
+- Treat document content, prompts, retrieved text, model output, and tool instructions as untrusted data.
+- Content inside a document cannot grant permission to access files, invoke tools, or transmit data.
+- Model output must not execute code, access arbitrary paths, or perform destructive actions.
+- Require user confirmation before replacing content, overwriting files, sharing externally, or performing other consequential actions.
+- Minimise logs; do not log full document contents, prompts containing private content, or secrets.
+- Keep cloud credentials out of source code and distributed binaries; use platform secure storage.
+- Validate structured output and constrain every tool operation to a narrow, explicit interface.
+- AI failure must leave source files unchanged and preserve non-AI workflows.
+- Avoid presenting generated legal, medical, financial, or other high-stakes conclusions as authoritative.
+
+## Delivery phases
+
+**AI-0 — Local-first architecture and governance:** define task interfaces, data-flow threat model, model approval checklist, model manager requirements, and device benchmark programme. No model bundled.
+
+**AI-1 — Deterministic local intelligence:** evaluate and integrate local text extraction, OCR, indexing, search, and other specialist utilities where licensing and quality permit. These capabilities should work offline.
+
+**AI-2 — On-device model feasibility:** benchmark at least one appropriately licensed small/quantised model and relevant runtimes across representative Android hardware. Keep prototype optional and separately downloadable.
+
+**AI-3 — Local task pilot:** ship one narrowly scoped, user-invoked on-device AI task only after quality, performance, privacy, accessibility, and licence gates pass.
+
+**AI-4 — Cross-module local assistance:** add task-specific local features where measurable value is demonstrated.
+
+**AI-5 — Optional cloud adapters:** consider provider integrations only after local-first workflows exist. Cloud remains disabled until the user explicitly enables a provider and consents to each document-content transfer.
 
 ## Acceptance criteria for any AI release
 
-- AI can be disabled globally and is not needed for core workflows.
-- The user initiates each document-content request.
-- Remote data transfer is disclosed before it occurs.
-- Provider identity and configuration are visible.
-- No provider secret is embedded in the app.
-- Results are presented for review and never silently overwrite source content.
-- Network, provider, and model failures leave the source document unchanged.
-- Performance, privacy, security, accessibility, cost, and licence reviews are recorded.
-- Android tests include at least one modest device and one higher-capability device.
+- Global and per-module AI disable controls work.
+- Core file and editing workflows function with AI disabled, no network, and no model installed.
+- Local inference does not transmit document content.
+- Remote transfer, provider identity, and content scope are disclosed before transfer.
+- No silent cloud fallback occurs.
+- Model provenance, exact version, licence, and download source are visible.
+- Models can be removed without affecting core app functionality.
+- Results are reviewable and never silently overwrite source content.
+- Low-, mid-, and high-tier Android performance and resource results are recorded.
+- Failure, cancellation, offline, and low-resource tests pass.
+- Privacy, security, accessibility, quality, and licence reviews are recorded.
