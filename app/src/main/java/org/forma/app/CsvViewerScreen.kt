@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 
 internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
     val input = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalStateException("FORMA could not open this CSV file.")
+        ?: throw java.io.FileNotFoundException("FORMA could not find this CSV file.")
     val bytes = input.use { stream ->
         val output = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8192)
