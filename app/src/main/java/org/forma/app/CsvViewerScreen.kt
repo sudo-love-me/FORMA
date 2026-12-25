@@ -234,7 +234,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                 try {
                                     val pastedRows = CsvDocument.parseClipboardTable(clipboardText)
                                     commitRows(CsvDocument.paste(rows, selection.first, selection.second, pastedRows))
-                                    pasteMessage = "Pasted \${pastedRows.size} rows from the clipboard."
+                                    pasteMessage = "Pasted ${pastedRows.size} rows from the clipboard."
                                 } catch (failure: Exception) {
                                     pasteMessage = failure.message ?: "FORMA could not paste this clipboard table."
                                 }
