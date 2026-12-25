@@ -24,6 +24,7 @@ The public repository contains:
 - Unit tests for CSV quoting, escaped quotes, embedded newlines, round-trip serialization, malformed fields, and parser limits (CI pending).
 - Basic multi-slide presentation outline editor with slide navigation, add/delete, and Markdown export (not PowerPoint; CI pending).
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
+- On-device text-draft autosave and recovery for the plain-text editor; drafts remain in app-private preferences and are cleared after successful save or explicit discard.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
 - Local-AI-first architecture, model governance, and runtime evaluation documentation.
@@ -71,7 +72,7 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## Immediate priorities
 
-1. Keep the latest CSV, presentation, PDF navigation, and recent-text changes green in CI; resolve any build or test failures.
+1. Verify the text-draft recovery integration in Android CI and retain the passing build/test evidence.
 2. Test persistent SAF permissions, CSV Save As, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
 3. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
