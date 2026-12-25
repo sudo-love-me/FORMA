@@ -63,8 +63,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
         loading = true
         error = null
         try {
-            val recovered = EditorDraftStore.loadCsv(context, uri.toString())
-            rows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
+            rows = loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
         } finally {
@@ -131,7 +130,8 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         error = null
         canReselect = false
         try {
-            rows = loadCsv(context, uri)
+            val recovered = EditorDraftStore.loadCsv(context, uri.toString())
+            rows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
             canReselect = isRecoverableDocumentAccessFailure(failure)
