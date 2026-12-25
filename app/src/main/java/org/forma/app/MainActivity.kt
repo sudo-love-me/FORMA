@@ -38,11 +38,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -919,21 +921,111 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf("All") }
+    var sortByName by remember { mutableStateOf(false) }
+
+    val filteredDocuments = remember(recentDocuments, searchQuery, selectedType, sortByName) {
+        recentDocuments
+            .filter { it.displayName.contains(searchQuery.trim(), ignoreCase = true) }
+            .filter { document ->
+                val extension = document.displayName.substringAfterLast('.', "").lowercase()
+                when (selectedType) {
+                    "PDF" -> extension == "pdf"
+                    "Images" -> extension in setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
+                    "Text/CSV" -> extension in setOf("txt", "md", "csv", "tsv", "log")
+                    "Other" -> extension !in setOf(
+                        "pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp",
+                        "txt", "md", "csv", "tsv", "log"
+                    )
+                    else -> true
+                }
+            }
+            .let { documents ->
+                if (sortByName) documents.sortedBy { it.displayName.lowercase() } else documents
+            }
+    }
+
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Files", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Choose a document from your device or a connected document provider.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(onClick = onOpenDocument) {
-                Text("Browse files")
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text("Your files", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "Find recent work or browse a location on your device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Button(onClick = onCreateNote) {
-                Text("New text note")
+        }
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                label = { Text("Search files") },
+                placeholder = { Text("Search by file name") }
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(onClick = onOpenDocument, modifier = Modifier.weight(1f)) {
+                    Text("Browse files")
+                }
+                Button(onClick = onCreateNote, modifier = Modifier.weight(1f)) {
+                    Text("New note")
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("File type", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("All", "PDF", "Images").forEach { type ->
+                        FilterChip(
+                            selected = selectedType == type,
+                            onClick = { selectedType = type },
+                            label = { Text(type) }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("Text/CSV", "Other").forEach { type ->
+                        FilterChip(
+                            selected = selectedType == type,
+                            onClick = { selectedType = type },
+                            label = { Text(type) }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Recent files", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "${filteredDocuments.size} shown · ${recentDocuments.size} recent",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = { sortByName = !sortByName }) {
+                    Text(if (sortByName) "Name A–Z" else "Sort: Recent")
+                }
             }
             RecentFilesControls(
                 expanded = recentFilesExpanded,
@@ -942,11 +1034,43 @@ private fun FilesContent(
                 onGridChange = onRecentFilesGridChange
             )
         }
-        if (recentDocuments.isEmpty()) {
-            item { Text("Files you open will appear here.") }
+        if (filteredDocuments.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            if (recentDocuments.isEmpty()) "No recent files yet" else "No matching files",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            if (recentDocuments.isEmpty()) {
+                                "Open a document from your device and it will appear here."
+                            } else {
+                                "Try another search or file type, or browse your device for a document."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (searchQuery.isNotBlank() || selectedType != "All") {
+                            TextButton(onClick = {
+                                searchQuery = ""
+                                selectedType = "All"
+                            }) { Text("Clear filters") }
+                        }
+                    }
+                }
+            }
         } else if (recentFilesExpanded) {
             if (recentFilesGrid) {
-                items(recentDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+                items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { document ->
                             RecentDocumentCard(
@@ -960,7 +1084,7 @@ private fun FilesContent(
                     }
                 }
             } else {
-                items(recentDocuments, key = { it.uri }) { document ->
+                items(filteredDocuments, key = { it.uri }) { document ->
                     RecentDocumentCard(
                         document,
                         onClick = { onOpenRecent(document) },
@@ -968,17 +1092,25 @@ private fun FilesContent(
                     )
                 }
             }
+        } else {
+            item {
+                Text(
+                    "Recent files are hidden. Show them to browse your recent documents.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         item {
             Text(
-                "FORMA includes native previews for plain text, PDF, images and CSV tables. Office document editing is still in development.",
+                "FORMA uses Android’s document picker. You choose which files and storage locations it can access. Full Office document editing is still in development.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 20.dp)
             )
         }
     }
 }
-
 
 @Composable
 private fun TextNoteEditor(
