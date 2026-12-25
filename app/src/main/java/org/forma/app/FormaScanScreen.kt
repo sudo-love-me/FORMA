@@ -66,7 +66,7 @@ internal fun FormaScanScreen(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = context as Activity
+    val activity = context.findActivity()
     val scope = rememberCoroutineScope()
     val pages = remember { mutableStateListOf<FormaScanPage>() }
     var cameraGranted by remember {
@@ -183,7 +183,7 @@ internal fun FormaScanScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Camera access", style = MaterialTheme.typography.titleMedium)
                         Text("FORMA needs camera permission to photograph your paper pages. It will not start the camera until you grant permission.")
-                        if (permissionDenied && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)) {
+                        if (permissionDenied && activity?.let { !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA) } == true) {
                             Text("If Android no longer shows the permission prompt, enable Camera in Android Settings for FORMA.")
                         }
                         Button(onClick = { cameraPermission.launch(Manifest.permission.CAMERA) }) {
@@ -259,6 +259,12 @@ internal fun FormaScanScreen(
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
