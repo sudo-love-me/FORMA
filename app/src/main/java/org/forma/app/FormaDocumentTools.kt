@@ -258,8 +258,8 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                                 val dx = drag.x / size.width * signatureWidth
                                                 val dy = drag.y / size.height * (signatureWidth * signatureBitmap.height / signatureBitmap.width)
                                                 signaturePosition = Offset(
-                                                    (signaturePosition.x + dx).coerceIn(0f, 0.78f),
-                                                    (signaturePosition.y + dy).coerceIn(0f, 0.92f)
+                                                    (signaturePosition.x + dx).coerceIn(0f, 1f - signatureWidth),
+                                                    (signaturePosition.y + dy).coerceIn(0f, 1f - (signatureWidth * signatureBitmap.height.toFloat() / signatureBitmap.width))
                                                 )
                                             }
                                         },
@@ -269,7 +269,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                         }
                         Text("Drag the signature on the page to place it. The output is a separate PDF copy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Signature size", style = MaterialTheme.typography.labelLarge)
-                        Slider(value = signatureWidth, onValueChange = { signatureWidth = it }, valueRange = 0.18f..0.62f)
+                        Slider(value = signatureWidth, onValueChange = { signatureWidth = it; signaturePosition = Offset(signaturePosition.x.coerceAtMost(1f - it), signaturePosition.y) }, valueRange = 0.18f..0.62f)
                         Button(
                             enabled = !busy && selectedPdfBytes != null && png != null,
                             onClick = {
