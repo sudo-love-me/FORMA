@@ -3,6 +3,7 @@
 **Status date:** 2026-12-25  
 **Overall phase:** Initiation, product definition, and architecture evaluation  
 **Repository:** Public GitHub repository  
+**Project code licence:** Apache-2.0  
 **Release status:** No public release  
 **Build status:** No verified build
 
@@ -10,11 +11,12 @@
 
 The public repository now contains the initial project foundation:
 - README and product direction.
+- Apache-2.0 licence for project-owned code.
 - Project status, staged roadmap, and requirements baseline.
 - Architecture baseline and PDF module specification.
 - Architecture decision record for PDF viewer evaluation.
 - Requirements traceability framework.
-- Licensing review policy.
+- Third-party licensing review policy.
 - Contribution guide, Code of Conduct, and security policy.
 - Bug report, feature request, and pull request templates.
 - Android/IDE ignore rules.
@@ -34,7 +36,7 @@ These are project documents and governance files. They are not a compiled applic
 
 | ID | Milestone | Status | Exit evidence |
 | --- | --- | --- | --- |
-| M0 | Repository and governance baseline | In progress | Initial public repository files; source licence decision remains open |
+| M0 | Repository and governance baseline | Licence selected; baseline in progress | Apache-2.0 published; repository policies and templates present |
 | M1 | Product and architecture review | In progress | Reviewed requirements, architecture decisions, risk and dependency audits |
 | M2 | Android workspace foundation | Not started | Reproducible build, navigation tests, accessibility review |
 | M3 | File management and SAF integration | Not started | Provider tests, permission and recovery tests |
@@ -54,9 +56,8 @@ These are project documents and governance files. They are not a compiled applic
 
 ## Immediate priorities
 
-1. Select and publish the project-owned source licence.
-2. Review the product requirements and architecture baseline.
-3. Establish a reproducible Android build and CI checks.
-4. Prototype the PDF viewer candidate and confirm device compatibility.
-5. Implement the workspace and file lifecycle in small, testable increments.
-6. Evaluate office engine candidates before integration.
+1. Review the product requirements and architecture baseline.
+2. Establish a reproducible Android build and CI checks.
+3. Prototype the PDF viewer candidate and confirm device compatibility.
+4. Implement the workspace and file lifecycle in small, testable increments.
+5. Evaluate office engine candidates before integration.
