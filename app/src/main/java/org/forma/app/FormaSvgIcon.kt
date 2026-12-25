@@ -31,7 +31,7 @@ private const val ICON_BITMAP_SIZE = 72
 @Composable
 internal fun FormaSvgIcon(
     assetName: String,
-    contentDescription: String,
+    contentDescription: String?,
     modifier: Modifier = Modifier.size(24.dp),
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
@@ -68,11 +68,13 @@ internal fun FormaSvgIcon(
             modifier = modifier,
             colorFilter = ColorFilter.tint(tint)
         )
-    } else {
+    } else if (contentDescription != null) {
         Box(
             modifier = modifier.semantics {
                 this.contentDescription = contentDescription
             }
         )
+    } else {
+        Box(modifier = modifier)
     }
 }
