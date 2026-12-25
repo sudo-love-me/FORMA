@@ -70,13 +70,12 @@ object FormaBackupRestore {
         destination: Uri,
         password: CharArray
     ): BackupResult {
-        validatePassword(password)
-        require(documents.isNotEmpty()) { "There are no accessible documents to back up." }
-        require(documents.size <= maximumFiles) { "The backup contains too many files." }
-
         val zipFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.zip")
         val encryptedFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.forma")
         try {
+            validatePassword(password)
+            require(documents.isNotEmpty()) { "There are no accessible documents to back up." }
+            require(documents.size <= maximumFiles) { "The backup contains too many files." }
             val manifestEntries = mutableListOf<ManifestEntry>()
             var totalBytes = 0L
             ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
@@ -139,10 +138,20 @@ object FormaBackupRestore {
             }
 
             encryptArchive(zipFile, encryptedFile, password)
-            val output = context.contentResolver.openOutputStream(destination, "wt")
-                ?: throw IOException("The selected backup destination cannot be written.")
-            output.use { sink ->
-                FileInputStream(encryptedFile).use { source -> source.copyTo(sink, 32 * 1024) }
+            try {
+                val output = context.contentResolver.openOutputStream(destination, "wt")
+                    ?: throw IOException("The selected backup destination cannot be written.")
+                output.use { sink ->
+                    FileInputStream(encryptedFile).use { source ->
+                        val copiedBytes = source.copyTo(sink, 32 * 1024)
+                        require(copiedBytes == encryptedFile.length()) {
+                            "The storage provider did not write the complete backup archive."
+                        }
+                    }
+                }
+            } catch (failure: Exception) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+                throw failure
             }
             return BackupResult(manifestEntries.size, totalBytes)
         } finally {
@@ -158,13 +167,13 @@ object FormaBackupRestore {
         destinationTree: Uri,
         password: CharArray
     ): RestoreResult {
-        validatePassword(password)
-        require(DocumentsContract.isTreeUri(destinationTree)) {
-            "Choose a folder using Android's folder picker."
-        }
         val decryptedZip = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}.zip")
         val stagingDirectory = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}")
         try {
+            validatePassword(password)
+            require(DocumentsContract.isTreeUri(destinationTree)) {
+                "Choose a folder using Android's folder picker."
+            }
             decryptArchive(context, source, decryptedZip, password)
             require(stagingDirectory.mkdirs()) { "Could not create a private restore staging directory." }
             val stagedFiles = extractAndValidate(decryptedZip, stagingDirectory)
@@ -175,6 +184,7 @@ object FormaBackupRestore {
             val failures = mutableListOf<String>()
             var restored = 0
             stagedFiles.forEach { (entry, stagedFile) ->
+                var createdUri: Uri? = null
                 try {
                     val created = DocumentsContract.createDocument(
                         context.contentResolver,
@@ -182,11 +192,15 @@ object FormaBackupRestore {
                         entry.mimeType,
                         entry.displayName
                     ) ?: throw IOException("The storage provider refused to create the file.")
+                    createdUri = created
                     context.contentResolver.openOutputStream(created, "w")?.use { output ->
                         FileInputStream(stagedFile).use { input -> input.copyTo(output, 32 * 1024) }
                     } ?: throw IOException("The restored file could not be written.")
                     restored++
                 } catch (_: Exception) {
+                    createdUri?.let { partialUri ->
+                        runCatching { DocumentsContract.deleteDocument(context.contentResolver, partialUri) }
+                    }
                     failures += entry.displayName
                 }
             }
@@ -306,7 +320,7 @@ object FormaBackupRestore {
             "The backup manifest is invalid or unsupported."
         }
         val array = root.optJSONArray("files") ?: throw IOException("The backup file list is missing.")
-        require(array.length() == stagedByEntry.size && array.length() <= maximumFiles) {
+        require(array.length() > 0 && array.length() == stagedByEntry.size && array.length() <= maximumFiles) {
             "The backup file list does not match its contents."
         }
         val validated = mutableListOf<Pair<ManifestEntry, File>>()
@@ -336,7 +350,11 @@ object FormaBackupRestore {
         val spec = PBEKeySpec(password, salt, kdfIterations, 256)
         return try {
             val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            SecretKeySpec(bytes, KeyProperties.KEY_ALGORITHM_AES)
+            try {
+                SecretKeySpec(bytes, KeyProperties.KEY_ALGORITHM_AES)
+            } finally {
+                bytes.fill(0)
+            }
         } finally {
             spec.clearPassword()
         }
