@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -20,6 +21,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
@@ -39,6 +42,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +97,7 @@ internal fun FormaScanScreen(
     val latestProvider by rememberUpdatedState(boundProvider)
     var busy by remember { mutableStateOf(false) }
     var showDiscardConfirmation by remember { mutableStateOf(false) }
+    var previewPageIndex by remember { mutableStateOf<Int?>(null) }
     var status by remember { mutableStateOf("Scan one or more paper pages, then save them as a PDF.") }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
     val latestPendingPdf by rememberUpdatedState(pendingPdf)
@@ -166,6 +172,32 @@ internal fun FormaScanScreen(
         }
     }
 
+    if (previewPageIndex != null && previewPageIndex!! in pages.indices) {
+        val pageIndex = previewPageIndex!!
+        val previewBitmap = remember(pages[pageIndex].file) { decodeScanPreview(pages[pageIndex].file, 1800) }
+        AlertDialog(
+            onDismissRequest = { previewPageIndex = null },
+            title = { Text("Captured page ${pageIndex + 1} of ${pages.size}") },
+            text = {
+                if (previewBitmap != null) Image(
+                    bitmap = previewBitmap.asImageBitmap(),
+                    contentDescription = "Captured scan page ${pageIndex + 1}",
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(420.dp),
+                    contentScale = ContentScale.Fit
+                ) else Text("This captured image could not be previewed.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pages[pageIndex].file.delete()
+                    pages.removeAt(pageIndex)
+                    previewPageIndex = null
+                    status = "Captured page removed."
+                }) { Text("Delete page") }
+            },
+            dismissButton = { TextButton(onClick = { previewPageIndex = null }) { Text("Close") } }
+        )
+    }
+
     if (showDiscardConfirmation) {
         AlertDialog(
             onDismissRequest = { showDiscardConfirmation = false },
@@ -234,15 +266,24 @@ internal fun FormaScanScreen(
                     )
                 }
                 if (pages.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        pages.takeLast(5).forEachIndexed { index, _ ->
+                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        pages.forEachIndexed { index, page ->
+                            val thumbnail = remember(page.file) { decodeScanPreview(page.file, 240) }
                             Box(
-                                Modifier.size(38.dp).clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF303030)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) { Text((pages.size - minOf(pages.size, 5) + index + 1).toString(), color = Color.White) }
+                                Modifier.size(width = 54.dp, height = 66.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF303030)).border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                    .clickable { previewPageIndex = index },
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                if (thumbnail != null) Image(
+                                    bitmap = thumbnail.asImageBitmap(),
+                                    contentDescription = "Preview captured page ${index + 1}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Text("${index + 1}", modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.65f)).padding(vertical = 2.dp), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
                         }
-                        Spacer(Modifier.weight(1f))
                         TextButton(onClick = {
                             pages.lastOrNull()?.file?.delete()
                             if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
@@ -356,4 +397,13 @@ private fun createScanPdf(context: Context, pages: List<File>): File {
         output.outputStream().use { document.writeTo(it) }
         return output
     } finally { document.close() }
+}
+
+private fun decodeScanPreview(file: File, maximumDimension: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > maximumDimension || bounds.outHeight / sample > maximumDimension) sample *= 2
+    return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
 }
