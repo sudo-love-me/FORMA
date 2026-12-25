@@ -49,7 +49,7 @@ The current feature branch introduces these direct Android dependencies:
 | AndroidX CameraX (camera-camera2, camera-lifecycle, camera-view) | 1.4.2 | In-app camera preview and page capture for Scan | Apache-2.0 | https://developer.android.com/jetpack/androidx/releases/camera |
 | AndroidSVG AAR | 1.4 | Render bundled local SVG interface icons | Apache-2.0 | https://github.com/BigBadaboom/androidsvg |
 | PDFBox Android | 2.0.27.0 | Local PDF text extraction and page annotation | Apache-2.0 | https://github.com/TomRoush/PdfBox-Android |
-| AndroidX DocumentFile | 1.0.1 | SAF document and folder abstraction for provider-backed Files operations | Apache-2.0 | https://developer.android.com/jetpack/androidx/releases/documentfile |
+| AndroidX DocumentFile | 1.1.0 | SAF document and folder abstraction for provider-backed Files operations | Apache-2.0 | https://developer.android.com/jetpack/androidx/releases/documentfile |
 
 These direct-dependency entries are an initial inventory, not a completed transitive SBOM or security approval. The Android build's Gradle dependency locks and SHA-256 verification metadata must be reviewed alongside the full resolved dependency graph, notices, and advisories before release. No dependency should be described as certified or security-approved solely because its licence is permissive.
 ## Release gate
