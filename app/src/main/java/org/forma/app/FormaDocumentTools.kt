@@ -12,16 +12,15 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.pointerinput.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -212,7 +211,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     val png = signaturePng
                     if (preview != null && png != null) {
                         val signatureBitmap = remember(png) { BitmapFactory.decodeByteArray(png, 0, png.size) }
-                        Box(
+                        BoxWithConstraints(
                             Modifier.fillMaxWidth().aspectRatio(preview.width.toFloat() / preview.height.toFloat()),
                             contentAlignment = Alignment.TopStart
                         ) {
@@ -235,8 +234,8 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                         .pointerInput(maxWidth, maxHeight) {
                                             detectDragGestures { change, drag ->
                                                 change.consume()
-                                                val dx = drag.x / size.width
-                                                val dy = drag.y / size.height
+                                                val dx = drag.x / size.width * signatureWidth
+                                                val dy = drag.y / size.height * (signatureWidth * signatureBitmap.height / signatureBitmap.width)
                                                 signaturePosition = Offset(
                                                     (signaturePosition.x + dx).coerceIn(0f, 0.78f),
                                                     (signaturePosition.y + dy).coerceIn(0f, 0.92f)
