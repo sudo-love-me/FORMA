@@ -255,6 +255,21 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                     ) { Text("Copy cell") }
                     Button(
                         onClick = {
+                            selectedCell?.let { (rowIndex, columnIndex) ->
+                                val value = rows.getOrNull(rowIndex)?.getOrNull(columnIndex)
+                                if (value != null) {
+                                    clipboardManager.setText(AnnotatedString(value))
+                                    commitRows(CsvDocument.clearCell(rows, rowIndex, columnIndex))
+                                    pasteMessage = "Cut selected cell."
+                                }
+                            }
+                        },
+                        enabled = selectedCell?.let { (rowIndex, columnIndex) ->
+                            rows.getOrNull(rowIndex)?.getOrNull(columnIndex) != null
+                        } == true
+                    ) { Text("Cut cell") }
+                    Button(
+                        onClick = {
                             val selection = selectedCell
                             val clipboardText = clipboardManager.getText()?.text
                             if (selection == null) {
