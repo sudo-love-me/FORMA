@@ -7,8 +7,8 @@ import org.junit.Test
 class CsvDocumentTest {
     @Test fun parsesTabSeparatedClipboardCellsAndQuotedTabs() {
         assertEquals(
-            listOf(listOf("Name", "Note"), listOf("Ada", "contains\\ta tab"), listOf("Grace", "hello")),
-            CsvDocument.parseClipboardTable("Name\\tNote\\nAda\\t\\"contains\\t a tab\\"\\nGrace\\thello\\n")
+            listOf(listOf("Name", "Note"), listOf("Ada", "contains\t a tab"), listOf("Grace", "hello")),
+            CsvDocument.parseClipboardTable("Name\tNote\nAda\t\"contains\t a tab\"\nGrace\thello\n")
         )
     }
 
@@ -19,7 +19,6 @@ class CsvDocumentTest {
             listOf(listOf("A", "B", ""), listOf("C", "x", "y"), listOf("", "z", "w")),
             CsvDocument.paste(original, 1, 1, pasted)
         )
-        assertEquals(original, original)
     }
 
     @Test fun rejectsClipboardPasteOutsideTableLimits() {
