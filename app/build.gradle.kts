@@ -33,6 +33,11 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    // CameraX powers the in-app, multi-page paper document scanner.
+    val cameraXVersion = "1.4.2"
+    implementation("androidx.camera:camera-camera2:$cameraXVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")
     // Local PDF text extraction and page-content editing; Apache License 2.0.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0") {
         // These crypto providers are not used by the local annotation/text-extraction paths.
