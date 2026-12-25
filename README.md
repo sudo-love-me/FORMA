@@ -1,0 +1,78 @@
+# FORMA
+
+**One workspace. Every format. More ways to create.**
+
+FORMA is an open-source, Android-first productivity and creative workspace. Its long-term goal is to bring documents, spreadsheets, presentations, PDF work, raster image editing, and vector design into one coherent application.
+
+FORMA is intended to be more than an office-suite launcher. It will own the workspace experience: file management, navigation, document lifecycle, accessibility, and integration between creative tools. Specialist editing engines will be integrated behind replaceable interfaces where practical.
+
+## Project status
+
+FORMA is in the **early design and foundation stage**. The repository is being established and the product and architecture are still subject to review.
+
+No production-ready editor, file compatibility guarantee, collaboration service, or release build is currently claimed.
+
+See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Architecture](docs/ARCHITECTURE.md).
+
+## Planned modules
+
+| Module | Intended purpose |
+| --- | --- |
+| FORMA Docs | Word-processing and document creation |
+| FORMA Sheets | Spreadsheets, formulas, and data |
+| FORMA Slides | Presentation authoring |
+| FORMA PDF | PDF viewing, annotation, and professional document workflows |
+| FORMA Image Studio | Raster image editing |
+| FORMA Vector Studio | SVG and vector design |
+
+## Product principles
+
+- **Local-first:** core workflows should work without an account or continuous internet connection.
+- **User-controlled files:** users choose where their documents live; FORMA should not silently take ownership of them.
+- **Open source:** project-owned code and project governance will be developed transparently.
+- **Interoperability:** support common file formats through carefully evaluated engines and adapters.
+- **One coherent workspace:** modules should share navigation, file management, accessibility, and interaction patterns.
+- **Privacy and security:** collect as little data as possible and make networked features opt-in.
+- **Honest compatibility claims:** format support will be documented and tested, not assumed.
+
+## Platform direction
+
+1. Android — primary platform.
+2. Windows — secondary platform.
+3. Linux — third platform.
+
+The initial application direction is native Android with Kotlin and Jetpack Compose. Shared code and desktop UI technologies will be evaluated rather than adopted indiscriminately.
+
+## Development approach
+
+Work proceeds in reviewable milestones:
+
+1. Product definition, competitive research, and architecture review.
+2. Android workspace and file-management foundation.
+3. PDF viewing and document lifecycle.
+4. Office-engine feasibility and integration.
+5. Creative modules.
+6. Cross-platform expansion, optional sync, and collaboration.
+
+A milestone is not considered complete until its acceptance criteria and verification evidence are recorded.
+
+## Open-source and licensing
+
+FORMA is intended to be an open-source project. The project-owned source licence and the policy for third-party engine integration are being finalized before implementation is distributed. See [Licensing policy](docs/LICENSING.md).
+
+Third-party components retain their own licences and notices. No dependency is approved merely because its source is publicly available.
+
+## Contributing
+
+Contributions, research, documentation improvements, testing, accessibility feedback, and engineering proposals are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting work.
+
+## Current limitations
+
+- This repository is at project initialization.
+- No Android application build or APK is published here yet.
+- No editor engine has been approved for production integration.
+- Compatibility, performance, accessibility, and security claims require testing.
+
+## Project governance
+
+See [Code of Conduct](CODE_OF_CONDUCT.md), [Security Policy](SECURITY.md), and [Contributing Guide](CONTRIBUTING.md).
