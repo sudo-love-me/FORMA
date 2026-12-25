@@ -10,13 +10,15 @@
 FORMA needs a capable Android PDF reader as its first complete document module. A hand-built reader based only on low-level rendering APIs would require substantial work for pagination, zoom, search, selection, annotations, accessibility, and lifecycle handling.
 
 Android's current PDF stack includes:
-- The Jetpack PDF viewer library (androidx.pdf), which provides an embeddable reader UI with viewing, search, selection, zoom, scrolling, annotations, and stylus interaction.
+- The Jetpack PDF library, which provides viewer UI and APIs for viewing, search, selection, zoom, annotations, and form workflows.
 - Framework PdfRenderer, available from API 21, with additional PDF capabilities introduced at API 35.
 - PdfRendererPreV compatibility APIs for certain newer capabilities on Android R through U, subject to platform extension requirements.
 
 ## Decision
 
-Evaluate androidx.pdf first as the default reader UI candidate. Retain PdfRenderer as a framework-level fallback and for cases where direct rendering control is required.
+Evaluate the Jetpack PDF library first as the default reader candidate. Retain PdfRenderer as the framework-level fallback and for cases where direct rendering control is required.
+
+The latest documented Jetpack PDF release at the time of this decision is 1.0.0-beta01 (26 August 2026), not a stable release. The library's read/render support was documented as backported to devices down to minSdk 28 in the 1.0.0-alpha18 release notes. Feature-specific requirements and extension levels still need to be verified.
 
 Do not approve PDFium or MuPDF for the initial reader until the Jetpack option has been prototyped and measured against requirements.
 
@@ -26,13 +28,14 @@ This is a prototype direction, not a final dependency approval.
 
 - Reduces the amount of custom pagination and reader UI that FORMA must own.
 - Aligns with Android platform rendering and lifecycle conventions.
-- Provides a path to search, selection, zoom, annotations, and stylus support.
+- Provides a path to search, selection, zoom, annotations, and form workflows.
 - Avoids prematurely adding a native PDF engine with separate binary, security, and licence maintenance costs.
 
 ## Constraints and unknowns
 
-- Confirm library maturity, supported Android versions, extension-level requirements, and current dependency coordinates before implementation.
-- Verify whether all required features are available on the project's minimum supported device range.
+- The library is currently beta; assess API stability and release cadence before production use.
+- Confirm supported Android versions, SDK extension requirements, and current dependency coordinates before implementation.
+- Verify whether required features are available on the project's minimum supported device range.
 - Validate compatibility with SAF URIs and non-local document providers.
 - Measure performance on representative low-memory devices and large documents.
 - Review annotation persistence, export behaviour, and source-file safety.
@@ -73,3 +76,9 @@ The prototype report must include:
 - Performance and memory measurements.
 - Accessibility findings.
 - Licence and security inventory.
+
+## References
+
+- [Android Jetpack PDF release notes](https://developer.android.com/jetpack/androidx/releases/pdf)
+- [Android PDF viewer guide](https://developer.android.com/develop/ui/views/layout/pdf/pdf-viewer)
+- [PdfRenderer API reference](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer)
