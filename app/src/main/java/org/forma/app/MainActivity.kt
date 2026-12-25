@@ -36,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -190,6 +192,7 @@ private fun PdfReaderScreen(
     val context = LocalContext.current
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
+    var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
@@ -201,6 +204,7 @@ private fun PdfReaderScreen(
             val result = renderPdfPage(context, uri, pageIndex)
             pageBitmap = result.bitmap
             pageCount = result.pageCount
+            pageInput = (pageIndex + 1).toString()
         } catch (error: Exception) {
             pageBitmap = null
             errorMessage = error.message ?: "FORMA could not render this PDF page."
@@ -239,12 +243,25 @@ private fun PdfReaderScreen(
             Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
                 Text("Previous")
             }
+            OutlinedTextField(
+                value = pageInput,
+                onValueChange = { pageInput = it.filter(Char::isDigit).take(5) },
+                modifier = Modifier.width(76.dp),
+                label = { Text("Page") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            Button(
+                onClick = {
+                    val requested = pageInput.toIntOrNull()
+                    if (requested != null && pageCount > 0) pageIndex = (requested - 1).coerceIn(0, pageCount - 1)
+                },
+                enabled = pageCount > 0 && pageInput.isNotBlank()
+            ) { Text("Go") }
             Button(
                 onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1
-            ) {
-                Text("Next")
-            }
+            ) { Text("Next") }
         }
     }
 }
