@@ -1096,6 +1096,9 @@ private fun CreateContent(
                 FormaToolActionCard("Scan documents", "Capture multiple paper pages into a PDF") { onScan() }
                 FormaToolActionCard("Share a file", "Open Android's installed sharing options") { onShareDocument() }
                 FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
+                FormaToolActionCard("PDF Reader", "Open and navigate PDF documents") { onOpenDocument() }
+                FormaToolActionCard("CSV Editor", "Open and edit supported CSV tables") { onOpenDocument() }
+                FormaToolActionCard("Image Preview", "Open supported image files") { onOpenDocument() }
             }
         }
         item {
