@@ -14,7 +14,7 @@
 - The password is not stored or transmitted. Password character arrays and derived key-spec password copies are cleared after use.
 - Decrypted ZIP content is staged in the app's private cache. Restore does not create destination files until GCM authentication, manifest structure, entry names, file counts, expanded sizes, and SHA-256 content digests have all been checked.
 - Archive entries use generated internal names rather than user filenames. Restore strips path components from display names and uses Android's document provider to create files in the user-selected folder. It does not intentionally overwrite existing files.
-- Backup operations are local. No document contents are uploaded to a FORMA server.
+- FORMA does not transmit document contents to FORMA servers. The archive is encrypted before it is handed to the user-selected SAF destination; that storage provider may sync or store the encrypted archive according to its own service and privacy policies.
 
 ## Bounds
 
