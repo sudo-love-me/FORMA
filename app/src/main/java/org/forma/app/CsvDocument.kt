@@ -97,7 +97,7 @@ object CsvDocument {
 
     /** Parses tab-separated clipboard text using the same quoting rules as CSV. */
     fun parseClipboardTable(source: String): List<List<String>> =
-        parse(source, delimiter = '\\t')
+        parse(source, delimiter = '\t')
 
     /**
      * Pastes a rectangular or ragged block at the selected cell, expanding the
