@@ -694,7 +694,7 @@ private fun FormaWorkspace(
                                     onValueChange = { fileSearchQuery = it },
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     singleLine = true,
-                                    placeholder = { Text("Search files and tools") }
+                                    placeholder = { Text("Search recent files and tools") }
                                 )
                             }
                         }
@@ -808,7 +808,6 @@ private fun FormaWorkspace(
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
                 searchQuery = fileSearchQuery,
-                onSearchQueryChange = { fileSearchQuery = it },
                 onToolSelected = { activeToolName = it.name },
                 recentDocuments = recentDocuments,
                 recentFilesGrid = recentFilesGrid,
@@ -858,7 +857,6 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 searchQuery = fileSearchQuery,
-                onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
                 onRecentFilesGridChange = { selected ->
@@ -894,7 +892,6 @@ private fun FormaWorkspace(
 private fun HomeContent(
     modifier: Modifier = Modifier,
     searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
@@ -914,6 +911,15 @@ private fun HomeContent(
     val visibleTools = plannedModules.filter {
         it.name.contains(searchQuery, ignoreCase = true) ||
             it.description.contains(searchQuery, ignoreCase = true)
+    }
+    val documentTools = listOf(
+        Triple("Edit PDF", "Add a text annotation", FormaDocumentTool.EDIT_PDF),
+        Triple("PDF Signature", "Add a typed signature", FormaDocumentTool.PDF_SIGNATURE),
+        Triple("Convert", "PDF to Word or text", FormaDocumentTool.CONVERT),
+        Triple("Image to PDF", "Create a PDF from an image", FormaDocumentTool.IMAGE_TO_PDF),
+        Triple("PDF to Word", "Extract selectable text", FormaDocumentTool.PDF_TO_WORD)
+    ).filter { (title, description, _) ->
+        searchQuery.isBlank() || title.contains(searchQuery, true) || description.contains(searchQuery, true)
     }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
@@ -967,21 +973,31 @@ private fun HomeContent(
                 }
             }
         }
-        item {
-            Text("PDF & conversion tools", style = MaterialTheme.typography.titleLarge)
-            Text("Work on a copy. Original files are never overwritten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FormaToolActionCard("Edit PDF", "Add a text annotation", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.EDIT_PDF) }
-                    FormaToolActionCard("PDF Signature", "Add a typed signature", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FormaToolActionCard("Convert", "PDF to Word or text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.CONVERT) }
-                    FormaToolActionCard("Image to PDF", "Create a PDF from an image", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FormaToolActionCard("PDF to Word", "Extract selectable text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
-                    Spacer(Modifier.weight(1f))
+        if (documentTools.isNotEmpty()) {
+            item {
+                Text(if (searchQuery.isBlank()) "PDF & conversion tools" else "Matching document tools", style = MaterialTheme.typography.titleLarge)
+                if (searchQuery.isBlank()) {
+                    Text("Work on a copy. Original files are never overwritten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FormaToolActionCard("Edit PDF", "Add a text annotation", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.EDIT_PDF) }
+                            FormaToolActionCard("PDF Signature", "Add a typed signature", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FormaToolActionCard("Convert", "PDF to Word or text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.CONVERT) }
+                            FormaToolActionCard("Image to PDF", "Create a PDF from an image", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FormaToolActionCard("PDF to Word", "Extract selectable text", Modifier.weight(1f)) { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        documentTools.forEach { (title, description, tool) ->
+                            FormaToolActionCard(title, description, Modifier.fillMaxWidth()) { onToolSelected(tool) }
+                        }
+                    }
                 }
             }
         }
@@ -1020,7 +1036,7 @@ private fun HomeContent(
                 }
             }
         }
-        if (searchQuery.isNotBlank() && visibleRecentDocuments.isEmpty() && visibleTools.isEmpty()) {
+        if (searchQuery.isNotBlank() && visibleRecentDocuments.isEmpty() && visibleTools.isEmpty() && documentTools.isEmpty()) {
             item { Text("No recent files or tools match \"$searchQuery\".") }
         }
         item {
@@ -1037,7 +1053,6 @@ private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
     onRecentFilesGridChange: (Boolean) -> Unit,
@@ -1058,13 +1073,6 @@ private fun FilesContent(
             Text(
                 "Choose a document from your device or a connected document provider.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Search recent files") }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onOpenDocument) { Text("Browse files") }
