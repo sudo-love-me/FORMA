@@ -292,7 +292,6 @@ private fun FormaWorkspace() {
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
-    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
 
 
     val saveCsv = rememberLauncherForActivityResult(
