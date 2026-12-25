@@ -204,3 +204,13 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Added source-build instructions for Linux/macOS and Windows.
 - Official references: [Gradle release checksums](https://gradle.org/release-checksums/) and [Gradle wrapper security guidance](https://docs.gradle.org/current/userguide/securing_builds.html).
 - CI result: pending; no wrapper-based build success is claimed yet.
+
+
+## Reproducible Gradle Wrapper — verified by CI
+
+- Implementation commits: `e39bbbebf2dd629576208303dd9462b4530fdc84` and URL correction `39183a229ec7c85033e04d9cb99c2b35bc470599`.
+- Added upstream Gradle 9.6.0 wrapper launchers and wrapper JAR, with the official distribution SHA-256 checksum pinned in `gradle-wrapper.properties`.
+- Android CI now invokes the checked-in wrapper for debug APK assembly and unit tests; the setup action validates the wrapper JAR.
+- Workflow run: [51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582).
+- Result: success — Gradle setup, Android debug APK build, unit tests, and APK artifact upload all completed successfully.
+- This verifies the wrapper-based CI path. Dependency locking/checksum verification and physical-device installation testing remain outstanding.
