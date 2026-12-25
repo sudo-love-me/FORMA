@@ -28,8 +28,10 @@ object EditorDraftStore {
         val encrypted = prefs.getString(encryptedKey, null)
         if (encrypted != null) {
             return try {
-                RecentDocumentCrypto.decrypt(encrypted, csvPurpose(documentUri))
-                    .also(::validateContent)
+                val content = RecentDocumentCrypto.decrypt(encrypted, csvPurpose(documentUri))
+                validateContent(content)
+                prefs.edit().remove(legacyCsvKey(documentUri)).commit()
+                content
             } catch (_: Exception) {
                 prefs.edit().remove(encryptedKey).remove(legacyCsvKey(documentUri)).commit()
                 null
@@ -83,6 +85,7 @@ object EditorDraftStore {
         if (encrypted != null) {
             migrateLegacyCsvEntries(prefs)
             return try {
+                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
                 RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
                     .takeIf(::isValidUri)
             } catch (_: Exception) {
@@ -134,8 +137,10 @@ object EditorDraftStore {
         val encrypted = prefs.getString(PRESENTATION_KEY, null)
         if (encrypted != null) {
             return try {
-                RecentDocumentCrypto.decrypt(encrypted, PRESENTATION_PURPOSE)
-                    .also(::validateContent)
+                val content = RecentDocumentCrypto.decrypt(encrypted, PRESENTATION_PURPOSE)
+                validateContent(content)
+                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+                content
             } catch (_: Exception) {
                 prefs.edit().remove(PRESENTATION_KEY).remove(LEGACY_PRESENTATION_KEY).commit()
                 null
