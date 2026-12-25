@@ -155,18 +155,27 @@ jobs:
           sleep 5
 
           app_pid="$(adb shell pidof "$package_name" | tr -d '\r' || true)"
-          if [ -z "$app_pid" ]; then
-            echo "FORMA has no running process five seconds after launch."
-            echo "Recent Android runtime logs:"
-            adb logcat -d -t 2500
-            echo "Top activity diagnostics:"
+          resumed_activity="$(adb shell dumpsys activity activities | grep -m 1 'topResumedActivity=' || true)"
+
+          if [ -z "$app_pid" ] || ! printf '%s' "$resumed_activity" | grep -F "$package_name" >/dev/null; then
+            echo "FORMA did not remain in the foreground after launch."
+            echo "Observed process:"
+            adb shell ps -A | grep -F "$package_name" || true
+            echo "Top resumed activity:"
+            printf '%s\n' "$resumed_activity"
+            echo "Activity task diagnostics:"
             adb shell dumpsys activity activities || true
+            echo "Crash buffer:"
+            adb logcat -b crash -d || true
+            echo "Android runtime and activity logs:"
+            adb logcat -d -t 5000 -s AndroidRuntime ActivityTaskManager ActivityManager org.forma.app || true
             exit 1
           fi
 
-          echo "FORMA is running with PID: $app_pid"
+          echo "FORMA is running in the foreground with PID: $app_pid"
+          echo "Resumed activity: $resumed_activity"
 
-          if adb logcat -d -t 2500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
+          if adb logcat -b crash -d | grep -E "FATAL EXCEPTION|Process: $package_name|AndroidRuntime: FATAL"; then
             echo "FORMA emitted a fatal Android runtime exception during launch."
             exit 1
           fi
