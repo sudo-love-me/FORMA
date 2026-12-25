@@ -5,6 +5,32 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class CsvDocumentTest {
+    @Test fun parsesTabSeparatedClipboardCellsAndQuotedTabs() {
+        assertEquals(
+            listOf(listOf("Name", "Note"), listOf("Ada", "contains\\ta tab"), listOf("Grace", "hello")),
+            CsvDocument.parseClipboardTable("Name\\tNote\\nAda\\t\\"contains\\t a tab\\"\\nGrace\\thello\\n")
+        )
+    }
+
+    @Test fun pastesClipboardBlockAtSelectedCellAndExpandsTable() {
+        val original = listOf(listOf("A", "B"), listOf("C", "D"))
+        val pasted = listOf(listOf("x", "y"), listOf("z", "w"))
+        assertEquals(
+            listOf(listOf("A", "B", ""), listOf("C", "x", "y"), listOf("", "z", "w")),
+            CsvDocument.paste(original, 1, 1, pasted)
+        )
+        assertEquals(original, original)
+    }
+
+    @Test fun rejectsClipboardPasteOutsideTableLimits() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.paste(emptyList(), 4999, 0, listOf(listOf("a"), listOf("b")))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.paste(emptyList(), 0, 100, listOf(listOf("a")))
+        }
+    }
+
     @Test fun parsesCommasAndEscapedQuotes() {
         assertEquals(
             listOf(listOf("name", "note"), listOf("Ada", "said \"hello\"")),
