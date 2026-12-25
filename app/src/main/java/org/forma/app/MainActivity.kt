@@ -272,6 +272,7 @@ private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
+    onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
