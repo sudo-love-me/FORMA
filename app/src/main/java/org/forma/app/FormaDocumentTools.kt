@@ -266,7 +266,7 @@ private fun createDocx(text: String): ByteArray {
 }
 
 private fun xmlEscape(value: String): String = value
-    .filter { it == '\\t' || it == '\\n' || it == '\\r' || it >= ' ' }
+    .filter { it == '\t' || it == '\n' || it == '\r' || it >= ' ' }
     .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&apos;")
 
