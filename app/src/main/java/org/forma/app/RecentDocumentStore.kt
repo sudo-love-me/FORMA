@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.KeyInfo
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,6 +15,7 @@ import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 data class RecentDocument(
@@ -64,7 +66,10 @@ private object RecentDocumentCrypto {
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { existingKey ->
+            requireHardwareBacked(existingKey)
+            return existingKey
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
@@ -78,7 +83,15 @@ private object RecentDocumentCrypto {
                 .setRandomizedEncryptionRequired(true)
                 .build()
         )
-        return generator.generateKey()
+        return generator.generateKey().also(::requireHardwareBacked)
+    }
+
+    private fun requireHardwareBacked(secretKey: SecretKey) {
+        val factory = SecretKeyFactory.getInstance(secretKey.algorithm, "AndroidKeyStore")
+        val keyInfo = factory.getKeySpec(secretKey, KeyInfo::class.java)
+        if (!keyInfo.isInsideSecureHardware) {
+            throw GeneralSecurityException("Hardware-backed secure storage is unavailable.")
+        }
     }
 
     private fun aad(purpose: String): ByteArray =
@@ -120,7 +133,8 @@ object RecentDocumentStore {
                 .commit()
             if (committed) sanitized else emptySet()
         } catch (_: Exception) {
-            // Keep legacy data intact if encryption fails; do not expose it to callers.
+            // Starred entries are reconstructible; remove legacy plaintext if secure migration fails.
+            prefs.edit().remove(legacyStarredKey).commit()
             emptySet()
         }
     }
@@ -171,7 +185,8 @@ object RecentDocumentStore {
                 }
                 legacy
             } catch (_: Exception) {
-                // Leave legacy data untouched until a successful encrypted commit.
+                // Recent entries are reconstructible; do not retain plaintext after failed migration.
+                prefs.edit().remove(legacyDocumentsKey).commit()
                 return emptyList()
             }
         }
