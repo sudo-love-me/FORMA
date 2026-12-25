@@ -74,12 +74,13 @@ Local AI is optional and capability-gated. Core editing, local file management, 
 
 ### Local AI evaluation deliverable
 - [x] Define runtime/model evaluation framework and candidate comparison.
-- [ ] Build a fixed, permission-cleared benchmark corpus and scoring rubric.
+- [x] Specify a fixed, synthetic/permission-cleared benchmark corpus and scoring rubric (fixture implementation and measured results remain open).
 - [ ] Inventory physical Android test devices across entry, mainstream, and high tiers.
 - [ ] Benchmark ONNX Runtime for relevant specialist tasks.
-- [ ] Compare llama.cpp and LiteRT-LM for suitable local language-model workloads.
+- [x] Select llama.cpp for the first isolated LLM prototype through ADR-001; production approval remains gated on benchmarks.
+- [ ] Compare prototype results against LiteRT-LM if evidence warrants a challenger test.
 - [ ] Complete exact model provenance and licence review before shortlisting.
-- [ ] Publish results and an architecture decision before any production dependency is added.
+- [ ] Publish physical-device results and a production architecture decision before any production dependency is added.
 
 ## Release gates
 
