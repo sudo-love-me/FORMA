@@ -47,3 +47,6 @@ Every approved requirement must be traceable through design, implementation, and
 - Add test identifiers and evidence for each acceptance criterion.
 - Do not mark a requirement verified based solely on code review.
 - Record exceptions and deferred criteria explicitly.
+
+| FRM-055 | Settings PR #27; searchable category-hub UX | `MainActivity.kt` on `feat/settings-hub-redesign` | Android CI #372 build/lint/emulator launch passed; interactive search/back-stack physical-device checks pending | Implemented in PR #27; CI pass |
+| FRM-056 | Settings PR #27; Appearance detail UX | `MainActivity.kt` on `feat/settings-hub-redesign` | Theme/font-size state compiled and smoke-launched in CI #372; visual scaling and persistence checks on physical devices pending | Implemented in PR #27; CI pass |
