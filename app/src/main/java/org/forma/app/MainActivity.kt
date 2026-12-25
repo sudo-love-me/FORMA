@@ -1118,44 +1118,119 @@ private fun TextNoteEditor(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
     var showDiscardConfirmation by remember { mutableStateOf(false) }
+    var undoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var redoHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    val wordCount = body.trim().takeIf { it.isNotEmpty() }
+        ?.split(Regex("\\s+"))?.size ?: 0
+
     Column(
-        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.fillMaxSize().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(heading, style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Save a plain-text file to a location you choose. FORMA does not upload it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("FORMA DOCS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(heading, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "A focused space for your ideas. Your recovery draft stays on this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         OutlinedTextField(
             value = title,
             onValueChange = onTitleChange,
-            label = { Text("File name") },
+            label = { Text("Document name") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
-        OutlinedTextField(
-            value = body,
-            onValueChange = onBodyChange,
-            label = { Text("Write your note") },
-            modifier = Modifier.fillMaxWidth()
-                .bringIntoViewRequester(bringIntoViewRequester)
-                .onFocusChanged { focusState ->
-                    if (focusState.isFocused) {
-                        coroutineScope.launch {
-                            delay(250)
-                            bringIntoViewRequester.bringIntoView()
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("WRITING", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "$wordCount words · ${body.length} characters",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = undoHistory.isNotEmpty(),
+                        onClick = {
+                            val previous = undoHistory.lastOrNull()
+                            if (previous != null) {
+                                redoHistory = (redoHistory + body).takeLast(50)
+                                undoHistory = undoHistory.dropLast(1)
+                                onBodyChange(previous)
+                            }
                         }
-                    }
-                },
-            minLines = 10
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onSave) { Text("Save") }
-            Button(onClick = onSaveAs) { Text("Save as") }
-            Button(onClick = { showDiscardConfirmation = true }) { Text("Discard draft") }
+                    ) { Text("Undo") }
+                    TextButton(
+                        enabled = redoHistory.isNotEmpty(),
+                        onClick = {
+                            val next = redoHistory.lastOrNull()
+                            if (next != null) {
+                                undoHistory = (undoHistory + body).takeLast(50)
+                                redoHistory = redoHistory.dropLast(1)
+                                onBodyChange(next)
+                            }
+                        }
+                    ) { Text("Redo") }
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { updated ->
+                        if (updated != body) {
+                            undoHistory = (undoHistory + body).takeLast(50)
+                            redoHistory = emptyList()
+                            onBodyChange(updated)
+                        }
+                    },
+                    placeholder = { Text("Start writing…") },
+                    modifier = Modifier.fillMaxWidth()
+                        .bringIntoViewRequester(bringIntoViewRequester)
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                coroutineScope.launch {
+                                    delay(250)
+                                    bringIntoViewRequester.bringIntoView()
+                                }
+                            }
+                        },
+                    minLines = 14
+                )
+            }
         }
+
+        Text(
+            "Plain text · Local recovery · No automatic uploads",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text(saveLabel) }
+            TextButton(onClick = onSaveAs, modifier = Modifier.weight(1f)) { Text("Save as") }
+        }
+        TextButton(
+            onClick = { showDiscardConfirmation = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Discard draft") }
     }
     if (showDiscardConfirmation) {
         AlertDialog(
@@ -1174,7 +1249,6 @@ private fun TextNoteEditor(
         )
     }
 }
-
 @Composable
 private fun RecentFilesControls(
     expanded: Boolean,
