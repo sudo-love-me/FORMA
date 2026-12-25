@@ -1,11 +1,16 @@
 package org.forma.app
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,19 +79,46 @@ private val plannedModules = listOf(
     FormaModule("Vector Studio", "Create and edit vector artwork", "Planned")
 )
 
+private fun openWithInstalledApp(context: Context, document: RecentDocument) {
+    val uri = Uri.parse(document.uri)
+    val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mimeType)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(
+            Intent.createChooser(viewIntent, "Open ${document.displayName} with")
+        )
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            "No installed app can open this file type.",
+            Toast.LENGTH_LONG
+        ).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(
+            context,
+            "FORMA could not access this file. Try selecting it again.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormaWorkspace() {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
-    val selectedDocument = recentDocuments.firstOrNull()?.displayName
 
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            recentDocuments = RecentDocumentStore.remember(context, uri)
+            val updated = RecentDocumentStore.remember(context, uri)
+            recentDocuments = updated
+            updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
         }
     }
 
@@ -121,13 +153,15 @@ private fun FormaWorkspace() {
         when (selectedTab) {
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
-                selectedDocument = selectedDocument,
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) }
+                recentDocuments = recentDocuments,
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenRecent = { openWithInstalledApp(context, it) }
             )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) }
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenRecent = { openWithInstalledApp(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(padding)
@@ -139,8 +173,9 @@ private fun FormaWorkspace() {
 @Composable
 private fun HomeContent(
     modifier: Modifier = Modifier,
-    selectedDocument: String?,
-    onOpenDocument: () -> Unit
+    recentDocuments: List<RecentDocument>,
+    onOpenDocument: () -> Unit,
+    onOpenRecent: (RecentDocument) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
@@ -159,14 +194,12 @@ private fun HomeContent(
                 Text("Open a file")
             }
         }
-        if (selectedDocument != null) {
+        if (recentDocuments.isNotEmpty()) {
             item {
-                Card {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Recently opened", style = MaterialTheme.typography.titleMedium)
-                        Text(selectedDocument, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                Text("Recent files", style = MaterialTheme.typography.titleLarge)
+            }
+            items(recentDocuments.take(3), key = { it.uri }) { document ->
+                RecentDocumentCard(document, onClick = { onOpenRecent(document) })
             }
         }
         item {
@@ -182,41 +215,59 @@ private fun HomeContent(
 private fun FilesContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
-    onOpenDocument: () -> Unit
+    onOpenDocument: () -> Unit,
+    onOpenRecent: (RecentDocument) -> Unit
 ) {
-    Column(
+    LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Files", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Choose a document from your device or a connected document provider.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(onClick = onOpenDocument) {
-            Text("Browse files")
-        }
-        Text("Recent files", style = MaterialTheme.typography.titleLarge)
-        if (recentDocuments.isEmpty()) {
-            Text("Files you open will appear here.")
-        } else {
-            recentDocuments.forEach { document ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(document.displayName, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Access granted by your file provider",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        item {
+            Text("Files", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Choose a document from your device or a connected document provider.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onOpenDocument) {
+                Text("Browse files")
             }
+            Text("Recent files", style = MaterialTheme.typography.titleLarge)
+        }
+        if (recentDocuments.isEmpty()) {
+            item { Text("Files you open will appear here.") }
+        } else {
+            items(recentDocuments, key = { it.uri }) { document ->
+                RecentDocumentCard(document, onClick = { onOpenRecent(document) })
+            }
+        }
+        item {
+            Text(
+                "FORMA currently opens files with compatible apps installed on your device. Native editing is being developed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentDocumentCard(
+    document: RecentDocument,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(document.displayName, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Tap to open with an installed app",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -230,6 +281,7 @@ private fun SettingsContent(modifier: Modifier = Modifier) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         Text("FORMA is being built as an offline-first, user-controlled workspace.")
         Text("Privacy and local file control are core project principles.")
+        Text("No account or cloud service is required for the current file workflow.")
         Text("More settings will be added as the application foundation develops.")
     }
 }
