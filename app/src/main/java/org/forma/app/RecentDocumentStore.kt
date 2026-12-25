@@ -30,8 +30,8 @@ data class RecentDocument(
  * Encrypts document identifiers and names with an AES-256-GCM key held by Android Keystore.
  * The key is non-exportable. Ciphertext is authenticated with a purpose-specific AAD value.
  */
-private object RecentDocumentCrypto {
-    private const val keyAlias = "forma_recent_documents_aes_gcm_v1"
+internal object RecentDocumentCrypto {
+    private const val keyAlias = "forma_app_data_aes_gcm_v1"
     private const val transformation = "AES/GCM/NoPadding"
     private const val tagLengthBits = 128
     private const val ivLengthBytes = 12
@@ -96,7 +96,7 @@ private object RecentDocumentCrypto {
     }
 
     private fun aad(purpose: String): ByteArray =
-        "FORMA|recent-documents|v1|$purpose".toByteArray(Charsets.UTF_8)
+        "FORMA|app-data|v1|$purpose".toByteArray(Charsets.UTF_8)
 }
 
 object RecentDocumentStore {
