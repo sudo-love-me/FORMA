@@ -194,3 +194,13 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Workflow run: [51730768404](https://github.com/sudo-love-me/FORMA/actions/runs/51730768404).
 - Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
 - Physical-device clipboard integration and layout checks remain outstanding.
+
+
+## Reproducible Gradle Wrapper — CI pending
+
+- Added the upstream Gradle 9.6.0 POSIX and Windows wrapper launchers and wrapper JAR from the Gradle v9.6.0 source tag.
+- Configured the official Gradle 9.6.0 binary distribution URL and its published SHA-256 checksum in `gradle-wrapper.properties`; the wrapper JAR checksum is published in the Gradle release checksum catalogue.
+- Updated Android CI to use `./gradlew` for both debug APK assembly and unit tests. The Gradle setup action performs built-in wrapper JAR validation.
+- Added source-build instructions for Linux/macOS and Windows.
+- Official references: [Gradle release checksums](https://gradle.org/release-checksums/) and [Gradle wrapper security guidance](https://docs.gradle.org/current/userguide/securing_builds.html).
+- CI result: pending; no wrapper-based build success is claimed yet.

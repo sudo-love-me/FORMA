@@ -52,7 +52,12 @@ Use Android **Settings → Apps → FORMA → Uninstall** (the exact menu may va
 
 ## Building from source
 
-Developers can build the Android project from the repository using the toolchain described in [Android app foundation](ANDROID_APP_FOUNDATION.md). A reproducible Gradle wrapper is still a project task; until it is added, the CI workflow is the simplest way to obtain a tested debug APK.
+The repository includes the official Gradle 9.6.0 Wrapper. After installing a compatible JDK (17) and Android SDK 36, clone the repository and run the platform-appropriate wrapper command from the project root:
+
+- Linux/macOS: `./gradlew assembleDebug` and `./gradlew testDebugUnitTest`.
+- Windows: `gradlew.bat assembleDebug` and `gradlew.bat testDebugUnitTest`.
+
+The wrapper downloads the pinned Gradle binary distribution and verifies it against the official SHA-256 checksum. The CI workflow uses the same wrapper commands and Gradle's setup action validates the checked-in wrapper JAR. See [Android app foundation](ANDROID_APP_FOUNDATION.md) for the Android SDK requirements.
 
 ## Official project links
 

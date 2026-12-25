@@ -115,3 +115,8 @@ CSV and presentation editors now flush their latest app-private drafts when the 
 ## CSV clipboard copy — 2026-12-25
 
 The CSV editor can now copy the selected cell's plain text to the Android clipboard, complementing tab-separated table paste. The copy action passed Android CI in [run 51730768404](https://github.com/sudo-love-me/FORMA/actions/runs/51730768404). Physical-device clipboard checks remain outstanding.
+
+
+## Reproducible Gradle builds — implementation added, CI pending
+
+The repository now includes the upstream Gradle 9.6.0 wrapper scripts and JAR, with the official wrapper JAR SHA-256 recorded in Gradle's release checksum catalogue. The wrapper distribution URL is pinned to the official Gradle host and its binary ZIP SHA-256 is configured. Android CI now builds and tests through the checked-in wrapper rather than a separately installed Gradle executable. The setup-gradle action's built-in wrapper validation is enabled. Source and documentation are committed; the wrapper-based CI result is pending. Physical developer-machine builds have not yet been exercised.
