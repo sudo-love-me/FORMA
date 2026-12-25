@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload (run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/51716720222)); newer runs for the recent-file implementation are pending.
+**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload (run [51718542226](https://github.com/sudo-love-me/FORMA/actions/runs/51718542226), covering recent-file removal wiring). Newer note/editor changes are awaiting CI verification.
 
 ## Repository work completed
 
@@ -16,7 +16,9 @@ The public repository contains:
 - Contribution guide, Code of Conduct, security policy, and issue/PR templates.
 - Initial Kotlin/Jetpack Compose Android workspace with Home, Files, and Settings destinations.
 - Android Storage Access Framework (SAF) file picker.
-- Persistable read access for user-selected files and a local recent-files list (up to 15 entries).
+- Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
+- Plain-text note creation with a user-selected local save destination.
+- Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
 - Local-AI-first architecture, model governance, and runtime evaluation documentation.
@@ -29,7 +31,7 @@ Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/
 
 ## What remains unverified or unimplemented
 
-- The new persistent SAF/recent-files workflow has CI build evidence but has not yet been exercised on a physical Android device or across different document providers.
+- The SAF/recent-files workflow has passing CI evidence for the removal wiring, but has not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
 - No PDF renderer or editor is integrated.
 - No office, raster-image, or vector-editing engine is integrated.
 - No file-format compatibility claims have been validated.
@@ -64,12 +66,12 @@ Android CI run [51716720222](https://github.com/sudo-love-me/FORMA/actions/runs/
 
 ## Immediate priorities
 
-1. Add a reproducible Gradle wrapper and improve build reproducibility.
-2. Test persistent SAF permissions and recent-file recovery on physical Android devices and multiple providers.
-3. Build the first PDF reader prototype.
-4. Implement a synthetic benchmark harness for local AI and specialist inference.
-5. Evaluate office-engine candidates before integration.
-6. Continue architecture review against working prototypes.
+1. Verify the note/editor commits in CI and resolve any build or test failures.
+2. Test persistent SAF permissions, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
+3. Add a basic in-app PDF reader prototype.
+4. Add a reproducible Gradle wrapper and improve build reproducibility.
+5. Implement a synthetic benchmark harness for local AI and specialist inference.
+6. Evaluate office-engine candidates before integration.
 
 ## Local AI evaluation status
 
