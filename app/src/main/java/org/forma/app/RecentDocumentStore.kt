@@ -161,7 +161,7 @@ object RecentDocumentStore {
     private fun saveStarred(context: Context, uris: Set<String>) {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         val array = JSONArray()
-        uris.forEach(array::put)
+        uris.forEach { uri -> array.put(uri) }
         try {
             preferences.edit()
                 .putString(encryptedStarredKey, FormaSecureStorage.encrypt(array.toString()))
