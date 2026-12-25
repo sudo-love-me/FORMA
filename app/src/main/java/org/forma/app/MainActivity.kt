@@ -903,7 +903,8 @@ private fun FormaWorkspace(
                 fontScale = fontScale,
                 onFontScaleChange = onFontScaleChange,
                 onThemeModeChange = onThemeModeChange,
-                onOpenHelp = { showDocsTutorial = true }
+                onOpenHelp = { showDocsTutorial = true },
+                onChooseFiles = { openDocument.launch(arrayOf("*/*")) }
             )
         }
             }
@@ -1428,7 +1429,8 @@ private fun SettingsContent(
     fontScale: Float,
     onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit,
-    onOpenHelp: () -> Unit
+    onOpenHelp: () -> Unit,
+    onChooseFiles: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1649,6 +1651,25 @@ private fun SettingsContent(
                 }
                 "Permissions & Privacy" -> {
                     item {
+                        SettingsDetailCard(title = "Files access") {
+                            Text(
+                                "FORMA accesses files only when you select them through Android's system file picker. You choose which files to share; FORMA does not need unrestricted access to all files on your device.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "Access is granted per selected file by Android. If a file becomes unavailable, select it again.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onChooseFiles,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Choose files")
+                            }
+                        }
+                    }
+                    item {
                         SettingsDetailCard(title = "Camera access") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1683,7 +1704,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Privacy") {
                             Text(
-                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android document providers that you choose. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.",
+                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android's system document picker; FORMA receives access only to files you select and does not request unrestricted all-files access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
