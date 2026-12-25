@@ -348,6 +348,8 @@ private fun PdfReaderScreen(
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                     .padding(6.dp)
             ) {
+                // Capture the BoxWithConstraints measurement before entering nested layout scopes.
+                val availablePageWidth = this.maxWidth
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(verticalScrollState)
                 ) {
@@ -355,7 +357,7 @@ private fun PdfReaderScreen(
                         Image(
                             bitmap = pageBitmap!!.asImageBitmap(),
                             contentDescription = "PDF page ${pageIndex + 1}",
-                            modifier = Modifier.width(maxWidth * zoomScale),
+                            modifier = Modifier.width(availablePageWidth * zoomScale),
                             contentScale = ContentScale.FillWidth
                         )
                     }
