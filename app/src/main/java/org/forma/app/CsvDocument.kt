@@ -64,4 +64,12 @@ object CsvDocument {
         }
         return rows
     }
+
+    fun serialize(rows: List<List<String>>): String = rows.joinToString("\\n") { row ->
+        row.joinToString(",") { value ->
+            if (value.any { it == ',' || it == '"' || it == '\\n' || it == '\\r' }) {
+                "\"" + value.replace("\"", "\"\"") + "\""
+            } else value
+        }
+    }.let { if (rows.isEmpty()) "" else "$it\\n" }
 }
