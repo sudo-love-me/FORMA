@@ -4,6 +4,7 @@ package org.forma.app
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Rect
@@ -120,7 +121,9 @@ internal fun FormaScanScreen(
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
                 val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 provider.unbindAll()
-                provider.bindToLifecycle(context as LifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                val lifecycleOwner = context.findLifecycleOwner()
+                    ?: error("FORMA could not connect the camera to the current screen lifecycle.")
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                 imageCapture = capture
                 boundProvider = provider
                 status = "Camera ready. Keep the page inside the frame and capture it."
@@ -227,6 +230,12 @@ internal fun FormaScanScreen(
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
+    is LifecycleOwner -> this
+    is ContextWrapper -> baseContext.findLifecycleOwner()
+    else -> null
 }
 
 private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
