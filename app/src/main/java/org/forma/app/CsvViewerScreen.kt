@@ -118,7 +118,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 
 
 @Composable
-fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit) {
+fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
     val context = LocalContext.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
@@ -192,6 +192,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serialize(rows)) }) { Text("Save as…") }
+                    Button(onClick = onDiscard) { Text("Discard draft") }
                 }
                 Text("${rows.size} rows · ${rows.maxOfOrNull { it.size } ?: 0} columns")
                 LazyColumn(modifier = Modifier.weight(1f)) {
