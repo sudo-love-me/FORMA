@@ -774,19 +774,7 @@ private fun FormaWorkspace(
             WorkspaceTab.HOME -> FormaHomeContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocsTutorial = { showDocsTutorial = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -795,8 +783,8 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
-                onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenRecent = openRecentDocument
             )
             WorkspaceTab.CREATE -> CreateContent(
                 modifier = Modifier.padding(padding),
