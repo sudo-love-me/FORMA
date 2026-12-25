@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 internal fun WorkspaceHomeScreen(
+    modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
@@ -56,7 +57,7 @@ internal fun WorkspaceHomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
