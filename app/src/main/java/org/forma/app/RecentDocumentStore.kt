@@ -18,7 +18,7 @@ data class RecentDocument(
 object RecentDocumentStore {
     private const val preferencesName = "forma_recent_documents"
     private const val documentsKey = "documents"
-    private const val maximumRecentDocuments = 15
+    private const val maximumRecentDocuments = 100
     private const val starredKey = "starred_documents"
 
     fun loadStarred(context: Context): Set<String> = context
