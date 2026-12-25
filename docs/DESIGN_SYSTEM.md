@@ -218,7 +218,7 @@ The product-owner direction for the Android workspace is a five-destination prim
 
 1. **Home** — resume work and expose real, frequently used actions.
 2. **Files** — browse and search user-authorized files and recent documents.
-3. **Scan** — request camera permission when selected, capture hardcopy pages, review the captured set, and save a multi-page softcopy PDF.
+3. **Scan** — request camera permission when selected, capture hardcopy pages, review the page count and remove the last capture, and save a multi-page softcopy PDF.
 4. **Discover** — explore available modules, workflows, and learning resources; clearly distinguish working features from planned ones.
 5. **Settings** — appearance, privacy, and app preferences. The previous **Me** label is replaced by **Settings**.
 
@@ -655,7 +655,7 @@ The former **Me** destination is named **Settings**. The former **Create** desti
 - Home returns to the workspace overview.
 - Files opens the file workspace; the shared query filters recent file names.
 - Scan requests camera permission only when the user selects Scan. Permission denial does not block other FORMA functions.
-- Scan supports multi-page capture and saving a separate PDF through Android's document destination picker. OCR and automatic edge detection must be labelled unavailable until implemented.
+- Scan supports multi-page capture, removal of the last captured page, and saving a separate PDF through Android's document destination picker. OCR and automatic edge detection must be labelled unavailable until implemented.
 - Discover exposes available tools and modules, clearly separating implemented workflows from planned modules.
 - Settings opens app preferences, including appearance. It replaces the former Me/Profile destination.
 - Switching tabs must not silently discard an editor draft or an in-progress scan.
