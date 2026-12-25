@@ -761,6 +761,7 @@ private fun FormaWorkspace(
                         }
                     }
                 },
+                onBack = { isCreatingNote = false },
                 onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
@@ -999,6 +1000,7 @@ private fun TextNoteEditor(
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onSave: () -> Unit,
+    onBack: () -> Unit,
     onSaveAs: () -> Unit,
     onDiscard: () -> Unit
 ) {
@@ -1013,7 +1015,7 @@ private fun TextNoteEditor(
             title = heading,
             status = "Local recovery draft",
             actionLabel = saveLabel,
-            onBack = onDiscard,
+            onBack = onBack,
             onAction = onSave
         )
         Text(
