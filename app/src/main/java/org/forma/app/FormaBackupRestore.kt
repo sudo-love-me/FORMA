@@ -21,7 +21,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -234,23 +233,27 @@ object FormaBackupRestore {
             cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(tagBits, iv))
             cipher.updateAAD(magic + byteArrayOf(formatVersion.toByte()))
             var written = 0L
-            CipherInputStream(input, cipher).use { decrypted ->
-                FileOutputStream(destination).use { output ->
-                    val buffer = ByteArray(32 * 1024)
-                    while (true) {
-                        val count = decrypted.read(buffer)
-                        if (count < 0) break
-                        written += count
-                        require(written <= maximumArchiveBytes) { "The decrypted backup is larger than the allowed limit." }
-                        output.write(buffer, 0, count)
+            FileOutputStream(destination).use { output ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    written += count
+                    require(written <= maximumArchiveBytes) {
+                        "The encrypted backup is larger than the allowed limit."
                     }
+                    val plainChunk = cipher.update(buffer, 0, count)
+                    if (plainChunk != null && plainChunk.isNotEmpty()) output.write(plainChunk)
                 }
+                // GCM authentication is checked here. Restore does not write to the chosen folder until this succeeds.
+                val finalChunk = cipher.doFinal()
+                if (finalChunk.isNotEmpty()) output.write(finalChunk)
             }
         }
     }
 
     private fun extractAndValidate(zipFile: File, stagingDirectory: File): List<Pair<ManifestEntry, File>> {
-        val stagedByEntry = linkedMapOf<String, Pair<File, Long>>()
+        val stagedByEntry = linkedMapOf<String, Triple<File, Long, String>>()
         var totalBytes = 0L
         var manifestBytes: ByteArray? = null
         ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zip ->
@@ -286,9 +289,10 @@ object FormaBackupRestore {
                             output.write(buffer, 0, count)
                         }
                     }
-                    require(stagedByEntry.put(name, file to size) == null) { "The backup contains duplicate file entries." }
-                    // Store digest separately after verifying the manifest below.
-                    file.setAttribute("forma.sha256", digest.digest().toHex())
+                    val fileDigest = digest.digest().toHex()
+                    require(stagedByEntry.put(name, Triple(file, size, fileDigest)) == null) {
+                        "The backup contains duplicate file entries."
+                    }
                 }
                 zip.closeEntry()
             }
@@ -316,7 +320,7 @@ object FormaBackupRestore {
             )
             require(seen.add(entry.entryName)) { "The backup manifest contains duplicate file references." }
             val staged = stagedByEntry[entry.entryName] ?: throw IOException("A backup file is missing.")
-            require(staged.second == entry.size && staged.first.getAttribute("forma.sha256") == entry.sha256) {
+            require(staged.second == entry.size && staged.third == entry.sha256) {
                 "A backup file failed its integrity check: ${entry.displayName}."
             }
             validated += entry to staged.first
