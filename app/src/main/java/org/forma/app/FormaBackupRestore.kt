@@ -159,6 +159,9 @@ object FormaBackupRestore {
         password: CharArray
     ): RestoreResult {
         validatePassword(password)
+        require(DocumentsContract.isTreeUri(destinationTree)) {
+            "Choose a folder using Android's folder picker."
+        }
         val decryptedZip = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}.zip")
         val stagingDirectory = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}")
         try {
@@ -339,13 +342,13 @@ object FormaBackupRestore {
         }
     }
 
-    private fun validatePassword(password: CharArray) {
+    internal fun validatePassword(password: CharArray) {
         require(password.size >= 12 && password.size <= 128) {
             "Use a backup password between 12 and 128 characters."
         }
     }
 
-    private fun safeName(value: String): String {
+    internal fun safeName(value: String): String {
         val cleaned = value.filterNot { it.isISOControl() || it == '/' || it == '\\' }
             .trim().take(180)
         require(cleaned.isNotBlank() && cleaned != "." && cleaned != "..") {
