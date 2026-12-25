@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,18 +73,40 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
+    fun closeEditor() {
+        if (shouldPersistDraft) {
+            EditorDraftStore.savePresentation(
+                context,
+                PresentationDraftCodec.encode(slides.map { it.title to it.body })
+            )
+        }
+        onClose()
+    }
+
+    BackHandler { closeEditor() }
+
     fun updateSlide(title: String = current.title, body: String = current.body) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
+    }
+
+    fun exportMarkdown() {
+        val markdown = slides.mapIndexed { index, slide ->
+            "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\n\n${slide.body}"
+        }.joinToString("\n\n---\n\n")
+        onSave("# Presentation\n\n$markdown\n")
     }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Slides", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = onClose) { Text("Close") }
-        }
+        EditorTopBar(
+            title = "Slides",
+            status = "Local recovery draft",
+            actionLabel = "Export",
+            onBack = ::closeEditor,
+            onAction = ::exportMarkdown
+        )
         if (recoveredSlides != null) {
             Text("Recovered your unsaved presentation from this device.", color = MaterialTheme.colorScheme.primary)
         }
@@ -131,12 +154,6 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 },
                 enabled = slides.size > 1
             ) { Text("Delete slide") }
-            Button(onClick = {
-                val markdown = slides.mapIndexed { index, slide ->
-                    "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\n\n${slide.body}"
-                }.joinToString("\n\n---\n\n")
-                onSave("# Presentation\n\n$markdown\n")
-            }) { Text("Export Markdown") }
             Button(onClick = {
                 shouldPersistDraft = false
                 EditorDraftStore.clearPresentation(context)

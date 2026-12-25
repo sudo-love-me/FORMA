@@ -400,7 +400,19 @@ private fun FormaWorkspace(
             imageUri != null -> imageUri = null
             csvUri != null -> csvUri = null
             isCreatingPresentation -> isCreatingPresentation = false
-            isCreatingNote -> isCreatingNote = false
+            isCreatingNote -> {
+                TextDraftStore.save(
+                    context,
+                    TextDraft(
+                        title = noteTitle,
+                        body = noteBody,
+                        heading = editorHeading,
+                        saveLabel = saveButtonLabel,
+                        uri = noteUri
+                    )
+                )
+                isCreatingNote = false
+            }
             selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
         }
     }
@@ -761,6 +773,19 @@ private fun FormaWorkspace(
                         }
                     }
                 },
+                onBack = {
+                    TextDraftStore.save(
+                        context,
+                        TextDraft(
+                            title = noteTitle,
+                            body = noteBody,
+                            heading = editorHeading,
+                            saveLabel = saveButtonLabel,
+                            uri = noteUri
+                        )
+                    )
+                    isCreatingNote = false
+                },
                 onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
@@ -999,6 +1024,7 @@ private fun TextNoteEditor(
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onSave: () -> Unit,
+    onBack: () -> Unit,
     onSaveAs: () -> Unit,
     onDiscard: () -> Unit
 ) {
@@ -1009,7 +1035,13 @@ private fun TextNoteEditor(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(heading, style = MaterialTheme.typography.headlineMedium)
+        EditorTopBar(
+            title = title.ifBlank { heading },
+            status = "Plain text · Local recovery draft",
+            actionLabel = saveLabel,
+            onBack = onBack,
+            onAction = onSave
+        )
         Text(
             "Save a plain-text file to a location you choose. FORMA does not upload it.",
             style = MaterialTheme.typography.bodySmall,
@@ -1039,7 +1071,6 @@ private fun TextNoteEditor(
             minLines = 10
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onSave) { Text("Save") }
             Button(onClick = onSaveAs) { Text("Save as") }
             Button(onClick = { showDiscardConfirmation = true }) { Text("Discard draft") }
         }

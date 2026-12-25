@@ -3,6 +3,8 @@ package org.forma.app
 import android.content.Context
 import androidx.activity.ComponentActivity
 import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -130,6 +132,13 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val documentTitle = remember(uri) {
+        runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "CSV spreadsheet"
+    }
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -179,6 +188,15 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
+    fun closeEditor() {
+        if (!loading && error == null && shouldPersistDraft) {
+            EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
+        }
+        onClose()
+    }
+
+    BackHandler { closeEditor() }
+
     fun commitRows(nextRows: List<List<String>>) {
         rows = editHistory.record(nextRows)
     }
@@ -206,10 +224,14 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Edit CSV", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = onClose) { Text("Close") }
-        }
+        EditorTopBar(
+            title = documentTitle,
+            status = "CSV · Local recovery draft",
+            actionLabel = "Save as…",
+            onBack = ::closeEditor,
+            onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) },
+            actionEnabled = !loading && error == null
+        )
         Text(
             "Edits stay local and recover automatically after an app restart. Save creates a new CSV copy; the original is not overwritten.",
             style = MaterialTheme.typography.bodySmall,
@@ -239,7 +261,6 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             commitRows(if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" })
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
-                    Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
                     Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
