@@ -246,11 +246,11 @@ private fun imageToPdf(bytes: ByteArray): ByteArray {
 private fun createDocx(text: String): ByteArray {
     val body = buildString {
         text.split(Regex("\\r?\\n")).forEach { line ->
-            append("<w:p><w:r><w:t xml:space=\\"preserve\\">")
+            append("""<w:p><w:r><w:t xml:space="preserve">""")
             append(xmlEscape(line))
             append("</w:t></w:r></w:p>")
         }
-        append("<w:sectPr><w:pgSz w:w=\\"11906\\" w:h=\\"16838\\"/><w:pgMar w:top=\\"1440\\" w:right=\\"1440\\" w:bottom=\\"1440\\" w:left=\\"1440\\"/></w:sectPr>")
+        append("""<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>""")
     }
     return ByteArrayOutputStream().use { output ->
         ZipOutputStream(output).use { zip ->
