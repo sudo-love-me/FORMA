@@ -613,6 +613,30 @@ private fun FormaWorkspace(
         }
     }
 
+    val importDocuments = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris: List<Uri> ->
+        if (selectedUris.isNotEmpty()) {
+            try {
+                selectedUris.forEach { selectedUri ->
+                    RecentDocumentStore.remember(context, selectedUri)
+                }
+                recentDocuments = RecentDocumentStore.load(context)
+                Toast.makeText(
+                    context,
+                    "${selectedUris.size} file(s) added to your FORMA library.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (failure: Exception) {
+                Toast.makeText(
+                    context,
+                    failure.message ?: "FORMA could not import the selected files.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     val shareDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -832,6 +856,7 @@ private fun FormaWorkspace(
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
