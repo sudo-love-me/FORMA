@@ -244,3 +244,31 @@ These checks require real Android hardware, OEM behaviour, or actual document-pr
 4. Physical keyboard/clipboard integration, accessibility, and compact-screen behaviour across Android versions and device manufacturers.
 
 The emulator launch smoke test is automated and must not be listed as a physical-device-only task.
+
+
+## Settings category hub — verified by CI
+
+- Pull request: [#27](https://github.com/sudo-love-me/FORMA/pull/27).
+- Workflow run: [Android CI #372](https://github.com/sudo-love-me/FORMA/actions/runs/51812086157).
+- Commit: `23be71bdf0367b635aecf29c90a30aa2daf13453`.
+- Result: success — dependency verification, Android build, unit tests, lint, APK upload, emulator boot and app launch smoke test completed successfully.
+- Scope: searchable Settings category hub, detail pages, theme controls and three font-size choices.
+- Physical-device accessibility, long-text scaling and bottom-inset validation remain outstanding.
+
+## SAF Files workspace — first integrated build failure and correction
+
+- Pull request: [#28](https://github.com/sudo-love-me/FORMA/pull/28).
+- Workflow run: [Android CI #387](https://github.com/sudo-love-me/FORMA/actions/runs/51813771968).
+- Result: failed during Kotlin compilation at `MainActivity.kt:1084`; the share chooser was invoked on a `Context` without calling its `startActivity` method.
+- Corrective source commit: `651931528cc1f98d711f1b487f96070666a3516c`, which now calls `context.startActivity(...)`.
+- The failure occurred before unit tests, lint and emulator smoke testing. No successful verification is claimed for this Files implementation yet.
+- A fresh CI run is required against the corrective commit and subsequent documentation updates.
+
+## SAF Files workspace — implementation evidence, verification pending
+
+- Implemented SAF folder browsing, separate user-selected Downloads folder, direct-child type filtering, search, list/grid modes, sorting, provider-backed create/rename/delete/copy/move, sharing, details, multi-select and confirmed bulk deletion.
+- Added AndroidX DocumentFile 1.0.1; dependency inventory is updated in `docs/LICENSING.md`.
+- Recent and Starred URI/name metadata now use AES-GCM with an Android Keystore key. Legacy plaintext preference values are migrated and removed; encryption failure does not fall back to plaintext.
+- Added `FormaSafFilesTest` for file/folder name validation. The full CI result is pending.
+- Added ADR-0008 and linked requirement IDs FRM-047 through FRM-054.
+- Provider-specific integration tests, Keystore migration/tamper tests and physical-device testing remain outstanding.
