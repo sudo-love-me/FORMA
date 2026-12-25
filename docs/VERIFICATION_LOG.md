@@ -214,3 +214,14 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Workflow run: [51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582).
 - Result: success — Gradle setup, Android debug APK build, unit tests, and APK artifact upload all completed successfully.
 - This verifies the wrapper-based CI path. Dependency locking/checksum verification and physical-device installation testing remain outstanding.
+
+
+## Expanded Phase 1 automation — pending CI
+
+- Commits: dependency locking configuration `9456de438ce1cceac11b3d7d44825913391df9f0`; CI workflow `b8c106138788e633da720391f9df0bcdcab44333`.
+- Enabled Gradle dependency locking across all subprojects.
+- CI generates lockfiles and SHA-256 dependency verification metadata using the actual Android build and unit-test dependency graph, then reruns those tasks with strict dependency verification.
+- CI runs Android lint and commits generated lock/checksum metadata on successful pushes to main. Pull-request runs validate without writing to the branch.
+- Added an Android 15 emulator smoke test that installs the debug APK, launches FORMA, and checks for fatal startup crashes.
+- First workflow result: pending. No success is claimed for these additions yet.
+- The emulator check is not a substitute for physical-device testing. Provider compatibility, revoked permissions, background/force-stop recovery, clipboard/keyboard behaviour, PDF/image rendering, and accessibility/layout checks still need physical-device coverage.
