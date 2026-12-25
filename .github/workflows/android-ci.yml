@@ -129,11 +129,44 @@ jobs:
 
       - name: Install and launch FORMA on emulator
         run: |
+          set -Eeuo pipefail
+
+          package_name="org.forma.app"
+          activity_name="org.forma.app/.MainActivity"
+
           adb install app/build/outputs/apk/debug/app-debug.apk
-          adb shell monkey -p org.forma.app 1
+
+          echo "Verifying that Android resolves the FORMA launcher activity."
+          adb shell cmd package resolve-activity --brief "$package_name" || {
+            echo "Android could not resolve the FORMA launcher activity."
+            adb shell dumpsys package "$package_name" || true
+            exit 1
+          }
+
+          echo "Starting FORMA explicitly."
+          adb shell am force-stop "$package_name" || true
+          adb shell am start -W -n "$activity_name" || {
+            echo "Android failed to start FORMA."
+            adb logcat -d -t 2500
+            adb shell dumpsys activity activities || true
+            exit 1
+          }
+
           sleep 5
-          adb shell pidof org.forma.app
-          if adb logcat -d -t 1500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
-            echo "FORMA crashed during emulator launch."
+
+          app_pid="$(adb shell pidof "$package_name" | tr -d '\r' || true)"
+          if [ -z "$app_pid" ]; then
+            echo "FORMA has no running process five seconds after launch."
+            echo "Recent Android runtime logs:"
+            adb logcat -d -t 2500
+            echo "Top activity diagnostics:"
+            adb shell dumpsys activity activities || true
+            exit 1
+          fi
+
+          echo "FORMA is running with PID: $app_pid"
+
+          if adb logcat -d -t 2500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
+            echo "FORMA emitted a fatal Android runtime exception during launch."
             exit 1
           fi
