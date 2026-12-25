@@ -33,12 +33,18 @@ fun EditorTopBar(
             modifier = Modifier.weight(1f).widthIn(min = 0.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text(\n                title,\n                style = MaterialTheme.typography.titleLarge,\n                maxLines = 1,\n                overflow = TextOverflow.Ellipsis\n            )
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 status,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         TextButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
