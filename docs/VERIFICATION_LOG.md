@@ -161,3 +161,15 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Latest workflow run: [51729442224](https://github.com/sudo-love-me/FORMA/actions/runs/51729442224).
 - Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
 - Physical-device keyboard/focus behaviour remains to be checked.
+
+
+## CSV clipboard table paste — verified by CI
+
+- Implementation commits: `a4b39fe95f74869dd28cf997e855fce06c15bd37`, `8000bdd0352fbacbddbb497af22d4b77f262e188`, `d7d09d5dadebd5d4e59baf2dc17f9a701be940cf`, `f571653fb75d60638f2472eb9f073866e8dcde12`, and delimiter correction `9fb44c7d23ca301fd8790d75f042807e9b139e37`; tests: `4e5a00b16431459ef8260db4654e4c54e4fdf92a` and `1e29252b28659f0bc9993d64c12a8d84a3c81471`.
+- Added tab-separated clipboard parsing with quoted-cell support and a Paste table action that starts at the selected cell.
+- Paste expands the table as needed, preserves cells outside the pasted range, and enforces the existing 5,000-row and 100-column limits. The operation participates in undo/redo history.
+- Tests cover quoted tabs, multiline clipboard tables, insertion at a selected cell, table expansion, and limit rejection.
+- Workflow run: [51729960367](https://github.com/sudo-love-me/FORMA/actions/runs/51729960367).
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- Earlier intermediate commits failed compilation due to an invalid escaped tab character literal; the final correction is included in the passing run above.
+- Physical-device clipboard integration, keyboard, and narrow-screen layout checks remain outstanding.
