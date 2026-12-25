@@ -14,6 +14,7 @@ internal class CsvEditHistory(
     private val undoStack = mutableListOf<List<List<String>>>()
     private val redoStack = mutableListOf<List<List<String>>>()
     private var activeCellEdit: Pair<Int, Int>? = null
+    private var activeCellHasChange = false
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -35,14 +36,21 @@ internal class CsvEditHistory(
         val cell = rowIndex to columnIndex
         if (cell != activeCellEdit) {
             activeCellEdit = cell
-            return recordSnapshot(nextRows)
+            activeCellHasChange = false
         }
-        return updateActiveCellSnapshot(nextRows)
+        val snapshot = nextRows.map { it.toList() }
+        if (snapshot == current) return current
+        if (!activeCellHasChange) pushUndo(current)
+        current = snapshot
+        activeCellHasChange = true
+        redoStack.clear()
+        return current
     }
 
     /** Ends typing coalescence when focus moves or a non-cell action occurs. */
     fun endEditGroup() {
         activeCellEdit = null
+        activeCellHasChange = false
     }
 
     private fun recordSnapshot(nextRows: List<List<String>>): List<List<String>> {
