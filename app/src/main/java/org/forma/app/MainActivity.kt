@@ -1314,10 +1314,11 @@ private fun SettingsContent(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
-    val versionName = remember {
+    val versionInfo = remember {
         runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"
+            context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
+                (info.versionName ?: "Unknown") + " (" + info.versionCode + ")"
+            }
         }.getOrDefault("Unknown")
     }
     val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
@@ -1366,10 +1367,7 @@ private fun SettingsContent(
                         Text("Remove temporary files stored by FORMA.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = {
-                        val cleared = context.cacheDir.listFiles()?.sumOf { file ->
-                            val length = file.length()
-                            if (file.deleteRecursively()) length else 0L
-                        } ?: 0L
+                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
                         Toast.makeText(context, "Temporary cache cleared.", Toast.LENGTH_SHORT).show()
                     }) { Text("Clear") }
                 }
@@ -1395,10 +1393,10 @@ private fun SettingsContent(
         item {
             SettingsGroup("Privacy Policy & Legal Terms", "How FORMA handles your information") {
                 Text("Privacy Policy", style = MaterialTheme.typography.titleSmall)
-                Text("The current prototype processes supported documents on this device. No cloud AI or automatic document upload is integrated.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android document providers that you choose. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.material3.HorizontalDivider()
                 Text("Legal Terms", style = MaterialTheme.typography.titleSmall)
-                Text("Terms of use and the full privacy policy must be published and reviewed before a public release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. You are responsible for reviewing generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -1425,7 +1423,7 @@ private fun SettingsContent(
         item {
             SettingsGroup("About FORMA Office", "Application information") {
                 Text("FORMA Office", style = MaterialTheme.typography.titleLarge)
-                Text("Version $versionName", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Build $versionInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("An offline-first workspace for documents and creative work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
