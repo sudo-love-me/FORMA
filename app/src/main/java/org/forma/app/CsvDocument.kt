@@ -1,0 +1,67 @@
+package org.forma.app
+
+/**
+ * Small, dependency-free CSV reader for the first native FORMA table preview.
+ * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
+ */
+object CsvDocument {
+    fun parse(source: String, maxRows: Int = 5000, maxColumns: Int = 100): List<List<String>> {
+        require(maxRows > 0 && maxColumns > 0) { "CSV limits must be positive." }
+        val rows = mutableListOf<List<String>>()
+        val row = mutableListOf<String>()
+        val field = StringBuilder()
+        var quoted = false
+        var closedQuote = false
+        var i = 0
+
+        fun finishField() {
+            require(row.size < maxColumns) { "This CSV has more than $maxColumns columns." }
+            row.add(field.toString())
+            field.setLength(0)
+            closedQuote = false
+        }
+        fun finishRow() {
+            finishField()
+            require(rows.size < maxRows) { "This CSV has more than $maxRows rows." }
+            rows.add(row.toList())
+            row.clear()
+        }
+
+        while (i < source.length) {
+            val ch = source[i]
+            if (quoted) {
+                when {
+                    ch == '"' && i + 1 < source.length && source[i + 1] == '"' -> {
+                        field.append('"')
+                        i += 2
+                        continue
+                    }
+                    ch == '"' -> {
+                        quoted = false
+                        closedQuote = true
+                    }
+                    else -> field.append(ch)
+                }
+            } else {
+                when {
+                    ch == ',' -> finishField()
+                    ch == '\n' -> finishRow()
+                    ch == '\r' -> {
+                        finishRow()
+                        if (i + 1 < source.length && source[i + 1] == '\n') i++
+                    }
+                    ch == '"' && field.isEmpty() && !closedQuote -> quoted = true
+                    closedQuote && ch != ',' && ch != '\r' && ch != '\n' && ch != ' ' && ch != '\t' ->
+                        throw IllegalArgumentException("This CSV contains unexpected text after a quoted field.")
+                    else -> if (!closedQuote) field.append(ch)
+                }
+            }
+            i++
+        }
+        require(!quoted) { "This CSV contains an unclosed quoted field." }
+        if (field.isNotEmpty() || row.isNotEmpty() || closedQuote || (source.isNotEmpty() && source.last() == ',')) {
+            finishRow()
+        }
+        return rows
+    }
+}
