@@ -744,14 +744,14 @@ private fun FormaWorkspace(
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .shadow(18.dp, navShape)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.66f),
+                            navShape
+                        )
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
                             shape = navShape
-                        )
-                        .background(
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-                            navShape
                         )
                 ) {
                     NavigationBar(
@@ -1426,12 +1426,24 @@ private fun SettingsContent(
                 Text("More languages will be available as translations are added.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.material3.HorizontalDivider()
                 Text("Font Size", style = MaterialTheme.typography.titleSmall)
-                androidx.compose.material3.Slider(
-                    value = fontScale,
-                    onValueChange = onFontScaleChange,
-                    valueRange = 0.85f..1.25f
-                )
-                Text(if (fontScale < 0.96f) "Small" else if (fontScale > 1.12f) "Large" else "Default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Small" to 0.85f, "Medium" to 1.0f, "Large" to 1.2f).forEach { (label, scale) ->
+                        val selected = kotlin.math.abs(fontScale - scale) < 0.02f
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { onFontScaleChange(scale) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                        ) {
+                            Text(
+                                label,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                textAlign = TextAlign.Center,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
                 androidx.compose.material3.HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
@@ -1483,17 +1495,14 @@ private fun SettingsContent(
                 androidx.compose.material3.HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("Send Feedback")
-                        Text("Open your email app to contact the FORMA team.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Facebook")
+                        Text("Visit FORMA on Facebook for updates and contact.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = {
-                        val intent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("mailto:")
-                            putExtra(Intent.EXTRA_SUBJECT, "FORMA feedback")
-                        }
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/"))
                         runCatching { context.startActivity(intent) }
-                            .onFailure { Toast.makeText(context, "No email app is available.", Toast.LENGTH_SHORT).show() }
-                    }) { Text("Send") }
+                            .onFailure { Toast.makeText(context, "Facebook could not be opened.", Toast.LENGTH_SHORT).show() }
+                    }) { Text("Open") }
                 }
             }
         }
