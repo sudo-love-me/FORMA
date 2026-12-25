@@ -174,6 +174,21 @@ internal fun FormaHomeContent(
                 }
             }
             if (searchQuery.isBlank()) item {
+                Button(
+                    onClick = onOpenDocument,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(64.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    FormaSvgIcon("upload_file", null, Modifier.size(24.dp), tint = FormaRust)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Browse this device", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (searchQuery.isBlank()) item {
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onShareDocument).padding(horizontal = 22.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
