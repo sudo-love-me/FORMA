@@ -4,8 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 data class RecentDocument(
     val uri: String,
@@ -15,59 +24,191 @@ data class RecentDocument(
         uri.isNotBlank() && uri in persistedReadUris
 }
 
+/**
+ * Encrypts document identifiers and names with an AES-256-GCM key held by Android Keystore.
+ * The key is non-exportable. Ciphertext is authenticated with a purpose-specific AAD value.
+ */
+private object RecentDocumentCrypto {
+    private const val keyAlias = "forma_recent_documents_aes_gcm_v1"
+    private const val transformation = "AES/GCM/NoPadding"
+    private const val tagLengthBits = 128
+    private const val ivLengthBytes = 12
+    private const val payloadVersion = 1
+    private val lock = Any()
+
+    fun encrypt(plainText: String, purpose: String): String = synchronized(lock) {
+        val cipher = Cipher.getInstance(transformation)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(aad(purpose))
+        val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+        val payload = byteArrayOf(payloadVersion.toByte()) + cipher.iv + encrypted
+        Base64.encodeToString(payload, Base64.NO_WRAP)
+    }
+
+    fun decrypt(encodedPayload: String, purpose: String): String = synchronized(lock) {
+        val payload = try {
+            Base64.decode(encodedPayload, Base64.NO_WRAP)
+        } catch (failure: IllegalArgumentException) {
+            throw GeneralSecurityException("Stored secure data is malformed.", failure)
+        }
+        if (payload.size <= 1 + ivLengthBytes || payload[0].toInt() != payloadVersion) {
+            throw GeneralSecurityException("Stored secure data has an unsupported format.")
+        }
+        val iv = payload.copyOfRange(1, 1 + ivLengthBytes)
+        val encrypted = payload.copyOfRange(1 + ivLengthBytes, payload.size)
+        val cipher = Cipher.getInstance(transformation)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
+        cipher.updateAAD(aad(purpose))
+        String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                keyAlias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setKeySize(256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun aad(purpose: String): ByteArray =
+        "FORMA|recent-documents|v1|$purpose".toByteArray(Charsets.UTF_8)
+}
+
 object RecentDocumentStore {
     private const val preferencesName = "forma_recent_documents"
-    private const val documentsKey = "documents"
+    private const val legacyDocumentsKey = "documents"
+    private const val legacyStarredKey = "starred_documents"
+    private const val encryptedDocumentsKey = "documents_encrypted_v1"
+    private const val encryptedStarredKey = "starred_encrypted_v1"
     private const val maximumRecentDocuments = 15
-    private const val starredKey = "starred_documents"
+    private const val maximumUriLength = 8192
+    private const val maximumDisplayNameLength = 255
 
-    fun loadStarred(context: Context): Set<String> = context
-        .getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-        .getStringSet(starredKey, emptySet())?.toSet().orEmpty()
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
-    fun isStarred(context: Context, uri: String): Boolean = uri in loadStarred(context)
+    fun loadStarred(context: Context): Set<String> {
+        val prefs = preferences(context)
+        val encrypted = prefs.getString(encryptedStarredKey, null)
+        if (encrypted != null) {
+            return try {
+                decodeStringSet(RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey))
+            } catch (_: Exception) {
+                // Fail closed. Do not fall back to potentially stale plaintext after a crypto error.
+                emptySet()
+            }
+        }
+
+        val legacy = prefs.getStringSet(legacyStarredKey, null) ?: return emptySet()
+        val sanitized = legacy.filter(::isValidDocumentUri).toSet()
+        return try {
+            val ciphertext = RecentDocumentCrypto.encrypt(encodeStringSet(sanitized), encryptedStarredKey)
+            val committed = prefs.edit()
+                .putString(encryptedStarredKey, ciphertext)
+                .remove(legacyStarredKey)
+                .commit()
+            if (committed) sanitized else emptySet()
+        } catch (_: Exception) {
+            // Keep legacy data intact if encryption fails; do not expose it to callers.
+            emptySet()
+        }
+    }
+
+    fun isStarred(context: Context, uri: String): Boolean =
+        isValidDocumentUri(uri) && uri in loadStarred(context)
 
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
+        if (!isValidDocumentUri(uri)) return loadStarred(context)
         val updated = loadStarred(context).toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
         }
-        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-            .edit().putStringSet(starredKey, updated).apply()
-        return updated
+        return try {
+            val ciphertext = RecentDocumentCrypto.encrypt(encodeStringSet(updated), encryptedStarredKey)
+            if (preferences(context).edit().putString(encryptedStarredKey, ciphertext).commit()) {
+                updated
+            } else {
+                loadStarred(context)
+            }
+        } catch (_: Exception) {
+            loadStarred(context)
+        }
     }
 
     fun load(context: Context): List<RecentDocument> {
-        val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-        val saved = preferences.getString(documentsKey, null) ?: return emptyList()
-        val persistedUris = context.contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .map { it.uri.toString() }
-            .toSet()
+        val prefs = preferences(context)
+        val encrypted = prefs.getString(encryptedDocumentsKey, null)
+        val serialized = if (encrypted != null) {
+            try {
+                RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+            } catch (_: Exception) {
+                // Authentication or key failure must not cause plaintext fallback.
+                return emptyList()
+            }
+        } else {
+            val legacy = prefs.getString(legacyDocumentsKey, null) ?: return emptyList()
+            try {
+                val ciphertext = RecentDocumentCrypto.encrypt(legacy, encryptedDocumentsKey)
+                if (!prefs.edit()
+                        .putString(encryptedDocumentsKey, ciphertext)
+                        .remove(legacyDocumentsKey)
+                        .commit()
+                ) {
+                    return emptyList()
+                }
+                legacy
+            } catch (_: Exception) {
+                // Leave legacy data untouched until a successful encrypted commit.
+                return emptyList()
+            }
+        }
+
+        val persistedUris = try {
+            context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+        } catch (_: Exception) {
+            return emptyList()
+        }
 
         return try {
-            val array = JSONArray(saved)
+            val array = JSONArray(serialized)
             val validDocuments = buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
-                    val document = RecentDocument(
-                        uri = item.optString("uri"),
-                        displayName = item.optString("name").ifBlank { "Untitled file" }
-                    )
-                    if (document.hasPersistedReadAccess(persistedUris)) add(document)
+                    val uri = item.optString("uri")
+                    val name = sanitizeDisplayName(item.optString("name"))
+                    val document = RecentDocument(uri, name)
+                    if (isValidDocumentUri(uri) && document.hasPersistedReadAccess(persistedUris)) {
+                        add(document)
+                    }
                 }
             }.distinctBy { it.uri }.take(maximumRecentDocuments)
 
-            // Persist the pruned list so revoked or malformed entries do not reappear.
             if (validDocuments.size != array.length()) save(context, validDocuments)
             validDocuments
         } catch (_: Exception) {
-            // Remove corrupt preference data instead of retrying the same broken payload.
-            preferences.edit().remove(documentsKey).apply()
+            // Remove authenticated but malformed application data; never return partial parsing.
+            prefs.edit().remove(encryptedDocumentsKey).commit()
             emptyList()
         }
     }
 
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
+        val uriValue = uri.toString()
+        if (!isValidDocumentUri(uriValue)) return load(context)
+
         try {
             context.contentResolver.takePersistableUriPermission(
                 uri,
@@ -75,45 +216,77 @@ object RecentDocumentStore {
             )
         } catch (_: SecurityException) {
             return load(context)
+        } catch (_: IllegalArgumentException) {
+            return load(context)
         }
 
-        val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
+        val document = RecentDocument(uriValue, queryDisplayName(context, uri))
         val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
             .take(maximumRecentDocuments)
-        save(context, updated)
-        return updated
+        return if (save(context, updated)) updated else load(context)
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
+        if (!isValidDocumentUri(document.uri)) return load(context)
         val updated = load(context).filterNot { it.uri == document.uri }
-        save(context, updated)
+        if (!save(context, updated)) return load(context)
+
         try {
             context.contentResolver.releasePersistableUriPermission(
                 Uri.parse(document.uri),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
-            // The recent entry is removed even if the provider has already revoked access.
+            // The encrypted recent entry is removed even if the provider has revoked access.
         } catch (_: IllegalArgumentException) {
             // The URI may no longer have a persisted grant.
         }
         return updated
     }
 
-    private fun save(context: Context, documents: List<RecentDocument>) {
-        val array = JSONArray()
-        documents.take(maximumRecentDocuments).forEach { item ->
-            array.put(
-                JSONObject()
-                    .put("uri", item.uri)
-                    .put("name", item.displayName)
-            )
+    private fun save(context: Context, documents: List<RecentDocument>): Boolean {
+        return try {
+            val array = JSONArray()
+            documents.take(maximumRecentDocuments).forEach { item ->
+                if (isValidDocumentUri(item.uri)) {
+                    array.put(
+                        JSONObject()
+                            .put("uri", item.uri)
+                            .put("name", sanitizeDisplayName(item.displayName))
+                    )
+                }
+            }
+            val ciphertext = RecentDocumentCrypto.encrypt(array.toString(), encryptedDocumentsKey)
+            preferences(context).edit().putString(encryptedDocumentsKey, ciphertext).commit()
+        } catch (_: Exception) {
+            false
         }
-        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-            .edit()
-            .putString(documentsKey, array.toString())
-            .apply()
     }
+
+    private fun encodeStringSet(values: Set<String>): String {
+        val array = JSONArray()
+        values.filter(::isValidDocumentUri).forEach(array::put)
+        return array.toString()
+    }
+
+    private fun decodeStringSet(serialized: String): Set<String> {
+        val array = JSONArray(serialized)
+        return buildSet {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index)
+                if (isValidDocumentUri(value)) add(value)
+            }
+        }
+    }
+
+    private fun isValidDocumentUri(value: String): Boolean =
+        value.isNotBlank() &&
+            value.length <= maximumUriLength &&
+            value.startsWith("content://", ignoreCase = true)
+
+    private fun sanitizeDisplayName(value: String): String =
+        value.filterNot { it.isISOControl() }.trim().take(maximumDisplayNameLength)
+            .ifBlank { "Untitled file" }
 
     private fun queryDisplayName(context: Context, uri: Uri): String {
         return try {
@@ -129,9 +302,9 @@ object RecentDocumentStore {
                 } else {
                     null
                 }
-            }?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "Untitled file"
+            }?.let(::sanitizeDisplayName) ?: sanitizeDisplayName(uri.lastPathSegment ?: "")
         } catch (_: Exception) {
-            uri.lastPathSegment ?: "Untitled file"
+            sanitizeDisplayName(uri.lastPathSegment ?: "")
         }
     }
 }
