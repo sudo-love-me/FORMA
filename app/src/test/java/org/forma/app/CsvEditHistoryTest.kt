@@ -30,6 +30,39 @@ class CsvEditHistoryTest {
         assertEquals(withRow, history.redo())
     }
 
+    @Test fun consecutiveTypingInOneCellIsOneUndoStep() {
+        val original = listOf(listOf("Name"), listOf(""))
+        val history = CsvEditHistory(original)
+        history.recordCellEdit(listOf(listOf("Name"), listOf("A")), 1, 0)
+        history.recordCellEdit(listOf(listOf("Name"), listOf("Ad")), 1, 0)
+        history.recordCellEdit(listOf(listOf("Name"), listOf("Ada")), 1, 0)
+
+        assertEquals(original, history.undo())
+        assertEquals(listOf(listOf("Name"), listOf("Ada")), history.redo())
+    }
+
+    @Test fun typingInDifferentCellsCreatesSeparateUndoSteps() {
+        val original = listOf(listOf("", ""))
+        val history = CsvEditHistory(original)
+        history.recordCellEdit(listOf(listOf("A", "")), 0, 0)
+        history.endEditGroup()
+        history.recordCellEdit(listOf(listOf("A", "B")), 0, 1)
+
+        assertEquals(listOf(listOf("A", "")), history.undo())
+        assertEquals(original, history.undo())
+    }
+
+    @Test fun noOpAtStartOfCellGroupDoesNotMergeWithEarlierHistory() {
+        val original = listOf(listOf("A"))
+        val history = CsvEditHistory(original)
+        history.record(listOf(listOf("B")))
+        history.recordCellEdit(listOf(listOf("B")), 0, 0)
+        history.recordCellEdit(listOf(listOf("C")), 0, 0)
+
+        assertEquals(listOf(listOf("B")), history.undo())
+        assertEquals(original, history.undo())
+    }
+
     @Test fun newEditAfterUndoClearsRedoHistory() {
         val history = CsvEditHistory(listOf(listOf("a")))
         history.record(listOf(listOf("b")))
