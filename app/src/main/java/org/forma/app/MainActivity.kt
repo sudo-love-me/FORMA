@@ -1037,6 +1037,7 @@ private fun CreateContent(
     onScan: () -> Unit,
     onShareDocument: () -> Unit
 ) {
+    val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
