@@ -105,7 +105,7 @@ object RecentDocumentStore {
     private const val legacyStarredKey = "starred_documents"
     private const val encryptedDocumentsKey = "documents_encrypted_v1"
     private const val encryptedStarredKey = "starred_encrypted_v1"
-    private const val maximumRecentDocuments = 15
+    private const val maximumRecentDocuments = 500
     private const val maximumUriLength = 8192
     private const val maximumDisplayNameLength = 255
 
@@ -117,9 +117,12 @@ object RecentDocumentStore {
         val encrypted = prefs.getString(encryptedStarredKey, null)
         if (encrypted != null) {
             return try {
-                decodeStringSet(RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey))
+                val decoded = decodeStringSet(RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey))
+                prefs.edit().remove(legacyStarredKey).commit()
+                decoded
             } catch (_: Exception) {
-                // Fail closed. Do not fall back to potentially stale plaintext after a crypto error.
+                // Fail closed and discard any legacy plaintext remnants.
+                prefs.edit().remove(legacyStarredKey).commit()
                 emptySet()
             }
         }
@@ -168,9 +171,12 @@ object RecentDocumentStore {
         val encrypted = prefs.getString(encryptedDocumentsKey, null)
         val serialized = if (encrypted != null) {
             try {
-                RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+                val decoded = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+                prefs.edit().remove(legacyDocumentsKey).commit()
+                decoded
             } catch (_: Exception) {
                 // Authentication or key failure must not cause plaintext fallback.
+                prefs.edit().remove(legacyDocumentsKey).commit()
                 return emptyList()
             }
         } else {
