@@ -61,3 +61,22 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Result at entry: queued; no passing result is claimed.
 - CSV and presentation exports now retain pending content when the save picker is cancelled or a write fails. Text-note cancellation and write failures report that the local draft remains available. Pending export content is cleared only after the write succeeds.
 - Device-level verification of cancellation, provider write failures, and repeated Save As attempts remains outstanding.
+
+
+## Save As cancellation and failure preservation — verified
+
+- Source commit: `e0c23cf02b0770d3181f8dd1fae8accba9e7f0ff`.
+- Workflow run: [51724842477](https://github.com/sudo-love-me/FORMA/actions/runs/51724842477).
+- Result: success — Android debug build, unit tests, and debug APK upload completed successfully.
+- Scope: CSV and presentation exports retain pending content after picker cancellation or write failure; text-note failures retain the on-device draft; pending export data is cleared only after a successful write.
+- Physical-device and document-provider testing remains outstanding.
+
+## CSV and presentation draft recovery — CI pending
+
+- Source commits: `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, and `31b1d9a95d51c365ff8405a6146db929a16f6e57`.
+- CSV editor drafts autosave to app-private storage under a key derived from the source document URI and are restored before falling back to reading the source file.
+- Presentation slide titles and bodies autosave in app-private storage using a delimiter-safe, Base64 URL-safe representation; a discard action is available.
+- CSV recovery data is cleared only after a successful Save As. Presentation recovery data is cleared after a successful Markdown export or explicit discard.
+- Added codec tests for multi-slide round trips, blank fields, punctuation, newlines, Unicode, empty drafts, and malformed data.
+- Latest Android CI workflow: pending; no passing result is claimed.
+- Device/process-kill and multiple-provider validation remains outstanding.
