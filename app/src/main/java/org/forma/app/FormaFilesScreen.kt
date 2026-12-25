@@ -141,12 +141,15 @@ internal fun FormaFilesScreen(
                     Text("${filteredDocuments.size} matching files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { sortByName = !sortByName }) {
-                    FormaSvgIcon("sort", null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(5.dp))
-                    Text(if (sortByName) "Name" else "Recent")
+                    Text(if (sortByName) "Name ↑" else "Recent ↓")
                 }
                 TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) {
-                    FormaSvgIcon(if (recentFilesGrid) "view_list" else "grid_view", if (recentFilesGrid) "List view" else "Grid view", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(if (recentFilesGrid) "List" else "Grid")
+                }
+                if (recentFilesExpanded) {
+                    TextButton(onClick = { onRecentFilesExpandedChange(false) }) {
+                        Text("Hide")
+                    }
                 }
             }
         }
@@ -158,7 +161,7 @@ internal fun FormaFilesScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        FormaSvgIcon("folder_off", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FormaSvgIcon("folder_open", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (recentDocuments.isEmpty()) "Your library is empty" else "No matching files", style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (recentDocuments.isEmpty()) "Import a document from your device or create a new text document. FORMA only sees files you select." else "Try another file type or search term.",
@@ -234,8 +237,8 @@ private fun FormaFilesDocumentCard(
                         FormaSvgIcon(
                             when (extension) {
                                 "PDF" -> "picture_as_pdf"
-                                "PNG", "JPG", "JPEG", "WEBP", "HEIC", "GIF", "BMP" -> "image"
-                                "CSV", "XLS", "XLSX" -> "table_chart"
+                                "PNG", "JPG", "JPEG", "WEBP", "HEIC", "GIF", "BMP" -> "description"
+                                "CSV", "XLS", "XLSX" -> "description"
                                 else -> "description"
                             },
                             typeLabel,
