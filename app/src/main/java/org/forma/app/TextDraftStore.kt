@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import org.json.JSONObject
 
 data class TextDraft(
     val title: String,
@@ -14,49 +15,138 @@ data class TextDraft(
 }
 
 /**
- * Keeps an editable text draft in app-private preferences for crash/process-death recovery.
- * Drafts remain on-device and are removed only after a successful save or explicit discard.
+ * Crash recovery for text drafts. Draft content and document URI are authenticated-encrypted
+ * with the hardware-backed Android Keystore key. Plaintext legacy preferences are migrated
+ * atomically where possible and discarded if secure migration cannot be completed.
  */
 object TextDraftStore {
     private const val PREFERENCES = "forma_text_draft"
-    private const val TITLE = "title"
-    private const val BODY = "body"
-    private const val HEADING = "heading"
-    private const val SAVE_LABEL = "save_label"
-    private const val URI = "document_uri"
+    private const val ENCRYPTED_DRAFT = "draft_encrypted_v1"
+    private const val LEGACY_TITLE = "title"
+    private const val LEGACY_BODY = "body"
+    private const val LEGACY_HEADING = "heading"
+    private const val LEGACY_SAVE_LABEL = "save_label"
+    private const val LEGACY_URI = "document_uri"
+    private const val PURPOSE = "text_draft"
+    private const val MAX_BODY_BYTES = 10 * 1024 * 1024
+    private const val MAX_URI_LENGTH = 8192
+
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun load(context: Context): TextDraft? {
-        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        if (!preferences.contains(BODY)) return null
-        val draft = TextDraft(
-            title = preferences.getString(TITLE, "Untitled note") ?: "Untitled note",
-            body = preferences.getString(BODY, "") ?: "",
-            heading = preferences.getString(HEADING, "New text note") ?: "New text note",
-            saveLabel = preferences.getString(SAVE_LABEL, "Save note") ?: "Save note",
-            uri = preferences.getString(URI, null)
+        val prefs = preferences(context)
+        val encrypted = prefs.getString(ENCRYPTED_DRAFT, null)
+        if (encrypted != null) {
+            return try {
+                val draft = decode(RecentDocumentCrypto.decrypt(encrypted, PURPOSE))
+                prefs.edit()
+                    .remove(LEGACY_TITLE)
+                    .remove(LEGACY_BODY)
+                    .remove(LEGACY_HEADING)
+                    .remove(LEGACY_SAVE_LABEL)
+                    .remove(LEGACY_URI)
+                    .commit()
+                draft.takeIf { it.hasUserContent() }
+            } catch (_: Exception) {
+                // Never fall back to plaintext after an authentication or key failure.
+                prefs.edit().clear().commit()
+                null
+            }
+        }
+
+        if (!prefs.contains(LEGACY_BODY)) return null
+        val legacyDraft = TextDraft(
+            title = prefs.getString(LEGACY_TITLE, "Untitled note") ?: "Untitled note",
+            body = prefs.getString(LEGACY_BODY, "") ?: "",
+            heading = prefs.getString(LEGACY_HEADING, "New text note") ?: "New text note",
+            saveLabel = prefs.getString(LEGACY_SAVE_LABEL, "Save note") ?: "Save note",
+            uri = prefs.getString(LEGACY_URI, null)
         )
-        return draft.takeIf { it.hasUserContent() }
+        return try {
+            validate(legacyDraft)
+            if (!legacyDraft.hasUserContent()) {
+                prefs.edit().clear().commit()
+                null
+            } else {
+                val ciphertext = RecentDocumentCrypto.encrypt(encode(legacyDraft), PURPOSE)
+                val committed = prefs.edit()
+                    .putString(ENCRYPTED_DRAFT, ciphertext)
+                    .remove(LEGACY_TITLE)
+                    .remove(LEGACY_BODY)
+                    .remove(LEGACY_HEADING)
+                    .remove(LEGACY_SAVE_LABEL)
+                    .remove(LEGACY_URI)
+                    .commit()
+                if (committed) legacyDraft else null
+            }
+        } catch (_: Exception) {
+            // Draft content is sensitive. Do not leave it in plaintext when encryption fails.
+            prefs.edit().clear().commit()
+            null
+        }
     }
 
     fun save(context: Context, draft: TextDraft) {
-        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val prefs = preferences(context)
         if (!draft.hasUserContent()) {
             clear(context)
             return
         }
-        preferences.edit()
-            .putString(TITLE, draft.title)
-            .putString(BODY, draft.body)
-            .putString(HEADING, draft.heading)
-            .putString(SAVE_LABEL, draft.saveLabel)
-            .putString(URI, draft.uri)
-            .apply()
+        try {
+            validate(draft)
+            val ciphertext = RecentDocumentCrypto.encrypt(encode(draft), PURPOSE)
+            if (!prefs.edit()
+                    .putString(ENCRYPTED_DRAFT, ciphertext)
+                    .remove(LEGACY_TITLE)
+                    .remove(LEGACY_BODY)
+                    .remove(LEGACY_HEADING)
+                    .remove(LEGACY_SAVE_LABEL)
+                    .remove(LEGACY_URI)
+                    .commit()
+            ) {
+                // Fail closed if encrypted persistence fails.
+                prefs.edit().clear().commit()
+            }
+        } catch (_: Exception) {
+            prefs.edit().clear().commit()
+        }
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit()
-            .clear()
-            .apply()
+        preferences(context).edit().clear().commit()
+    }
+
+    private fun encode(draft: TextDraft): String =
+        JSONObject()
+            .put("title", draft.title)
+            .put("body", draft.body)
+            .put("heading", draft.heading)
+            .put("saveLabel", draft.saveLabel)
+            .put("uri", draft.uri)
+            .toString()
+
+    private fun decode(value: String): TextDraft {
+        val json = JSONObject(value)
+        return TextDraft(
+            title = json.optString("title", "Untitled note"),
+            body = json.optString("body", ""),
+            heading = json.optString("heading", "New text note"),
+            saveLabel = json.optString("saveLabel", "Save note"),
+            uri = json.optString("uri").takeIf(String::isNotBlank)
+        ).also(::validate)
+    }
+
+    private fun validate(draft: TextDraft) {
+        require(draft.title.length <= 255)
+        require(draft.heading.length <= 80)
+        require(draft.saveLabel.length <= 80)
+        require(draft.body.toByteArray(Charsets.UTF_8).size <= MAX_BODY_BYTES) {
+            "Text draft exceeds the 10 MB recovery limit."
+        }
+        require(draft.uri == null || (
+            draft.uri.length <= MAX_URI_LENGTH &&
+                draft.uri.startsWith("content://", ignoreCase = true)
+        )) { "Text draft contains an invalid document reference." }
     }
 }
