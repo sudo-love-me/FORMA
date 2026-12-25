@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +43,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text("Slide \${selectedIndex + 1} of \${slides.size}")
+        Text("Slide ${selectedIndex + 1} of ${slides.size}")
         OutlinedTextField(
             value = current.title,
             onValueChange = { updateSlide(title = it) },
@@ -85,7 +84,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             ) { Text("Delete slide") }
             Button(onClick = {
                 val markdown = slides.mapIndexed { index, slide ->
-                    "# \${slide.title.ifBlank { "Slide \${index + 1}" }}\n\n\${slide.body}"
+                    "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\n\n${slide.body}"
                 }.joinToString("\n\n---\n\n")
                 onSave("# Presentation\n\n$markdown\n")
             }) { Text("Export Markdown") }
