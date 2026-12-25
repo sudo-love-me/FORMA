@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: forma-android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build, test, and emulator smoke test
