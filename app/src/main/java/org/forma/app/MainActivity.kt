@@ -773,6 +773,7 @@ private fun FormaWorkspace(
             )
         } else when (selectedTab) {
             WorkspaceTab.HOME -> WorkspaceHomeScreen(
+                modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
