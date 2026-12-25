@@ -216,12 +216,31 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - This verifies the wrapper-based CI path. Dependency locking/checksum verification and physical-device installation testing remain outstanding.
 
 
-## Expanded Phase 1 automation — pending CI
+## Expanded Phase 1 automation — verified
 
-- Commits: dependency locking configuration `9456de438ce1cceac11b3d7d44825913391df9f0`; CI workflow `b8c106138788e633da720391f9df0bcdcab44333`.
-- Enabled Gradle dependency locking across all subprojects.
-- CI generates lockfiles and SHA-256 dependency verification metadata using the actual Android build and unit-test dependency graph, then reruns those tasks with strict dependency verification.
-- CI runs Android lint and commits generated lock/checksum metadata on successful pushes to main. Pull-request runs validate without writing to the branch.
-- Added an Android 15 emulator smoke test that installs the debug APK, launches FORMA, and checks for fatal startup crashes.
-- First workflow result: pending. No success is claimed for these additions yet.
-- The emulator check is not a substitute for physical-device testing. Provider compatibility, revoked permissions, background/force-stop recovery, clipboard/keyboard behaviour, PDF/image rendering, and accessibility/layout checks still need physical-device coverage.
+- Implementation commits: dependency locking configuration `9456de438ce1cceac11b3d7d44825913391df9f0`; initial CI expansion `b8c106138788e633da720391f9df0bcdcab44333`; metadata push race handling `98b5fd433ae14e002e956260a959c2a5a32fc609`; explicit emulator home `06f8f2a42269435a0e6de397f98460deecade15d`; KVM permission handling `acc28e96691bc173ce4d3cc434e84c62cea07cc3`.
+- Workflow run: [51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822).
+- Result: success — all workflow steps completed successfully.
+- Verified scope:
+  - Gradle wrapper validation and pinned distribution.
+  - Dependency lock generation and SHA-256 verification metadata generation.
+  - Strict dependency verification.
+  - Android debug APK assembly.
+  - Android unit tests.
+  - Android lint.
+  - Generated dependency metadata commit.
+  - Debug APK artifact upload.
+  - Android 15 emulator provisioning and boot.
+  - APK installation and FORMA launch, followed by a fatal-startup-exception check.
+- Workflow reliability improvements serialize main-branch runs and rebase generated metadata before pushing. Emulator provisioning uses an explicit AVD home and enables runner KVM access where available.
+- Automated build, tests, lint, dependency verification, APK production/upload, and emulator smoke test are verified. No remaining Phase 1 automated check is intentionally deferred.
+
+### Remaining physical-device validation
+
+These checks require real Android hardware, OEM behaviour, or actual document-provider integrations and remain outstanding:
+1. SAF persisted permissions, permission revocation, provider-side file removal, and Save As write/cancellation behaviour across multiple real document providers.
+2. Backgrounding, process reclamation, force-stop/restart, and draft restoration on physical devices.
+3. PDF and image rendering on representative physical devices and varied real documents.
+4. Physical keyboard/clipboard integration, accessibility, and compact-screen behaviour across Android versions and device manufacturers.
+
+The emulator launch smoke test is automated and must not be listed as a physical-device-only task.
