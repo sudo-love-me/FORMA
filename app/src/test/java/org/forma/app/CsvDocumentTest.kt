@@ -76,4 +76,26 @@ class CsvDocumentTest {
             CsvDocument.parse("\"name\"  ,value")
         )
     }
+    @Test fun removesSelectedRowWithoutChangingOtherRows() {
+        val rows = listOf(listOf("a", "b"), listOf("c", "d"), listOf("e", "f"))
+        assertEquals(listOf(listOf("a", "b"), listOf("e", "f")), CsvDocument.removeRow(rows, 1))
+        assertEquals(3, rows.size)
+    }
+
+    @Test fun removesSelectedColumnFromEveryRow() {
+        val rows = listOf(listOf("a", "b", "c"), listOf("d", "e", "f"))
+        assertEquals(listOf(listOf("a", "c"), listOf("d", "f")), CsvDocument.removeColumn(rows, 1))
+    }
+
+    @Test fun removesColumnFromRaggedRows() {
+        val rows = listOf(listOf("a", "b"), listOf("c"))
+        assertEquals(listOf(listOf("a"), listOf("c")), CsvDocument.removeColumn(rows, 1))
+    }
+
+    @Test fun rejectsInvalidRowOrColumnSelection() {
+        val rows = listOf(listOf("a", "b"))
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.removeRow(rows, 2) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.removeColumn(rows, 3) }
+    }
+
 }
