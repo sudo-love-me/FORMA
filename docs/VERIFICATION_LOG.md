@@ -139,3 +139,15 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Android CI verification and physical-device layout checks are pending.
 
 - Follow-up UI correctness fix: `b32e6681db5dced07bf08d5016cc3dd36a34b447` keeps focus on the inserted row using that row's actual width, including uneven-width tables.
+
+
+## CSV undo and redo history — verified by CI
+
+- Implementation commits: `4eaf5a0f7357778acb4447c623dd09fecd94356f` and `8063d8ffb49dfec0728be399b5c1b98bbf612f10`; test commit: `a23fc966d2414d5dfe5764166cc47d4b625f46a1`.
+- Added bounded in-memory edit history (50 snapshots by default) for CSV cell edits and structural operations: add, insert, and delete rows or columns.
+- Undo restores the previous table; redo reapplies the next state; a new edit after undo clears redo history. No-op changes are ignored.
+- Tests cover cell and structural undo/redo, redo invalidation, empty/no-op history, and the history limit.
+- Workflow run: [51729005837](https://github.com/sudo-love-me/FORMA/actions/runs/51729005837).
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- An earlier UI-only commit run [51729002001](https://github.com/sudo-love-me/FORMA/actions/runs/51729002001) failed because the history class had not yet landed on that commit; the later integrated commit and test run passed.
+- Physical-device layout, keyboard, and long-edit-session checks remain outstanding.
