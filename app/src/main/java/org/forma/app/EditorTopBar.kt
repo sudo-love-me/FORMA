@@ -20,7 +20,8 @@ fun EditorTopBar(
     status: String,
     actionLabel: String,
     onBack: () -> Unit,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    actionEnabled: Boolean = true
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -31,13 +32,14 @@ fun EditorTopBar(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.Center
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
             Text(
                 status,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
-        TextButton(onClick = onAction) { Text(actionLabel) }
+        TextButton(onClick = onAction, enabled = actionEnabled) { Text(actionLabel) }
     }
 }
