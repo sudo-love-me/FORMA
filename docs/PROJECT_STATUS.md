@@ -7,6 +7,13 @@
 **Release status:** No production release; temporary CI debug APK available for development preview  
 **Latest verified passing CI:** Save As cancellation/failure preservation passed the Android debug build, unit tests, and APK upload in [run 51724842477](https://github.com/sudo-love-me/FORMA/actions/runs/51724842477). CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
 
+## Lifecycle and navigation restoration
+
+- Workspace destination, active document URI, PDF page, note editor fields, and presentation-editor visibility use saveable Compose state so Android can restore the visible workspace after activity recreation.
+- CSV and presentation content continue to use app-private draft storage rather than placing document contents in the activity saved-state Bundle.
+- Plain-text note drafts now flush immediately on the activity's `ON_STOP` lifecycle event in addition to the existing 500 ms autosave debounce. This reduces the chance that the final edits are lost when Android backgrounds the app and reclaims its process.
+- Restored document URIs still pass through the existing persisted-permission and recovery handling; saved navigation state does not grant file access by itself.
+
 ## Repository work completed
 
 The public repository contains:
