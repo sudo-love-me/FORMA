@@ -734,13 +734,179 @@ private fun FormaWorkspace(
                 )
             }
         },
-        bottomBar = {
-            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+        bottomBar = {}
+    ) { padding ->
+        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+        if (activeToolName != null) {
+            FormaDocumentToolScreen(
+                tool = FormaDocumentTool.valueOf(activeToolName!!),
+                onClose = { activeToolName = null },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+        } else if (pdfUri != null) {
+            PdfReaderScreen(
+                uri = Uri.parse(pdfUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                onClose = { pdfUri = null },
+                onReselect = { recoverRecentDocument(pdfUri) }
+            )
+        } else if (imageUri != null) {
+            ImageViewerScreen(
+                uri = Uri.parse(imageUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                onClose = { imageUri = null },
+                onReselect = { recoverRecentDocument(imageUri) }
+            )
+        } else if (csvUri != null) {
+            CsvEditorScreen(
+                uri = Uri.parse(csvUri),
+                onClose = { csvUri = null },
+                onSave = { content ->
+                    pendingCsvContent = content
+                    saveCsv.launch("FORMA-table.csv")
+                },
+                onReselect = { recoverRecentDocument(csvUri) },
+                onDiscard = {
+                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
+                    csvUri = null
+                }
+            )
+        } else if (isCreatingPresentation) {
+            PresentationEditorScreen(
+                onClose = { isCreatingPresentation = false },
+                onSave = { content ->
+                    pendingPresentationContent = content
+                    savePresentation.launch("FORMA-presentation.md")
+                }
+            )
+        } else if (showDocsTutorial) {
+            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()), onClose = { showDocsTutorial = false })
+        } else if (isCreatingNote) {
+            TextNoteEditor(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                heading = editorHeading,
+                saveLabel = saveButtonLabel,
+                title = noteTitle,
+                body = noteBody,
+                onTitleChange = { noteTitle = it },
+                onBodyChange = { noteBody = it },
+                onSave = {
+                    val existingUri = noteUri
+                    if (existingUri == null) {
+                        val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                        val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                        saveNoteAs.launch(fileName)
+                    } else {
+                        try {
+                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
+                                ?: throw IllegalStateException("The original file could not be opened for saving.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
+                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
+                            TextDraftStore.clear(context)
+                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                            isCreatingNote = false
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSaveAs = {
+                    val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                    val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                    saveNoteAs.launch(fileName)
+                },
+                onDiscard = {
+                    TextDraftStore.clear(context)
+                    isCreatingNote = false
+                }
+            )
+        } else when (selectedTab) {
+            WorkspaceTab.HOME -> FormaHomeContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                recentDocuments = recentDocuments,
+                searchQuery = fileSearchQuery,
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenRecent = openRecentDocument,
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
+            )
+            WorkspaceTab.SCAN -> FormaScanScreen(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                onClose = { selectedTab = WorkspaceTab.HOME },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+            WorkspaceTab.CREATE -> CreateContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocsTutorial = { showDocsTutorial = true },
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
+            )
+            WorkspaceTab.FILES -> FilesContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                recentDocuments = recentDocuments,
+                searchQuery = fileSearchQuery,
+                recentFilesGrid = recentFilesGrid,
+                recentFilesExpanded = recentFilesExpanded,
+                onRecentFilesGridChange = { selected ->
+                    recentFilesGrid = selected
+                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
+                },
+                onRecentFilesExpandedChange = { expanded ->
+                    recentFilesExpanded = expanded
+                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
+                },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onOpenRecent = openRecentDocument,
+                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+            )
+            WorkspaceTab.SETTINGS -> SettingsContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = if (navVisible) 92.dp else padding.calculateBottomPadding()),
+                themeMode = themeMode,
+                fontScale = fontScale,
+                onFontScaleChange = onFontScaleChange,
+                onThemeModeChange = onThemeModeChange,
+                onOpenHelp = { showDocsTutorial = true }
+            )
+        }
+            }
+            if (navVisible) {
                 val navShape = RoundedCornerShape(28.dp)
                 Box(
                     modifier = Modifier
+                        .align(androidx.compose.ui.Alignment.BottomCenter)
                         .fillMaxWidth()
-                        // Keep the floating card above Android's gesture/three-button navigation area.
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .shadow(18.dp, navShape)
@@ -785,168 +951,6 @@ private fun FormaWorkspace(
                     }
                 }
             }
-        }
-    ) { padding ->
-        if (activeToolName != null) {
-            FormaDocumentToolScreen(
-                tool = FormaDocumentTool.valueOf(activeToolName!!),
-                onClose = { activeToolName = null },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
-            )
-        } else if (pdfUri != null) {
-            PdfReaderScreen(
-                uri = Uri.parse(pdfUri),
-                modifier = Modifier.padding(padding),
-                onClose = { pdfUri = null },
-                onReselect = { recoverRecentDocument(pdfUri) }
-            )
-        } else if (imageUri != null) {
-            ImageViewerScreen(
-                uri = Uri.parse(imageUri),
-                modifier = Modifier.padding(padding),
-                onClose = { imageUri = null },
-                onReselect = { recoverRecentDocument(imageUri) }
-            )
-        } else if (csvUri != null) {
-            CsvEditorScreen(
-                uri = Uri.parse(csvUri),
-                onClose = { csvUri = null },
-                onSave = { content ->
-                    pendingCsvContent = content
-                    saveCsv.launch("FORMA-table.csv")
-                },
-                onReselect = { recoverRecentDocument(csvUri) },
-                onDiscard = {
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
-                    csvUri = null
-                }
-            )
-        } else if (isCreatingPresentation) {
-            PresentationEditorScreen(
-                onClose = { isCreatingPresentation = false },
-                onSave = { content ->
-                    pendingPresentationContent = content
-                    savePresentation.launch("FORMA-presentation.md")
-                }
-            )
-        } else if (showDocsTutorial) {
-            DocsTutorialScreen(modifier = Modifier.padding(padding), onClose = { showDocsTutorial = false })
-        } else if (isCreatingNote) {
-            TextNoteEditor(
-                modifier = Modifier.padding(padding),
-                heading = editorHeading,
-                saveLabel = saveButtonLabel,
-                title = noteTitle,
-                body = noteBody,
-                onTitleChange = { noteTitle = it },
-                onBodyChange = { noteBody = it },
-                onSave = {
-                    val existingUri = noteUri
-                    if (existingUri == null) {
-                        val baseName = noteTitle.trim().ifBlank { "Untitled note" }
-                        val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                        saveNoteAs.launch(fileName)
-                    } else {
-                        try {
-                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
-                                ?: throw IllegalStateException("The original file could not be opened for saving.")
-                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
-                            TextDraftStore.clear(context)
-                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                            isCreatingNote = false
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                onSaveAs = {
-                    val baseName = noteTitle.trim().ifBlank { "Untitled note" }
-                    val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                    saveNoteAs.launch(fileName)
-                },
-                onDiscard = {
-                    TextDraftStore.clear(context)
-                    isCreatingNote = false
-                }
-            )
-        } else when (selectedTab) {
-            WorkspaceTab.HOME -> FormaHomeContent(
-                modifier = Modifier.padding(padding),
-                recentDocuments = recentDocuments,
-                searchQuery = fileSearchQuery,
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenRecent = openRecentDocument,
-                onToolSelected = { activeToolName = it.name },
-                onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
-            )
-            WorkspaceTab.SCAN -> FormaScanScreen(
-                modifier = Modifier.padding(padding),
-                onClose = { selectedTab = WorkspaceTab.HOME },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
-            )
-            WorkspaceTab.CREATE -> CreateContent(
-                modifier = Modifier.padding(padding),
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenDocsTutorial = { showDocsTutorial = true },
-                onToolSelected = { activeToolName = it.name },
-                onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
-            )
-            WorkspaceTab.FILES -> FilesContent(
-                modifier = Modifier.padding(padding),
-                recentDocuments = recentDocuments,
-                searchQuery = fileSearchQuery,
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
-            )
-            WorkspaceTab.SETTINGS -> SettingsContent(
-                modifier = Modifier.padding(padding),
-                themeMode = themeMode,
-                fontScale = fontScale,
-                onFontScaleChange = onFontScaleChange,
-                onThemeModeChange = onThemeModeChange,
-                onOpenHelp = { showDocsTutorial = true }
-            )
         }
     }
 }
