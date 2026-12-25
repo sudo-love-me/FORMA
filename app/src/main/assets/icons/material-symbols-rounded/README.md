@@ -22,14 +22,13 @@ The SVG assets are copyrighted by their respective contributors and redistribute
 | Discover | explore.svg |
 | Settings | settings.svg |
 | Search | search.svg |
-| Scan | document_scanner.svg |
-| Settings | settings.svg |
-| Edit PDF / document | edit_document.svg |
-| Convert / transfer | swap_horiz.svg |
-| Create | add.svg |
+| Edit PDF / annotation | edit_document.svg |
+| Convert | swap_horiz.svg |
+| Create / New document | add.svg |
 | PDF | picture_as_pdf.svg |
-| Document | description.svg |
+| Document / recent file | description.svg |
 | Slides | slideshow.svg |
-| Import | upload_file.svg |
-| Transfer action | send.svg |
-| Draw / sign | draw.svg / signature.svg |
+| Import / browse | upload_file.svg |
+| Share | send.svg |
+| PDF signature | signature.svg |
+| Draw | draw.svg |
