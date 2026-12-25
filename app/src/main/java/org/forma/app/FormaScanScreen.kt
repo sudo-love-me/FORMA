@@ -181,8 +181,7 @@ internal fun FormaScanScreen(
     }
 
     Surface(modifier = modifier.fillMaxSize(), color = Color(0xFF090909)) {
-        var imageScale by remember { mutableStateOf(1f) }
-        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("FORMA CAMERA", style = MaterialTheme.typography.labelLarge, color = Color.White)
@@ -207,7 +206,7 @@ internal fun FormaScanScreen(
                     }
                 }
             } else {
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
                     AndroidView(
                         factory = { viewContext ->
                             PreviewView(viewContext).also {
@@ -276,13 +275,7 @@ internal fun FormaScanScreen(
                         contentAlignment = Alignment.Center
                     ) { Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White)) }
                 }
-                Text("Tap the shutter to capture each page.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Output size", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.weight(1f))
-                    Text("${(imageScale * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                }
-                Slider(value = imageScale, onValueChange = { imageScale = it }, valueRange = 0.35f..1f)
+                Text("Tap to capture · Keep the page inside the frame", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 if (pages.isNotEmpty()) {
                     Button(
                         onClick = {
@@ -291,7 +284,7 @@ internal fun FormaScanScreen(
                             scope.launch {
                                 try {
                                     val file = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        createScanPdf(context, pages.map { it.file }, imageScale)
+                                        createScanPdf(context, pages.map { it.file })
                                     }
                                     pendingPdf = file
                                     status = "PDF ready. Choose where to save it."
@@ -332,7 +325,7 @@ private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
         }, ContextCompat.getMainExecutor(this))
     }
 
-private fun createScanPdf(context: Context, pages: List<File>, imageScale: Float): File {
+private fun createScanPdf(context: Context, pages: List<File>): File {
     require(pages.isNotEmpty()) { "Capture at least one page before creating a PDF." }
     val document = PdfDocument()
     try {
@@ -349,7 +342,7 @@ private fun createScanPdf(context: Context, pages: List<File>, imageScale: Float
                 val pageHeight = 842
                 val margin = 24
                 val fitScale = minOf((pageWidth - margin * 2).toFloat() / bitmap.width, (pageHeight - margin * 2).toFloat() / bitmap.height)
-                val scale = fitScale * imageScale.coerceIn(0.35f, 1f)
+                val scale = fitScale
                 val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
                 val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
                 val left = (pageWidth - width) / 2
