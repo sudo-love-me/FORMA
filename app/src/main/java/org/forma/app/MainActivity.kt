@@ -883,14 +883,14 @@ private fun FormaWorkspace(
                         if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                             OutlinedTextField(
                                 value = fileSearchQuery,
-                                onValueChange = { fileSearchQuery = it },
+                                onValueChange = { fileSearchQuery = it.take(120) },
                                 modifier = Modifier.fillMaxWidth().height(56.dp),
                                 singleLine = true,
                                 shape = RoundedCornerShape(18.dp),
                                 placeholder = {
                                     Text(
                                         if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
-                                        else "Search recent files"
+                                        else "Search files and folders"
                                     )
                                 },
                                 leadingIcon = {
