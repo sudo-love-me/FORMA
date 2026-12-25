@@ -98,4 +98,32 @@ class CsvDocumentTest {
         assertThrows(IllegalArgumentException::class.java) { CsvDocument.removeColumn(rows, 3) }
     }
 
+    @Test fun insertsBlankRowAboveSelectedRow() {
+        val rows = listOf(listOf("a", "b"), listOf("c", "d"))
+        assertEquals(
+            listOf(listOf("a", "b"), listOf("", ""), listOf("c", "d")),
+            CsvDocument.insertRow(rows, 1)
+        )
+    }
+
+    @Test fun insertsBlankColumnBeforeSelectedColumnAndPadsShortRows() {
+        val rows = listOf(listOf("a", "b"), listOf("c"))
+        assertEquals(
+            listOf(listOf("a", "", "b"), listOf("c", "")),
+            CsvDocument.insertColumn(rows, 1)
+        )
+    }
+
+    @Test fun rejectsInvalidInsertPositionsAndLimits() {
+        val rows = listOf(listOf("a", "b"))
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.insertRow(rows, 2) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.insertColumn(rows, 3) }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.insertRow(List(5000) { listOf("x") }, 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.insertColumn(listOf(List(100) { "x" }), 0)
+        }
+    }
+
 }
