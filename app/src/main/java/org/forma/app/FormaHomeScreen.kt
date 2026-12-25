@@ -91,6 +91,7 @@ internal fun FormaHomeContent(
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             if (searchQuery.isBlank()) {
