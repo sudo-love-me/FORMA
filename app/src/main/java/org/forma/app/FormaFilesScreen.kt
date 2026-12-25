@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -88,6 +89,12 @@ internal fun FormaFilesScreen(
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmBulkDelete by remember { mutableStateOf(false) }
+    var destinationEntry by remember { mutableStateOf<FormaSafEntry?>(null) }
+    var destinationMode by remember { mutableStateOf<String?>(null) }
+    var destinationStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    var destinationFolders by remember { mutableStateOf<List<FormaSafEntry>>(emptyList()) }
+    var destinationLoading by remember { mutableStateOf(false) }
+    var destinationError by remember { mutableStateOf<String?>(null) }
 
     val browsingFolders = section in setOf("Folders", "Downloads", "PDFs", "Documents", "Sheets", "Images")
     val currentFolderUri = folderStack.lastOrNull()?.let { Uri.parse(it) } ?: activeTreeUri
@@ -139,6 +146,26 @@ internal fun FormaFilesScreen(
                 folderError = failure.message ?: "FORMA could not read this folder."
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(destinationMode, destinationStack) {
+        if (destinationMode != null) {
+            val folderUri = destinationStack.lastOrNull()?.let { Uri.parse(it) }
+            if (folderUri != null) {
+                destinationLoading = true
+                destinationError = null
+                try {
+                    destinationFolders = withContext(Dispatchers.IO) {
+                        FormaSafFiles.listChildren(context, folderUri).filter { it.isDirectory }
+                    }
+                } catch (failure: Exception) {
+                    destinationFolders = emptyList()
+                    destinationError = failure.message ?: "Could not list destination folders."
+                } finally {
+                    destinationLoading = false
+                }
             }
         }
     }
@@ -304,6 +331,90 @@ internal fun FormaFilesScreen(
             },
             dismissButton = { TextButton(onClick = { confirmBulkDelete = false }) { Text("Cancel") } }
         )
+    }
+
+    val destinationUri = destinationStack.lastOrNull()?.let { Uri.parse(it) }
+    destinationEntry?.let { source ->
+        if (destinationMode != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    destinationEntry = null
+                    destinationMode = null
+                },
+                title = { Text("Choose destination folder") },
+                text = {
+                    Column(
+                        modifier = Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (destinationStack.size <= 1) "Selected location" else (destinationStack.size - 1).toString() + " folders deep",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                enabled = destinationStack.size > 1,
+                                onClick = { destinationStack = destinationStack.dropLast(1) }
+                            ) { Text("Up") }
+                        }
+                        when {
+                            destinationLoading -> Text("Loading folders…")
+                            destinationError != null -> Text(destinationError ?: "Folder unavailable", color = MaterialTheme.colorScheme.error)
+                            destinationFolders.isEmpty() -> Text("No subfolders in this location.")
+                            else -> destinationFolders.forEach { folder ->
+                                val isInsideSource = destinationMode == "Move" &&
+                                    (folder.uri.toString() == source.uri.toString() ||
+                                        destinationStack.any { it == source.uri.toString() })
+                                TextButton(
+                                    enabled = !isInsideSource,
+                                    onClick = { destinationStack = destinationStack + folder.uri.toString() }
+                                ) {
+                                    FormaSvgIcon("folder_open", null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    val sameFolder = destinationMode == "Move" &&
+                        destinationUri?.toString() == currentFolderUri?.toString()
+                    val insideSource = destinationMode == "Move" &&
+                        (destinationStack.any { it == source.uri.toString() } ||
+                            destinationUri?.toString() == source.uri.toString())
+                    TextButton(
+                        enabled = destinationUri != null && !destinationLoading &&
+                            destinationError == null && !busy && !sameFolder && !insideSource,
+                        onClick = {
+                            val targetFolder = destinationUri ?: return@TextButton
+                            val sourceParent = currentFolderUri
+                            if (destinationMode == "Copy") {
+                                runOperation("Copy request completed.") {
+                                    FormaSafFiles.copyToFolder(context, source.uri, targetFolder)
+                                }
+                            } else if (sourceParent != null) {
+                                runOperation("Move request completed.") {
+                                    FormaSafFiles.moveToFolder(context, source.uri, sourceParent, targetFolder)
+                                }
+                            }
+                            destinationEntry = null
+                            destinationMode = null
+                        }
+                    ) { Text(if (destinationMode == "Copy") "Copy here" else "Move here") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        destinationEntry = null
+                        destinationMode = null
+                    }) { Text("Cancel") }
+                }
+            )
+        }
     }
 
     operationError?.let { message ->
@@ -476,21 +587,16 @@ internal fun FormaFilesScreen(
                                 onRename = { renameEntry = entry; renameValue = entry.name },
                                 onDelete = { deleteEntry = entry },
                                 onCopy = {
-                                    val target = currentFolderUri ?: return@FormaSafFileRow
-                                    runOperation("Copy request completed.") {
-                                        FormaSafFiles.copyToFolder(context, entry.uri, target)
-                                    }
+                                    destinationEntry = entry
+                                    destinationMode = "Copy"
+                                    destinationStack = listOfNotNull(activeTreeUri?.toString())
                                 },
                                 onMoveUp = {
-                                    if (folderStack.size > 1) {
-                                        val sourceParent = currentFolderUri ?: return@FormaSafFileRow
-                                        val targetParent = Uri.parse(folderStack[folderStack.lastIndex - 1])
-                                        runOperation("Move request completed.") {
-                                            FormaSafFiles.moveToFolder(context, entry.uri, sourceParent, targetParent)
-                                        }
-                                    }
+                                    destinationEntry = entry
+                                    destinationMode = "Move"
+                                    destinationStack = listOfNotNull(activeTreeUri?.toString())
                                 },
-                                canMove = folderStack.size > 1 && entry.canWrite,
+                                canMove = entry.canWrite && activeTreeUri != null,
                                 canCopy = !entry.isDirectory && entry.canRead && currentFolderUri != null
                             )
                         }
@@ -586,8 +692,8 @@ private fun FormaSafFileRow(
                             if (!entry.isDirectory) DropdownMenuItem(text = { Text("Share") }, onClick = { expanded = false; onShare() })
                             if (entry.canWrite) {
                                 DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() })
-                                if (canCopy) DropdownMenuItem(text = { Text("Make a copy here") }, onClick = { expanded = false; onCopy() })
-                                if (canMove) DropdownMenuItem(text = { Text("Move to parent folder") }, onClick = { expanded = false; onMoveUp() })
+                                if (canCopy) DropdownMenuItem(text = { Text("Copy to folder…") }, onClick = { expanded = false; onCopy() })
+                                if (canMove) DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { expanded = false; onMoveUp() })
                                 DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() })
                             }
                         }
