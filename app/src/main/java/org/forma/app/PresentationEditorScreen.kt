@@ -43,11 +43,12 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         mutableStateOf(recoveredSlides ?: listOf(FormaSlide("Presentation title", "Add your first slide content here.")))
     }
     var selectedIndex by remember { mutableStateOf(0) }
+    var hasStartedPresentation by remember { mutableStateOf(recoveredSlides != null) }
     var shouldPersistDraft by remember { mutableStateOf(true) }
     val current = slides[selectedIndex]
 
-    LaunchedEffect(slides, shouldPersistDraft) {
-        if (shouldPersistDraft) {
+    LaunchedEffect(slides, shouldPersistDraft, hasStartedPresentation) {
+        if (shouldPersistDraft && hasStartedPresentation) {
             delay(400)
             EditorDraftStore.savePresentation(
                 context,
@@ -59,9 +60,10 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     val lifecycle = (context as? ComponentActivity)?.lifecycle
     val latestSlides by rememberUpdatedState(slides)
     val latestShouldPersist by rememberUpdatedState(shouldPersistDraft)
+    val latestHasStartedPresentation by rememberUpdatedState(hasStartedPresentation)
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && latestShouldPersist) {
+            if (event == Lifecycle.Event.ON_STOP && latestShouldPersist && latestHasStartedPresentation) {
                 EditorDraftStore.savePresentation(
                     context,
                     PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
@@ -76,6 +78,42 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
     }
 
+    if (!hasStartedPresentation) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Start a presentation", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "Choose a sample to explore, or start with a blank outline. Samples are examples; selecting one creates a separate editable draft.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = { hasStartedPresentation = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Start blank presentation") }
+            Text("Sample templates", style = MaterialTheme.typography.titleMedium)
+            PresentationTemplates.all.forEach { template ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(template.title, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        template.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            slides = template.slides.map { FormaSlide(it.title, it.body) }
+                            selectedIndex = 0
+                            hasStartedPresentation = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Use sample") }
+                }
+            }
+        }
+    } else {
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -143,5 +181,6 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 onClose()
             }) { Text("Discard draft") }
         }
+    }
     }
 }
