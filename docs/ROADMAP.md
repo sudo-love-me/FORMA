@@ -59,16 +59,18 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [ ] Define encryption, identity, sharing, and conflict resolution.
 - [ ] Implement only after threat model and privacy review.
 
-## Stage 7 — Optional AI assistance
-- [x] Record provider-independent, privacy-first AI architecture.
-- [ ] Evaluate provider terms, privacy, cost, API stability, and regional processing.
-- [ ] Define user consent and data-scope experience.
-- [ ] Pilot one user-invoked AI task in a mature module.
-- [ ] Add provider choice and secure credential storage.
-- [ ] Prototype on-device inference on representative Android hardware.
-- [ ] Add cross-module AI tasks only when quality and safety are demonstrated.
+## Stage 7 — FORMA Local Intelligence (local-AI-first)
+- [x] Establish local-first AI architecture and explicit no-silent-cloud-fallback policy.
+- [ ] Define task interfaces, data-flow threat model, and AI disable controls.
+- [ ] Approve model governance checklist: provenance, exact version, licence, redistribution, and source.
+- [ ] Evaluate local OCR, text extraction, indexing, and search engines.
+- [ ] Define model manager UX for requirements, size, download, update, and removal.
+- [ ] Benchmark candidate runtimes and appropriately licensed quantised models on low-, mid-, and high-tier Android devices.
+- [ ] Pilot one user-invoked on-device task after quality, resource, privacy, security, and licence gates pass.
+- [ ] Expand local task-specific assistance across modules where measurable value is demonstrated.
+- [ ] Consider optional cloud adapters only after local workflows exist; require explicit per-request consent and never silently fall back.
 
-AI is not required for core editing, local file management, saving, export, or recovery. It remains disabled unless the user chooses to invoke or enable it.
+Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, a model download, an account, or a network connection. Cloud processing is off by default and requires explicit user choice and consent for each document-content transfer.
 
 ## Release gates
 
