@@ -13,6 +13,7 @@ import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,7 +25,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -374,6 +378,19 @@ private fun FormaWorkspace(
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+
+    val hasOpenWorkspace = pdfUri != null || imageUri != null || csvUri != null ||
+        isCreatingPresentation || isCreatingNote || selectedTab != WorkspaceTab.HOME
+    BackHandler(enabled = hasOpenWorkspace) {
+        when {
+            pdfUri != null -> pdfUri = null
+            imageUri != null -> imageUri = null
+            csvUri != null -> csvUri = null
+            isCreatingPresentation -> isCreatingPresentation = false
+            isCreatingNote -> isCreatingNote = false
+            selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
+        }
+    }
 
     LaunchedEffect(isCreatingNote, noteTitle, noteBody, editorHeading, saveButtonLabel) {
         if (isCreatingNote) {
@@ -869,7 +886,7 @@ private fun TextNoteEditor(
     onDiscard: () -> Unit
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(20.dp),
+        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(heading, style = MaterialTheme.typography.headlineMedium)
@@ -915,11 +932,11 @@ private fun RecentDocumentCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f).clickable(onClick = onClick)) {
+            Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
                 Text(document.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Tap to open in FORMA or a compatible app",
@@ -973,22 +990,19 @@ private fun SettingsContent(
 @Composable
 private fun ModuleCard(module: FormaModule) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(module.name, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    module.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(module.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                module.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 module.status,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
         }
