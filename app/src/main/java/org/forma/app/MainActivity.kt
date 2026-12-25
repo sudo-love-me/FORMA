@@ -786,20 +786,6 @@ private fun FormaWorkspace(
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenRecent = openRecentDocument
             )
-            WorkspaceTab.CREATE -> CreateContent(
-                modifier = Modifier.padding(padding),
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenDocsTutorial = { showDocsTutorial = true }
-            )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
@@ -839,12 +825,10 @@ private fun FormaWorkspace(
                 actionLabel = "Browse files",
                 onAction = { selectedTab = WorkspaceTab.FILES }
             )
-            WorkspaceTab.ME -> FormaUtilityContent(
+            WorkspaceTab.ME -> SettingsContent(
                 modifier = Modifier.padding(padding),
-                title = "Me",
-                description = "FORMA preferences and privacy controls.",
-                actionLabel = "Open settings",
-                onAction = { selectedTab = WorkspaceTab.FILES }
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange
             )
         }
     }
