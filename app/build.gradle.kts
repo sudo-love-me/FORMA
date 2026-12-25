@@ -33,6 +33,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    // Render bundled Material Symbols SVG artwork locally, without remote assets.
+    implementation("com.caverock:androidsvg-aar:1.4")
     // CameraX powers the in-app, multi-page paper document scanner.
     val cameraXVersion = "1.4.2"
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
