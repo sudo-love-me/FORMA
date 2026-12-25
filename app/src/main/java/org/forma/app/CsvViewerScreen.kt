@@ -193,6 +193,10 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             rows = if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" }
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
+                    Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
+                    Button(onClick = onDiscard) { Text("Discard draft") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
                             selectedCell?.let { (rowIndex, _) ->
@@ -201,7 +205,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             }
                         },
                         enabled = selectedCell?.let { it.first in rows.indices } == true
-                    ) { Text("Delete row") }
+                    ) { Text("Delete selected row") }
                     Button(
                         onClick = {
                             selectedCell?.let { (_, columnIndex) ->
@@ -209,10 +213,8 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                 selectedCell = null
                             }
                         },
-                        enabled = selectedCell != null && selectedCell!!.second in 0 until (rows.maxOfOrNull { it.size } ?: 0)
-                    ) { Text("Delete column") }
-                    Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
-                    Button(onClick = onDiscard) { Text("Discard draft") }
+                        enabled = selectedCell?.let { it.second in 0 until (rows.maxOfOrNull { row -> row.size } ?: 0) } == true
+                    ) { Text("Delete selected column") }
                 }
                 Text(
                     selectedCell?.let { "Selected: row ${it.first + 1}, column ${it.second + 1}" }
