@@ -1009,7 +1009,13 @@ private fun TextNoteEditor(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(heading, style = MaterialTheme.typography.headlineMedium)
+        EditorTopBar(
+            title = heading,
+            status = "Local recovery draft",
+            actionLabel = saveLabel,
+            onBack = onDiscard,
+            onAction = onSave
+        )
         Text(
             "Save a plain-text file to a location you choose. FORMA does not upload it.",
             style = MaterialTheme.typography.bodySmall,
@@ -1039,7 +1045,6 @@ private fun TextNoteEditor(
             minLines = 10
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onSave) { Text("Save") }
             Button(onClick = onSaveAs) { Text("Save as") }
             Button(onClick = { showDiscardConfirmation = true }) { Text("Discard draft") }
         }
