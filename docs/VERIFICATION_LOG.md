@@ -129,3 +129,11 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Focusing a cell selects its row and column; the editor exposes separate delete-selected-row and delete-selected-column actions. Structural actions are separated from the main toolbar to fit narrow screens.
 - Row/column removal is immutable, handles ragged CSV rows, and rejects invalid selections. Unit tests cover each case.
 - Android CI verification is pending; physical-device layout and keyboard checks remain outstanding.
+
+## CSV insert-at-selection controls — CI pending
+
+- Implementation commits: `53695956b4e52413047c2ec96898a6507222a7b4` and `a02b316cf123bd91594ba237311e257738f1fc2d`; tests: `5eacc2746247398aa7e929ec182b2d7fee3a2252`.
+- The editor can insert a blank row above the selected row or a blank column to the left of the selected column.
+- Operations preserve existing values, handle uneven row lengths, and enforce the existing 5,000-row and 100-column limits.
+- Unit tests cover insertion positions, ragged rows, and invalid/over-limit operations.
+- Android CI verification and physical-device layout checks are pending.
