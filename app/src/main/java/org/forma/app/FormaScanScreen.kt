@@ -56,7 +56,11 @@ import kotlin.coroutines.resumeWithException
 private data class FormaScanPage(val file: File)
 
 @Composable
-internal fun FormaScanScreen(onClose: () -> Unit, onSaved: () -> Unit) {
+internal fun FormaScanScreen(
+    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
+    onSaved: () -> Unit
+) {
     val context = LocalContext.current
     val activity = context as Activity
     val scope = rememberCoroutineScope()
@@ -128,7 +132,7 @@ internal fun FormaScanScreen(onClose: () -> Unit, onSaved: () -> Unit) {
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Scan documents", style = MaterialTheme.typography.headlineSmall)
