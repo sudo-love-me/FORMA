@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** CSV selected-cell copy passed the Android debug build, unit tests, and APK upload in [run 51730768404](https://github.com/sudo-love-me/FORMA/actions/runs/51730768404). CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
+**Latest verified passing CI:** The reproducible Gradle 9.6.0 wrapper passed Android debug APK assembly, unit tests, and APK upload in [run 51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582). CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
 
 ## Lifecycle and navigation restoration
 
@@ -120,3 +120,8 @@ The CSV editor can now copy the selected cell's plain text to the Android clipbo
 ## Reproducible Gradle builds — implementation added, CI pending
 
 The repository now includes the upstream Gradle 9.6.0 wrapper scripts and JAR, with the official wrapper JAR SHA-256 recorded in Gradle's release checksum catalogue. The wrapper distribution URL is pinned to the official Gradle host and its binary ZIP SHA-256 is configured. Android CI now builds and tests through the checked-in wrapper rather than a separately installed Gradle executable. The setup-gradle action's built-in wrapper validation is enabled. Source and documentation are committed; the wrapper-based CI result is pending. Physical developer-machine builds have not yet been exercised.
+
+
+## Reproducible Gradle wrapper — 2026-12-25
+
+The repository now includes the official Gradle 9.6.0 wrapper for Linux/macOS and Windows. The distribution URL is pinned with its published SHA-256 checksum, and Android CI uses the checked-in wrapper for both APK assembly and unit tests. The wrapper-based workflow passed in [run 51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582). This verifies the CI build path; it does not yet lock every dependency or certify a release build.
