@@ -22,7 +22,7 @@ This is a short operational register, not a replacement for the roadmap or GitHu
 
 ## P1 — product and engineering baseline
 
-- [ ] Team review/adoption of the governance and branch-policy clarification in this documentation PR.
+- [ ] Team review of this repository documentation against the two official source documents; any future policy amendment must follow the formal collaborative revision process.
 - [ ] Approve the architecture and requirements baseline; resolve proposed versus implemented status labels.
 - [ ] Maintain the canonical requirement file `docs/REQUIREMENTS_BASELINE.md` and traceability matrix.
 - [ ] Expand test identifiers and acceptance criteria for critical workflows.
