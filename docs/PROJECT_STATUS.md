@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** The reproducible Gradle 9.6.0 wrapper passed Android debug APK assembly, unit tests, and APK upload in [run 51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582). CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
+**Latest verified passing CI:** The Gradle wrapper and documentation update passed Android debug APK assembly, unit tests, and APK upload in [run 51733398901](https://github.com/sudo-love-me/FORMA/actions/runs/51733398901). Dependency locking, SHA-256 verification metadata generation, lint, and Android emulator launch checks have since been added to CI and are awaiting their first run. CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
 
 ## Lifecycle and navigation restoration
 
@@ -125,3 +125,13 @@ The repository now includes the upstream Gradle 9.6.0 wrapper scripts and JAR, w
 ## Reproducible Gradle wrapper — 2026-12-25
 
 The repository now includes the official Gradle 9.6.0 wrapper for Linux/macOS and Windows. The distribution URL is pinned with its published SHA-256 checksum, and Android CI uses the checked-in wrapper for both APK assembly and unit tests. The wrapper-based workflow passed in [run 51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582). This verifies the CI build path; it does not yet lock every dependency or certify a release build.
+
+
+## Phase 1 execution update — 2026-12-25
+
+- Gradle dependency locking is enabled for all subprojects.
+- Android CI now generates dependency lock state and SHA-256 verification metadata from the resolved build/test graph, then reruns the build, unit tests, and Android lint with strict dependency verification.
+- On successful pushes to main, CI records generated lock/checksum metadata in a dedicated bot commit. Pull-request runs validate the generated metadata without pushing.
+- Android CI now provisions an Android 15 emulator, installs the debug APK, launches FORMA, and checks for a fatal startup crash.
+- The expanded workflow is pending its first result. Until it passes, dependency locking, strict verification, lint, and emulator smoke testing are implementation-in-progress, not verified milestones.
+- A CI emulator smoke test does not replace physical-device/provider testing. Real-device installation, permission revocation, file-provider edge cases, lifecycle recovery, PDF/image rendering, and accessibility/layout review remain open.
