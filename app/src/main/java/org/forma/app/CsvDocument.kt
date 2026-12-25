@@ -89,6 +89,27 @@ object CsvDocument {
         } else value
     }
 
+    /** Inserts a blank row immediately before the selected row. */
+    fun insertRow(rows: List<List<String>>, rowIndex: Int): List<List<String>> {
+        require(rowIndex in rows.indices) { "Select a valid row before inserting." }
+        require(rows.size < 5000) { "This table has reached the 5,000 row limit." }
+        val width = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
+        return rows.toMutableList().also { it.add(rowIndex, List(width) { "" }) }
+    }
+
+    /** Inserts a blank column immediately before the selected column. */
+    fun insertColumn(rows: List<List<String>>, columnIndex: Int): List<List<String>> {
+        val width = rows.maxOfOrNull { it.size } ?: 0
+        require(columnIndex in 0..width) { "Select a valid column before inserting." }
+        require(width < 100) { "This table has reached the 100 column limit." }
+        return rows.map { row ->
+            val padded = row.toMutableList()
+            while (padded.size < columnIndex) padded.add("")
+            padded.add(columnIndex, "")
+            padded
+        }
+    }
+
     /** Removes one selected row without mutating the original table. */
     fun removeRow(rows: List<List<String>>, rowIndex: Int): List<List<String>> {
         require(rowIndex in rows.indices) { "Select a valid row to delete." }
