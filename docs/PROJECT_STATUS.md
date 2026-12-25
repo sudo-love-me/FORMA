@@ -19,7 +19,8 @@ The public repository contains:
 - Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
 - Plain-text note creation with a user-selected local save destination.
 - Native, offline PDF page rendering with previous/next navigation and direct page-number navigation (prototype; page-jump CI pending, physical-device testing pending).
-- Native local image preview for supported Android-decoded image formats, with downsampling for large images (prototype; CI passed).\n- Native read-only CSV table preview with quoted-field parsing, horizontal scrolling, and bounded file/row/column sizes (prototype; CI pending).
+- Native local image preview for supported Android-decoded image formats, with downsampling for large images (prototype; CI passed).
+- Native CSV table editing prototype with quoted-field parsing, editable cells, add-row/add-column actions, Save As, and bounded file/row/column sizes (CI pending).\n- Unit tests for CSV quoting, escaped quotes, embedded newlines, round-trip serialization, malformed fields, and parser limits (CI pending).\n- Basic multi-slide presentation outline editor with slide navigation, add/delete, and Markdown export (not PowerPoint; CI pending).
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
