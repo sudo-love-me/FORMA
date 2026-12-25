@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVG
 
 private const val ICON_TAG = "FormaSvgIcon"
-private const val ICON_BITMAP_SIZE = 72
+private const val ICON_BITMAP_SIZE = 144
 
 /**
  * Loads a bundled Material Symbols SVG once per asset name.
