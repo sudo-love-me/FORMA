@@ -12,6 +12,7 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 
 ## Stage 1 — Android workspace and file lifecycle
 - [x] Initial Compose workspace with Home, Files, and Settings destinations.
+- [x] Add persisted System/Light/Dark appearance selection.
 - [x] Initial Android Storage Access Framework picker flow.
 - [x] GitHub Actions Android build workflow.
 - [x] Establish Android CI build, unit-test, and debug-APK artifact workflow.
