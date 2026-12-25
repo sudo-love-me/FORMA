@@ -55,7 +55,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Lock files are generated per Gradle project and may not exist when no
           # external modules were resolved. Stage only files that actually exist.
-          find . -type f -path '*/gradle/dependency-locks/*' -exec git add -- {} +
+          find . -type f \( -name 'gradle.lockfile' -o -path '*/gradle/dependency-locks/*' \) -exec git add -- {} +
           if [ -f gradle/verification-metadata.xml ]; then
             git add -- gradle/verification-metadata.xml
           fi
