@@ -81,7 +81,10 @@ object CsvDocument {
     private fun protectSpreadsheetValue(value: String): String {
         val firstMeaningful = value.indexOfFirst { !it.isWhitespace() }
         if (firstMeaningful < 0) return value
-        return if (value[firstMeaningful] in listOf('=', '+', '-', '@')) {
+        val trigger = value[firstMeaningful]
+        val remainder = value.substring(firstMeaningful + 1).trim()
+        val numericSign = trigger in listOf('+', '-') && remainder.toDoubleOrNull() != null
+        return if (trigger in listOf('=', '@') || (trigger in listOf('+', '-') && !numericSign)) {
             "'" + value
         } else value
     }
