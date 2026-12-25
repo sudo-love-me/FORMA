@@ -32,3 +32,8 @@ The SVG assets are copyrighted by their respective contributors and redistribute
 | Share | send.svg |
 | PDF signature | signature.svg |
 | Draw | draw.svg |
+| Add to Starred | star_outline.svg |
+| Remove from Starred | star.svg |
+
+
+The two Star assets are small FORMA-authored SVG variants used for the local Starred control; they are not copied from the upstream Material Symbols collection.
