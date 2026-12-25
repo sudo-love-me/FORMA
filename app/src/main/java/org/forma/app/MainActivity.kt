@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -722,6 +723,8 @@ private fun FormaWorkspace(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Keep the floating card above Android's gesture/three-button navigation area.
+                        .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                         .shadow(18.dp, navShape)
                         .border(
