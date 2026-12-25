@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -125,6 +126,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var loading by remember(uri) { mutableStateOf(true) }
     var canReselect by remember(uri) { mutableStateOf(false) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
+    var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
 
     LaunchedEffect(uri) {
         loading = true
@@ -191,9 +193,33 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             rows = if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" }
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
+                    Button(
+                        onClick = {
+                            selectedCell?.let { (rowIndex, _) ->
+                                rows = CsvDocument.removeRow(rows, rowIndex)
+                                selectedCell = null
+                            }
+                        },
+                        enabled = selectedCell?.first in rows.indices
+                    ) { Text("Delete row") }
+                    Button(
+                        onClick = {
+                            selectedCell?.let { (_, columnIndex) ->
+                                rows = CsvDocument.removeColumn(rows, columnIndex)
+                                selectedCell = null
+                            }
+                        },
+                        enabled = selectedCell != null && selectedCell!!.second in 0 until (rows.maxOfOrNull { it.size } ?: 0)
+                    ) { Text("Delete column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
                     Button(onClick = onDiscard) { Text("Discard draft") }
                 }
+                Text(
+                    selectedCell?.let { "Selected: row ${it.first + 1}, column ${it.second + 1}" }
+                        ?: "Tap a cell to select its row or column",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text("${rows.size} rows · ${rows.maxOfOrNull { it.size } ?: 0} columns")
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     itemsIndexed(rows, key = { index, _ -> index }) { rowIndex, cells ->
@@ -205,7 +231,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                 OutlinedTextField(
                                     value = cell,
                                     onValueChange = { updateCell(rowIndex, columnIndex, it) },
-                                    modifier = Modifier.width(170.dp),
+                                    modifier = Modifier.width(170.dp).onFocusChanged { focus ->
+                                        if (focus.isFocused) selectedCell = rowIndex to columnIndex
+                                    },
                                     label = { Text(if (rowIndex == 0) "Header ${columnIndex + 1}" else "Cell ${columnIndex + 1}") },
                                     singleLine = true
                                 )
