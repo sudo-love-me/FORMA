@@ -699,7 +699,12 @@ private fun FormaWorkspace(
                                     onValueChange = { fileSearchQuery = it },
                                     modifier = Modifier.weight(1f).height(56.dp),
                                     singleLine = true,
-                                    placeholder = { Text("Search recent files and tools") }
+                                    placeholder = {
+                                        Text(
+                                            if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
+                                            else "Search recent files"
+                                        )
+                                    }
                                 )
                             }
                             if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
