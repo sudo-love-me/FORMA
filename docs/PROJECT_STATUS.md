@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Android debug build, unit tests, and APK artifact upload for the native PDF reader and recent-PDF reopening (runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528)). The native image viewer passed CI in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). A native read-only CSV table preview is implemented and its CI run is in progress.
+**Latest verified passing CI:** The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830); the native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The CSV editor, CSV unit tests, presentation outline editor, PDF page-jump control, and recent-text routing are committed; their latest combined Android CI run is pending.
 
 ## Repository work completed
 
@@ -18,7 +18,7 @@ The public repository contains:
 - Android Storage Access Framework (SAF) file picker.
 - Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
 - Plain-text note creation with a user-selected local save destination.
-- Native, offline PDF page rendering with previous/next navigation (prototype; CI passed, physical-device testing pending).
+- Native, offline PDF page rendering with previous/next navigation and direct page-number navigation (prototype; page-jump CI pending, physical-device testing pending).
 - Native local image preview for supported Android-decoded image formats, with downsampling for large images (prototype; CI passed).\n- Native read-only CSV table preview with quoted-field parsing, horizontal scrolling, and bounded file/row/column sizes (prototype; CI pending).
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - GitHub Actions Android build and unit-test workflow.
@@ -29,13 +29,13 @@ Specifications describe intended behaviour; they are not evidence that the corre
 
 ## Latest CI evidence
 
-The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). CSV table preview changes are being checked in runs [51720526731](https://github.com/sudo-love-me/FORMA/actions/runs/51720526731) and [51720537638](https://github.com/sudo-love-me/FORMA/actions/runs/51720537638). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
+The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). CSV editor, presentation, and PDF page-navigation changes are being checked in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325) and [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
 
 ## What remains unverified or unimplemented
 
 - The SAF/recent-files workflow has passing CI evidence for the removal wiring, but has not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
 - PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Device and document-corpus verification remain outstanding.
-- No office workbook engine, raster-image editor, or vector-editing engine is integrated. CSV support is currently a read-only preview, not a spreadsheet editor.
+- No DOCX/XLSX/PPTX/ODF editing engine, raster-image editor, or vector-editing engine is integrated. CSV editing is a limited prototype, not an Excel-compatible workbook editor. The presentation tool exports Markdown outlines, not PPTX slides.
 - No file-format compatibility claims have been validated.
 - llama.cpp is selected only for an isolated local LLM prototype by ADR-001. No runtime is integrated, no model is selected or approved, and no AI feature is implemented. ONNX Runtime remains a candidate for specialist models.
 - No Windows or Linux application has been built.
@@ -68,8 +68,8 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## Immediate priorities
 
-1. Verify the note/editor commits in CI and resolve any build or test failures.
-2. Test persistent SAF permissions, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
+1. Verify the latest CSV, presentation, PDF navigation, and recent-text changes in CI; resolve any build or test failures.
+2. Test persistent SAF permissions, CSV Save As, text-file reading, and recent-file recovery on physical Android devices and multiple providers.
 3. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
 5. Implement a synthetic benchmark harness for local AI and specialist inference.
