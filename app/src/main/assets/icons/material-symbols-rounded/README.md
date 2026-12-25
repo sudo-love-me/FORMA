@@ -20,7 +20,7 @@ The SVG assets are copyrighted by their respective contributors and redistribute
 | Files | folder_open.svg |
 | Scan | document_scanner.svg |
 | Discover | explore.svg |
-| Profile | person.svg |
+| Settings | settings.svg |
 | Search | search.svg |
 | Edit PDF / document | edit_document.svg |
 | Convert / transfer | swap_horiz.svg |
