@@ -1081,7 +1081,7 @@ private fun FormaWorkspace(
                             clipData = ClipData.newUri(context.contentResolver, displayName, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        startActivity(Intent.createChooser(shareIntent, "Share " + displayName))
+                        context.startActivity(Intent.createChooser(shareIntent, "Share " + displayName))
                     } catch (failure: Exception) {
                         Toast.makeText(
                             context,
