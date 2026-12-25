@@ -61,7 +61,7 @@ object CsvDocument {
                         }
                         quoted = true
                     }
-                    closedQuote && ch != ',' && ch != '\r' && ch != '\n' && ch != ' ' && ch != '\t' ->
+                    closedQuote && ch != delimiter && ch != '\r' && ch != '\n' && ch != ' ' && ch != '\t' ->
                         throw IllegalArgumentException("This CSV contains unexpected text after a quoted field.")
                     else -> if (!closedQuote) field.append(ch)
                 }
