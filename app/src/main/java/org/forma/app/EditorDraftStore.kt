@@ -81,6 +81,7 @@ object EditorDraftStore {
         val prefs = preferences(context)
         val encrypted = prefs.getString(LAST_CSV_URI_KEY, null)
         if (encrypted != null) {
+            migrateLegacyCsvEntries(prefs)
             return try {
                 RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
                     .takeIf(::isValidUri)
@@ -110,6 +111,7 @@ object EditorDraftStore {
     }
 
     fun clearCsv(context: Context, documentUri: String) {
+        if (!isValidUri(documentUri)) return
         val prefs = preferences(context)
         val editor = prefs.edit()
             .remove(csvEncryptedKey(documentUri))
@@ -183,7 +185,9 @@ object EditorDraftStore {
     }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
-        val legacyKeys = prefs.all.keys.filter { it.startsWith("csv_") }
+        val legacyKeys = prefs.all.keys.filter {
+            it.startsWith("csv_") && !it.startsWith("csv_encrypted_")
+        }
         legacyKeys.forEach { legacyKey ->
             val encodedUri = legacyKey.removePrefix("csv_")
             try {
