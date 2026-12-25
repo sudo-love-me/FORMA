@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -265,6 +266,7 @@ private suspend fun renderPdfPage(
 @Composable
 private fun PdfReaderScreen(
     uri: Uri,
+    documentName: String,
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
     onReselect: () -> Unit
@@ -273,10 +275,13 @@ private fun PdfReaderScreen(
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
+    var zoomScale by rememberSaveable(uri.toString()) { mutableStateOf(1f) }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri.toString(), pageIndex) { mutableStateOf(false) }
+    val horizontalScrollState = rememberScrollState()
+    val verticalScrollState = rememberScrollState()
 
     LaunchedEffect(uri, pageIndex) {
         isLoading = true
@@ -287,64 +292,138 @@ private fun PdfReaderScreen(
             pageBitmap = result.bitmap
             pageCount = result.pageCount
             pageInput = (pageIndex + 1).toString()
-        } catch (error: Exception) {
+            horizontalScrollState.scrollTo(0)
+            verticalScrollState.scrollTo(0)
+        } catch (failure: Exception) {
             pageBitmap = null
-            errorMessage = error.message ?: "FORMA could not render this PDF page."
-            canReselect = isRecoverableDocumentAccessFailure(error)
+            errorMessage = failure.message ?: "FORMA could not render this PDF page."
+            canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             isLoading = false
         }
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Button(onClick = onClose) { Text("Close PDF") }
-            if (pageCount > 0) {
-                Text("Page ${pageIndex + 1} of $pageCount")
+            TextButton(onClick = onClose) { Text("‹ Back") }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    documentName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    if (pageCount > 0) "PDF · $pageCount pages" else "PDF document",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
+
         when {
-            isLoading -> Text("Loading PDF page…")
-            errorMessage != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(errorMessage!!)
+            isLoading -> Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { Text("Loading PDF page…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+            errorMessage != null -> Column(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            ) {
+                Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
                 if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
             }
-            pageBitmap != null -> Image(
-                bitmap = pageBitmap!!.asImageBitmap(),
-                contentDescription = "PDF page ${pageIndex + 1}",
+
+            pageBitmap != null -> androidx.compose.foundation.layout.BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                    .padding(6.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(verticalScrollState)
+                ) {
+                    Row(modifier = Modifier.horizontalScroll(horizontalScrollState)) {
+                        Image(
+                            bitmap = pageBitmap!!.asImageBitmap(),
+                            contentDescription = "PDF page ${pageIndex + 1}",
+                            modifier = Modifier.width(maxWidth * zoomScale),
+                            contentScale = ContentScale.FillWidth
+                        )
+                    }
+                }
+            }
+
+            else -> Box(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentScale = ContentScale.Fit
-            )
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { Text("No page is available to display.") }
         }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0) {
-                Text("Previous")
-            }
+            TextButton(
+                onClick = { zoomScale = (zoomScale - 0.25f).coerceAtLeast(1f) },
+                enabled = zoomScale > 1f
+            ) { Text("−") }
+            TextButton(onClick = { zoomScale = 1f }) { Text("Fit width") }
+            Text(
+                "${(zoomScale * 100).toInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = { zoomScale = (zoomScale + 0.25f).coerceAtMost(3f) },
+                enabled = zoomScale < 3f
+            ) { Text("+") }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
+                enabled = pageCount > 0 && pageIndex > 0
+            ) { Text("Previous") }
             OutlinedTextField(
                 value = pageInput,
-                onValueChange = { pageInput = it.filter(Char::isDigit).take(5) },
+                onValueChange = { value ->
+                    pageInput = value.filter(Char::isDigit).take(5)
+                },
                 modifier = Modifier.width(76.dp),
                 label = { Text("Page") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
             )
-            Button(
+            TextButton(
                 onClick = {
                     val requested = pageInput.toIntOrNull()
-                    if (requested != null && pageCount > 0) pageIndex = (requested - 1).coerceIn(0, pageCount - 1)
+                    if (requested != null && requested in 1..pageCount) {
+                        pageIndex = requested - 1
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Enter a page between 1 and $pageCount.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 },
                 enabled = pageCount > 0 && pageInput.isNotBlank()
             ) { Text("Go") }
-            Button(
+            TextButton(
                 onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1
             ) { Text("Next") }
@@ -707,9 +786,18 @@ private fun FormaWorkspace(
         openDocument.launch(arrayOf("*/*"))
     }
 
+    val showWorkspaceChrome = activeToolName == null &&
+        pdfUri == null &&
+        imageUri == null &&
+        csvUri == null &&
+        !isCreatingPresentation &&
+        !isCreatingNote &&
+        !showDocsTutorial &&
+        selectedTab != WorkspaceTab.SCAN
+
     Scaffold(
         topBar = {
-            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (showWorkspaceChrome) {
                 TopAppBar(
                     title = {
                         if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
@@ -738,7 +826,7 @@ private fun FormaWorkspace(
         },
         bottomBar = {}
     ) { padding ->
-        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN
+        val navVisible = showWorkspaceChrome
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
         if (activeToolName != null) {
@@ -750,14 +838,15 @@ private fun FormaWorkspace(
         } else if (pdfUri != null) {
             PdfReaderScreen(
                 uri = Uri.parse(pdfUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                documentName = recentDocuments.firstOrNull { it.uri == pdfUri }?.displayName ?: "PDF document",
+                modifier = Modifier.padding(padding),
                 onClose = { pdfUri = null },
                 onReselect = { recoverRecentDocument(pdfUri) }
             )
         } else if (imageUri != null) {
             ImageViewerScreen(
                 uri = Uri.parse(imageUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                modifier = Modifier.padding(padding),
                 onClose = { imageUri = null },
                 onReselect = { recoverRecentDocument(imageUri) }
             )
@@ -993,44 +1082,167 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
-    val filteredDocuments = recentDocuments.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+    var selectedCategory by rememberSaveable { mutableStateOf("All") }
+    var sortByName by rememberSaveable { mutableStateOf(false) }
+
+    val categoryOptions = listOf("All", "Starred", "PDFs", "Documents", "Sheets", "Images")
+    val matchingDocuments = recentDocuments.filter { document ->
+        val matchesSearch = searchQuery.isBlank() ||
+            document.displayName.contains(searchQuery.trim(), ignoreCase = true)
+        val extension = document.displayName.substringAfterLast('.', "").lowercase()
+        val matchesCategory = when (selectedCategory) {
+            "Starred" -> document.uri in starredDocuments
+            "PDFs" -> extension == "pdf"
+            "Documents" -> extension in setOf("txt", "doc", "docx", "odt", "rtf")
+            "Sheets" -> extension in setOf("csv", "xls", "xlsx", "ods")
+            "Images" -> extension in setOf("png", "jpg", "jpeg", "webp", "gif", "heic")
+            else -> true
+        }
+        matchesSearch && matchesCategory
+    }.let { documents ->
+        if (sortByName) documents.sortedBy { it.displayName.lowercase() } else documents
+    }
+
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(20.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 116.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Files", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Choose a document from your device or a connected document provider.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onOpenDocument) { Text("Browse files") }
-                TextButton(onClick = onCreateNote) { Text("New document") }
-            }
-            RecentFilesControls(
-                expanded = recentFilesExpanded,
-                grid = recentFilesGrid,
-                onExpandedChange = onRecentFilesExpandedChange,
-                onGridChange = onRecentFilesGridChange
-            )
-        }
-        if (filteredDocuments.isEmpty()) {
-            item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Files", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    if (searchQuery.isBlank()) "Files you open will appear here." else "No recent files match \"$searchQuery\".",
+                    "Keep your recent work close and open files from locations you choose.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        } else if (recentFilesExpanded) {
-            if (recentFilesGrid) {
-                items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDocument).padding(16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        FormaSvgIcon(
+                            "folder_open",
+                            "Browse device files",
+                            Modifier.padding(11.dp).width(25.dp).height(25.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Browse device", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Choose a file or cloud document provider",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text("Open", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(onClick = onOpenDocument, modifier = Modifier.weight(1f)) { Text("Open file") }
+                TextButton(onClick = onCreateNote, modifier = Modifier.weight(1f)) { Text("New document") }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Quick access", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categoryOptions.forEach { category ->
+                        androidx.compose.material3.FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category },
+                            label = { Text(category) }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Recent files", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "${matchingDocuments.size} shown · ${recentDocuments.size} saved in recent history",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = { sortByName = !sortByName }) {
+                    Text(if (sortByName) "Sort: Name" else "Sort: Recent")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { onRecentFilesGridChange(false) }, enabled = recentFilesGrid) { Text("List") }
+                TextButton(onClick = { onRecentFilesGridChange(true) }, enabled = !recentFilesGrid) { Text("Grid") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { onRecentFilesExpandedChange(!recentFilesExpanded) }) {
+                    Text(if (recentFilesExpanded) "Collapse" else "Expand")
+                }
+            }
+        }
+        if (recentFilesExpanded) {
+            if (matchingDocuments.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(22.dp),
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FormaSvgIcon(
+                                if (selectedCategory == "Starred") "star_outline" else "description",
+                                null,
+                                Modifier.width(34.dp).height(34.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                if (searchQuery.isNotBlank()) "No matching files"
+                                else if (selectedCategory == "Starred") "No starred files yet"
+                                else if (recentDocuments.isEmpty()) "Your library is empty"
+                                else "No files in this category",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                "Open a document to add it to your recent library.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = onOpenDocument) { Text("Browse files") }
+                        }
+                    }
+                }
+            } else if (recentFilesGrid) {
+                items(matchingDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { document ->
                             RecentDocumentCard(
-                                document,
+                                document = document,
                                 modifier = Modifier.weight(1f),
                                 onClick = { onOpenRecent(document) },
                                 onRemove = { onRemoveRecent(document) },
@@ -1042,9 +1254,9 @@ private fun FilesContent(
                     }
                 }
             } else {
-                items(filteredDocuments, key = { it.uri }) { document ->
+                items(matchingDocuments, key = { it.uri }) { document ->
                     RecentDocumentCard(
-                        document,
+                        document = document,
                         onClick = { onOpenRecent(document) },
                         onRemove = { onRemoveRecent(document) },
                         isStarred = document.uri in starredDocuments,
@@ -1055,7 +1267,7 @@ private fun FilesContent(
         }
         item {
             Text(
-                "FORMA includes native previews for plain text, PDF, images and CSV tables. Office document editing is still in development.",
+                "FORMA only lists files you have opened through an Android document provider. Browse device to choose another location. Office document editing is still in development.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1392,34 +1604,78 @@ private fun RecentDocumentCard(
     isStarred: Boolean,
     onToggleStar: () -> Unit
 ) {
+    val extension = document.displayName.substringAfterLast('.', "").uppercase().ifBlank { "FILE" }
+    val iconAsset = when (extension.lowercase()) {
+        "pdf" -> "picture_as_pdf"
+        "csv", "xls", "xlsx", "ods" -> "description"
+        "png", "jpg", "jpeg", "webp", "gif", "heic" -> "description"
+        else -> "description"
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-                Text(document.displayName, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Tap to open in FORMA or a compatible app",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(11.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    FormaSvgIcon(
+                        iconAsset,
+                        "File type $extension",
+                        Modifier.padding(10.dp).width(25.dp).height(25.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        document.displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        extension + " · Open with FORMA",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                FormaSvgIcon(
+                    "chevron_right",
+                    null,
+                    Modifier.width(19.dp).height(19.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
                 TextButton(onClick = onToggleStar) {
-                    FormaSvgIcon(if (isStarred) "star" else "star_outline", null, Modifier.width(20.dp).height(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    FormaSvgIcon(
+                        if (isStarred) "star" else "star_outline",
+                        null,
+                        Modifier.width(18.dp).height(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                     Text(if (isStarred) "Starred" else "Star")
                 }
-                Button(onClick = onRemove) { Text("Remove") }
+                TextButton(onClick = onRemove) { Text("Remove from recent") }
             }
         }
     }
 }
+
 
 @Composable
 private fun SettingsContent(
