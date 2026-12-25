@@ -103,7 +103,13 @@ jobs:
 
       - name: Boot emulator
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
+          # GitHub-hosted Linux runners expose KVM but may not grant the runner
+          # account access by default. Enable it for the emulator process.
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
           if ! timeout 120 adb wait-for-device; then
             echo "Android emulator did not connect to ADB within 120 seconds."
             cat /tmp/forma-emulator.log
