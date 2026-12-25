@@ -199,6 +199,29 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
+                            selectedCell?.let { (rowIndex, columnIndex) ->
+                                rows = CsvDocument.insertRow(rows, rowIndex)
+                                selectedCell = rowIndex to columnIndex.coerceAtMost((rows.firstOrNull()?.size ?: 1) - 1)
+                            }
+                        },
+                        enabled = selectedCell?.let { it.first in rows.indices && rows.size < 5000 } == true
+                    ) { Text("Insert row above") }
+                    Button(
+                        onClick = {
+                            selectedCell?.let { (rowIndex, columnIndex) ->
+                                rows = CsvDocument.insertColumn(rows, columnIndex)
+                                selectedCell = rowIndex to columnIndex
+                            }
+                        },
+                        enabled = selectedCell?.let {
+                            it.first in rows.indices && it.second in 0..(rows.maxOfOrNull { row -> row.size } ?: 0) &&
+                                (rows.maxOfOrNull { row -> row.size } ?: 0) < 100
+                        } == true
+                    ) { Text("Insert column left") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
                             selectedCell?.let { (rowIndex, _) ->
                                 rows = CsvDocument.removeRow(rows, rowIndex)
                                 selectedCell = null
