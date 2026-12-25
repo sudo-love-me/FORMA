@@ -389,11 +389,13 @@ private fun FormaWorkspace(
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+    var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
 
     val hasOpenWorkspace = pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || selectedTab != WorkspaceTab.HOME
+        isCreatingPresentation || isCreatingNote || showDocsTutorial || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
+            showDocsTutorial -> showDocsTutorial = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
             csvUri != null -> csvUri = null
@@ -728,6 +730,8 @@ private fun FormaWorkspace(
                     savePresentation.launch("FORMA-presentation.md")
                 }
             )
+        } else if (showDocsTutorial) {
+            DocsTutorialScreen(modifier = Modifier.padding(padding), onClose = { showDocsTutorial = false })
         } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
@@ -783,6 +787,7 @@ private fun FormaWorkspace(
                 },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocsTutorial = { showDocsTutorial = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -832,6 +837,7 @@ private fun FormaWorkspace(
 private fun HomeContent(
     modifier: Modifier = Modifier,
     onCreatePresentation: () -> Unit,
+    onOpenDocsTutorial: () -> Unit,
     recentDocuments: List<RecentDocument>,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
@@ -904,7 +910,7 @@ private fun HomeContent(
             Text("Your tools", style = MaterialTheme.typography.titleLarge)
         }
         items(plannedModules) { module ->
-            ModuleCard(module)
+            ModuleCard(module, onLearnDocs = if (module.name == "Docs") onOpenDocsTutorial else null)
         }
     }
 }
@@ -1144,7 +1150,7 @@ private fun SettingsContent(
 }
 
 @Composable
-private fun ModuleCard(module: FormaModule) {
+private fun ModuleCard(module: FormaModule, onLearnDocs: (() -> Unit)? = null) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -1161,6 +1167,53 @@ private fun ModuleCard(module: FormaModule) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
+            if (onLearnDocs != null) {
+                Button(onClick = onLearnDocs, modifier = Modifier.fillMaxWidth()) {
+                    Text("Learn FORMA Docs")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocsTutorialScreen(modifier: Modifier = Modifier, onClose: () -> Unit) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("FORMA Docs: getting started", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "A beginner-friendly guide to the document workflow currently available in FORMA.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onClose) { Text("Close tutorial") }
+        }
+        item { TutorialStep("1. Open or create", "From Home, choose Open a file to select a text document, or choose New text note to start a plain-text document. FORMA uses Android’s document picker, so you choose where your file lives.") }
+        item { TutorialStep("2. Write comfortably", "Tap the file name to change it, then write in the main text area. The editor keeps the active text field in view when the keyboard appears. Your unsaved draft is saved locally for recovery.") }
+        item { TutorialStep("3. Save your work", "Choose Save to update the original file when it was opened for editing. Choose Save as to create a separate copy in a location you select. If a storage provider cannot update the original, your draft remains available and you can use Save as.") }
+        item { TutorialStep("4. Discard carefully", "Discard draft removes the unsaved draft only after you confirm. Choose Cancel if you want to return to editing.") }
+        item { TutorialStep("5. Find recent files", "Files you open or save appear in Recent Files. Switch between List and Grid, or hide the section. These display preferences are remembered on this device; hiding the section does not delete its entries.") }
+        item { TutorialStep("6. Keep your files private", "FORMA’s current document workflow works locally and does not upload your text. You choose the storage location through Android’s file picker. Keep a separate backup of important documents.") }
+        item {
+            Text("What is not available yet", style = MaterialTheme.typography.titleLarge)
+            Text("Full DOCX/ODT editing, rich text formatting, page layout, and collaborative editing are not part of the current Docs prototype. The current editor is for plain-text files.")
+            Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Finish tutorial") }
+        }
+    }
+}
+
+@Composable
+private fun TutorialStep(title: String, description: String) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
