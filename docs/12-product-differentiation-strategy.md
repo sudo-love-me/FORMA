@@ -44,10 +44,10 @@ Maintain transparent roadmaps, issue tracking, contribution rules, reproducible 
 
 **Value:** Users can inspect how the product is built and what its dependencies require.
 
-### D7 — Optional, user-controlled AI
-AI may assist across modules, but must not become a requirement for core editing or file access. Users choose whether to enable it, which provider to use, and what content to send. On-device inference is an optional optimisation for supported devices, not a baseline dependency.
+### D7 — FORMA Local Intelligence
+AI should be local-first: prefer on-device processing and offline specialist tools when an appropriately licensed implementation meets quality and device requirements. Cloud providers are optional extensions, disabled by default, and never silent fallbacks. Users can inspect model provenance and licences, manage downloads, and disable AI. No document content leaves the device without explicit consent; core workflows remain fully useful without AI.
 
-**Value:** Useful assistance without sacrificing offline operation, privacy, or device compatibility.
+**Value:** Useful intelligence that respects user files, offline use, privacy, and device choice.
 
 ## Competitive strategy options
 
@@ -55,7 +55,8 @@ AI may assist across modules, but must not become a requirement for core editing
 | --- | --- | --- | --- | --- |
 | Native-quality Android workspace and file lifecycle | High | Medium | High | First priority |
 | Connected PDF-to-office-to-creative workflows | Medium | High | Very high | Build incrementally after foundation |
-| Optional provider-independent AI | Medium-high for cloud adapters; medium-low for on-device models | Medium to very high depending on scope | High if genuinely integrated | Design boundaries early; implement later |
+| Local-AI-first intelligence | Medium-low initially; depends on model/runtime and device benchmarks | High; model governance and Android optimisation required | High if useful offline tasks are delivered | Establish interfaces and governance early; implement incrementally |
+| Optional cloud AI adapters | Medium | Medium | Supplemental value for users who choose remote processing | Defer until local workflows exist; explicit consent only |
 | Self-hosted sync and collaboration | Medium-low | Very high | High | Defer until local data model is dependable |
 | Feature-for-feature parity with major desktop suites | Low | Very high | Unclear | Do not pursue as the primary strategy |
 
