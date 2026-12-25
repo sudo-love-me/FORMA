@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** The CSV editor, CSV parser unit tests, presentation outline editor, and PDF page-number navigation passed the Android debug build, unit tests, and APK artifact upload in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The subsequent recent-text reopening change is being checked in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313).
+**Latest verified passing CI:** The CSV editor, CSV parser unit tests, presentation outline editor, and PDF page-number navigation passed the Android debug build, unit tests, and APK artifact upload in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The follow-up recent-text reopening change also passed the Android build, unit tests, and APK artifact upload in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313).
 
 ## Repository work completed
 
@@ -32,7 +32,7 @@ Specifications describe intended behaviour; they are not evidence that the corre
 
 ## Latest CI evidence
 
-The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). The CSV editor, parser tests, presentation editor, and PDF page-number navigation passed in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The subsequent recent-text routing update is being checked in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
+The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). The CSV editor, parser tests, presentation editor, and PDF page-number navigation passed in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The recent-text routing update also passed in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
 
 ## What remains unverified or unimplemented
 
