@@ -191,7 +191,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             rows = if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" }
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
-                    Button(onClick = { onSave(CsvDocument.serialize(rows)) }) { Text("Save as…") }
+                    Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
                     Button(onClick = onDiscard) { Text("Discard draft") }
                 }
                 Text("${rows.size} rows · ${rows.maxOfOrNull { it.size } ?: 0} columns")
