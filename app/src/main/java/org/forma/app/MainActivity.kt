@@ -1436,7 +1436,7 @@ private fun SettingsContent(
     val versionInfo = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
-                (info.versionName ?: "Unknown") + " (" + info.longVersionCode + ")"
+                (info.versionName ?: "Unknown") + " (" + info.versionCode + ")"
             }
         }.getOrDefault("Unknown")
     }
@@ -1449,10 +1449,10 @@ private fun SettingsContent(
     }
 
     val categories = listOf(
-        SettingsCategory("Appearance", "Theme, language and text size", "palette"),
-        SettingsCategory("Permissions & Privacy", "App permissions and how your data is handled", "shield"),
-        SettingsCategory("Help & Feedback", "Guides and ways to reach the FORMA team", "help"),
-        SettingsCategory("About FORMA", "Version and application information", "info")
+        SettingsCategory("Appearance", "Theme, language and text size", "settings"),
+        SettingsCategory("Permissions & Privacy", "App permissions and how your data is handled", "description"),
+        SettingsCategory("Help & Feedback", "Guides and ways to reach the FORMA team", "send"),
+        SettingsCategory("About FORMA", "Version and application information", "home")
     )
 
     LazyColumn(
