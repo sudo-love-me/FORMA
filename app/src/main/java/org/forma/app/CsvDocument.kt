@@ -70,6 +70,22 @@ object CsvDocument {
         return rows
     }
 
+    /**
+     * Serializes a CSV copy with spreadsheet formula injection mitigation.
+     * Values whose first non-whitespace character is a formula trigger are
+     * prefixed with an apostrophe so spreadsheet apps treat them as text.
+     */
+    fun serializeForSpreadsheet(rows: List<List<String>>): String =
+        serialize(rows.map { row -> row.map(::protectSpreadsheetValue) })
+
+    private fun protectSpreadsheetValue(value: String): String {
+        val firstMeaningful = value.indexOfFirst { !it.isWhitespace() }
+        if (firstMeaningful < 0) return value
+        return if (value[firstMeaningful] in listOf('=', '+', '-', '@')) {
+            "'" + value
+        } else value
+    }
+
     fun serialize(rows: List<List<String>>): String {
         if (rows.isEmpty()) return ""
         return rows.joinToString("\n") { row ->
