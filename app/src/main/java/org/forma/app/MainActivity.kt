@@ -853,22 +853,51 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Your creative workspace", style = MaterialTheme.typography.headlineMedium)
+            Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Everything starts here.", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "A local-first home for documents, PDFs, and creative work.",
+                "Create, find and continue your work in one place.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         item {
-            Button(onClick = onOpenDocument, modifier = Modifier.fillMaxWidth()) {
-                Text("Open a file")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("FORMA WORKSPACE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Make room for great work.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Your documents and creative projects, organized around the way you work.", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Button(onClick = onCreateNote) { Text("Create a document") }
+                }
             }
-            Button(onClick = onCreateNote, modifier = Modifier.fillMaxWidth()) {
-                Text("New text note")
-            }
-            Button(onClick = onCreatePresentation, modifier = Modifier.fillMaxWidth()) {
-                Text("New presentation")
+        }
+        item {
+            Text("Quick actions", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("＋", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Document", style = MaterialTheme.typography.titleSmall)
+                        Text("Write a note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("▤", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Slides", style = MaterialTheme.typography.titleSmall)
+                        Text("Build an outline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Card(modifier = Modifier.weight(1f).clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("↗", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Open", style = MaterialTheme.typography.titleSmall)
+                        Text("Browse files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         if (recentDocuments.isNotEmpty()) {
