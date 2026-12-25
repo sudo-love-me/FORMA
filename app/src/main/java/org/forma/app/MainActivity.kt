@@ -281,14 +281,17 @@ private fun FormaWorkspace() {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
-    var isCreatingNote by rememberSaveable { mutableStateOf(false) }\n    var pendingCsvContent by remember { mutableStateOf<String?>(null) }\n    var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
+    var pendingCsvContent by remember { mutableStateOf<String?>(null) }
+    var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
     var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
     var noteBody by rememberSaveable { mutableStateOf("") }
     var editorHeading by rememberSaveable { mutableStateOf("New text note") }
     var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }\n    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
 
 
     val saveCsv = rememberLauncherForActivityResult(
@@ -328,7 +331,8 @@ private fun FormaWorkspace() {
             }
         }
     }
-\n    val saveNote = rememberLauncherForActivityResult(
+
+    val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         if (uri != null) {
