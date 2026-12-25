@@ -116,7 +116,7 @@ internal fun FormaScanScreen(
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = !busy) {
         if (pages.isNotEmpty() || pendingPdf != null) showDiscardConfirmation = true else onClose()
     }
 
