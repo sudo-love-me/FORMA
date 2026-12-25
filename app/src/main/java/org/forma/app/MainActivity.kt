@@ -1094,6 +1094,9 @@ private fun CreateContent(
                 FormaToolActionCard("PDF Signature", "Draw, position and save a signature image") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
                 FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
                 FormaToolActionCard("PDF to Word", "Create a basic DOCX from selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                FormaToolActionCard("Export as PDF", "Export documents to PDF · coming soon") {
+                    Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
+                }
                 FormaToolActionCard("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
                 FormaToolActionCard("Scan documents", "Capture multiple paper pages into a PDF") { onScan() }
                 FormaToolActionCard("Share a file", "Open Android's installed sharing options") { onShareDocument() }
