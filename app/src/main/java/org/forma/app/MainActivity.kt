@@ -491,16 +491,22 @@ private fun FormaWorkspace(
     }
 
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
-        val uri = Uri.parse(document.uri)
-        val type = context.contentResolver.getType(uri).orEmpty()
-        when {
-            type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
-            type.startsWith("image/") -> imageUri = document.uri
-            type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
-            type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
-                try {
+        try {
+            val uri = Uri.parse(document.uri)
+            val persistedReadAccess = context.contentResolver.persistedUriPermissions.any {
+                it.isReadPermission && it.uri == uri
+            }
+            if (!persistedReadAccess) {
+                throw SecurityException("FORMA no longer has permission to open this file.")
+            }
+            val type = context.contentResolver.getType(uri).orEmpty()
+            when {
+                type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
+                type.startsWith("image/") -> imageUri = document.uri
+                type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
+                type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
                     val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Could not read this text file.")
+                        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
                     val bytes = input.use { stream ->
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
@@ -519,11 +525,25 @@ private fun FormaWorkspace(
                     editorHeading = "Edit text file"
                     saveButtonLabel = "Save as new file"
                     isCreatingNote = true
-                } catch (failure: Exception) {
-                    Toast.makeText(context, failure.message ?: "FORMA could not read this text file.", Toast.LENGTH_LONG).show()
                 }
+                else -> openWithInstalledApp(context, document)
             }
-            else -> openWithInstalledApp(context, document)
+        } catch (failure: Exception) {
+            if (isRecoverableDocumentAccessFailure(failure)) {
+                recentDocuments = RecentDocumentStore.remove(context, document)
+                Toast.makeText(
+                    context,
+                    "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
+                    Toast.LENGTH_LONG
+                ).show()
+                openDocument.launch(arrayOf("*/*"))
+            } else {
+                Toast.makeText(
+                    context,
+                    failure.message ?: "FORMA could not open this file.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
