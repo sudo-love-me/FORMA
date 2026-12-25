@@ -9,7 +9,7 @@
 - Enough free storage for the APK and Android's installation process.
 - Access to the public FORMA GitHub repository.
 
-The current build is a basic application foundation. It is not yet a working DOCX/XLSX/PPTX editor, PDF editor, image editor, vector editor, or AI assistant. See [Project status](PROJECT_STATUS.md) for the implemented features and limitations.
+The current build is an early Android prototype. It includes plain-text editing, a read-only PDF reader with page navigation, image preview, limited CSV cell editing with Save As, and a simple slide-outline creator that exports Markdown. It is not a DOCX/XLSX/PPTX editor, a PDF annotation/editor tool, an image editor, a vector editor, or an AI assistant. See [Project status](PROJECT_STATUS.md) for current verification and limitations.
 
 ## Download the latest available development APK
 
