@@ -10,7 +10,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,9 +26,27 @@ private data class FormaSlide(val title: String, val body: String)
 
 @Composable
 fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
-    var slides by remember { mutableStateOf(listOf(FormaSlide("Presentation title", "Add your first slide content here."))) }
+    val context = LocalContext.current
+    val recoveredSlides = remember {
+        runCatching {
+            EditorDraftStore.loadPresentation(context)?.let(PresentationDraftCodec::decode)
+                ?.map { FormaSlide(it.first, it.second) }
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
+    var slides by remember {
+        mutableStateOf(recoveredSlides ?: listOf(FormaSlide("Presentation title", "Add your first slide content here.")))
+    }
     var selectedIndex by remember { mutableStateOf(0) }
     val current = slides[selectedIndex]
+
+    LaunchedEffect(slides) {
+        delay(400)
+        EditorDraftStore.savePresentation(
+            context,
+            PresentationDraftCodec.encode(slides.map { it.title to it.body })
+        )
+    }
 
     fun updateSlide(title: String = current.title, body: String = current.body) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
@@ -39,7 +61,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             Button(onClick = onClose) { Text("Close") }
         }
         Text(
-            "Create a simple local slide outline. Export is Markdown, not PowerPoint.",
+            "Create a simple local slide outline. Drafts recover on this device; export is Markdown, not PowerPoint.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -88,6 +110,10 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 }.joinToString("\n\n---\n\n")
                 onSave("# Presentation\n\n$markdown\n")
             }) { Text("Export Markdown") }
+            Button(onClick = {
+                EditorDraftStore.clearPresentation(context)
+                onClose()
+            }) { Text("Discard draft") }
         }
     }
 }
