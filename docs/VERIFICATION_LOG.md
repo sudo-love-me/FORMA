@@ -121,3 +121,11 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - CSV Save As now uses a spreadsheet-oriented serializer that prefixes formula-like text values with an apostrophe. Ordinary signed numeric values remain numeric. The normal serializer remains unchanged for draft recovery and exact data round trips.
 - Added tests for formula-like values, leading whitespace, ordinary text, signed numbers, and preservation by the non-spreadsheet serializer.
 - CI verification is pending; no passing result is claimed.
+
+## CSV cell selection and structural editing — CI pending
+
+- Implementation commits: `678d9000a7a47c3fae73a3f3a63eebec16aabc55`, `a455f92e74be4628debf430453827f80628623fc`, and `1b1ad902afb27bd1192fcc62725bc90e78a01b8b`.
+- Test commit: `24a1f312c65173c3978743688e6316ddd7bc3471`.
+- Focusing a cell selects its row and column; the editor exposes separate delete-selected-row and delete-selected-column actions. Structural actions are separated from the main toolbar to fit narrow screens.
+- Row/column removal is immutable, handles ragged CSV rows, and rejects invalid selections. Unit tests cover each case.
+- Android CI verification is pending; physical-device layout and keyboard checks remain outstanding.
