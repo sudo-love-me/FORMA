@@ -1,6 +1,6 @@
 # Android application foundation
 
-**Status:** Initial source scaffold committed; build and device verification pending.
+**Status:** Initial source scaffold committed; CI build verification pending.
 
 ## Included
 
@@ -13,25 +13,33 @@
 
 ## Not yet included
 
+- Reproducible Gradle wrapper.
 - Persistent recent-file database.
 - Document metadata repository and URI permission lifecycle.
 - PDF rendering or editing.
 - Office document editing.
 - Image or vector editing.
 - Autosave, recovery, and transactional save.
+- AI provider or model integration.
 - Desktop targets.
 
-## Build configuration
+## Build configuration baseline
 
-The initial build baseline uses:
-- Android Gradle Plugin 9.6.0.
-- Gradle 9.9.3 in CI.
-- JDK 17.
-- Kotlin Compose compiler plugin 2.5.0.
-- Compose BOM 2026.09.00.
-- compileSdk 37, targetSdk 36, minSdk 26.
+- Android Gradle Plugin: 9.5.3.
+- Gradle in CI: 9.6.0.
+- JDK: 17.
+- Kotlin Compose compiler plugin: 2.5.0.
+- Compose BOM: 2025.12.00 (selected to avoid the compileSdk 37 requirement in the previously resolved Compose 1.12.1 line).
+- Activity Compose: 1.13.0.
+- compileSdk: 36.
+- targetSdk: 36.
+- minSdk: 26.
 
-Version choices are pinned rather than dynamic. Revisit them when upstream stable releases or compatibility requirements change.
+Versions are pinned rather than dynamic. Revisit them only with a verified toolchain and dependency compatibility check.
+
+## File-picker limitations
+
+The current picker records the selected URI only in transient UI state. It does not yet persist URI permissions or recent-file metadata. It is a foundation prototype, not a complete file-management implementation.
 
 ## Verification required
 
@@ -42,5 +50,3 @@ The repository source scaffold is not considered build-verified until the CI wor
 - Installation and launch on a physical Android device or emulator.
 - File-picker behaviour with local and cloud-backed SAF providers.
 - Accessibility and adaptive-layout review.
-
-The file picker currently records the selected URI only in transient UI state. It does not yet persist URI permissions or recent-file metadata. It is a foundation prototype, not a complete file-management implementation.
