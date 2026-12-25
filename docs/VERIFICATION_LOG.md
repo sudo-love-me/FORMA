@@ -151,3 +151,13 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
 - An earlier UI-only commit run [51729002001](https://github.com/sudo-love-me/FORMA/actions/runs/51729002001) failed because the history class had not yet landed on that commit; the later integrated commit and test run passed.
 - Physical-device layout, keyboard, and long-edit-session checks remain outstanding.
+
+
+## CSV typing undo grouping — verified by CI
+
+- Implementation commits: `e876044b0c067c51c9e424c2573ec85778913250`, `120618792240b9a1e1ccaaf3da8b094ed13c2aed`, and `83b874bc9c0600726459d1a7065dcb83f996bb48`; tests: `0fa5b4ad41656a5555aaea31712ec463a6ae372a`.
+- Consecutive keystrokes in one cell are now grouped into a single undo step. Moving to another cell ends the group; structural edits, undo, and redo also end it.
+- Tests cover multi-character typing, separate cells, and a no-op at the start of a typing group.
+- Latest workflow run: [51729442224](https://github.com/sudo-love-me/FORMA/actions/runs/51729442224).
+- Result: success — Android debug build, unit tests, and debug APK artifact upload completed successfully.
+- Physical-device keyboard/focus behaviour remains to be checked.
