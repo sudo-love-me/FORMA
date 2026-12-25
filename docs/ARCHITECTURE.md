@@ -69,8 +69,8 @@ Provider capability flags are advisory. Every mutation must still handle provide
 | Create folder | Uses DocumentFile.createDirectory | Requires provider write access |
 | Rename | Uses DocumentFile.renameTo | Provider may reject it |
 | Delete | Uses DocumentFile.delete after explicit confirmation | Provider may reject it; directory semantics are provider-defined |
-| Copy file | Uses DocumentsContract.copyDocument into the current folder | File-only; provider support required |
-| Move | Uses DocumentsContract.moveDocument to the parent folder | Provider support required; no arbitrary destination picker yet |
+| Copy file | Uses DocumentsContract.copyDocument into a user-selected folder within the active SAF tree | File-only; provider support required |
+| Move | Uses DocumentsContract.moveDocument to a user-selected folder within the active SAF tree | Provider support required; UI prevents moving a folder into itself or a descendant |
 | Share | Uses ACTION_SEND with URI read grant | Recipient app receives only the selected URI grant |
 | Downloads | User separately selects a Downloads folder tree | No automatic enumeration of all downloads |
 
