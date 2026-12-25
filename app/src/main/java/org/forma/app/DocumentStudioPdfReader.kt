@@ -76,6 +76,7 @@ internal fun DocumentStudioPdfReader(
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
+    var pageInputError by rememberSaveable(uri.toString()) { mutableStateOf<String?>(null) }
     var pageBitmap by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember(uri, pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri, pageIndex) { mutableStateOf(true) }
@@ -188,6 +189,7 @@ internal fun DocumentStudioPdfReader(
                 onValueChange = { input ->
                     if (input.length <= 6 && input.all(Char::isDigit)) {
                         pageInput = input
+                        pageInputError = null
                     }
                 },
                 modifier = Modifier.width(88.dp),
@@ -200,9 +202,10 @@ internal fun DocumentStudioPdfReader(
                 onClick = {
                     val requestedPage = parseDocumentStudioPageNumber(pageInput, pageCount)
                     if (requestedPage != null) {
+                        pageInputError = null
                         pageIndex = requestedPage - 1
                     } else {
-                        errorMessage = "Enter a page from 1 to $pageCount."
+                        pageInputError = "Enter a page from 1 to $pageCount."
                     }
                 },
                 enabled = pageCount > 0 && pageInput.isNotBlank()
@@ -214,6 +217,14 @@ internal fun DocumentStudioPdfReader(
                 onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1
             ) { Text("Next") }
+        }
+
+        pageInputError?.let { validationMessage ->
+            Text(
+                text = validationMessage,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
         if (pageCount > 0) {
@@ -345,7 +356,7 @@ private suspend fun renderDocumentStudioPage(
                     PDF_READER_MAX_RENDER_PIXELS.toDouble() /
                         (sourceWidth.toDouble() * sourceHeight.toDouble())
                 )
-                val scale = min(1.0, min(scaleForWidth, min(scaleForHeight, scaleForPixels)))
+                val scale = min(scaleForWidth, min(scaleForHeight, scaleForPixels))
                 val targetWidth = (sourceWidth * scale).toInt().coerceAtLeast(1)
                 val targetHeight = (sourceHeight * scale).toInt().coerceAtLeast(1)
                 val pixelCount = targetWidth.toLong() * targetHeight.toLong()
