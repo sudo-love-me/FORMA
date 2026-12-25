@@ -112,20 +112,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     val lightColors = lightColorScheme(
-        primary = Color(0xFF315C75),
+        primary = Color(0xFFB5380C),
         onPrimary = Color.White,
-        secondary = Color(0xFF557D78),
-        background = Color(0xFFF5F7F8),
+        secondary = Color(0xFF80513D),
+        background = Color(0xFFFAF8F6),
         surface = Color(0xFFFFFFFF),
-        surfaceContainer = Color(0xFFEAF0F2)
+        surfaceContainer = Color(0xFFF1E9E4),
+        primaryContainer = Color(0xFFF8E3D8),
+        onPrimaryContainer = Color(0xFF4C1A08)
     )
     val darkColors = darkColorScheme(
-        primary = Color(0xFF9BC9E2),
-        onPrimary = Color(0xFF102B3A),
-        secondary = Color(0xFFA5CEC4),
-        background = Color(0xFF10171D),
-        surface = Color(0xFF172129),
-        surfaceContainer = Color(0xFF202D37)
+        primary = Color(0xFFFFB59A),
+        onPrimary = Color(0xFF5C1B00),
+        secondary = Color(0xFFE5B9A7),
+        background = Color(0xFF17110F),
+        surface = Color(0xFF211815),
+        surfaceContainer = Color(0xFF30221D),
+        primaryContainer = Color(0xFF72331C),
+        onPrimaryContainer = Color(0xFFFFDBCC)
     )
     MaterialTheme(
         colorScheme = if (darkTheme) darkColors else lightColors,
@@ -678,15 +682,21 @@ private fun FormaWorkspace(
             if (activeToolName == null) {
                 TopAppBar(
                     title = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
                             Text("FORMA", style = MaterialTheme.typography.titleLarge)
-                            OutlinedTextField(
-                                value = fileSearchQuery,
-                                onValueChange = { fileSearchQuery = it },
-                                modifier = Modifier.weight(1f).height(56.dp),
-                                singleLine = true,
-                                placeholder = { Text("Search files") }
-                            )
+                            if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                                OutlinedTextField(
+                                    value = fileSearchQuery,
+                                    onValueChange = { fileSearchQuery = it },
+                                    modifier = Modifier.weight(1f).height(56.dp),
+                                    singleLine = true,
+                                    placeholder = { Text("Search files and tools") }
+                                )
+                            }
                         }
                     }
                 )
@@ -901,6 +911,10 @@ private fun HomeContent(
     val visibleRecentDocuments = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
+    val visibleTools = plannedModules.filter {
+        it.name.contains(searchQuery, ignoreCase = true) ||
+            it.description.contains(searchQuery, ignoreCase = true)
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1006,10 +1020,13 @@ private fun HomeContent(
                 }
             }
         }
-        item {
-            Text("Your tools", style = MaterialTheme.typography.titleLarge)
+        if (searchQuery.isNotBlank() && visibleRecentDocuments.isEmpty() && visibleTools.isEmpty()) {
+            item { Text("No recent files or tools match \"$searchQuery\".") }
         }
-        items(plannedModules) { module ->
+        item {
+            Text(if (searchQuery.isBlank()) "Your tools" else "Matching tools", style = MaterialTheme.typography.titleLarge)
+        }
+        items(visibleTools) { module ->
             ModuleCard(module, onLearnDocs = if (module.name == "Docs") onOpenDocsTutorial else null)
         }
     }
@@ -1061,7 +1078,12 @@ private fun FilesContent(
             )
         }
         if (filteredDocuments.isEmpty()) {
-            item { Text("Files you open will appear here.") }
+            item {
+                Text(
+                    if (searchQuery.isBlank()) "Files you open will appear here." else "No recent files match \"$searchQuery\".",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else if (recentFilesExpanded) {
             if (recentFilesGrid) {
                 items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
