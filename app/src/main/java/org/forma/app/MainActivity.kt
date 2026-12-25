@@ -1437,9 +1437,9 @@ private fun SettingsContent(
                             Text(
                                 label,
                                 modifier = Modifier.padding(vertical = 12.dp),
-                                textAlign = TextAlign.Center,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
                             )
                         }
                     }
@@ -1496,7 +1496,7 @@ private fun SettingsContent(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("Facebook")
-                        Text("Visit FORMA on Facebook for updates and contact.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Open Facebook to reach the FORMA page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/"))
