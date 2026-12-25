@@ -1036,8 +1036,8 @@ private fun TextNoteEditor(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         EditorTopBar(
-            title = heading,
-            status = "Local recovery draft",
+            title = title.ifBlank { heading },
+            status = "Plain text · Local recovery draft",
             actionLabel = saveLabel,
             onBack = onBack,
             onAction = onSave
