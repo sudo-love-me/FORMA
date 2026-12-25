@@ -38,7 +38,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.darkColorScheme
@@ -921,6 +923,7 @@ private fun TextNoteEditor(
 ) {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -957,8 +960,24 @@ private fun TextNoteEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onSave) { Text("Save") }
             Button(onClick = onSaveAs) { Text("Save as") }
-            Button(onClick = onDiscard) { Text("Discard draft") }
+            Button(onClick = { showDiscardConfirmation = true }) { Text("Discard draft") }
         }
+    }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Discard this draft?") },
+            text = { Text("Your unsaved changes will be permanently discarded.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirmation = false
+                    onDiscard()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
