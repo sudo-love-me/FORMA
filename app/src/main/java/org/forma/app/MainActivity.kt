@@ -407,6 +407,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingCsvContent = null
+                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
                     val detail = failure.message ?: "The storage provider could not write the file."
@@ -435,6 +436,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingPresentationContent = null
+                    EditorDraftStore.clearPresentation(context)
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
                     val detail = failure.message ?: "The storage provider could not write the file."
