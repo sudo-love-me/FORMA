@@ -1,5 +1,7 @@
 # FORMA
 
+![FORMA GitHub banner](assets/brand/forma-logo.svg)
+
 **One workspace. Every idea. Your files, your control.**
 
 FORMA is an open-source, Android-first productivity and creative workspace. Its long-term goal is to bring documents, spreadsheets, presentations, PDF work, raster image editing, and vector design into one coherent application.
