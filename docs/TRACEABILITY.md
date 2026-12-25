@@ -39,8 +39,8 @@ Every approved requirement must trace to design, implementation, and verificatio
 | FRM-040 | This matrix and requirements process | Requirement IDs and a traceability process exist. Partial. | Complete requirement-to-test mapping and review audit pending. |
 | FRM-041 | Release management | No production release record exists. Not started. | Create release notes, limitations, verification and recovery record for the first release. |
 | FRM-042 | Test strategy | Representative corpus plan is defined; a controlled, rights-cleared corpus inventory is not yet recorded. Partial. | Add valid, malformed, large and edge-case fixtures with provenance/licence records. |
-| FRM-043 | PR #15 workspace UI | List/Grid recent-file presentation is proposed in PR #15; not yet merged to `main`. | PR #15 CI passed; physical-device and user acceptance pending. |
-| FRM-044 | PR #15 workspace UI | Recent-files disclosure behavior is proposed in PR #15; not yet merged to `main`. | PR #15 CI passed; persistence/accessibility/device acceptance pending. |
+| FRM-043 | Workspace personalization; roadmap Stage 1 | List/Grid recent-file presentation is recorded as implemented on `main` in the roadmap. | Physical-device, accessibility and user-acceptance evidence remains pending; link a dedicated test report when run. |
+| FRM-044 | Workspace personalization; roadmap Stage 1 | Recent-files show/hide behavior is recorded as implemented on `main` in the roadmap. | Physical-device, accessibility and user-acceptance evidence remains pending; link a dedicated test report when run. |
 | FRM-045 | In-app guidance requirements | Do not infer completion from roadmap intent; implementation coverage requires a dedicated review. Not verified. | Confirm guidance exists per module and add UI acceptance tests. |
 | FRM-046 | Presentation module requirements | Sample/template coverage requires a dedicated implementation review. Not verified. | Confirm bundled samples are complete, immutable, previewable and covered by tests. |
 
