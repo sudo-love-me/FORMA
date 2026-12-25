@@ -82,7 +82,8 @@ Contributions, research, documentation improvements, testing, accessibility feed
 
 - The project is at an early foundation stage.
 - A CI-generated debug APK is available from successful workflow artifacts; artifacts expire after 14 days and are not permanent releases.
-- The app is an early prototype: native plain-text editor, PDF reader with page navigation, image preview, CSV cell editor, and Markdown slide-outline creator.\n- CSV is not XLSX; Markdown slide outlines are not PPTX; PDF support is read-only; image support is preview-only.
+- The app is an early prototype: native plain-text editor, PDF reader with page navigation, image preview, CSV cell editor, and Markdown slide-outline creator.
+- CSV is not XLSX; Markdown slide outlines are not PPTX; PDF support is read-only; image support is preview-only.
 - No production editor engine is integrated.
 - No AI provider or model is integrated.
 - Compatibility, performance, accessibility, and security claims require testing.
