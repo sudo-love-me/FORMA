@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -35,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
     val input = context.contentResolver.openInputStream(uri)
@@ -130,6 +133,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var canReselect by remember(uri) { mutableStateOf(false) }
     var pasteMessage by remember(uri) { mutableStateOf<String?>(null) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
+    var shouldPersistDraft by remember(uri) { mutableStateOf(true) }
     var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
     var editHistory by remember(uri) { mutableStateOf(CsvEditHistory()) }
 
@@ -152,10 +156,24 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     }
 
     LaunchedEffect(uri, rows, loading, error) {
-        if (!loading && error == null) {
+        if (!loading && error == null && shouldPersistDraft) {
             delay(400)
             EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
         }
+    }
+
+    val lifecycle = (context as? ComponentActivity)?.lifecycle
+    val latestRows by rememberUpdatedState(rows)
+    val latestReady by rememberUpdatedState(!loading && error == null)
+    val latestShouldPersist by rememberUpdatedState(shouldPersistDraft)
+    DisposableEffect(lifecycle, uri) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && latestReady && latestShouldPersist) {
+                EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(latestRows))
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
     }
 
     fun commitRows(nextRows: List<List<String>>) {
@@ -219,7 +237,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
-                    Button(onClick = onDiscard) { Text("Discard draft") }
+                    Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
