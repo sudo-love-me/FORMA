@@ -292,6 +292,7 @@ private fun FormaWorkspace() {
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
 
 
     val saveCsv = rememberLauncherForActivityResult(
@@ -448,7 +449,18 @@ private fun FormaWorkspace() {
         } else if (imageUri != null) {
             ImageViewerScreen(uri = Uri.parse(imageUri), onClose = { imageUri = null })
         } else if (csvUri != null) {
-            CsvViewerScreen(uri = Uri.parse(csvUri), onClose = { csvUri = null })
+            CsvEditorScreen(uri = Uri.parse(csvUri), onClose = { csvUri = null }, onSave = { content ->
+                pendingCsvContent = content
+                saveCsv.launch("FORMA-table.csv")
+            })
+        } else if (isCreatingPresentation) {
+            PresentationEditorScreen(
+                onClose = { isCreatingPresentation = false },
+                onSave = { content ->
+                    pendingPresentationContent = content
+                    savePresentation.launch("FORMA-presentation.md")
+                }
+            )
         } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
@@ -470,6 +482,7 @@ private fun FormaWorkspace() {
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreatePresentation = { isCreatingPresentation = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -504,6 +517,7 @@ private fun FormaWorkspace() {
 @Composable
 private fun HomeContent(
     modifier: Modifier = Modifier,
+    onCreatePresentation: () -> Unit,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
@@ -528,6 +542,9 @@ private fun HomeContent(
             }
             Button(onClick = onCreateNote, modifier = Modifier.fillMaxWidth()) {
                 Text("New text note")
+            }
+            Button(onClick = onCreatePresentation, modifier = Modifier.fillMaxWidth()) {
+                Text("New presentation")
             }
         }
         if (recentDocuments.isNotEmpty()) {
