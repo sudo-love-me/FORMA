@@ -400,7 +400,19 @@ private fun FormaWorkspace(
             imageUri != null -> imageUri = null
             csvUri != null -> csvUri = null
             isCreatingPresentation -> isCreatingPresentation = false
-            isCreatingNote -> isCreatingNote = false
+            isCreatingNote -> {
+                TextDraftStore.save(
+                    context,
+                    TextDraft(
+                        title = noteTitle,
+                        body = noteBody,
+                        heading = editorHeading,
+                        saveLabel = saveButtonLabel,
+                        uri = noteUri
+                    )
+                )
+                isCreatingNote = false
+            }
             selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
         }
     }
@@ -761,7 +773,19 @@ private fun FormaWorkspace(
                         }
                     }
                 },
-                onBack = { isCreatingNote = false },
+                onBack = {
+                    TextDraftStore.save(
+                        context,
+                        TextDraft(
+                            title = noteTitle,
+                            body = noteBody,
+                            heading = editorHeading,
+                            saveLabel = saveButtonLabel,
+                            uri = noteUri
+                        )
+                    )
+                    isCreatingNote = false
+                },
                 onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
