@@ -368,8 +368,8 @@ private fun FormaWorkspace(
     var saveButtonLabel by rememberSaveable { mutableStateOf(restoredDraft?.saveLabel ?: "Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
+    var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
 
     LaunchedEffect(isCreatingNote, noteTitle, noteBody, editorHeading, saveButtonLabel) {
         if (isCreatingNote) {
@@ -408,6 +408,7 @@ private fun FormaWorkspace(
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingCsvContent = null
                     csvUri?.let { EditorDraftStore.clearCsv(context, it) }
+                    csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
                     val detail = failure.message ?: "The storage provider could not write the file."
@@ -437,6 +438,7 @@ private fun FormaWorkspace(
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingPresentationContent = null
                     EditorDraftStore.clearPresentation(context)
+                    isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
                     val detail = failure.message ?: "The storage provider could not write the file."
@@ -652,7 +654,11 @@ private fun FormaWorkspace(
                     pendingCsvContent = content
                     saveCsv.launch("FORMA-table.csv")
                 },
-                onReselect = { recoverRecentDocument(csvUri) }
+                onReselect = { recoverRecentDocument(csvUri) },
+                onDiscard = {
+                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
+                    csvUri = null
+                }
             )
         } else if (isCreatingPresentation) {
             PresentationEditorScreen(
