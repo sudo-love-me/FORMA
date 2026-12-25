@@ -856,7 +856,6 @@ private fun FormaWorkspace(
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -911,6 +910,7 @@ private fun FormaWorkspace(
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
