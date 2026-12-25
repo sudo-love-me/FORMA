@@ -17,13 +17,13 @@ FORMA PDF is the first full document module. It should provide a dependable read
 - Scroll continuously and move to a selected page.
 - Zoom, fit width, and fit page.
 - Rotate view without modifying the source.
-- Handle large documents without rendering every page at full resolution at once.
+- Handle large documents without rendering every page at full resolution at once. The current reader caps each rendered page to 6 million pixels, rejects page dimensions above 20,000 units and rejects documents above 20,000 pages.
 - Close documents cleanly and release rendering resources.
 - Show understandable errors for unsupported, encrypted, damaged, or inaccessible files.
 
 ### Reader usability
 - Preserve reading position for recently opened documents.
-- Provide a page overview or thumbnail navigation where performance permits.
+- Provide a lazy page-thumbnail strip for page selection. Render thumbnails only as list items enter composition, with small bounded bitmaps and disposal when items leave the composition.
 - Support system accessibility services and sensible content descriptions.
 - Adapt to phone, tablet, and resizable desktop windows.
 - Keep controls contextual and unobtrusive.
@@ -84,7 +84,7 @@ Numerical thresholds will be set after testing representative low-, mid-, and hi
 
 Use bounded page rendering and caching. Cache entries must be evictable under memory pressure.
 
-## 7. Acceptance criteria
+## 7. Current implementation status\n\nThe Document Studio reader foundation now opens a PDF directly, shows its provider display name, renders the current page, provides previous/next and validated page-number navigation, and offers lazy page-thumbnail navigation. Rendered bitmaps are bounded and released when their Compose owner leaves composition. These are implementation claims for the feature branch only; automated CI and physical-device verification remain pending until the branch build is evaluated.\n\nThe current reader does not yet provide zoom gestures, text search/selection, annotations from within the reader, editing of underlying PDF text, page reordering, OCR, or PDF-to-image conversion. Existing Discover tools are separate workflows and should not be mistaken for reader-integrated actions.\n\n## 8. Acceptance criteria
 
 The PDF reader milestone is complete only when:
 1. A valid test corpus opens without corrupting source files.
@@ -98,7 +98,7 @@ The PDF reader milestone is complete only when:
 9. Licence and dependency inventory is complete.
 10. Build, automated test, and physical-device verification evidence is attached to the milestone.
 
-## 8. Test corpus
+## 9. Test corpus
 
 Create a redistributable corpus covering:
 - Single- and multi-page PDFs.
