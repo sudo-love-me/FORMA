@@ -106,7 +106,7 @@ internal object FormaSafFiles {
         require(name.isNotEmpty()) { "Enter a name." }
         require(name.length <= 128) { "Names must be 128 characters or fewer." }
         require(name != "." && name != "..") { "That name is not allowed." }
-        require(name.none { it == '/' || it == '\\\\' || it.code < 0x20 }) {
+        require(name.none { it == '/' || it.code == 92 || it.code < 0x20 }) {
             "Names cannot contain path separators or control characters."
         }
         return name
