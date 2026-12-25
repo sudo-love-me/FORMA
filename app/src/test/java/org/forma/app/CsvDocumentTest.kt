@@ -50,6 +50,26 @@ class CsvDocumentTest {
         }
     }
 
+
+    @Test fun spreadsheetExportNeutralizesFormulaLikeCells() {
+        val rows = listOf(
+            listOf("=1+1", "+SUM(A1:A2)", "-1+2", "@command", "  =2+2", "ordinary"),
+            listOf("-42", "+3.5", "0", "text")
+        )
+        assertEquals(
+            listOf(
+                listOf("'=1+1", "'+SUM(A1:A2)", "'-1+2", "'@command", "'  =2+2", "ordinary"),
+                listOf("-42", "+3.5", "0", "text")
+            ),
+            CsvDocument.parse(CsvDocument.serializeForSpreadsheet(rows))
+        )
+    }
+
+    @Test fun normalCsvSerializationPreservesFormulaTextExactly() {
+        val rows = listOf(listOf("=1+1", "-42"))
+        assertEquals(rows, CsvDocument.parse(CsvDocument.serialize(rows)))
+    }
+
     @Test fun allowsWhitespaceAfterAClosedQuotedField() {
         assertEquals(
             listOf(listOf("name", "value")),
