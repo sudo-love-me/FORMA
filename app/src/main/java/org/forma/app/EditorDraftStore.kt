@@ -79,7 +79,7 @@ object EditorDraftStore {
                     .commit()
             }
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).apply()
+            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
             legacyKey?.let { prefs.edit().remove(it).commit() }
         }
     }
