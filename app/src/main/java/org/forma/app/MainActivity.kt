@@ -144,7 +144,7 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        ?: throw IllegalStateException("FORMA could not open this image.")
+        ?: throw java.io.FileNotFoundException("FORMA could not find this image.")
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
         throw IllegalArgumentException("This image format could not be decoded.")
     }
@@ -155,7 +155,7 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        ?: throw IllegalStateException("FORMA could not read this image.")
+        ?: throw java.io.FileNotFoundException("FORMA could not read this image.")
 }
 
 @Composable
@@ -212,7 +212,7 @@ private suspend fun renderPdfPage(
     pageIndex: Int
 ): PdfPageResult = withContext(Dispatchers.IO) {
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-        ?: throw IllegalStateException("FORMA could not open this PDF.")
+        ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
     descriptor.use { fileDescriptor ->
         PdfRenderer(fileDescriptor).use { renderer ->
             if (pageIndex !in 0 until renderer.pageCount) {
