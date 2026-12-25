@@ -91,3 +91,10 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 ## Local AI evaluation status
 
 The runtime and model evaluation framework is documented in [the evaluation plan](18-local-ai-runtime-evaluation-plan.md). llama.cpp is selected for an isolated prototype by [ADR-001](19-adr-local-ai-runtime-prototype.md); production approval and model selection remain deferred pending evidence for suitable on-device language-model workloads. ONNX Runtime remains under consideration for specialist models. Physical-device benchmarks, model licence/provenance review, offline verification, and a recorded go/no-go decision are required before a production dependency is introduced.
+
+
+## CSV editor progress — 2026-12-25
+
+The CSV editing prototype now includes selected-cell/row/column highlighting, row and column insertion and deletion, spreadsheet-safe CSV export, and bounded undo/redo history. The undo/redo integration and its unit tests passed Android CI in [run 51729005837](https://github.com/sudo-love-me/FORMA/actions/runs/51729005837). The verification log records the exact scope and evidence.
+
+These improvements do not make FORMA a full spreadsheet application: formulas, formatting, multi-sheet workbooks, XLSX compatibility, and advanced spreadsheet workflows are not implemented. Physical-device layout and input checks remain outstanding.
