@@ -40,24 +40,33 @@ internal fun FormaSvgIcon(
         require(assetName.matches(Regex("[a-z_]+"))) {
             "Invalid bundled icon asset name"
         }
-        try {
+        fun renderBundledIcon(name: String): Bitmap {
             val svg = SVG.getFromAsset(
                 context.assets,
-                "icons/material-symbols-rounded/$assetName.svg"
+                "icons/material-symbols-rounded/$name.svg"
             )
-            Bitmap.createBitmap(
+            svg.setDocumentWidth("${ICON_BITMAP_SIZE}px")
+            svg.setDocumentHeight("${ICON_BITMAP_SIZE}px")
+            return Bitmap.createBitmap(
                 ICON_BITMAP_SIZE,
                 ICON_BITMAP_SIZE,
                 Bitmap.Config.ARGB_8888
             ).also { target ->
-                svg.renderToCanvas(
-                    AndroidCanvas(target),
-                    RectF(0f, 0f, ICON_BITMAP_SIZE.toFloat(), ICON_BITMAP_SIZE.toFloat())
-                )
+                val canvas = AndroidCanvas(target)
+                canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+                svg.renderToCanvas(canvas)
             }
+        }
+        try {
+            renderBundledIcon(assetName)
         } catch (exception: Exception) {
-            Log.e(ICON_TAG, "Unable to render bundled icon: $assetName", exception)
-            null
+            Log.e(ICON_TAG, "Unable to render bundled SVG icon: $assetName", exception)
+            try {
+                renderBundledIcon("description")
+            } catch (fallbackException: Exception) {
+                Log.e(ICON_TAG, "Unable to render fallback SVG icon", fallbackException)
+                null
+            }
         }
     }
 
