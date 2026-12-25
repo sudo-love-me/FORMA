@@ -120,12 +120,13 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
         surfaceContainer = Color(0xFFEAF0F2)
     )
     val darkColors = darkColorScheme(
-        primary = Color(0xFF9BC9E2),
-        onPrimary = Color(0xFF102B3A),
-        secondary = Color(0xFFA5CEC4),
-        background = Color(0xFF10171D),
-        surface = Color(0xFF172129),
-        surfaceContainer = Color(0xFF202D37)
+        primary = Color(0xFF4D83E6),
+        onPrimary = Color(0xFF071A3A),
+        secondary = Color(0xFFB86A4D),
+        background = Color(0xFF202020),
+        surface = Color(0xFF292929),
+        surfaceContainer = Color(0xFF363636),
+        outline = Color(0xFF8B8D90)
     )
     MaterialTheme(
         colorScheme = if (darkTheme) darkColors else lightColors,
@@ -133,11 +134,12 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     )
 }
 
-private enum class WorkspaceTab(val label: String) {
-    HOME("Home"),
-    FILES("Files"),
-    CREATE("Create"),
-    SETTINGS("Settings")
+private enum class WorkspaceTab(val label: String, val symbol: String) {
+    HOME("Home", "⌂"),
+    FILES("Files", "▤"),
+    SCAN("Scan", "▣"),
+    DISCOVER("Discover", "▦"),
+    ME("Me", "♙")
 }
 
 private data class FormaModule(
@@ -671,26 +673,22 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("FORMA")
-                        Text(
-                            "One workspace. Every format.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            FormaHeader(
+                onSearch = { selectedTab = WorkspaceTab.FILES },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onProfile = { selectedTab = WorkspaceTab.ME }
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
                 WorkspaceTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        icon = {},
+                        icon = { Text(tab.symbol, style = MaterialTheme.typography.titleLarge) },
                         label = { Text(tab.label) }
                     )
                 }
@@ -773,7 +771,7 @@ private fun FormaWorkspace(
                 }
             )
         } else when (selectedTab) {
-            WorkspaceTab.HOME -> HomeContent(
+            WorkspaceTab.HOME -> FormaHomeContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 recentFilesGrid = recentFilesGrid,
@@ -839,10 +837,26 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
-            WorkspaceTab.SETTINGS -> SettingsContent(
+            WorkspaceTab.SCAN -> FormaUtilityContent(
                 modifier = Modifier.padding(padding),
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange
+                title = "Scan",
+                description = "Capture a document using your device camera. Camera scanning will be enabled when the scanner workflow is implemented.",
+                actionLabel = "Choose an existing file",
+                onAction = { openDocument.launch(arrayOf("*/*")) }
+            )
+            WorkspaceTab.DISCOVER -> FormaUtilityContent(
+                modifier = Modifier.padding(padding),
+                title = "Discover",
+                description = "Explore FORMA tools and supported document workflows as they become available.",
+                actionLabel = "Browse files",
+                onAction = { selectedTab = WorkspaceTab.FILES }
+            )
+            WorkspaceTab.ME -> FormaUtilityContent(
+                modifier = Modifier.padding(padding),
+                title = "Me",
+                description = "FORMA preferences and privacy controls.",
+                actionLabel = "Open settings",
+                onAction = { selectedTab = WorkspaceTab.FILES }
             )
         }
     }
@@ -863,100 +877,14 @@ private fun HomeContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Everything starts here.", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Create, find and continue your work in one place.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("FORMA WORKSPACE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Make room for great work.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Your documents and creative projects, organized around the way you work.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Button(onClick = onCreateNote) { Text("Create a document") }
-                }
-            }
-        }
-        item {
-            Text("Quick actions", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreateNote), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("＋", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Document", style = MaterialTheme.typography.titleSmall)
-                        Text("Write a note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onCreatePresentation), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("▤", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Slides", style = MaterialTheme.typography.titleSmall)
-                        Text("Build an outline", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(modifier = Modifier.weight(1f).clickable(onClick = onOpenDocument), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("↗", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("Open", style = MaterialTheme.typography.titleSmall)
-                        Text("Browse files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        if (recentDocuments.isNotEmpty()) {
-            item {
-                RecentFilesControls(
-                    expanded = recentFilesExpanded,
-                    grid = recentFilesGrid,
-                    onExpandedChange = onRecentFilesExpandedChange,
-                    onGridChange = onRecentFilesGridChange
-                )
-            }
-            if (recentFilesExpanded) {
-                if (recentFilesGrid) {
-                    items(recentDocuments.take(3).chunked(2), key = { row -> row.first().uri }) { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { document ->
-                                RecentDocumentCard(
-                                    document,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onOpenRecent(document) },
-                                    onRemove = { onRemoveRecent(document) }
-                                )
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                } else {
-                    items(recentDocuments.take(3), key = { it.uri }) { document ->
-                        RecentDocumentCard(
-                            document,
-                            onClick = { onOpenRecent(document) },
-                            onRemove = { onRemoveRecent(document) }
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            Text("Your tools", style = MaterialTheme.typography.titleLarge)
-        }
-        items(plannedModules) { module ->
-            ModuleCard(module, onLearnDocs = if (module.name == "Docs") onOpenDocsTutorial else null)
-        }
-    }
+    FormaHomeContent(
+        modifier = modifier,
+        recentDocuments = recentDocuments,
+        onOpenDocument = onOpenDocument,
+        onCreateNote = onCreateNote,
+        onCreatePresentation = onCreatePresentation,
+        onOpenRecent = onOpenRecent
+    )
 }
 
 @Composable
