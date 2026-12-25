@@ -6,8 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The default token is read-only. Only the isolated, trusted-main publishing
+# job below receives contents: write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: forma-android-ci-${{ github.ref }}
@@ -18,13 +20,15 @@ jobs:
     name: Build, test, and emulator smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - name: Check out source
         uses: actions/checkout@v5
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -54,36 +58,16 @@ jobs:
       - name: Verify locked dependencies, build, tests, and Android lint
         run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
 
-      - name: Commit generated dependency locks and checksums
+      - name: Upload generated dependency metadata
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Lock files are generated per Gradle project and may not exist when no
-          # external modules were resolved. Stage only files that actually exist.
-          find . -type f \( -name 'gradle.lockfile' -o -path '*/gradle/dependency-locks/*' \) -exec git add -- {} +
-          if [ -f gradle/verification-metadata.xml ]; then
-            git add -- gradle/verification-metadata.xml
-          fi
-          if git diff --cached --quiet; then
-            echo "Dependency locks and verification metadata are already current."
-          else
-            git commit -m "build: record dependency locks and checksums [skip ci]"
-            # Another CI run or maintainer may have updated main while this job
-            # was building. Rebase the generated metadata commit before pushing.
-            git fetch origin main
-            git rebase origin/main
-            for attempt in 1 2 3; do
-              if git push origin HEAD:main; then
-                exit 0
-              fi
-              echo "Push raced with another main update; rebasing and retrying ($attempt/3)."
-              git fetch origin main
-              git rebase origin/main
-            done
-            echo "Could not publish dependency metadata after three attempts."
-            exit 1
-          fi
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-dependency-metadata
+          path: |
+            **/gradle.lockfile
+            gradle/verification-metadata.xml
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload debug APK
         if: success()
@@ -135,5 +119,58 @@ jobs:
           adb shell pidof org.forma.app
           if adb logcat -d -t 1500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
             echo "FORMA crashed during emulator launch."
+            exit 1
+          fi
+
+  publish-dependency-metadata:
+    name: Publish dependency metadata to main
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      # This job runs only for a push to the trusted main branch. No
+      # contributor-controlled PR source is checked out or executed here.
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Download generated dependency metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: forma-dependency-metadata
+          path: .
+
+      - name: Commit generated dependency locks and checksums
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Lock files are generated per Gradle project and may not exist when no
+          # external modules were resolved. Stage only files that actually exist.
+          find . -type f \( -name 'gradle.lockfile' -o -path '*/gradle/dependency-locks/*' \) -exec git add -- {} +
+          if [ -f gradle/verification-metadata.xml ]; then
+            git add -- gradle/verification-metadata.xml
+          fi
+          if git diff --cached --quiet; then
+            echo "Dependency locks and verification metadata are already current."
+          else
+            git commit -m "build: record dependency locks and checksums [skip ci]"
+            # Another CI run or maintainer may have updated main while this job
+            # was building. Rebase the generated metadata commit before pushing.
+            git fetch origin main
+            git rebase origin/main
+            for attempt in 1 2 3; do
+              if git push origin HEAD:main; then
+                exit 0
+              fi
+              echo "Push raced with another main update; rebasing and retrying ($attempt/3)."
+              git fetch origin main
+              git rebase origin/main
+            done
+            echo "Could not publish dependency metadata after three attempts."
             exit 1
           fi
