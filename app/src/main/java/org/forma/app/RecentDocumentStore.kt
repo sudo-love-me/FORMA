@@ -1,0 +1,91 @@
+package org.forma.app
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class RecentDocument(
+    val uri: String,
+    val displayName: String
+)
+
+object RecentDocumentStore {
+    private const val preferencesName = "forma_recent_documents"
+    private const val documentsKey = "documents"
+    private const val maximumRecentDocuments = 15
+
+    fun load(context: Context): List<RecentDocument> {
+        val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        val saved = preferences.getString(documentsKey, null) ?: return emptyList()
+        val persistedUris = context.contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri.toString() }
+            .toSet()
+
+        return try {
+            val array = JSONArray(saved)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val uri = item.optString("uri")
+                    val name = item.optString("name")
+                    if (uri.isNotBlank() && uri in persistedUris) {
+                        add(RecentDocument(uri, name.ifBlank { "Untitled file" }))
+                    }
+                }
+            }.take(maximumRecentDocuments)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun remember(context: Context, uri: Uri): List<RecentDocument> {
+        try {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            return load(context)
+        }
+
+        val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
+        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
+            .take(maximumRecentDocuments)
+        val array = JSONArray()
+        updated.forEach { item ->
+            array.put(
+                JSONObject()
+                    .put("uri", item.uri)
+                    .put("name", item.displayName)
+            )
+        }
+        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+            .edit()
+            .putString(documentsKey, array.toString())
+            .apply()
+        return updated
+    }
+
+    private fun queryDisplayName(context: Context, uri: Uri): String {
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                } else {
+                    null
+                }
+            }?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "Untitled file"
+        } catch (_: Exception) {
+            uri.lastPathSegment ?: "Untitled file"
+        }
+    }
+}
