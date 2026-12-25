@@ -18,13 +18,17 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [ ] Add reproducible Gradle wrapper.
 - [x] Persist SAF URI read permissions for selected files.
 - [x] Implement local recent-file metadata, open/reopen, and remove actions (prototype; provider/device validation pending).
-- [x] Implement initial text-note Save As and text-file Save As editing.\n- [x] Implement limited CSV editing and Save As prototype with parser tests (CI verification pending).\n- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; CI verification pending).\n- [ ] Complete reliable save, import/export, recovery, and error-state handling across modules.
+- [x] Implement initial text-note Save As and text-file Save As editing.
+- [x] Implement limited CSV editing and Save As prototype with parser tests (CI verification pending).
+- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; CI verification pending).
+- [ ] Complete reliable save, import/export, recovery, and error-state handling across modules.
 - [ ] Add autosave/recovery design and tests.
 - [ ] Add adaptive layouts, accessibility, and device verification.
 
 ## Stage 2 — PDF flagship
 - [x] Prototype native Android PDF viewing with offline page rendering.
-- [x] Implement PDF opening, page rendering, previous/next navigation, and direct page-number navigation.\n- [ ] Implement zoom, rotation, and additional navigation tools.
+- [x] Implement PDF opening, page rendering, previous/next navigation, and direct page-number navigation.
+- [ ] Implement zoom, rotation, and additional navigation tools.
 - [ ] Add robust handling for large, malformed, and encrypted files as supported.
 - [ ] Add text search and selection where supported.
 - [ ] Define annotation model and persistence.
