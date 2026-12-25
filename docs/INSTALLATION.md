@@ -21,7 +21,7 @@ The current build is an early Android prototype. It includes plain-text editing,
 
 If no successful run or artifact is available, wait for the latest workflow run to finish or use the latest earlier successful run. GitHub Actions artifacts are temporary and the current workflow retains them for **14 days**; they are not permanent releases.
 
-For convenience, a verified successful build containing the CSV editor, CSV unit tests, presentation outline editor, and PDF page-number navigation is [workflow run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). Its `forma-debug-apk` artifact is available until **8 January 2027**. Use the workflow page above to find a newer successful build.
+For convenience, a verified successful build containing the CSV editor, CSV unit tests, presentation outline editor, and PDF page-number navigation is [workflow run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). Its `forma-debug-apk` artifact is available until **8 January 2027**. Use the workflow page above to find a newer successful build.
 
 ## Install on Android
 
