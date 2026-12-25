@@ -847,6 +847,7 @@ private fun FormaWorkspace(
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
