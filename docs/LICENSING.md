@@ -1,23 +1,26 @@
 # FORMA licensing policy
 
-**Status: decision required before the first distributable source release.**
-
-FORMA is intended to be an open-source project. The project-owned source licence has not yet been formally selected in this repository.
+**Project-owned code licence: Apache-2.0**  
+**SPDX identifier:** Apache-2.0  
+**Canonical licence text:** [../LICENSE](../LICENSE)
 
 ## Project-owned code
 
-The maintainers must select and publish a recognized open-source licence before accepting contributions intended for distribution. The decision should consider:
-- Whether downstream proprietary integration should be permitted.
-- Whether modifications to FORMA itself should remain shareable.
-- Patent grant and contributor terms.
-- Compatibility with intended third-party engines.
-- Contributor expectations and distribution models.
+The FORMA project-owned code in this repository is licensed under the Apache License, Version 2.0.
 
-No licence is implied by the project name, repository visibility, or the presence of public source files.
+This permissive licence allows use, modification, distribution, and sublicensing subject to its conditions. It includes an express patent licence and patent-litigation termination provision. Redistributors must provide a copy of the licence, mark modified files appropriately, retain applicable notices, and preserve required NOTICE attributions where a NOTICE file applies.
+
+The licence does not grant rights to FORMA trademarks, names, or logos.
+
+## Contributions
+
+Contributions submitted for inclusion are accepted under Apache-2.0 unless a separate written agreement applies. Contributors must have the right to submit the material and must identify third-party material and dependencies. The project does not currently require a separate Contributor Licence Agreement.
 
 ## Third-party components
 
-Each dependency must be reviewed individually. Record:
+Third-party dependencies retain their own licences. Apache-2.0 does not override, replace, or relicense any dependency, nor does it by itself establish that a proposed engine is compatible with FORMA's distribution model.
+
+For every dependency, record:
 - Exact component and version.
 - Upstream source and maintainer.
 - SPDX licence identifier and applicable licence texts.
@@ -27,7 +30,7 @@ Each dependency must be reviewed individually. Record:
 - Android native binary and ABI distribution implications.
 - Security advisories and update process.
 
-A dependency's licence does not automatically determine the licence of FORMA. Legal compatibility must be assessed for the actual integration and distribution model.
+A dependency's licence does not automatically determine the licence of FORMA. Compatibility must be assessed for the actual integration and distribution model.
 
 ## Known candidates requiring review
 
