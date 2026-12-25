@@ -206,10 +206,13 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Edit CSV", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = onClose) { Text("Close") }
-        }
+        EditorTopBar(
+            title = "Edit CSV",
+            status = "Local recovery draft",
+            actionLabel = "Save as…",
+            onBack = onClose,
+            onAction = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }
+        )
         Text(
             "Edits stay local and recover automatically after an app restart. Save creates a new CSV copy; the original is not overwritten.",
             style = MaterialTheme.typography.bodySmall,
@@ -239,7 +242,6 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             commitRows(if (rows.isEmpty()) listOf(listOf("")) else rows.map { it + "" })
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
-                    Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
                     Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
