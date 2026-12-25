@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +72,9 @@ internal fun FormaScanScreen(
     var permissionDenied by remember { mutableStateOf(false) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    val latestProvider by rememberUpdatedState(boundProvider)
+    val latestPendingPdf by rememberUpdatedState(pendingPdf)
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Scan one or more paper pages, then save them as a PDF.") }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
@@ -118,6 +122,7 @@ internal fun FormaScanScreen(
                 provider.unbindAll()
                 provider.bindToLifecycle(context as LifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                 imageCapture = capture
+                boundProvider = provider
                 status = "Camera ready. Keep the page inside the frame and capture it."
             } catch (failure: Exception) {
                 status = "Camera could not start: " + (failure.message ?: "Check camera availability.")
@@ -128,7 +133,8 @@ internal fun FormaScanScreen(
     DisposableEffect(Unit) {
         onDispose {
             pages.forEach { it.file.delete() }
-            pendingPdf?.delete()
+            latestPendingPdf?.delete()
+            latestProvider?.unbindAll()
         }
     }
 
@@ -139,13 +145,14 @@ internal fun FormaScanScreen(
                 OutlinedButton(onClick = onClose, enabled = !busy) { Text("Close") }
             }
             Text("Turn paper documents into a PDF. Captures stay on this device until you choose where to save the PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("This first version creates image-based PDFs. Automatic edge cropping and searchable text recognition (OCR) are not included yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!cameraGranted) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Camera access", style = MaterialTheme.typography.titleMedium)
                         Text("FORMA needs camera permission to photograph your paper pages. It will not start the camera until you grant permission.")
                         if (permissionDenied && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)) {
-                            Text("If camera access was previously denied permanently, enable Camera in Android Settings for FORMA.")
+                            Text("If Android no longer shows the permission prompt, enable Camera in Android Settings for FORMA.")
                         }
                         Button(onClick = { cameraPermission.launch(Manifest.permission.CAMERA) }) {
                             Text(if (permissionDenied) "Request camera permission again" else "Allow camera")
