@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
@@ -944,16 +945,25 @@ private fun FormaWorkspace(
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                FormaSvgIcon(
-                                    assetName = tab.iconAsset,
-                                    contentDescription = tab.label,
-                                    modifier = Modifier.width(21.dp).height(21.dp),
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Box(
+                                    modifier = Modifier.width(34.dp).height(34.dp)
+                                        .background(
+                                            Color.White.copy(alpha = if (isSelected) 1f else 0f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    FormaSvgIcon(
+                                        assetName = tab.iconAsset,
+                                        contentDescription = tab.label,
+                                        modifier = Modifier.width(21.dp).height(21.dp),
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     tab.label,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     softWrap = false
