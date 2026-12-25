@@ -202,6 +202,11 @@ private fun FormaWorkspace() {
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    isCreatingNote = true
+                },
                 onOpenRecent = { openWithInstalledApp(context, it) },
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
