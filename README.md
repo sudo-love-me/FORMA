@@ -56,11 +56,11 @@ Work proceeds in reviewable milestones:
 
 A milestone is not considered complete until its acceptance criteria and verification evidence are recorded.
 
-## Open-source and licensing
+## Licence
 
-FORMA is intended to be an open-source project. The project-owned source licence and the policy for third-party engine integration are being finalized before implementation is distributed. See [Licensing policy](docs/LICENSING.md).
+Project-owned FORMA code is licensed under the [Apache License, Version 2.0](LICENSE). The SPDX identifier is **Apache-2.0**.
 
-Third-party components retain their own licences and notices. No dependency is approved merely because its source is publicly available.
+Third-party components retain their own licences and notices. Apache-2.0 does not relicense dependencies or automatically make every proposed engine compatible. Each dependency requires an individual licence and security review; see [Licensing policy](docs/LICENSING.md).
 
 ## Contributing
 
