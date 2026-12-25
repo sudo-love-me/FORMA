@@ -288,6 +288,7 @@ private fun FormaWorkspace() {
     var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
 
     val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
@@ -317,6 +318,8 @@ private fun FormaWorkspace() {
                 pdfUri = uri.toString()
             } else if (mimeType.startsWith("image/")) {
                 imageUri = uri.toString()
+            } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
+                csvUri = uri.toString()
             } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
                 try {
                     val input = context.contentResolver.openInputStream(uri)
@@ -365,6 +368,7 @@ private fun FormaWorkspace() {
         when {
             type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
             type.startsWith("image/") -> imageUri = document.uri
+            type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
             else -> openWithInstalledApp(context, document)
         }
     }
@@ -401,6 +405,8 @@ private fun FormaWorkspace() {
             PdfReaderScreen(uri = Uri.parse(pdfUri), onClose = { pdfUri = null })
         } else if (imageUri != null) {
             ImageViewerScreen(uri = Uri.parse(imageUri), onClose = { imageUri = null })
+        } else if (csvUri != null) {
+            CsvViewerScreen(uri = Uri.parse(csvUri), onClose = { csvUri = null })
         } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
@@ -543,7 +549,7 @@ private fun FilesContent(
         }
         item {
             Text(
-                "FORMA currently opens files with compatible apps installed on your device. Native editing is being developed.",
+                "FORMA includes native previews for plain text, PDF, images and CSV tables. Office document editing is still in development.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
