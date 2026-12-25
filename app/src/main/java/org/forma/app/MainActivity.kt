@@ -110,6 +110,11 @@ class MainActivity : ComponentActivity() {
                 ) {
                     FormaWorkspace(
                         themeMode = themeMode,
+                        fontScale = fontScale,
+                        onFontScaleChange = { selected ->
+                            fontScale = selected
+                            preferences.edit().putFloat("font_scale", selected).apply()
+                        },
                         onThemeModeChange = { selected ->
                             themeMode = selected
                             preferences.edit().putString("theme_mode", selected).apply()
@@ -376,6 +381,8 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
 @Composable
 private fun FormaWorkspace(
     themeMode: String,
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -929,6 +936,8 @@ private fun FormaWorkspace(
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(padding),
                 themeMode = themeMode,
+                fontScale = fontScale,
+                onFontScaleChange = onFontScaleChange,
                 onThemeModeChange = onThemeModeChange
             )
         }
@@ -1300,11 +1309,12 @@ private fun RecentDocumentCard(
 private fun SettingsContent(
     modifier: Modifier = Modifier,
     themeMode: String,
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
-    var fontScale by remember { mutableStateOf(preferences.getFloat("font_scale", 1f)) }
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"
@@ -1345,8 +1355,7 @@ private fun SettingsContent(
                 Text("Font Size", style = MaterialTheme.typography.titleSmall)
                 androidx.compose.material3.Slider(
                     value = fontScale,
-                    onValueChange = { fontScale = it },
-                    onValueChangeFinished = { preferences.edit().putFloat("font_scale", fontScale).apply() },
+                    onValueChange = onFontScaleChange,
                     valueRange = 0.85f..1.25f
                 )
                 Text(if (fontScale < 0.96f) "Small" else if (fontScale > 1.12f) "Large" else "Default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
