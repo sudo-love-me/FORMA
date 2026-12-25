@@ -174,7 +174,7 @@ internal fun BackupRestorePanel(
             Text("Processing backup securely…", color = MaterialTheme.colorScheme.primary)
         }
         Text(
-            "Restore verifies the archive's authentication tag, manifest, file sizes and SHA-256 hashes before creating files in the folder you select. It does not delete existing files. If the storage provider fails midway, completed files remain in the destination and failures are reported.",
+            "Restore verifies the archive's authentication tag, manifest, file sizes and SHA-256 hashes before creating files in the folder you select. It does not delete existing files. If the storage provider fails midway, completed files remain in the destination and failures are reported. Backup archives are encrypted before the selected storage provider receives them; that provider may sync the encrypted archive.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
