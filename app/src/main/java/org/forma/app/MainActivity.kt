@@ -883,7 +883,8 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(padding),
