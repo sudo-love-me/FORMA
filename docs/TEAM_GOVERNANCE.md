@@ -1,7 +1,7 @@
 # FORMA team governance
 
-**Status:** Proposed repository copy for review against the official Team Governance & AI-Assisted Development Policy.  
-**Effective source policy date:** 2026-12-25
+**Status:** Repository reference copy of the official Team Governance & AI-Assisted Development Policy.  
+**Source policy effective date:** 2026-12-25
 
 ## Decision rights
 
@@ -10,22 +10,22 @@
 - The GitHub repository owner, `sudo-love-me`, retains exclusive final authority to approve and merge changes into `main`.
 - Product decision authority and repository merge authority are separate.
 
+## Official branch and pull-request workflow
+
+The source policy is explicit: every task starts from the latest approved `main`, every logical task uses its own dedicated branch, and every pull request targets `main`. Development must never occur directly on `main`.
+
+There is no stacked-PR exception in the current official policy. If a change depends on an unmerged feature, contributors must coordinate sequencing, wait for the prerequisite to be merged, then create a fresh branch from the updated `main` and reapply only the dependent change. Any future exception requires a formal collaborative policy revision and repository documentation update; assistants must not invent or assume one.
+
 ## Standard change workflow
 
 1. Propose and record the task, user problem, acceptance criteria, and requirement links.
-2. Inspect the current implementation, architecture, open PRs, risks, and dependencies.
-3. Create a dedicated task branch; never develop directly on `main`.
+2. Inspect the current implementation, architecture, open pull requests, risks, and dependencies.
+3. Create a dedicated task branch from the latest approved `main`.
 4. Implement the smallest coherent change while preserving unrelated behaviour.
 5. Run relevant automated checks and review the diff.
-6. Open a Draft PR with scope, requirement IDs, tests, results, limitations, security/privacy/accessibility impact, and device-test status.
+6. Open a Draft PR targeting `main`, with scope, requirement IDs, tests, results, limitations, security/privacy/accessibility impact, and device-test status.
 7. Obtain collaborative product review as appropriate and repository-owner merge approval.
 8. Update controlled documentation and verification evidence with the implementation.
-
-## Branch policy and proposed clarification
-
-The source policy says every PR targets `main` and every task starts from the latest approved `main`. This is the default and should remain the norm.
-
-A narrow **stacked-PR exception is proposed**, not treated as adopted policy: a child PR may target a parent feature branch only when its implementation genuinely depends on the parent and a separate PR against `main` would duplicate or obscure the diff. Such a PR must name its parent, remain Draft, merge only after the parent, then be retargeted to `main` and reverified. This clarification requires the brothers' collaborative adoption and repository-owner approval. Until adopted, the source policy remains authoritative.
 
 ## Coordination
 
