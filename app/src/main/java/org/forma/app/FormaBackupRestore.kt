@@ -349,7 +349,7 @@ object FormaBackupRestore {
     }
 
     internal fun safeName(value: String): String {
-        val leafName = value.substringAfterLast('/').substringAfterLast('\\\\')
+        val leafName = value.substringAfterLast('/').substringAfterLast('\\')
         val cleaned = leafName.filterNot { it.isISOControl() }
             .trim().take(180)
         require(cleaned.isNotBlank() && cleaned != "." && cleaned != "..") {
