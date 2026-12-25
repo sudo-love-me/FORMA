@@ -155,13 +155,15 @@ private fun FormaWorkspace() {
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenRecent = { openWithInstalledApp(context, it) }
+                onOpenRecent = { openWithInstalledApp(context, it) },
+                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenRecent = { openWithInstalledApp(context, it) }
+                onOpenRecent = { openWithInstalledApp(context, it) },
+                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(padding)
@@ -175,7 +177,8 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
-    onOpenRecent: (RecentDocument) -> Unit
+    onOpenRecent: (RecentDocument) -> Unit,
+    onRemoveRecent: (RecentDocument) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
@@ -199,7 +202,11 @@ private fun HomeContent(
                 Text("Recent files", style = MaterialTheme.typography.titleLarge)
             }
             items(recentDocuments.take(3), key = { it.uri }) { document ->
-                RecentDocumentCard(document, onClick = { onOpenRecent(document) })
+                RecentDocumentCard(
+                    document,
+                    onClick = { onOpenRecent(document) },
+                    onRemove = { onRemoveRecent(document) }
+                )
             }
         }
         item {
@@ -253,7 +260,8 @@ private fun FilesContent(
 @Composable
 private fun RecentDocumentCard(
     document: RecentDocument,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRemove: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -261,13 +269,21 @@ private fun RecentDocumentCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(document.displayName, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Tap to open with an installed app",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).clickable(onClick = onClick)) {
+                Text(document.displayName, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Tap to open with an installed app",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = onRemove) {
+                Text("Remove")
+            }
         }
     }
 }
