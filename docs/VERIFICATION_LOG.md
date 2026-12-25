@@ -23,3 +23,13 @@ This log records actual build, test, and device evidence. A workflow being queue
 ## Evidence policy
 
 Record workflow URL, commit SHA, result, date, test scope, and any failure details. Never convert an unverified assumption into a passing result.
+
+
+## First CI attempt — failed during SDK setup
+
+- Workflow run: [Run 3](https://github.com/sudo-love-me/FORMA/actions/runs/51713878227)
+- Commit: `522ff23b2dda6ff47b9968baa5fa1576a77f09b9`
+- Result: failed before Gradle configuration or compilation.
+- Cause: the Android setup action attempted to install the obsolete SDK package `tools`, which is no longer available in the current command-line tools repository.
+- Corrective change: restrict the setup action to `platform-tools`, install the pinned platform and build-tools explicitly, and update the checkout and Java setup actions to current major versions.
+- Follow-up run: pending.
