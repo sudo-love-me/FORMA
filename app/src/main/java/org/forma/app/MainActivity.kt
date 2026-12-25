@@ -1649,12 +1649,6 @@ private fun RecentDocumentCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FormaSvgIcon(
-                    "chevron_right",
-                    null,
-                    Modifier.width(19.dp).height(19.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
