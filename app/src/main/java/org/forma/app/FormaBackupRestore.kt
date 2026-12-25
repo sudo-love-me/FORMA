@@ -1,0 +1,358 @@
+package org.forma.app
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.security.keystore.KeyProperties
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+data class BackupDocument(
+    val uri: String,
+    val displayName: String,
+    val mimeType: String,
+    val starred: Boolean
+)
+
+data class BackupResult(val backedUp: Int, val bytes: Long)
+data class RestoreResult(val restored: Int, val failedNames: List<String>)
+
+/**
+ * Password-protected, authenticated archive of document CONTENTS.
+ * Archive plaintext exists only in private app cache and is deleted in finally blocks.
+ * Restores are staged and fully authenticated/validated before any destination write.
+ */
+object FormaBackupRestore {
+    private val magic = byteArrayOf(0x46, 0x4f, 0x52, 0x4d, 0x41, 0x42, 0x4b, 0x31) // FORMABK1
+    private const val formatVersion = 1
+    private const val kdfIterations = 310_000
+    private const val saltBytes = 16
+    private const val ivBytes = 12
+    private const val tagBits = 128
+    private const val maximumFiles = 500
+    private const val maximumFileBytes = 100L * 1024L * 1024L
+    private const val maximumTotalBytes = 500L * 1024L * 1024L
+    private const val maximumArchiveBytes = 550L * 1024L * 1024L
+    private const val manifestName = "forma-manifest.json"
+
+    private data class ManifestEntry(
+        val entryName: String,
+        val displayName: String,
+        val mimeType: String,
+        val size: Long,
+        val sha256: String,
+        val starred: Boolean
+    )
+
+    fun createBackup(
+        context: Context,
+        documents: List<BackupDocument>,
+        destination: Uri,
+        password: CharArray
+    ): BackupResult {
+        validatePassword(password)
+        require(documents.isNotEmpty()) { "There are no accessible documents to back up." }
+        require(documents.size <= maximumFiles) { "The backup contains too many files." }
+
+        val zipFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.zip")
+        val encryptedFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.forma")
+        try {
+            val manifestEntries = mutableListOf<ManifestEntry>()
+            var totalBytes = 0L
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
+                documents.forEachIndexed { index, document ->
+                    val source = Uri.parse(document.uri)
+                    val entryName = "payload/%06d".format(index)
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var fileBytes = 0L
+                    val input = context.contentResolver.openInputStream(source)
+                        ?: throw IOException("Could not read ${safeName(document.displayName)}.")
+                    input.use { stream ->
+                        zip.putNextEntry(ZipEntry(entryName))
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            fileBytes += count
+                            totalBytes += count
+                            require(fileBytes <= maximumFileBytes) {
+                                "${safeName(document.displayName)} exceeds the 100 MB per-file backup limit."
+                            }
+                            require(totalBytes <= maximumTotalBytes) {
+                                "The backup exceeds the 500 MB total size limit."
+                            }
+                            digest.update(buffer, 0, count)
+                            zip.write(buffer, 0, count)
+                        }
+                        zip.closeEntry()
+                    }
+                    manifestEntries += ManifestEntry(
+                        entryName = entryName,
+                        displayName = safeName(document.displayName),
+                        mimeType = safeMime(document.mimeType),
+                        size = fileBytes,
+                        sha256 = digest.digest().toHex(),
+                        starred = document.starred
+                    )
+                }
+                val manifest = JSONObject()
+                    .put("format", "FORMA_BACKUP")
+                    .put("version", formatVersion)
+                    .put("files", JSONArray().apply {
+                        manifestEntries.forEach { item ->
+                            put(
+                                JSONObject()
+                                    .put("entry", item.entryName)
+                                    .put("name", item.displayName)
+                                    .put("mime", item.mimeType)
+                                    .put("size", item.size)
+                                    .put("sha256", item.sha256)
+                                    .put("starred", item.starred)
+                            )
+                        }
+                    })
+                    .toString()
+                    .toByteArray(Charsets.UTF_8)
+                zip.putNextEntry(ZipEntry(manifestName))
+                zip.write(manifest)
+                zip.closeEntry()
+            }
+
+            encryptArchive(zipFile, encryptedFile, password)
+            val output = context.contentResolver.openOutputStream(destination, "wt")
+                ?: throw IOException("The selected backup destination cannot be written.")
+            output.use { sink ->
+                FileInputStream(encryptedFile).use { source -> source.copyTo(sink, 32 * 1024) }
+            }
+            return BackupResult(manifestEntries.size, totalBytes)
+        } finally {
+            password.fill('\u0000')
+            zipFile.delete()
+            encryptedFile.delete()
+        }
+    }
+
+    fun restoreBackup(
+        context: Context,
+        source: Uri,
+        destinationTree: Uri,
+        password: CharArray
+    ): RestoreResult {
+        validatePassword(password)
+        val decryptedZip = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}.zip")
+        val stagingDirectory = File(context.cacheDir, "forma-restore-${UUID.randomUUID()}")
+        try {
+            decryptArchive(context, source, decryptedZip, password)
+            require(stagingDirectory.mkdirs()) { "Could not create a private restore staging directory." }
+            val stagedFiles = extractAndValidate(decryptedZip, stagingDirectory)
+            val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
+                destinationTree,
+                DocumentsContract.getTreeDocumentId(destinationTree)
+            )
+            val failures = mutableListOf<String>()
+            var restored = 0
+            stagedFiles.forEach { (entry, stagedFile) ->
+                try {
+                    val created = DocumentsContract.createDocument(
+                        context.contentResolver,
+                        rootDocument,
+                        entry.mimeType,
+                        entry.displayName
+                    ) ?: throw IOException("The storage provider refused to create the file.")
+                    context.contentResolver.openOutputStream(created, "w")?.use { output ->
+                        FileInputStream(stagedFile).use { input -> input.copyTo(output, 32 * 1024) }
+                    } ?: throw IOException("The restored file could not be written.")
+                    restored++
+                } catch (_: Exception) {
+                    failures += entry.displayName
+                }
+            }
+            return RestoreResult(restored, failures)
+        } finally {
+            password.fill('\u0000')
+            decryptedZip.delete()
+            stagingDirectory.deleteRecursively()
+        }
+    }
+
+    private fun encryptArchive(plainFile: File, encryptedFile: File, password: CharArray) {
+        val random = SecureRandom()
+        val salt = ByteArray(saltBytes).also(random::nextBytes)
+        val iv = ByteArray(ivBytes).also(random::nextBytes)
+        val key = deriveKey(password, salt)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(tagBits, iv))
+        cipher.updateAAD(magic + byteArrayOf(formatVersion.toByte()))
+        DataOutputStream(BufferedOutputStream(FileOutputStream(encryptedFile))).use { raw ->
+            raw.write(magic)
+            raw.writeByte(formatVersion)
+            raw.writeInt(kdfIterations)
+            raw.write(salt)
+            raw.write(iv)
+            CipherOutputStream(raw, cipher).use { encrypted ->
+                FileInputStream(plainFile).use { input -> input.copyTo(encrypted, 32 * 1024) }
+            }
+        }
+    }
+
+    private fun decryptArchive(context: Context, source: Uri, destination: File, password: CharArray) {
+        val raw = DataInputStream(BufferedInputStream(
+            context.contentResolver.openInputStream(source)
+                ?: throw IOException("The selected backup cannot be opened.")
+        ))
+        raw.use { input ->
+            val foundMagic = ByteArray(magic.size)
+            input.readFully(foundMagic)
+            require(foundMagic.contentEquals(magic)) { "This is not a FORMA backup archive." }
+            require(input.readUnsignedByte() == formatVersion) { "This backup format is not supported." }
+            val iterations = input.readInt()
+            require(iterations == kdfIterations) { "The backup uses unsupported encryption settings." }
+            val salt = ByteArray(saltBytes).also(input::readFully)
+            val iv = ByteArray(ivBytes).also(input::readFully)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(tagBits, iv))
+            cipher.updateAAD(magic + byteArrayOf(formatVersion.toByte()))
+            var written = 0L
+            CipherInputStream(input, cipher).use { decrypted ->
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = decrypted.read(buffer)
+                        if (count < 0) break
+                        written += count
+                        require(written <= maximumArchiveBytes) { "The decrypted backup is larger than the allowed limit." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun extractAndValidate(zipFile: File, stagingDirectory: File): List<Pair<ManifestEntry, File>> {
+        val stagedByEntry = linkedMapOf<String, Pair<File, Long>>()
+        var totalBytes = 0L
+        var manifestBytes: ByteArray? = null
+        ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zip ->
+            while (true) {
+                val item = zip.nextEntry ?: break
+                val name = item.name
+                require(!item.isDirectory && !name.startsWith("/") && !name.contains("..") && !name.contains('\\')) {
+                    "The backup contains an unsafe archive path."
+                }
+                if (name == manifestName) {
+                    require(manifestBytes == null) { "The backup contains duplicate manifests." }
+                    val output = java.io.ByteArrayOutputStream()
+                    zip.copyTo(output, 8 * 1024)
+                    require(output.size() <= 1_048_576) { "The backup manifest is too large." }
+                    manifestBytes = output.toByteArray()
+                } else {
+                    require(name.matches(Regex("payload/[0-9]{6}"))) { "The backup contains an unexpected file entry." }
+                    require(stagedByEntry.size < maximumFiles) { "The backup contains too many files." }
+                    val file = File(stagingDirectory, "restore-${stagedByEntry.size}.bin")
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var size = 0L
+                    FileOutputStream(file).use { output ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            size += count
+                            totalBytes += count
+                            require(size <= maximumFileBytes && totalBytes <= maximumTotalBytes) {
+                                "The backup expands beyond the allowed size limits."
+                            }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    require(stagedByEntry.put(name, file to size) == null) { "The backup contains duplicate file entries." }
+                    // Store digest separately after verifying the manifest below.
+                    file.setAttribute("forma.sha256", digest.digest().toHex())
+                }
+                zip.closeEntry()
+            }
+        }
+        val manifest = manifestBytes ?: throw IOException("The backup manifest is missing.")
+        val root = JSONObject(manifest.toString(Charsets.UTF_8))
+        require(root.optString("format") == "FORMA_BACKUP" && root.optInt("version") == formatVersion) {
+            "The backup manifest is invalid or unsupported."
+        }
+        val array = root.optJSONArray("files") ?: throw IOException("The backup file list is missing.")
+        require(array.length() == stagedByEntry.size && array.length() <= maximumFiles) {
+            "The backup file list does not match its contents."
+        }
+        val validated = mutableListOf<Pair<ManifestEntry, File>>()
+        val seen = mutableSetOf<String>()
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            val entry = ManifestEntry(
+                entryName = item.getString("entry"),
+                displayName = safeName(item.getString("name")),
+                mimeType = safeMime(item.optString("mime")),
+                size = item.getLong("size"),
+                sha256 = item.getString("sha256"),
+                starred = item.optBoolean("starred")
+            )
+            require(seen.add(entry.entryName)) { "The backup manifest contains duplicate file references." }
+            val staged = stagedByEntry[entry.entryName] ?: throw IOException("A backup file is missing.")
+            require(staged.second == entry.size && staged.first.getAttribute("forma.sha256") == entry.sha256) {
+                "A backup file failed its integrity check: ${entry.displayName}."
+            }
+            validated += entry to staged.first
+        }
+        require(seen.size == stagedByEntry.size) { "The backup contains unlisted files." }
+        return validated
+    }
+
+    private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, kdfIterations, 256)
+        return try {
+            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            SecretKeySpec(bytes, KeyProperties.KEY_ALGORITHM_AES)
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun validatePassword(password: CharArray) {
+        require(password.size >= 12 && password.size <= 128) {
+            "Use a backup password between 12 and 128 characters."
+        }
+    }
+
+    private fun safeName(value: String): String {
+        val cleaned = value.filterNot { it.isISOControl() || it == '/' || it == '\\' }
+            .trim().take(180)
+        require(cleaned.isNotBlank() && cleaned != "." && cleaned != "..") {
+            "A backup contains an invalid filename."
+        }
+        return cleaned
+    }
+
+    private fun safeMime(value: String): String =
+        value.takeIf { it.matches(Regex("[A-Za-z0-9!#$&^_.+-]{1,80}/[A-Za-z0-9!#$&^_.+-]{1,80}")) }
+            ?: "application/octet-stream"
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+}
