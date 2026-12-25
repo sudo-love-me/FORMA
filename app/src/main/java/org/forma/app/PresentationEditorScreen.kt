@@ -142,12 +142,6 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 enabled = slides.size > 1
             ) { Text("Delete slide") }
             Button(onClick = {
-                val markdown = slides.mapIndexed { index, slide ->
-                    "# ${slide.title.ifBlank { "Slide ${index + 1}" }}\n\n${slide.body}"
-                }.joinToString("\n\n---\n\n")
-                onSave("# Presentation\n\n$markdown\n")
-            }) { Text("Export Markdown") }
-            Button(onClick = {
                 shouldPersistDraft = false
                 EditorDraftStore.clearPresentation(context)
                 onClose()
