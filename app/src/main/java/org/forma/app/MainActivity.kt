@@ -731,7 +731,7 @@ private fun FormaWorkspace(
                 }
             )
         } else if (showDocsTutorial) {
-            DocsTutorialScreen(onClose = { showDocsTutorial = false })
+            DocsTutorialScreen(modifier = Modifier.padding(padding), onClose = { showDocsTutorial = false })
         } else if (isCreatingNote) {
             TextNoteEditor(
                 modifier = Modifier.padding(padding),
@@ -1177,9 +1177,9 @@ private fun ModuleCard(module: FormaModule, onLearnDocs: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun DocsTutorialScreen(onClose: () -> Unit) {
+private fun DocsTutorialScreen(modifier: Modifier = Modifier, onClose: () -> Unit) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
+        modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
