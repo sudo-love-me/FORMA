@@ -748,7 +748,7 @@ private fun FormaWorkspace(
                 onSaved = { recentDocuments = RecentDocumentStore.load(context) }
             )
         } else if (pdfUri != null) {
-            PdfReaderScreen(
+            DocumentStudioPdfReader(
                 uri = Uri.parse(pdfUri),
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { pdfUri = null },
