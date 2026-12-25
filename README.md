@@ -8,7 +8,7 @@ FORMA is more than an office-suite launcher. It aims to own the workspace experi
 
 ## Project status
 
-FORMA is in the **early Android prototype stage**. The app now has a native file workspace, plain-text editing, a PDF reader, image preview, a limited CSV editor, a basic slide-outline creator, and persisted System/Light/Dark appearance settings. These are foundation prototypes, not a finished productivity suite.
+FORMA is in the **early Android prototype stage**. The app now has a native file workspace, plain-text editing, a PDF reader, image preview, a limited CSV editor, a basic slide-outline creator, and persisted System/Light/Dark appearance settings (Dark is the default). These are foundation prototypes, not a finished productivity suite.
 
 No production-ready office engine, DOCX/XLSX/PPTX compatibility guarantee, advanced PDF editing, image/vector editor, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
 
