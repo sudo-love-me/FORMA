@@ -14,7 +14,7 @@ The current prototype previously presented recent-file filters but did not provi
 ## Decision
 
 1. Use Android SAF document and tree URIs as the file-access boundary.
-2. Use AndroidX DocumentFile 1.0.1 for provider-neutral directory listing, folder creation, capability inspection, rename and delete operations. The dependency is from AndroidX/Google Maven and is Apache-2.0 licensed; verify its resolved checksum through the repository's dependency-verification workflow.
+2. Use AndroidX DocumentFile 1.1.0 for provider-neutral directory listing, folder creation, capability inspection, rename and delete operations. The dependency is from AndroidX/Google Maven and is Apache-2.0 licensed; verify its resolved checksum through the repository's dependency-verification workflow.
 3. Use DocumentsContract copy/move operations only when the provider implements them. Report provider rejection and never simulate a successful operation.
 4. Keep the primary selected folder and the separately selected Downloads folder as independent, user-granted SAF trees. The selected root URI is held in workspace memory; the persisted Android URI permission remains OS-managed. A user may need to select the location again after process recreation.
 5. List direct children only. Do not recursively crawl the device or claim a global device index.
