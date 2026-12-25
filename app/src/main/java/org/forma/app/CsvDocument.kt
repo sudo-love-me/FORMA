@@ -89,6 +89,22 @@ object CsvDocument {
         } else value
     }
 
+    /** Removes one selected row without mutating the original table. */
+    fun removeRow(rows: List<List<String>>, rowIndex: Int): List<List<String>> {
+        require(rowIndex in rows.indices) { "Select a valid row to delete." }
+        return rows.filterIndexed { index, _ -> index != rowIndex }
+    }
+
+    /** Removes one selected column from every row, including ragged rows. */
+    fun removeColumn(rows: List<List<String>>, columnIndex: Int): List<List<String>> {
+        require(columnIndex >= 0 && rows.any { columnIndex < it.size }) {
+            "Select a valid column to delete."
+        }
+        return rows.map { row ->
+            row.filterIndexed { index, _ -> index != columnIndex }
+        }
+    }
+
     fun serialize(rows: List<List<String>>): String {
         if (rows.isEmpty()) return ""
         return rows.joinToString("\n") { row ->
