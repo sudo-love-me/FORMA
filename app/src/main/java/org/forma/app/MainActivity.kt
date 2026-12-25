@@ -36,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -134,12 +135,12 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     )
 }
 
-private enum class WorkspaceTab(val label: String, val symbol: String) {
-    HOME("Home", "⌂"),
-    FILES("Files", "▤"),
-    SCAN("Scan", "▣"),
-    DISCOVER("Discover", "▦"),
-    ME("Me", "♙")
+private enum class WorkspaceTab(val label: String, val iconAsset: String) {
+    HOME("Home", "home"),
+    FILES("Files", "folder_open"),
+    SCAN("Scan", "document_scanner"),
+    DISCOVER("Discover", "explore"),
+    ME("Me", "person")
 }
 
 private data class FormaModule(
@@ -688,7 +689,7 @@ private fun FormaWorkspace(
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        icon = { Text(tab.symbol, style = MaterialTheme.typography.titleLarge) },
+                        icon = { FormaSvgIcon(tab.iconAsset, tab.label, Modifier.size(24.dp), if (selectedTab == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
                         label = { Text(tab.label) }
                     )
                 }
