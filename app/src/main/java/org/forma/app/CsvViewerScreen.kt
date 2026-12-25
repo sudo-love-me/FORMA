@@ -200,7 +200,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                 selectedCell = null
                             }
                         },
-                        enabled = selectedCell?.first in rows.indices
+                        enabled = selectedCell?.let { it.first in rows.indices } == true
                     ) { Text("Delete row") }
                     Button(
                         onClick = {
