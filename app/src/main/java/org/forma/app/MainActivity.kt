@@ -27,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -111,6 +112,26 @@ private fun FormaWorkspace() {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
+    var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
+    var noteBody by rememberSaveable { mutableStateOf("") }
+
+    val saveNote = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("Could not open the selected save location.")
+                output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
+                recentDocuments = RecentDocumentStore.remember(context, uri)
+                Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
+                isCreatingNote = false
+            } catch (_: Exception) {
+                Toast.makeText(context, "The note could not be saved. Try another location.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -150,11 +171,30 @@ private fun FormaWorkspace() {
             }
         }
     ) { padding ->
-        when (selectedTab) {
+        if (isCreatingNote) {
+            TextNoteEditor(
+                modifier = Modifier.padding(padding),
+                title = noteTitle,
+                body = noteBody,
+                onTitleChange = { noteTitle = it },
+                onBodyChange = { noteBody = it },
+                onSave = {
+                    val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                    val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                    saveNote.launch(fileName)
+                },
+                onDiscard = { isCreatingNote = false }
+            )
+        } else when (selectedTab) {
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
                 recentDocuments = recentDocuments,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    isCreatingNote = true
+                },
                 onOpenRecent = { openWithInstalledApp(context, it) },
                 onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
             )
@@ -177,6 +217,7 @@ private fun HomeContent(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit,
+    onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
@@ -195,6 +236,9 @@ private fun HomeContent(
         item {
             Button(onClick = onOpenDocument, modifier = Modifier.fillMaxWidth()) {
                 Text("Open a file")
+            }
+            Button(onClick = onCreateNote, modifier = Modifier.fillMaxWidth()) {
+                Text("New text note")
             }
         }
         if (recentDocuments.isNotEmpty()) {
@@ -239,6 +283,9 @@ private fun FilesContent(
             Button(onClick = onOpenDocument) {
                 Text("Browse files")
             }
+            Button(onClick = onCreateNote) {
+                Text("New text note")
+            }
             Text("Recent files", style = MaterialTheme.typography.titleLarge)
         }
         if (recentDocuments.isEmpty()) {
@@ -258,6 +305,52 @@ private fun FilesContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+
+@Composable
+private fun TextNoteEditor(
+    modifier: Modifier = Modifier,
+    title: String,
+    body: String,
+    onTitleChange: (String) -> Unit,
+    onBodyChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("New text note", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Save a plain-text file to a location you choose. FORMA does not upload it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = title,
+            onValueChange = onTitleChange,
+            label = { Text("File name") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = body,
+            onValueChange = onBodyChange,
+            label = { Text("Write your note") },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            minLines = 10
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onSave) {
+                Text("Save note")
+            }
+            Button(onClick = onDiscard) {
+                Text("Discard draft")
+            }
         }
     }
 }
