@@ -60,6 +60,9 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             Text("Slides", style = MaterialTheme.typography.headlineSmall)
             Button(onClick = onClose) { Text("Close") }
         }
+        if (recoveredSlides != null) {
+            Text("Recovered your unsaved presentation from this device.", color = MaterialTheme.colorScheme.primary)
+        }
         Text(
             "Create a simple local slide outline. Drafts recover on this device; export is Markdown, not PowerPoint.",
             style = MaterialTheme.typography.bodySmall,
