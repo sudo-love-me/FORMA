@@ -72,6 +72,15 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 
 Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, a model download, an account, or a network connection. Cloud processing is off by default and requires explicit user choice and consent for each document-content transfer.
 
+### Local AI evaluation deliverable
+- [x] Define runtime/model evaluation framework and candidate comparison.
+- [ ] Build a fixed, permission-cleared benchmark corpus and scoring rubric.
+- [ ] Inventory physical Android test devices across entry, mainstream, and high tiers.
+- [ ] Benchmark ONNX Runtime for relevant specialist tasks.
+- [ ] Compare llama.cpp and LiteRT-LM for suitable local language-model workloads.
+- [ ] Complete exact model provenance and licence review before shortlisting.
+- [ ] Publish results and an architecture decision before any production dependency is added.
+
 ## Release gates
 
 No stage is complete solely because tasks are checked off. Each release must include:
