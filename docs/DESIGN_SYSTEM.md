@@ -214,25 +214,26 @@ Use shape consistently. Do not put every control in a pill or every content regi
 
 ## 8. Navigation and information architecture
 
-The current `main` branch has Home, Files, and Settings documented in project status, while the existing workspace enum also includes Create. A separate open PR proposes Home / Files / Scan / Discover / Me. This proposal does not treat that unmerged navigation as the accepted baseline.
+The product-owner direction for the Android workspace is a five-destination primary navigation:
 
-Recommended near-term Android primary destinations:
-1. **Home** — resume work and expose a few useful, implemented actions.
-2. **Files** — browse and search user-authorized local files.
-3. **Create** — start only workflows that currently work.
-4. **Settings** — appearance and app preferences.
+1. **Home** — resume work and expose real, frequently used actions.
+2. **Files** — browse and search user-authorized files and recent documents.
+3. **Scan** — request camera permission when selected, capture hardcopy pages, review the captured set, and save a multi-page softcopy PDF.
+4. **Discover** — explore available modules, workflows, and learning resources; clearly distinguish working features from planned ones.
+5. **Settings** — appearance, privacy, and app preferences. The previous **Me** label is replaced by **Settings**.
 
-This is a design recommendation for team review, not an approved product decision.
+This is the current product direction for implementation and review. It supersedes the earlier four-destination recommendation in this document.
 
 Rules:
-- Use stable labels and destinations. A tab must not be a placeholder disguised as a working feature.
-- Keep primary navigation to the smallest set of genuinely distinct destinations.
-- On phones, use bottom navigation when there are a small number of peer destinations.
-- On wider windows, consider a navigation rail or persistent sidebar based on available content width.
-- The brand mark/wordmark should have one predictable action; by default it should return to Home, not unexpectedly open profile/settings.
-- Search must be a real search interaction, not a decorative field that opens an unrelated screen.
-- Keep Scan, Shared, Starred, Discover, Profile, and other future destinations out of primary navigation until their behaviors and acceptance criteria exist.
-- Preserve back navigation, editor state, and selected files across ordinary navigation changes.
+- Keep this exact order and these exact labels on the phone bottom navigation.
+- Each destination must have a real, understandable behavior; a placeholder must be identified as planned, not presented as a working tool.
+- Scan must use an explicit runtime camera-permission request initiated by the user. Denial must leave the rest of FORMA usable.
+- Search must be an editable, stateful query and filter the data/actions it claims to search. Do not present a decorative search surface that only navigates elsewhere.
+- The wordmark returns to Home; Settings is accessed through its labelled destination, not through a misleading profile action.
+- Shared and Starred may appear as clearly labelled future file views, but must not be presented as populated features until implemented.
+- On wider windows, adapt the same destinations to a navigation rail or sidebar without changing their meaning.
+- Preserve editor state and unsaved work during ordinary navigation. Before discarding captured scan pages, request confirmation.
+- The Scan destination may temporarily use a focused full-screen camera surface and hide the bottom bar while the camera is active, provided the user has a clear Close/back action and safe-discard confirmation.
 
 ## 9. Core component specifications
 
@@ -620,83 +621,69 @@ A screen does not qualify merely because it contains many icons, a toolbar, or a
 
 ## 22. Refined Android bottom navigation specification
 
-The bottom navigation bar is a persistent orientation control for the four primary phone destinations. It must feel deliberate, balanced, quiet, and unmistakably native to FORMA. It is not a shortcut tray for every feature.
+The bottom navigation bar presents the five primary destinations in a stable order. It must feel deliberate, balanced, quiet, and unmistakably native to FORMA. It is not a shortcut tray for every feature.
 
-### 22.1 Approved proposal for review
+### 22.1 Product-owner direction
 
-Use exactly four peer destinations, in this order:
+Use exactly five destinations, in this order:
 
-| Position | Label | Icon concept | Destination |
+| Position | Label | SVG icon | Destination |
 |---|---|---|---|
-| 1 | Home | Home/house outline | Resume work and workspace overview |
-| 2 | Files | Folder outline | Browse and search local/user-authorized files |
-| 3 | Create | Plus inside a restrained document/create symbol | Supported creation workflows |
-| 4 | Settings | Gear outline | App preferences and appearance |
+| 1 | Home | home | Workspace overview, recent work, useful actions |
+| 2 | Files | folder_open | Browse and search user-authorized files |
+| 3 | Scan | document_scanner | Camera-based paper-to-PDF scanning |
+| 4 | Discover | explore | Available modules, tools, and learning resources |
+| 5 | Settings | settings | Appearance, privacy, and app preferences |
 
-This is the recommended design baseline, subject to product-owner review. Do not add Scan, Discover, Me/Profile, Shared, or Starred as bottom tabs until each is a distinct, implemented destination with acceptance criteria.
+The former **Me** destination is named **Settings**. The former **Create** destination is named **Discover**. Creation remains available as an action within Home and Discover rather than occupying a primary navigation slot.
 
 ### 22.2 Visual construction
 
-- Use a full-width bottom navigation surface that is visually distinct from the content canvas through a subtle top divider or semantic surface tone—not a heavy shadow.
+- Use a full-width bottom navigation surface, visually distinct from the content canvas through a subtle top divider or semantic surface tone—not a heavy shadow.
 - Respect system navigation/gesture insets. The bar must not overlap Android's gesture area or content.
-- Use one consistent SVG icon family and optical weight. Material Symbols Rounded remains the candidate pending licence and asset review.
+- Use one consistent, licensed SVG icon family and optical weight. Material Symbols Rounded is the current implementation choice.
 - Use 24 dp icon artwork inside a minimum 48 dp interactive target.
-- Use short, visible text labels for all four destinations; do not switch to icon-only navigation on compact phones.
-- Align icons and labels consistently. Avoid inconsistent vertical positions or differing icon sizes.
-- Selected destination: use the approved semantic brand accent with a restrained filled/tonal indicator or compact pill behind the icon. The selected label should receive stronger emphasis.
-- Unselected destinations: use a neutral semantic content color. Do not render all icons in the brand accent.
-- Selected state must remain distinguishable without relying on color alone; use shape, weight, and accessibility state as well.
-- Avoid a large floating Create button that visually competes with the navigation bar. Create is a peer destination in this four-item proposal. If a contextual create action is later needed, justify it separately and avoid duplication.
-- Do not put badges, counts, promotional labels, or decorative animation on tabs unless they communicate meaningful, current information.
+- Use short, visible text labels for all five destinations on compact phones.
+- Give the selected destination a restrained tonal indicator and clear selected-state semantics.
+- Use equal-width items with enough room for the five labels at supported font scales. If labels cannot fit at enlarged text, use an adaptive navigation rail rather than silently removing labels.
+- Avoid Unicode glyphs as final interface icons.
+- Provide TalkBack labels and meaningful selected state. Decorative icons must not duplicate spoken labels.
+- Keep the bottom bar visible on ordinary workspace destinations. A focused full-screen Scan camera may hide it while scanning, provided Close/back behavior is clear and captured pages are protected from accidental discard.
 
-### 22.3 Sizing and responsive behavior
+### 22.3 Behavior contract
 
-- Each item receives an equal share of the available bar width.
-- Maintain at least 48 dp touch height and adequate horizontal hit area.
-- Keep labels readable under system font scaling; allow the bar to grow or adapt rather than clipping labels.
-- Use a stable bar height based on the platform component and system insets; do not hard-code a total height that ignores gesture/navigation insets.
-- On very narrow widths or large text settings, prioritize visible labels and touch targets; test the actual layout rather than shrinking text below the shared type scale.
-- On tablets and expanded windows, replace the bottom bar with a navigation rail or sidebar when that better fits the available width. Do not stretch four phone tabs across a desktop window.
+- Home returns to the workspace overview.
+- Files opens the file workspace; the shared query filters recent file names.
+- Scan requests camera permission only when the user selects Scan. Permission denial does not block other FORMA functions.
+- Scan supports multi-page capture and saving a separate PDF through Android's document destination picker. OCR and automatic edge detection must be labelled unavailable until implemented.
+- Discover exposes available tools and modules, clearly separating implemented workflows from planned modules.
+- Settings opens app preferences, including appearance. It replaces the former Me/Profile destination.
+- Switching tabs must not silently discard an editor draft or an in-progress scan.
+- The system Back action from Scan must return safely and confirm before deleting captured pages.
 
-### 22.4 Interaction and state
+### 22.4 Acceptance checklist
 
-- Tapping a tab navigates to its named destination and updates selected state.
-- Reselecting the current tab should follow a consistent policy: return to that destination's root or scroll its main list to the top only if this behavior is deliberately implemented and tested.
-- Switching tabs should preserve expected in-progress state, including editor content and file selection, unless the user explicitly closes or discards it.
-- Back behavior must be predictable and must not unexpectedly exit an editor or discard work.
-- The bar should be hidden in focused full-screen tasks only when the task benefits from it (for example, a presentation or immersive document view); otherwise keep it consistent.
-- Do not show bottom navigation inside transient dialogs or sheets.
-- Navigation must not reset search text, filters, scroll position, or draft state without a clear product reason.
-
-### 22.5 Accessibility and verification
-
-- Expose each item as a navigation destination with correct role, label, and selected state.
-- Decorative SVGs must not be separately announced.
-- Verify TalkBack announces each destination and its selected state once, without duplicate icon descriptions.
-- Verify keyboard/focus traversal and switch access.
-- Verify contrast for selected and unselected icons/labels in Light and Dark themes.
-- Test on Galaxy A33 and Galaxy A07 at default and enlarged text sizes, including Android gesture navigation and three-button navigation where available.
-- Capture screenshots with non-private test content and record Android version, theme, text scale, and navigation mode.
-
-### 22.6 Bottom navigation acceptance checklist
-
-- [ ] Exactly four destinations are shown: Home, Files, Create, Settings.
-- [ ] Each tab opens a real destination with a matching label.
-- [ ] No placeholder or duplicate destination is exposed.
+- [ ] Exactly five destinations are shown in this order: Home, Files, Scan, Discover, Settings.
+- [ ] Every tab opens the matching destination and uses the exact visible label.
+- [ ] No Me/Profile tab remains.
+- [ ] Scan requests camera permission only after a user action.
+- [ ] Denying camera permission leaves the rest of FORMA usable.
+- [ ] Scan can capture multiple pages and save an image-based PDF.
+- [ ] Leaving a scan with unsaved pages requires confirmation.
+- [ ] Search filters recent filenames and matching Home actions and shows an empty state.
 - [ ] Icons come from the approved, licensed SVG family.
 - [ ] Selected and unselected states are clear in Light and Dark themes.
-- [ ] All items meet touch-target requirements.
-- [ ] System gesture/navigation insets are respected.
+- [ ] All items meet touch-target requirements and respect system insets.
 - [ ] Labels remain legible at enlarged text settings.
 - [ ] TalkBack and keyboard/focus behavior are verified.
-- [ ] Tab switching preserves expected user and editor state.
+- [ ] Tab switching preserves expected editor state.
 - [ ] Compact phones and expanded windows use the appropriate navigation pattern.
 
 ## 23. Interface implementation sequence
 
 To avoid a visually inconsistent partial redesign, implement the approved system in the following order:
 
-1. Confirm the four-destination information architecture and bottom navigation behavior.
+1. Implement the five-destination information architecture and bottom navigation behavior.
 2. Reconcile the brand accent and semantic Light/Dark palettes.
 3. Implement central Compose design tokens and the reusable bottom navigation component.
 4. Implement shared app bars, buttons, fields, lists, and feedback states.
