@@ -913,40 +913,47 @@ private fun FormaWorkspace(
                         .background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
                                 colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f)
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
                                 )
                             ),
                             navShape
                         )
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
                             shape = navShape
                         )
                 ) {
-                    NavigationBar(
-                        modifier = Modifier.fillMaxWidth(),
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        tonalElevation = 0.dp,
-                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         WorkspaceTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = selectedTab == tab,
-                                onClick = { selectedTab = tab },
-                                icon = {
-                                    FormaSvgIcon(
-                                        assetName = tab.iconAsset,
-                                        contentDescription = tab.label,
-                                        modifier = Modifier.width(24.dp).height(24.dp),
-                                        tint = if (selectedTab == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                label = { Text(tab.label) },
-                                alwaysShowLabel = true
-                            )
+                            val isSelected = selectedTab == tab
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxSize()
+                                    .clickable { selectedTab = tab }
+                                    .padding(horizontal = 1.dp, vertical = 3.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                FormaSvgIcon(
+                                    assetName = tab.iconAsset,
+                                    contentDescription = tab.label,
+                                    modifier = Modifier.width(21.dp).height(21.dp),
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    tab.label,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
