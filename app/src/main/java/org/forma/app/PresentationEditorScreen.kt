@@ -11,13 +11,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,14 +43,33 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         mutableStateOf(recoveredSlides ?: listOf(FormaSlide("Presentation title", "Add your first slide content here.")))
     }
     var selectedIndex by remember { mutableStateOf(0) }
+    var shouldPersistDraft by remember { mutableStateOf(true) }
     val current = slides[selectedIndex]
 
-    LaunchedEffect(slides) {
-        delay(400)
-        EditorDraftStore.savePresentation(
-            context,
-            PresentationDraftCodec.encode(slides.map { it.title to it.body })
-        )
+    LaunchedEffect(slides, shouldPersistDraft) {
+        if (shouldPersistDraft) {
+            delay(400)
+            EditorDraftStore.savePresentation(
+                context,
+                PresentationDraftCodec.encode(slides.map { it.title to it.body })
+            )
+        }
+    }
+
+    val lifecycle = (context as? ComponentActivity)?.lifecycle
+    val latestSlides by rememberUpdatedState(slides)
+    val latestShouldPersist by rememberUpdatedState(shouldPersistDraft)
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && latestShouldPersist) {
+                EditorDraftStore.savePresentation(
+                    context,
+                    PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
+                )
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
     }
 
     fun updateSlide(title: String = current.title, body: String = current.body) {
@@ -114,6 +138,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 onSave("# Presentation\n\n$markdown\n")
             }) { Text("Export Markdown") }
             Button(onClick = {
+                shouldPersistDraft = false
                 EditorDraftStore.clearPresentation(context)
                 onClose()
             }) { Text("Discard draft") }
