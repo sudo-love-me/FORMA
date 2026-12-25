@@ -8,9 +8,9 @@ FORMA is more than an office-suite launcher. It aims to own the workspace experi
 
 ## Project status
 
-FORMA is in the **early design and Android foundation stage**. Strategy and architecture specifications are being established alongside an initial application scaffold.
+FORMA is in the **early Android prototype stage**. The app now has a native file workspace, plain-text editing, a PDF reader, image preview, a limited CSV editor, and a basic slide-outline creator. These are foundation prototypes, not a finished productivity suite.
 
-No production-ready editor, file compatibility guarantee, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
+No production-ready office engine, DOCX/XLSX/PPTX compatibility guarantee, advanced PDF editing, image/vector editor, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
 
 See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Roadmap](docs/ROADMAP.md). To try the current Android development preview, follow the [download and installation guide](docs/INSTALLATION.md).
 
@@ -82,7 +82,7 @@ Contributions, research, documentation improvements, testing, accessibility feed
 
 - The project is at an early foundation stage.
 - A CI-generated debug APK is available from successful workflow artifacts; artifacts expire after 14 days and are not permanent releases.
-- The app is an early scaffold. The file picker and basic navigation are not a finished office/PDF/creative suite.
+- The app is an early prototype: native plain-text editor, PDF reader with page navigation, image preview, CSV cell editor, and Markdown slide-outline creator.\n- CSV is not XLSX; Markdown slide outlines are not PPTX; PDF support is read-only; image support is preview-only.
 - No production editor engine is integrated.
 - No AI provider or model is integrated.
 - Compatibility, performance, accessibility, and security claims require testing.
