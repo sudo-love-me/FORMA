@@ -5,7 +5,7 @@
 **Repository:** Public GitHub repository  
 **Project code licence:** Apache-2.0  
 **Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Recent-file permission validation, stale-entry pruning, and text-draft recovery passed the Android debug build, unit tests, and APK artifact upload in [run 51723870471](https://github.com/sudo-love-me/FORMA/actions/runs/51723870471). Document access recovery and reselection are implemented in source; the latest Android CI run is [51724358048](https://github.com/sudo-love-me/FORMA/actions/runs/51724358048) and is pending at this status update.
+**Latest verified passing CI:** Document access recovery and reselection, including PDF, image, and CSV recovery paths, passed the Android debug build, unit tests, and APK artifact upload in [run 51724463184](https://github.com/sudo-love-me/FORMA/actions/runs/51724463184). The follow-up Save As cancellation/failure-preservation change is committed in `e0c23cf02b0770d3181f8dd1fae8accba9e7f0ff`; its CI run [51724783030](https://github.com/sudo-love-me/FORMA/actions/runs/51724783030) was queued when this status was updated.
 
 ## Repository work completed
 
@@ -26,6 +26,7 @@ The public repository contains:
 - Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
 - On-device text-draft autosave and recovery for the plain-text editor; drafts remain in app-private preferences and are cleared after successful save or explicit discard.
 - Recent-file recovery: checks persisted read access before reopening; revoked permissions are removed from Recents and the file picker is offered again. PDF, image, and CSV viewers offer a reselection action when the provider reports a missing file or access denial. Recovery classification deliberately excludes file-size and format errors.
+- Save As resilience: CSV and presentation export content remains in the active editor after picker cancellation or a write failure, and pending save data is cleared only after a successful write. Text-note cancellation and write failures explicitly confirm that the on-device draft remains available.
 - GitHub Actions Android build and unit-test workflow.
 - Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
 - Local-AI-first architecture, model governance, and runtime evaluation documentation.
@@ -38,7 +39,7 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## What remains unverified or unimplemented
 
-- The SAF/recent-files workflow and recovery decision logic have passing unit-test coverage; recent-file permission checks and recovery UI are awaiting the current CI run and have not yet been exercised on a physical Android device or across different document providers. The plain-text note/editor commits are awaiting CI verification; no physical-device testing has been performed.
+- The SAF/recent-files workflow and recovery decision logic have passing unit-test coverage, and the recovery UI passed Android CI. Permission revocation, missing files, and provider behaviour have not yet been exercised on a physical Android device or across different document providers. Save As resilience is awaiting its own CI run; no physical-device testing has been performed.
 - PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Device and document-corpus verification remain outstanding.
 - No DOCX/XLSX/PPTX/ODF editing engine, raster-image editor, or vector-editing engine is integrated. CSV editing is a limited prototype, not an Excel-compatible workbook editor. The presentation tool exports Markdown outlines, not PPTX slides.
 - No file-format compatibility claims have been validated.
@@ -73,8 +74,8 @@ The plain-text editor passed Android CI in run [51719454865](https://github.com/
 
 ## Immediate priorities
 
-1. Complete CI verification of document access recovery and reselection; then test permission revocation, provider-side file removal, CSV Save As, and text-file reading on physical Android devices and multiple providers.
-3. Verify native PDF and image rendering on physical devices and varied files/providers.
+1. Complete CI verification of Save As cancellation and failure handling; then test permission revocation, provider-side file removal, CSV Save As, and text-file reading on physical Android devices and multiple providers.
+2. Verify native PDF and image rendering on physical devices and varied files/providers.
 4. Add a reproducible Gradle wrapper and improve build reproducibility.
 5. Implement a synthetic benchmark harness for local AI and specialist inference.
 6. Evaluate office-engine candidates before integration.
