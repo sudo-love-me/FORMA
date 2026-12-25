@@ -89,6 +89,11 @@ internal fun FormaScanScreen(
         status = if (granted) "Camera ready. Position the page and capture it." else "Camera permission was not granted. Allow camera access to scan paper documents."
     }
 
+    // Entering Scan is the user's explicit request to use the camera.
+    LaunchedEffect(Unit) {
+        if (!cameraGranted) cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination: Uri? ->
         val source = pendingPdf
         if (destination == null || source == null) {
