@@ -9,7 +9,7 @@ This is a short operational register, not a replacement for the roadmap or GitHu
 | --- | --- | --- | --- |
 | [#15](https://github.com/sudo-love-me/FORMA/pull/15) | Home workspace, navigation, brand shell | Draft; latest Android CI passed | Review implementation and known placeholders; physical Galaxy A33/A07 testing |
 | [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bound and page-number validation | Draft; latest Android CI passed | Code review; physical-device and representative PDF corpus tests |
-| [#17](https://github.com/sudo-love-me/FORMA/pull/17) | Bundled Material Symbols SVG icon system | Draft; latest Android CI passed | Depends on #15; stacked-PR policy clarification proposed; verify icon accessibility and theme rendering |
+| [#17](https://github.com/sudo-love-me/FORMA/pull/17) | Bundled Material Symbols SVG icon system | Draft; latest Android CI passed | Currently targets #15 branch and violates official PR-target policy; after #15 merges, recreate icon-only change from updated main in a fresh branch and PR to main; verify accessibility/theme rendering |
 
 ## P0 — before release or broader feature work
 
