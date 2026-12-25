@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences = getSharedPreferences("forma_preferences", Context.MODE_PRIVATE)
             var themeMode by remember {
-                mutableStateOf(preferences.getString("theme_mode", "system") ?: "system")
+                mutableStateOf(preferences.getString("theme_mode", "dark") ?: "dark")
             }
             val darkTheme = when (themeMode) {
                 "dark" -> true
