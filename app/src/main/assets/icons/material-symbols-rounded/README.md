@@ -22,6 +22,8 @@ The SVG assets are copyrighted by their respective contributors and redistribute
 | Discover | explore.svg |
 | Settings | settings.svg |
 | Search | search.svg |
+| Scan | document_scanner.svg |
+| Settings | settings.svg |
 | Edit PDF / document | edit_document.svg |
 | Convert / transfer | swap_horiz.svg |
 | Create | add.svg |
