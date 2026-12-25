@@ -2,7 +2,7 @@ package org.forma.app
 
 /**
  * Bounded in-memory undo/redo history for one CSV editing session.
- * Each committed table change is one undo step.
+ * Consecutive keystrokes in the same cell are grouped into one undo step.
  */
 internal class CsvEditHistory(
     initialRows: List<List<String>> = emptyList(),
@@ -13,6 +13,7 @@ internal class CsvEditHistory(
 
     private val undoStack = mutableListOf<List<List<String>>>()
     private val redoStack = mutableListOf<List<List<String>>>()
+    private var activeCellEdit: Pair<Int, Int>? = null
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -22,16 +23,55 @@ internal class CsvEditHistory(
     }
 
     fun record(nextRows: List<List<String>>): List<List<String>> {
+        endEditGroup()
+        return recordSnapshot(nextRows)
+    }
+
+    fun recordCellEdit(
+        nextRows: List<List<String>>,
+        rowIndex: Int,
+        columnIndex: Int
+    ): List<List<String>> {
+        val cell = rowIndex to columnIndex
+        if (cell != activeCellEdit) {
+            activeCellEdit = cell
+            return recordSnapshot(nextRows)
+        }
+        return updateActiveCellSnapshot(nextRows)
+    }
+
+    /** Ends typing coalescence when focus moves or a non-cell action occurs. */
+    fun endEditGroup() {
+        activeCellEdit = null
+    }
+
+    private fun recordSnapshot(nextRows: List<List<String>>): List<List<String>> {
         val snapshot = nextRows.map { it.toList() }
         if (snapshot == current) return current
-        undoStack.add(current)
-        if (undoStack.size > maxHistory) undoStack.removeAt(0)
+        pushUndo(current)
         current = snapshot
         redoStack.clear()
         return current
     }
 
+    private fun updateActiveCellSnapshot(nextRows: List<List<String>>): List<List<String>> {
+        val snapshot = nextRows.map { it.toList() }
+        if (snapshot == current) return current
+        if (undoStack.isEmpty()) {
+            pushUndo(current)
+        }
+        current = snapshot
+        redoStack.clear()
+        return current
+    }
+
+    private fun pushUndo(snapshot: List<List<String>>) {
+        undoStack.add(snapshot.map { it.toList() })
+        if (undoStack.size > maxHistory) undoStack.removeAt(0)
+    }
+
     fun undo(): List<List<String>>? {
+        endEditGroup()
         if (!canUndo) return null
         redoStack.add(current)
         current = undoStack.removeAt(undoStack.lastIndex)
@@ -39,9 +79,9 @@ internal class CsvEditHistory(
     }
 
     fun redo(): List<List<String>>? {
+        endEditGroup()
         if (!canRedo) return null
-        undoStack.add(current)
-        if (undoStack.size > maxHistory) undoStack.removeAt(0)
+        pushUndo(current)
         current = redoStack.removeAt(redoStack.lastIndex)
         return current
     }
