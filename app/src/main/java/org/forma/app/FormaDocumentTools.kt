@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,7 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
-import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -83,6 +83,23 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
     var pdfPreview by remember { mutableStateOf<Bitmap?>(null) }
     var signaturePosition by remember { mutableStateOf(Offset(0.30f, 0.72f)) }
     var signatureWidth by remember { mutableStateOf(0.36f) }
+    val loadSignature = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.IO) { readDocumentBytes(context, uri) }
+                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("This image could not be read as a signature.")
+                    require(decoded.hasAlpha()) { "Choose a PNG signature with a transparent background." }
+                    signaturePng = bytes
+                    signatureStrokes = emptyList()
+                    status = "Saved signature loaded. Choose a PDF to place it."
+                } catch (failure: Exception) {
+                    status = failure.message ?: "Could not load this signature."
+                }
+            }
+        }
+    }
     val saveSignature = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val png = signaturePng
         if (uri != null && png != null) {
@@ -196,6 +213,9 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                 enabled = signaturePng != null,
                                 onClick = { saveSignature.launch("FORMA-signature.png") }
                             ) { Text("Save signature") }
+                            TextButton(onClick = { loadSignature.launch(arrayOf("image/png")) }) {
+                                Text("Load saved")
+                            }
                         }
                         Text("Your signature is drawn locally and exported as a transparent PNG.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -223,7 +243,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                             )
                             if (signatureBitmap != null) {
                                 val imageWidth = maxWidth * signatureWidth
-                                val imageHeight = imageWidth * signatureBitmap.height / signatureBitmap.width
+                                val imageHeight = imageWidth * (signatureBitmap.height.toFloat() / signatureBitmap.width)
                                 androidx.compose.foundation.Image(
                                     signatureBitmap.asImageBitmap(),
                                     contentDescription = "Transparent signature. Drag to reposition.",
