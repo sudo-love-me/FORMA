@@ -136,6 +136,7 @@ private fun FormaTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 private enum class WorkspaceTab(val label: String) {
     HOME("Home"),
     FILES("Files"),
+    CREATE("Create"),
     SETTINGS("Settings")
 }
 
@@ -957,21 +958,29 @@ private fun FilesContent(
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    val filteredDocuments = recentDocuments.filter { it.displayName.contains(query, ignoreCase = true) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
+            Text("YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text("Files", style = MaterialTheme.typography.headlineMedium)
             Text(
                 "Choose a document from your device or a connected document provider.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onOpenDocument) {
-                Text("Browse files")
-            }
-            Button(onClick = onCreateNote) {
-                Text("New text note")
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search recent files") }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onOpenDocument) { Text("Browse files") }
+                TextButton(onClick = onCreateNote) { Text("New document") }
             }
             RecentFilesControls(
                 expanded = recentFilesExpanded,
@@ -980,11 +989,11 @@ private fun FilesContent(
                 onGridChange = onRecentFilesGridChange
             )
         }
-        if (recentDocuments.isEmpty()) {
+        if (filteredDocuments.isEmpty()) {
             item { Text("Files you open will appear here.") }
         } else if (recentFilesExpanded) {
             if (recentFilesGrid) {
-                items(recentDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+                items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { document ->
                             RecentDocumentCard(
@@ -998,7 +1007,7 @@ private fun FilesContent(
                     }
                 }
             } else {
-                items(recentDocuments, key = { it.uri }) { document ->
+                items(filteredDocuments, key = { it.uri }) { document ->
                     RecentDocumentCard(
                         document,
                         onClick = { onOpenRecent(document) },
