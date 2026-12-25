@@ -19,7 +19,7 @@ The current prototype previously presented recent-file filters but did not provi
 4. Keep the primary selected folder and the separately selected Downloads folder as independent, user-granted SAF trees. The selected root URI is held in workspace memory; the persisted Android URI permission remains OS-managed. A user may need to select the location again after process recreation.
 5. List direct children only. Do not recursively crawl the device or claim a global device index.
 6. Separate app-level Recent and Starred views from provider-backed folder locations. Removing a Recent item must not be represented as deleting the underlying file.
-7. Protect recent document URI/name metadata and Starred URI identifiers with AES-GCM using a key generated and retained by Android Keystore. Store only ciphertext in SharedPreferences. Migrate and remove legacy plaintext preferences. If encryption fails, do not fall back to plaintext.
+7. Protect recent document URI/name metadata and Starred URI identifiers with AES-GCM using a key generated and retained by hardware-backed Android Keystore. Verify the key is inside secure hardware before use. Store only ciphertext in SharedPreferences. Migrate and remove legacy plaintext preferences. If hardware-backed storage or encryption is unavailable, fail closed and do not fall back to plaintext.
 8. Keep PDF rendering local with Android PdfRenderer and keep the source document unchanged during viewing.
 
 ## Alternatives considered
