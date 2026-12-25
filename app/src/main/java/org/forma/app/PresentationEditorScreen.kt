@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +73,18 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
+    fun closeEditor() {
+        if (shouldPersistDraft) {
+            EditorDraftStore.savePresentation(
+                context,
+                PresentationDraftCodec.encode(slides.map { it.title to it.body })
+            )
+        }
+        onClose()
+    }
+
+    BackHandler { closeEditor() }
+
     fun updateSlide(title: String = current.title, body: String = current.body) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
     }
@@ -91,7 +104,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             title = "Slides",
             status = "Local recovery draft",
             actionLabel = "Export",
-            onBack = onClose,
+            onBack = ::closeEditor,
             onAction = ::exportMarkdown
         )
         if (recoveredSlides != null) {
