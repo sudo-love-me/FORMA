@@ -136,6 +136,17 @@ object CsvDocument {
         return result.map { it.toList() }
     }
 
+    /** Clears one selected cell without mutating the original table. */
+    fun clearCell(rows: List<List<String>>, rowIndex: Int, columnIndex: Int): List<List<String>> {
+        require(rowIndex in rows.indices && columnIndex in rows[rowIndex].indices) {
+            "Select a valid cell before clearing."
+        }
+        return rows.mapIndexed { index, row ->
+            if (index != rowIndex) row
+            else row.toMutableList().also { it[columnIndex] = "" }
+        }
+    }
+
     /** Inserts a blank row immediately before the selected row. */
     fun insertRow(rows: List<List<String>>, rowIndex: Int): List<List<String>> {
         require(rowIndex in rows.indices) { "Select a valid row before inserting." }
