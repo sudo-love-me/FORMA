@@ -772,22 +772,9 @@ private fun FormaWorkspace(
                 }
             )
         } else when (selectedTab) {
-            WorkspaceTab.HOME -> HomeContent(
-                modifier = Modifier.padding(padding),
+            WorkspaceTab.HOME -> WorkspaceHomeScreen(
                 recentDocuments = recentDocuments,
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocsTutorial = { showDocsTutorial = true },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -796,8 +783,11 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocsTutorial = { showDocsTutorial = true },
                 onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) },
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES }
             )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
