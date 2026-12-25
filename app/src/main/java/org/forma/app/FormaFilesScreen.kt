@@ -56,7 +56,9 @@ internal fun FormaFilesScreen(
     onToggleStar: (RecentDocument) -> Unit,
     searchQuery: String,
     treeUri: Uri?,
+    downloadsTreeUri: Uri?,
     onChooseFolder: () -> Unit,
+    onChooseDownloadsFolder: () -> Unit,
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
@@ -66,7 +68,10 @@ internal fun FormaFilesScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var section by rememberSaveable { mutableStateOf("Recent") }
-    var folderStack by remember(treeUri) { mutableStateOf(listOfNotNull(treeUri?.toString())) }
+    val activeTreeUri = if (section == "Downloads") downloadsTreeUri else treeUri
+    var folderStack by remember(treeUri, downloadsTreeUri, section) {
+        mutableStateOf(listOfNotNull(activeTreeUri?.toString()))
+    }
     var entries by remember { mutableStateOf<List<FormaSafEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var folderError by remember { mutableStateOf<String?>(null) }
@@ -79,8 +84,8 @@ internal fun FormaFilesScreen(
     var deleteEntry by remember { mutableStateOf<FormaSafEntry?>(null) }
     var detailsEntry by remember { mutableStateOf<FormaSafEntry?>(null) }
 
-    val browsingFolders = section == "Folders"
-    val currentFolderUri = folderStack.lastOrNull()?.let { Uri.parse(it) }
+    val browsingFolders = section in setOf("Folders", "Downloads", "PDFs", "Documents", "Sheets", "Images")
+    val currentFolderUri = folderStack.lastOrNull()?.let { Uri.parse(it) } ?: activeTreeUri
 
     val recentMatches = recentDocuments.filter { document ->
         val name = document.displayName
@@ -97,7 +102,7 @@ internal fun FormaFilesScreen(
         matchesSearch && matchesSection
     }
 
-    LaunchedEffect(currentFolderUri, browsingFolders) {
+    LaunchedEffect(currentFolderUri, browsingFolders, section) {
         if (browsingFolders && currentFolderUri != null) {
             loading = true
             folderError = null
@@ -257,8 +262,13 @@ internal fun FormaFilesScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onChooseFolder, modifier = Modifier.weight(1f)) {
-                    Text(if (treeUri == null) "Choose folder" else "Change folder")
+                Button(
+                    onClick = if (section == "Downloads") onChooseDownloadsFolder else onChooseFolder,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (section == "Downloads") {
+                        if (downloadsTreeUri == null) "Choose Downloads" else "Change Downloads"
+                    } else if (treeUri == null) "Choose folder" else "Change folder")
                 }
                 TextButton(onClick = onOpenDocument, modifier = Modifier.weight(1f)) { Text("Open file") }
                 TextButton(onClick = onCreateNote) { Text("New") }
@@ -269,7 +279,7 @@ internal fun FormaFilesScreen(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Recent", "Starred", "Folders", "PDFs", "Documents", "Sheets", "Images").forEach { item ->
+                listOf("Recent", "Starred", "Folders", "Downloads", "PDFs", "Documents", "Sheets", "Images").forEach { item ->
                     FilterChip(
                         selected = section == item,
                         onClick = { section = item },
@@ -305,24 +315,44 @@ internal fun FormaFilesScreen(
                 }
             }
             when {
-                treeUri == null -> item {
+                activeTreeUri == null -> item {
+                    val chooseAction = if (section == "Downloads") onChooseDownloadsFolder else onChooseFolder
                     EmptyFormaFilesState(
-                        "Choose a folder to browse",
+                        if (section == "Downloads") "Choose your Downloads folder" else "Choose a folder to browse",
                         "FORMA uses Android's folder picker. You decide which location it can access.",
-                        "Choose folder",
-                        onChooseFolder
+                        if (section == "Downloads") "Choose Downloads folder" else "Choose folder",
+                        chooseAction
                     )
                 }
                 loading -> item { Text("Loading folder…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 folderError != null -> item {
-                    EmptyFormaFilesState("Folder unavailable", folderError ?: "Choose the folder again.", "Choose another folder", onChooseFolder)
+                    EmptyFormaFilesState(
+                        "Folder unavailable",
+                        folderError ?: "Choose the folder again.",
+                        "Choose another folder",
+                        if (section == "Downloads") onChooseDownloadsFolder else onChooseFolder
+                    )
                 }
                 entries.isEmpty() -> item {
                     EmptyFormaFilesState("This folder is empty", "Create a folder or choose another location.", "New folder") {
                         createFolderOpen = true
                     }
                 }
-                else -> items(entries, key = { it.uri.toString() }) { entry ->
+                else -> items(
+                    entries.filter { entry ->
+                        val extension = entry.name.substringAfterLast('.', "").lowercase()
+                        val matchesType = when (section) {
+                            "Folders" -> entry.isDirectory
+                            "PDFs" -> !entry.isDirectory && (extension == "pdf" || entry.mimeType == "application/pdf")
+                            "Documents" -> !entry.isDirectory && extension in setOf("txt", "doc", "docx", "odt", "rtf")
+                            "Sheets" -> !entry.isDirectory && extension in setOf("csv", "xls", "xlsx", "ods")
+                            "Images" -> !entry.isDirectory && (entry.mimeType.startsWith("image/") || extension in setOf("png", "jpg", "jpeg", "webp", "gif", "heic"))
+                            else -> true
+                        }
+                        matchesType && (searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true))
+                    },
+                    key = { it.uri.toString() }
+                ) { entry ->
                     FormaSafFileRow(
                         entry = entry,
                         enabled = !busy,
