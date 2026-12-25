@@ -244,7 +244,7 @@ internal fun FormaHomeContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        "Supports importing 100+ file types",
+                        "Open files from supported Android document providers",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
