@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -253,13 +254,34 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             cells.forEachIndexed { columnIndex, cell ->
+                                val isSelectedCell = selectedCell == (rowIndex to columnIndex)
+                                val isSelectedAxis = selectedCell?.let {
+                                    it.first == rowIndex || it.second == columnIndex
+                                } == true
+                                val selectionColor = if (isSelectedCell) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else if (isSelectedAxis) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                }
                                 OutlinedTextField(
                                     value = cell,
                                     onValueChange = { updateCell(rowIndex, columnIndex, it) },
                                     modifier = Modifier.width(170.dp).onFocusChanged { focus ->
                                         if (focus.isFocused) selectedCell = rowIndex to columnIndex
                                     },
-                                    label = { Text(if (rowIndex == 0) "Header ${columnIndex + 1}" else "Cell ${columnIndex + 1}") },
+                                    label = {
+                                        Text(
+                                            if (isSelectedCell) "Selected"
+                                            else if (rowIndex == 0) "Header ${columnIndex + 1}"
+                                            else "Cell ${columnIndex + 1}"
+                                        )
+                                    },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = selectionColor,
+                                        unfocusedContainerColor = selectionColor
+                                    ),
                                     singleLine = true
                                 )
                             }
