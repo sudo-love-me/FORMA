@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONArray
@@ -45,7 +46,7 @@ object RecentDocumentStore {
         try {
             context.contentResolver.takePersistableUriPermission(
                 uri,
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
             return load(context)
@@ -54,8 +55,29 @@ object RecentDocumentStore {
         val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
         val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
             .take(maximumRecentDocuments)
+        save(context, updated)
+        return updated
+    }
+
+    fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
+        val updated = load(context).filterNot { it.uri == document.uri }
+        save(context, updated)
+        try {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(document.uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // The recent entry is removed even if the provider has already revoked access.
+        } catch (_: IllegalArgumentException) {
+            // The URI may no longer have a persisted grant.
+        }
+        return updated
+    }
+
+    private fun save(context: Context, documents: List<RecentDocument>) {
         val array = JSONArray()
-        updated.forEach { item ->
+        documents.take(maximumRecentDocuments).forEach { item ->
             array.put(
                 JSONObject()
                     .put("uri", item.uri)
@@ -66,7 +88,6 @@ object RecentDocumentStore {
             .edit()
             .putString(documentsKey, array.toString())
             .apply()
-        return updated
     }
 
     private fun queryDisplayName(context: Context, uri: Uri): String {
