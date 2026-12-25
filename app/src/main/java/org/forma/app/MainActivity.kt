@@ -30,9 +30,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -75,13 +77,17 @@ private val plannedModules = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormaWorkspace() {
+    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
-    var selectedDocument by rememberSaveable { mutableStateOf<String?>(null) }
+    var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    val selectedDocument = recentDocuments.firstOrNull()?.displayName
 
     val openDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        selectedDocument = uri?.toString()
+        if (uri != null) {
+            recentDocuments = RecentDocumentStore.remember(context, uri)
+        }
     }
 
     Scaffold(
@@ -116,16 +122,12 @@ private fun FormaWorkspace() {
             WorkspaceTab.HOME -> HomeContent(
                 modifier = Modifier.padding(padding),
                 selectedDocument = selectedDocument,
-                onOpenDocument = {
-                    openDocument.launch(arrayOf("*/*"))
-                }
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.FILES -> FilesContent(
                 modifier = Modifier.padding(padding),
-                selectedDocument = selectedDocument,
-                onOpenDocument = {
-                    openDocument.launch(arrayOf("*/*"))
-                }
+                recentDocuments = recentDocuments,
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(padding)
@@ -153,10 +155,7 @@ private fun HomeContent(
             )
         }
         item {
-            Button(
-                onClick = onOpenDocument,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Button(onClick = onOpenDocument, modifier = Modifier.fillMaxWidth()) {
                 Text("Open a file")
             }
         }
@@ -164,11 +163,8 @@ private fun HomeContent(
             item {
                 Card {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Selected document", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            selectedDocument,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text("Recently opened", style = MaterialTheme.typography.titleMedium)
+                        Text(selectedDocument, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -185,7 +181,7 @@ private fun HomeContent(
 @Composable
 private fun FilesContent(
     modifier: Modifier = Modifier,
-    selectedDocument: String?,
+    recentDocuments: List<RecentDocument>,
     onOpenDocument: () -> Unit
 ) {
     Column(
@@ -200,20 +196,27 @@ private fun FilesContent(
         Button(onClick = onOpenDocument) {
             Text("Browse files")
         }
-        if (selectedDocument != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Last selected", style = MaterialTheme.typography.titleMedium)
-                    Text(selectedDocument, style = MaterialTheme.typography.bodySmall)
+        Text("Recent files", style = MaterialTheme.typography.titleLarge)
+        if (recentDocuments.isEmpty()) {
+            Text("Files you open will appear here.")
+        } else {
+            recentDocuments.forEach { document ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(document.displayName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Access granted by your file provider",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-        } else {
-            Text("No file selected yet.")
         }
     }
 }
