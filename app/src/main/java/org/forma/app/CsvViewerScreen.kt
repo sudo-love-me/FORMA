@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = withContext(Dispatchers.IO) {
     val input = context.contentResolver.openInputStream(uri)
@@ -62,7 +63,8 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
         loading = true
         error = null
         try {
-            rows = loadCsv(context, uri)
+            val recovered = EditorDraftStore.loadCsv(context, uri.toString())
+            rows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
         } catch (failure: Exception) {
             error = failure.message ?: "FORMA could not read this CSV file."
         } finally {
@@ -138,6 +140,13 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         }
     }
 
+    LaunchedEffect(uri, rows, loading, error) {
+        if (!loading && error == null) {
+            delay(400)
+            EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
+        }
+    }
+
     fun updateCell(rowIndex: Int, columnIndex: Int, value: String) {
         rows = rows.mapIndexed { index, row ->
             if (index != rowIndex) row
@@ -154,7 +163,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
             Button(onClick = onClose) { Text("Close") }
         }
         Text(
-            "Edits stay local. Save creates a new CSV copy; the original is not overwritten.",
+            "Edits stay local and recover automatically after an app restart. Save creates a new CSV copy; the original is not overwritten.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
