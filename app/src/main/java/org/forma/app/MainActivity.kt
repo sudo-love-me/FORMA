@@ -86,8 +86,8 @@ private data class FormaModule(
 
 private val plannedModules = listOf(
     FormaModule("Docs", "Write and edit documents", "Planned"),
-    FormaModule("Sheets", "Preview CSV tables; spreadsheet editing planned", "CSV preview prototype"),
-    FormaModule("Slides", "Create presentations", "Planned"),
+    FormaModule("Sheets", "Edit CSV tables and export copies", "CSV editor prototype"),
+    FormaModule("Slides", "Create simple slide decks and export Markdown", "Starter prototype"),
     FormaModule("PDF", "Read and work with PDF files", "Reader in development"),
     FormaModule("Image Studio", "Edit raster images", "Planned"),
     FormaModule("Vector Studio", "Create and edit vector artwork", "Planned")
@@ -281,16 +281,54 @@ private fun FormaWorkspace() {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
-    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(false) }\n    var pendingCsvContent by remember { mutableStateOf<String?>(null) }\n    var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
     var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
     var noteBody by rememberSaveable { mutableStateOf("") }
     var editorHeading by rememberSaveable { mutableStateOf("New text note") }
     var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }\n    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
 
-    val saveNote = rememberLauncherForActivityResult(
+
+    val saveCsv = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        if (uri != null && pendingCsvContent != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(pendingCsvContent!!)
+                } ?: throw IllegalStateException("Could not open the selected save location.")
+                RecentDocumentStore.remember(context, uri)
+                recentDocuments = RecentDocumentStore.load(context)
+                Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
+            } catch (failure: Exception) {
+                Toast.makeText(context, failure.message ?: "CSV could not be saved.", Toast.LENGTH_LONG).show()
+            } finally {
+                pendingCsvContent = null
+            }
+        }
+    }
+
+    val savePresentation = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri: Uri? ->
+        if (uri != null && pendingPresentationContent != null) {
+            try {
+                context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(pendingPresentationContent!!)
+                } ?: throw IllegalStateException("Could not open the selected save location.")
+                RecentDocumentStore.remember(context, uri)
+                recentDocuments = RecentDocumentStore.load(context)
+                Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
+            } catch (failure: Exception) {
+                Toast.makeText(context, failure.message ?: "Presentation could not be saved.", Toast.LENGTH_LONG).show()
+            } finally {
+                pendingPresentationContent = null
+            }
+        }
+    }
+\n    val saveNote = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         if (uri != null) {
