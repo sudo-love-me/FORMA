@@ -169,7 +169,7 @@ internal fun FormaHomeContent(
                             subtitle = "Add an annotation to a PDF",
                             tint = Color(0xFFE7DAD8),
                             foreground = Color(0xFF292321),
-                            symbol = "✎",
+                            iconAsset = "edit_document",
                             onClick = { onToolSelected(FormaDocumentTool.EDIT_PDF) }
                         )
                         FeatureCard(
@@ -177,7 +177,7 @@ internal fun FormaHomeContent(
                             subtitle = "Extract text from a supported PDF",
                             tint = Color(0xFFD8E5EA),
                             foreground = Color(0xFF202A30),
-                            symbol = "⇄",
+                            iconAsset = "swap_horiz",
                             onClick = { onToolSelected(FormaDocumentTool.CONVERT) }
                         )
                         FeatureCard(
@@ -185,7 +185,7 @@ internal fun FormaHomeContent(
                             subtitle = "Start a new document",
                             tint = Color(0xFFE5DED3),
                             foreground = Color(0xFF292321),
-                            symbol = "＋",
+                            iconAsset = "add",
                             onClick = onCreateNote
                         )
                     }
@@ -195,10 +195,10 @@ internal fun FormaHomeContent(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        QuickAction("✎", "PDF Signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
-                        QuickAction("▧", "Image to PDF") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
-                        QuickAction("⇄", "PDF to Word") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
-                        QuickAction("▥", "Slides", onCreatePresentation)
+                        QuickAction("signature", "PDF Signature") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                        QuickAction("picture_as_pdf", "Image to PDF") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) }
+                        QuickAction("description", "PDF to Word") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
+                        QuickAction("slideshow", "Slides", onCreatePresentation)
                     }
                 }
             } else {
@@ -263,7 +263,7 @@ internal fun FormaHomeContent(
                         contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
-                    Text("▣", color = FormaBlue, style = MaterialTheme.typography.titleLarge)
+                    FormaSvgIcon("upload_file", null, Modifier.size(24.dp), tint = FormaRust)
                     Spacer(Modifier.width(10.dp))
                     Text("Browse this device", style = MaterialTheme.typography.titleMedium)
                 }
@@ -276,7 +276,7 @@ internal fun FormaHomeContent(
                 ) {
                     Surface(shape = RoundedCornerShape(10.dp), color = FormaBlue, modifier = Modifier.size(52.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("➤", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                            FormaSvgIcon("send", null, Modifier.size(26.dp), tint = Color.White)
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -296,7 +296,7 @@ internal fun FormaHomeContent(
                                 .padding(horizontal = 20.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("▤", color = FormaRust, style = MaterialTheme.typography.headlineSmall)
+                            FormaSvgIcon("description", null, Modifier.size(24.dp), tint = FormaRust)
                             Spacer(Modifier.width(12.dp))
                             Text(document.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -330,7 +330,7 @@ internal fun FormaHomeContent(
             shape = RoundedCornerShape(28.dp)
         ) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("+", style = MaterialTheme.typography.titleLarge)
+                FormaSvgIcon("add", null, Modifier.size(24.dp), tint = Color.White)
                 Spacer(Modifier.width(8.dp))
                 Text("New document", style = MaterialTheme.typography.labelLarge)
             }
@@ -344,7 +344,7 @@ private fun FeatureCard(
     subtitle: String,
     tint: Color,
     foreground: Color,
-    symbol: String,
+    iconAsset: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -357,7 +357,7 @@ private fun FeatureCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(symbol, color = FormaRust, style = MaterialTheme.typography.displaySmall)
+            FormaSvgIcon(iconAsset, null, Modifier.size(42.dp), tint = FormaRust)
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, color = foreground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, color = foreground.copy(alpha = 0.68f), style = MaterialTheme.typography.bodyMedium)
@@ -367,7 +367,7 @@ private fun FeatureCard(
 }
 
 @Composable
-private fun QuickAction(symbol: String, label: String, onClick: () -> Unit) {
+private fun QuickAction(iconAsset: String, label: String, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -378,7 +378,7 @@ private fun QuickAction(symbol: String, label: String, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(symbol, color = FormaRust, style = MaterialTheme.typography.titleMedium)
+            FormaSvgIcon(iconAsset, null, Modifier.size(20.dp), tint = FormaRust)
             Text(label, color = MaterialTheme.colorScheme.onSurface)
         }
     }
