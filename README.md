@@ -10,9 +10,9 @@ FORMA is more than an office-suite launcher. It aims to own the workspace experi
 
 FORMA is in the **early design and Android foundation stage**. Strategy and architecture specifications are being established alongside an initial application scaffold.
 
-No production-ready editor, file compatibility guarantee, AI integration, collaboration service, or release build is currently claimed.
+No production-ready editor, file compatibility guarantee, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
 
-See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Roadmap](docs/ROADMAP.md).
+See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Roadmap](docs/ROADMAP.md). To try the current Android development preview, follow the [download and installation guide](docs/INSTALLATION.md).
 
 ## Planned modules
 
@@ -43,6 +43,10 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 3. Linux — third platform.
 
 The initial application direction is native Android with Kotlin and Jetpack Compose. Shared code and desktop UI technologies will be evaluated rather than adopted indiscriminately.
+
+## Download and install
+
+The current development-preview APK is distributed as a temporary GitHub Actions artifact, not through Google Play. Follow [Downloading and installing FORMA](docs/INSTALLATION.md) for step-by-step instructions and important limitations.
 
 ## Development approach
 
@@ -77,7 +81,8 @@ Contributions, research, documentation improvements, testing, accessibility feed
 ## Current limitations
 
 - The project is at an early foundation stage.
-- The latest known CI build failed during Compose dependency/compileSdk validation; a corrective dependency pin has been committed and awaits verification.
+- A CI-generated debug APK is available from successful workflow artifacts; artifacts expire after 14 days and are not permanent releases.
+- The app is an early scaffold. The file picker and basic navigation are not a finished office/PDF/creative suite.
 - No production editor engine is integrated.
 - No AI provider or model is integrated.
 - Compatibility, performance, accessibility, and security claims require testing.
