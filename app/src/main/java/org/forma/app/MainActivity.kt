@@ -258,6 +258,7 @@ private fun PdfReaderScreen(
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
+    var pageInputError by rememberSaveable(uri.toString()) { mutableStateOf<String?>(null) }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
@@ -316,7 +317,10 @@ private fun PdfReaderScreen(
             }
             OutlinedTextField(
                 value = pageInput,
-                onValueChange = { pageInput = it.filter(Char::isDigit).take(5) },
+                onValueChange = {
+                    pageInput = it.filter { character -> character in '0'..'9' }.take(10)
+                    pageInputError = null
+                },
                 modifier = Modifier.width(76.dp),
                 label = { Text("Page") },
                 singleLine = true,
@@ -324,8 +328,13 @@ private fun PdfReaderScreen(
             )
             Button(
                 onClick = {
-                    val requested = pageInput.toIntOrNull()
-                    if (requested != null && pageCount > 0) pageIndex = (requested - 1).coerceIn(0, pageCount - 1)
+                    val requestedIndex = parsePdfPageNumber(pageInput, pageCount)
+                    if (requestedIndex == null) {
+                        pageInputError = "Enter a page number from 1 to $pageCount."
+                    } else {
+                        pageInputError = null
+                        pageIndex = requestedIndex
+                    }
                 },
                 enabled = pageCount > 0 && pageInput.isNotBlank()
             ) { Text("Go") }
@@ -333,6 +342,13 @@ private fun PdfReaderScreen(
                 onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1
             ) { Text("Next") }
+        }
+        if (pageInputError != null) {
+            Text(
+                pageInputError!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
