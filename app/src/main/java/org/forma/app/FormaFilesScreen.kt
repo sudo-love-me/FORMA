@@ -83,9 +83,32 @@ internal fun FormaFilesScreen(
     var renameValue by remember { mutableStateOf("") }
     var deleteEntry by remember { mutableStateOf<FormaSafEntry?>(null) }
     var detailsEntry by remember { mutableStateOf<FormaSafEntry?>(null) }
+    var gridMode by rememberSaveable { mutableStateOf(false) }
+    var sortMode by rememberSaveable { mutableStateOf("Name") }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
 
     val browsingFolders = section in setOf("Folders", "Downloads", "PDFs", "Documents", "Sheets", "Images")
     val currentFolderUri = folderStack.lastOrNull()?.let { Uri.parse(it) } ?: activeTreeUri
+    val visibleEntries = entries.filter { entry ->
+        val extension = entry.name.substringAfterLast('.', "").lowercase()
+        val matchesType = when (section) {
+            "Folders" -> entry.isDirectory
+            "PDFs" -> !entry.isDirectory && (extension == "pdf" || entry.mimeType == "application/pdf")
+            "Documents" -> !entry.isDirectory && extension in setOf("txt", "doc", "docx", "odt", "rtf")
+            "Sheets" -> !entry.isDirectory && extension in setOf("csv", "xls", "xlsx", "ods")
+            "Images" -> !entry.isDirectory && (entry.mimeType.startsWith("image/") || extension in setOf("png", "jpg", "jpeg", "webp", "gif", "heic"))
+            else -> true
+        }
+        matchesType && (searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true))
+    }.let { filtered ->
+        when (sortMode) {
+            "Modified" -> filtered.sortedByDescending { it.modifiedAt }
+            "Size" -> filtered.sortedByDescending { it.sizeBytes }
+            else -> filtered.sortedWith(compareByDescending<FormaSafEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
+        }
+    }
 
     val recentMatches = recentDocuments.filter { document ->
         val name = document.displayName
@@ -235,6 +258,43 @@ internal fun FormaFilesScreen(
         )
     }
 
+    if (confirmBulkDelete) {
+        val selectedEntries = entries.filter { it.uri.toString() in selectedUris && it.canWrite }
+        AlertDialog(
+            onDismissRequest = { confirmBulkDelete = false },
+            title = { Text("Delete " + selectedEntries.size + " selected items?") },
+            text = { Text("FORMA will request deletion from the selected document provider for each item. Some providers may reject individual operations.") },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedEntries.isNotEmpty() && !busy,
+                    onClick = {
+                        val targets = selectedEntries.toList()
+                        runOperation("Bulk delete finished.") {
+                            val failures = mutableListOf<String>()
+                            targets.forEach { item ->
+                                try {
+                                    FormaSafFiles.delete(context, item.uri)
+                                } catch (failure: Exception) {
+                                    failures.add(item.name)
+                                }
+                            }
+                            if (failures.isNotEmpty()) {
+                                throw IllegalStateException(
+                                    "Deleted " + (targets.size - failures.size) + " of " + targets.size +
+                                        " items. The provider rejected: " + failures.joinToString(", ")
+                                )
+                            }
+                        }
+                        selectedUris = emptySet()
+                        selectionMode = false
+                        confirmBulkDelete = false
+                    }
+                ) { Text("Delete selected") }
+            },
+            dismissButton = { TextButton(onClick = { confirmBulkDelete = false }) { Text("Cancel") } }
+        )
+    }
+
     operationError?.let { message ->
         AlertDialog(
             onDismissRequest = { operationError = null },
@@ -313,6 +373,42 @@ internal fun FormaFilesScreen(
                         onClick = { createFolderOpen = true }
                     ) { Text("New folder") }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { gridMode = false }) { Text(if (gridMode) "List" else "✓ List") }
+                        TextButton(onClick = { gridMode = true }) { Text(if (gridMode) "✓ Grid" else "Grid") }
+                    }
+                    TextButton(onClick = {
+                        sortMode = when (sortMode) {
+                            "Name" -> "Modified"
+                            "Modified" -> "Size"
+                            else -> "Name"
+                        }
+                    }) { Text("Sort: " + sortMode) }
+                    TextButton(onClick = {
+                        selectionMode = !selectionMode
+                        selectedUris = emptySet()
+                    }) { Text(if (selectionMode) "Cancel selection" else "Select") }
+                }
+                if (selectionMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = {
+                            selectedUris = if (selectedUris.size == visibleEntries.size) emptySet()
+                            else visibleEntries.filter { it.canWrite }.map { it.uri.toString() }.toSet()
+                        }) { Text(if (selectedUris.size == visibleEntries.size) "Clear" else "Select all") }
+                        TextButton(
+                            enabled = selectedUris.isNotEmpty() && !busy,
+                            onClick = { confirmBulkDelete = true }
+                        ) { Text("Delete (" + selectedUris.size + ")") }
+                    }
+                }
             }
             when {
                 activeTreeUri == null -> item {
@@ -339,49 +435,51 @@ internal fun FormaFilesScreen(
                     }
                 }
                 else -> items(
-                    entries.filter { entry ->
-                        val extension = entry.name.substringAfterLast('.', "").lowercase()
-                        val matchesType = when (section) {
-                            "Folders" -> entry.isDirectory
-                            "PDFs" -> !entry.isDirectory && (extension == "pdf" || entry.mimeType == "application/pdf")
-                            "Documents" -> !entry.isDirectory && extension in setOf("txt", "doc", "docx", "odt", "rtf")
-                            "Sheets" -> !entry.isDirectory && extension in setOf("csv", "xls", "xlsx", "ods")
-                            "Images" -> !entry.isDirectory && (entry.mimeType.startsWith("image/") || extension in setOf("png", "jpg", "jpeg", "webp", "gif", "heic"))
-                            else -> true
+                    visibleEntries.chunked(if (gridMode) 2 else 1),
+                    key = { row -> row.first().uri.toString() }
+                ) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        row.forEach { entry ->
+                            FormaSafFileRow(
+                                modifier = Modifier.weight(1f),
+                                entry = entry,
+                                enabled = !busy,
+                                gridMode = gridMode,
+                                selectionMode = selectionMode,
+                                selected = entry.uri.toString() in selectedUris,
+                                onSelect = {
+                                    val key = entry.uri.toString()
+                                    selectedUris = if (key in selectedUris) selectedUris - key else selectedUris + key
+                                },
+                                onOpen = {
+                                    if (entry.isDirectory) folderStack = folderStack + entry.uri.toString()
+                                    else onOpenRecent(RecentDocument(entry.uri.toString(), entry.name))
+                                },
+                                onDetails = { detailsEntry = entry },
+                                onShare = { onShareFile(entry.uri, entry.name) },
+                                onRename = { renameEntry = entry; renameValue = entry.name },
+                                onDelete = { deleteEntry = entry },
+                                onCopy = {
+                                    val target = currentFolderUri ?: return@FormaSafFileRow
+                                    runOperation("Copy request completed.") {
+                                        FormaSafFiles.copyToFolder(context, entry.uri, target)
+                                    }
+                                },
+                                onMoveUp = {
+                                    if (folderStack.size > 1) {
+                                        val sourceParent = currentFolderUri ?: return@FormaSafFileRow
+                                        val targetParent = Uri.parse(folderStack[folderStack.lastIndex - 1])
+                                        runOperation("Move request completed.") {
+                                            FormaSafFiles.moveToFolder(context, entry.uri, sourceParent, targetParent)
+                                        }
+                                    }
+                                },
+                                canMove = folderStack.size > 1 && entry.canWrite,
+                                canCopy = !entry.isDirectory && entry.canRead && currentFolderUri != null
+                            )
                         }
-                        matchesType && (searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true))
-                    },
-                    key = { it.uri.toString() }
-                ) { entry ->
-                    FormaSafFileRow(
-                        entry = entry,
-                        enabled = !busy,
-                        onOpen = {
-                            if (entry.isDirectory) folderStack = folderStack + entry.uri.toString()
-                            else onOpenRecent(RecentDocument(entry.uri.toString(), entry.name))
-                        },
-                        onDetails = { detailsEntry = entry },
-                        onShare = { onShareFile(entry.uri, entry.name) },
-                        onRename = { renameEntry = entry; renameValue = entry.name },
-                        onDelete = { deleteEntry = entry },
-                        onCopy = {
-                            val target = currentFolderUri ?: return@FormaSafFileRow
-                            runOperation("Copy request completed.") {
-                                FormaSafFiles.copyToFolder(context, entry.uri, target)
-                            }
-                        },
-                        onMoveUp = {
-                            if (folderStack.size > 1) {
-                                val sourceParent = currentFolderUri ?: return@FormaSafFileRow
-                                val targetParent = Uri.parse(folderStack[folderStack.lastIndex - 1])
-                                runOperation("Move request completed.") {
-                                    FormaSafFiles.moveToFolder(context, entry.uri, sourceParent, targetParent)
-                                }
-                            }
-                        },
-                        canMove = folderStack.size > 1 && entry.canWrite,
-                        canCopy = !entry.isDirectory && entry.canRead && currentFolderUri != null
-                    )
+                        if (gridMode && row.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         } else {
@@ -426,8 +524,13 @@ internal fun FormaFilesScreen(
 
 @Composable
 private fun FormaSafFileRow(
+    modifier: Modifier = Modifier,
     entry: FormaSafEntry,
     enabled: Boolean,
+    gridMode: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onSelect: () -> Unit,
     onOpen: () -> Unit,
     onDetails: () -> Unit,
     onShare: () -> Unit,
@@ -440,41 +543,84 @@ private fun FormaSafFileRow(
 ) {
     var expanded by remember(entry.uri) { mutableStateOf(false) }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            FormaSvgIcon(
-                if (entry.isDirectory) "folder_open" else formaSafIcon(entry.name, entry.mimeType),
-                null,
-                Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
-                Text(entry.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (gridMode) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(11.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FormaSvgIcon(
+                        if (entry.isDirectory) "folder_open" else formaSafIcon(entry.name, entry.mimeType),
+                        null,
+                        Modifier.size(27.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (selectionMode && entry.canWrite) {
+                        androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = { onSelect() })
+                    }
+                    Box {
+                        TextButton(onClick = { expanded = true }, enabled = enabled) { Text("⋮") }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
+                            DropdownMenuItem(text = { Text("Details") }, onClick = { expanded = false; onDetails() })
+                            if (!entry.isDirectory) DropdownMenuItem(text = { Text("Share") }, onClick = { expanded = false; onShare() })
+                            if (entry.canWrite) {
+                                DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() })
+                                if (canCopy) DropdownMenuItem(text = { Text("Make a copy here") }, onClick = { expanded = false; onCopy() })
+                                if (canMove) DropdownMenuItem(text = { Text("Move to parent folder") }, onClick = { expanded = false; onMoveUp() })
+                                DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() })
+                            }
+                        }
+                    }
+                }
+                Text(entry.name, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (entry.isDirectory) "Folder" else entry.mimeType.ifBlank { "File" } + " · " + formatFormaFileSize(entry.sizeBytes),
+                    if (entry.isDirectory) "Folder" else formatFormaFileSize(entry.sizeBytes),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Box {
-                TextButton(onClick = { expanded = true }, enabled = enabled) { Text("⋮") }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
-                    DropdownMenuItem(text = { Text("Details") }, onClick = { expanded = false; onDetails() })
-                    if (!entry.isDirectory) DropdownMenuItem(text = { Text("Share") }, onClick = { expanded = false; onShare() })
-                    if (entry.canWrite) {
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() })
-                        if (canCopy) DropdownMenuItem(text = { Text("Make a copy here") }, onClick = { expanded = false; onCopy() })
-                        if (canMove) DropdownMenuItem(text = { Text("Move to parent folder") }, onClick = { expanded = false; onMoveUp() })
-                        DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() })
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (selectionMode && entry.canWrite) {
+                    androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = { onSelect() })
+                }
+                FormaSvgIcon(
+                    if (entry.isDirectory) "folder_open" else formaSafIcon(entry.name, entry.mimeType),
+                    null,
+                    Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
+                    Text(entry.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (entry.isDirectory) "Folder" else entry.mimeType.ifBlank { "File" } + " · " + formatFormaFileSize(entry.sizeBytes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
+                    TextButton(onClick = { expanded = true }, enabled = enabled) { Text("⋮") }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text("Open") }, onClick = { expanded = false; onOpen() })
+                        DropdownMenuItem(text = { Text("Details") }, onClick = { expanded = false; onDetails() })
+                        if (!entry.isDirectory) DropdownMenuItem(text = { Text("Share") }, onClick = { expanded = false; onShare() })
+                        if (entry.canWrite) {
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRename() })
+                            if (canCopy) DropdownMenuItem(text = { Text("Make a copy here") }, onClick = { expanded = false; onCopy() })
+                            if (canMove) DropdownMenuItem(text = { Text("Move to parent folder") }, onClick = { expanded = false; onMoveUp() })
+                            DropdownMenuItem(text = { Text("Delete") }, onClick = { expanded = false; onDelete() })
+                        }
                     }
                 }
             }
