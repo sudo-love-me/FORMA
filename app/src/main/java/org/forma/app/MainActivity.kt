@@ -928,7 +928,9 @@ private fun FormaWorkspace(
                 onFontScaleChange = onFontScaleChange,
                 onThemeModeChange = onThemeModeChange,
                 onOpenHelp = { showDocsTutorial = true },
-                onChooseFiles = { openDocument.launch(arrayOf("*/*")) }
+                onChooseFiles = { openDocument.launch(arrayOf("*/*")) },
+                recentDocuments = recentDocuments,
+                starredDocumentUris = starredDocumentUris
             )
         }
             }
@@ -1454,7 +1456,9 @@ private fun SettingsContent(
     onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit,
     onOpenHelp: () -> Unit,
-    onChooseFiles: () -> Unit
+    onChooseFiles: () -> Unit,
+    recentDocuments: List<RecentDocument>,
+    starredDocumentUris: Set<String>
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1492,6 +1496,12 @@ private fun SettingsContent(
             "Guides and ways to reach the FORMA team",
             "send",
             "help guide support troubleshooting feedback contact facebook"
+        ),
+        SettingsCategory(
+            "Backup & Restore",
+            "Create encrypted backups and restore document contents",
+            "backup",
+            "backup restore archive encrypted password export import recover files documents"
         ),
         SettingsCategory(
             "About FORMA",
@@ -1738,6 +1748,16 @@ private fun SettingsContent(
                             Text(
                                 "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. Review generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
                                 style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+                "Backup & Restore" -> {
+                    item {
+                        SettingsDetailCard(title = "Protect your documents") {
+                            BackupRestorePanel(
+                                documents = recentDocuments,
+                                starredUris = starredDocumentUris
                             )
                         }
                     }
