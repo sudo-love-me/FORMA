@@ -14,17 +14,17 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [x] Initial Compose workspace with Home, Files, and Settings destinations.
 - [x] Initial Android Storage Access Framework picker flow.
 - [x] GitHub Actions Android build workflow.
-- [ ] Obtain successful CI build and unit-test evidence.
+- [x] Establish Android CI build, unit-test, and debug-APK artifact workflow.
 - [ ] Add reproducible Gradle wrapper.
-- [ ] Persist SAF URI permissions safely.
-- [ ] Implement recent-file metadata and migrations.
-- [ ] Implement reliable save, Save As, import/export, and error states.
+- [x] Persist SAF URI read permissions for selected files.
+- [x] Implement local recent-file metadata, open/reopen, and remove actions (prototype; provider/device validation pending).
+- [x] Implement initial text-note Save As and text-file Save As editing.\n- [x] Implement limited CSV editing and Save As prototype with parser tests (CI verification pending).\n- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; CI verification pending).\n- [ ] Complete reliable save, import/export, recovery, and error-state handling across modules.
 - [ ] Add autosave/recovery design and tests.
 - [ ] Add adaptive layouts, accessibility, and device verification.
 
 ## Stage 2 — PDF flagship
-- [ ] Prototype native Android PDF viewing.
-- [ ] Implement opening, page rendering, navigation, zoom, and rotation.
+- [x] Prototype native Android PDF viewing with offline page rendering.
+- [x] Implement PDF opening, page rendering, previous/next navigation, and direct page-number navigation.\n- [ ] Implement zoom, rotation, and additional navigation tools.
 - [ ] Add robust handling for large, malformed, and encrypted files as supported.
 - [ ] Add text search and selection where supported.
 - [ ] Define annotation model and persistence.
