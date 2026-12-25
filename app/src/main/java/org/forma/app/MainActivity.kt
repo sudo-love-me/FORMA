@@ -1443,58 +1443,121 @@ private fun SettingsContent(
     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 136.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge)
-            Text("Personalize and manage FORMA.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Settings", style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    "Make FORMA feel right for the way you work.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         item {
-            SettingsGroup("General Settings", "Appearance, language and display") {
+            SettingsGroup(
+                title = "Personalisation",
+                subtitle = "Appearance and display preferences",
+                iconAsset = "settings"
+            ) {
                 Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                listOf("system" to "Automatic", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onThemeModeChange(value) }.padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(label)
-                        androidx.compose.material3.RadioButton(
-                            selected = themeMode == value,
-                            onClick = { onThemeModeChange(value) }
-                        )
-                    }
-                }
-                androidx.compose.material3.HorizontalDivider()
-                Text("Display Language", style = MaterialTheme.typography.titleSmall)
-                Text("System default", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("More languages will be available as translations are added.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.material3.HorizontalDivider()
-                Text("Font Size", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Small" to 0.85f, "Medium" to 1.0f, "Large" to 1.2f).forEach { (label, scale) ->
-                        val selected = kotlin.math.abs(fontScale - scale) < 0.02f
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("system" to "Auto", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+                        val selected = themeMode == value
                         Surface(
-                            modifier = Modifier.weight(1f).clickable { onFontScaleChange(scale) },
+                            modifier = Modifier.weight(1f).clickable { onThemeModeChange(value) },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surface
                         ) {
-                            Text(
-                                label,
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                androidx.compose.material3.RadioButton(
+                                    selected = selected,
+                                    onClick = { onThemeModeChange(value) }
+                                )
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
                 androidx.compose.material3.HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Clear Cache", style = MaterialTheme.typography.titleSmall)
-                        Text("Remove temporary files stored by FORMA.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Display language", style = MaterialTheme.typography.titleSmall)
+                    Text("System default", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "More languages will be available as translations are added.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text("Font size", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            when {
+                                kotlin.math.abs(fontScale - 0.85f) < 0.02f -> "Small"
+                                kotlin.math.abs(fontScale - 1.2f) < 0.02f -> "Large"
+                                else -> "Medium"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Small" to 0.85f, "Medium" to 1.0f, "Large" to 1.2f).forEach { (label, scale) ->
+                            val selected = kotlin.math.abs(fontScale - scale) < 0.02f
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { onFontScaleChange(scale) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface
+                            ) {
+                                Text(
+                                    label,
+                                    modifier = Modifier.padding(vertical = 13.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
+                                        else androidx.compose.ui.text.font.FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Clear cache", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Remove temporary files stored by FORMA.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     TextButton(onClick = {
                         context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
@@ -1504,11 +1567,23 @@ private fun SettingsContent(
             }
         }
         item {
-            SettingsGroup("System Permission Settings", "Review Android permissions for FORMA") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Camera")
-                        Text(if (cameraGranted) "Allowed" else "Not allowed", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            SettingsGroup(
+                title = "Permissions & Privacy",
+                subtitle = "Control access and understand how your data is handled",
+                iconAsset = "description"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Camera access", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (cameraGranted) "Allowed" else "Not allowed",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     TextButton(onClick = {
                         val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -1517,32 +1592,61 @@ private fun SettingsContent(
                         context.startActivity(intent)
                     }) { Text("Manage") }
                 }
-                Text("Android controls access to camera and other protected features. FORMA does not override system permission choices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            SettingsGroup("Privacy Policy & Legal Terms", "How FORMA handles your information") {
-                Text("Privacy Policy", style = MaterialTheme.typography.titleSmall)
-                Text("This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android document providers that you choose. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Android controls access to camera and other protected features. FORMA does not override system permission choices.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 androidx.compose.material3.HorizontalDivider()
-                Text("Legal Terms", style = MaterialTheme.typography.titleSmall)
-                Text("FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. You are responsible for reviewing generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Privacy policy", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Files are opened and saved through Android document providers that you choose. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file entries are stored locally by the app. Camera access is requested only when you open Scan; captured pages are used to create the PDF you choose to save.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                androidx.compose.material3.HorizontalDivider()
+                Text("Legal terms", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent backups of important files. You are responsible for reviewing generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         item {
-            SettingsGroup("Help & Feedback", "Get help and share suggestions") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Help Centre", style = MaterialTheme.typography.titleSmall)
-                        Text("Guides and troubleshooting for the current prototype.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsGroup(
+                title = "Help & Feedback",
+                subtitle = "Find guidance and contact the FORMA team",
+                iconAsset = "send"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Help centre", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Guides and troubleshooting for the current prototype.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     TextButton(onClick = onOpenHelp) { Text("Open") }
                 }
                 androidx.compose.material3.HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Facebook")
-                        Text("Open Facebook to reach the FORMA page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Facebook", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Open the official FORMA page.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     TextButton(onClick = {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/indoscorpius"))
@@ -1553,24 +1657,68 @@ private fun SettingsContent(
             }
         }
         item {
-            SettingsGroup("About FORMA Office", "Application information") {
+            SettingsGroup(
+                title = "About FORMA",
+                subtitle = "Application information",
+                iconAsset = "home"
+            ) {
                 Text("FORMA Office", style = MaterialTheme.typography.titleLarge)
-                Text("Build $versionInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("An offline-first workspace for documents and creative work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Build $versionInfo",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "An offline-first workspace for documents and creative work.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SettingsGroup(title: String, subtitle: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun SettingsGroup(
+    title: String,
+    subtitle: String,
+    iconAsset: String,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    FormaSvgIcon(
+                        assetName = iconAsset,
+                        contentDescription = null,
+                        modifier = Modifier.padding(9.dp).width(22.dp).height(22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             content()
         }
     }
