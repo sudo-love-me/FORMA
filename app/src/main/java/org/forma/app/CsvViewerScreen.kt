@@ -201,7 +201,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                         onClick = {
                             selectedCell?.let { (rowIndex, columnIndex) ->
                                 rows = CsvDocument.insertRow(rows, rowIndex)
-                                selectedCell = rowIndex to columnIndex.coerceAtMost((rows.firstOrNull()?.size ?: 1) - 1)
+                                selectedCell = rowIndex to columnIndex.coerceAtMost(rows[rowIndex].lastIndex)
                             }
                         },
                         enabled = selectedCell?.let { it.first in rows.indices && rows.size < 5000 } == true
