@@ -1,3 +1,5 @@
+![FORMA — One workspace. Every idea. Your files, your control.](branding/forma-github-banner.svg)
+
 # FORMA
 
 **One workspace. Every idea. Your files, your control.**
