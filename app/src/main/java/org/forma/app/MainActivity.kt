@@ -474,6 +474,7 @@ private fun FormaWorkspace(
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var selectedFilesTreeUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedDownloadsTreeUri by remember { mutableStateOf<Uri?>(null) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
@@ -671,6 +672,44 @@ private fun FormaWorkspace(
                 Toast.makeText(
                     context,
                     "FORMA could not access this folder.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    val chooseDownloadsFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val readWriteFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, readWriteFlags)
+                selectedDownloadsTreeUri = uri
+            } catch (_: SecurityException) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    selectedDownloadsTreeUri = uri
+                    Toast.makeText(
+                        context,
+                        "Folder opened with read-only access.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } catch (failure: Exception) {
+                    Toast.makeText(
+                        context,
+                        "FORMA could not retain access to this Downloads folder. Please choose it again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (failure: Exception) {
+                Toast.makeText(
+                    context,
+                    "FORMA could not access this Downloads folder.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1012,7 +1051,9 @@ private fun FormaWorkspace(
                 },
                 searchQuery = fileSearchQuery,
                 treeUri = selectedFilesTreeUri,
+                downloadsTreeUri = selectedDownloadsTreeUri,
                 onChooseFolder = { chooseFilesFolder.launch(null) },
+                onChooseDownloadsFolder = { chooseDownloadsFolder.launch(null) },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
