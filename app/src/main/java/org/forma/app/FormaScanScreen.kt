@@ -74,10 +74,10 @@ internal fun FormaScanScreen(
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val latestProvider by rememberUpdatedState(boundProvider)
-    val latestPendingPdf by rememberUpdatedState(pendingPdf)
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Scan one or more paper pages, then save them as a PDF.") }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
+    val latestPendingPdf by rememberUpdatedState(pendingPdf)
 
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraGranted = granted
