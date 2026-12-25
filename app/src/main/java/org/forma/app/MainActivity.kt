@@ -428,6 +428,32 @@ private fun FormaWorkspace() {
             type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
             type.startsWith("image/") -> imageUri = document.uri
             type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
+            type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not read this text file.")
+                    val bytes = input.use { stream ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 1_048_576) { "This text file is larger than FORMA's 1 MB editor limit." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
+                    noteBody = bytes.toString(Charsets.UTF_8)
+                    editorHeading = "Edit text file"
+                    saveButtonLabel = "Save as new file"
+                    isCreatingNote = true
+                } catch (failure: Exception) {
+                    Toast.makeText(context, failure.message ?: "FORMA could not read this text file.", Toast.LENGTH_LONG).show()
+                }
+            }
             else -> openWithInstalledApp(context, document)
         }
     }
@@ -699,7 +725,7 @@ private fun RecentDocumentCard(
             Column(modifier = Modifier.weight(1f).clickable(onClick = onClick)) {
                 Text(document.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Tap to open with an installed app",
+                    "Tap to open in FORMA or a compatible app",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
