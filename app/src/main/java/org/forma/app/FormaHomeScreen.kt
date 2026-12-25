@@ -130,6 +130,7 @@ internal fun FormaHomeContent(
     onCreatePresentation: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
+    onScan: () -> Unit,
     onShareDocument: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
@@ -144,6 +145,7 @@ internal fun FormaHomeContent(
         FormaHomeAction("Image to PDF", "Create a PDF from an image") { onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) },
         FormaHomeAction("PDF to Word", "Extract selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) },
         FormaHomeAction("Slides", "Create a presentation outline") { onCreatePresentation() },
+        FormaHomeAction("Scan", "Capture paper pages and save a PDF") { onScan() },
         FormaHomeAction("Browse files", "Open a file from this device") { onOpenDocument() },
         FormaHomeAction("Share a file", "Use Android's installed sharing options") { onShareDocument() }
     )
@@ -228,7 +230,12 @@ internal fun FormaHomeContent(
                 ) {
                     listOf("This Device", "Recent", "Shared", "Starred").forEach { tab ->
                         Column(
-                            modifier = Modifier.clickable { if (tab == "This Device") onOpenDocument() else activeFileTab = tab }.padding(vertical = 8.dp),
+                            modifier = Modifier.clickable {
+                                if (tab == "This Device") {
+                                    activeFileTab = "Recent"
+                                    onOpenDocument()
+                                } else activeFileTab = tab
+                            }.padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
