@@ -33,3 +33,14 @@ Record workflow URL, commit SHA, result, date, test scope, and any failure detai
 - Cause: the Android setup action attempted to install the obsolete SDK package `tools`, which is no longer available in the current command-line tools repository.
 - Corrective change: restrict the setup action to `platform-tools`, install the pinned platform and build-tools explicitly, and update the checkout and Java setup actions to current major versions.
 - Follow-up run: pending.
+
+
+## Recent-file permission and recovery implementation — CI pending
+
+- Source commits: `0aed3e1164ef6d2045637ea5dd0c831a37c949cb`, `0aa46bc6a632428b842a8eb2d2ca39db52bb0b64`, `db8c58a7e21bcdd8d46c8ca680f2677c5d0f6319`, `a1c481214e4c996905cbad09f015d630646398a0`, `60eeee37a747ac647536bf3860ea6cda38920b3b`, `98bede5629858eb1c82b0bd2416b6ce50a2875cb`, and `4e2bce0e9cd85c34077f24dcee86ec44bcc663d8`.
+- Added a shared classifier for revoked permissions and missing provider documents, including nested causes.
+- Added unit tests confirming access failures prompt recovery while size and generic I/O errors do not automatically remove a recent file.
+- Recent-file opening now checks persisted read permission; inaccessible entries are removed, the user receives an explanation, and the file picker opens for reselection.
+- PDF, image, and CSV editing views expose a reselection action for classified access failures.
+- Android CI run [51724358048](https://github.com/sudo-love-me/FORMA/actions/runs/51724358048) was in progress at the time of this entry. No passing result is claimed yet.
+- Physical-device and multiple-provider validation remain outstanding.
