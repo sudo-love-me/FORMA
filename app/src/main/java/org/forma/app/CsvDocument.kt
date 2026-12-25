@@ -50,7 +50,12 @@ object CsvDocument {
                         finishRow()
                         if (i + 1 < source.length && source[i + 1] == '\n') i++
                     }
-                    ch == '"' && field.isEmpty() && !closedQuote -> quoted = true
+                    ch == '"' -> {
+                        require(field.isEmpty() && !closedQuote) {
+                            "This CSV contains a quote inside an unquoted field or after a closed quoted field."
+                        }
+                        quoted = true
+                    }
                     closedQuote && ch != ',' && ch != '\r' && ch != '\n' && ch != ' ' && ch != '\t' ->
                         throw IllegalArgumentException("This CSV contains unexpected text after a quoted field.")
                     else -> if (!closedQuote) field.append(ch)
