@@ -20,6 +20,17 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -167,17 +178,19 @@ internal fun FormaScanScreen(
         )
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Scan documents", style = MaterialTheme.typography.headlineSmall)
+    Surface(modifier = modifier.fillMaxSize(), color = Color(0xFF090909)) {
+        var imageScale by remember { mutableStateOf(1f) }
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("FORMA CAMERA", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    Text("Document scanner", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                }
                 OutlinedButton(
                     onClick = { if (pages.isNotEmpty() || pendingPdf != null) showDiscardConfirmation = true else onClose() },
                     enabled = !busy
-                ) { Text("Close") }
+                ) { Text("Close", color = Color.White) }
             }
-            Text("Turn paper documents into a PDF. Captures stay on this device until you choose where to save the PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("This first version creates image-based PDFs. Automatic edge cropping and searchable text recognition (OCR) are not included yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!cameraGranted) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,71 +205,106 @@ internal fun FormaScanScreen(
                     }
                 }
             } else {
-                AndroidView(
-                    factory = { viewContext ->
-                        PreviewView(viewContext).also {
-                            it.scaleType = PreviewView.ScaleType.FILL_CENTER
-                            previewView = it
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().weight(1f).height(280.dp)
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            val capture = imageCapture
-                            if (capture == null || busy) return@Button
-                            busy = true
-                            val target = File(context.cacheDir, "forma-scan-" + System.nanoTime() + ".jpg")
-                            val options = ImageCapture.OutputFileOptions.Builder(target).build()
-                            capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
-                                override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                    pages.add(FormaScanPage(target))
-                                    status = "Page " + pages.size + " captured. Add another page or save as PDF."
-                                    busy = false
-                                }
-                                override fun onError(exception: ImageCaptureException) {
-                                    target.delete()
-                                    status = "Capture failed: " + (exception.message ?: "Try again.")
-                                    busy = false
-                                }
-                            })
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            PreviewView(viewContext).also {
+                                it.scaleType = PreviewView.ScaleType.FILL_CENTER
+                                it.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                                previewView = it
+                            }
                         },
-                        enabled = !busy && imageCapture != null,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Capture page") }
-                    OutlinedButton(
-                        onClick = {
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(Modifier.fillMaxSize().padding(24.dp).border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)))
+                    Text(
+                        "Align the page inside the frame",
+                        modifier = Modifier.align(Alignment.TopCenter).padding(12.dp)
+                            .background(Color.Black.copy(alpha = 0.52f), RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        "${pages.size} page(s)",
+                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                if (pages.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        pages.takeLast(5).forEachIndexed { index, _ ->
+                            Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF303030)).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) { Text((pages.size - minOf(pages.size, 5) + index + 1).toString(), color = Color.White) }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
                             pages.lastOrNull()?.file?.delete()
                             if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
                             status = "Last captured page removed."
+                        }, enabled = pages.isNotEmpty() && !busy) { Text("Remove last", color = Color.White) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Box(
+                        Modifier.size(76.dp).clip(CircleShape).background(Color.White).border(5.dp, Color(0xFFB8B8B8), CircleShape)
+                            .clickable(enabled = !busy && imageCapture != null) {
+                                val capture = imageCapture
+                                if (capture == null || busy) return@clickable
+                                busy = true
+                                val target = File(context.cacheDir, "forma-scan-" + System.nanoTime() + ".jpg")
+                                val options = ImageCapture.OutputFileOptions.Builder(target).build()
+                                capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
+                                    override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                                        pages.add(FormaScanPage(target))
+                                        status = "Page " + pages.size + " captured. Continue or save as PDF."
+                                        busy = false
+                                    }
+                                    override fun onError(exception: ImageCaptureException) {
+                                        target.delete()
+                                        status = "Capture failed: " + (exception.message ?: "Try again.")
+                                        busy = false
+                                    }
+                                })
+                            },
+                        contentAlignment = Alignment.Center
+                    ) { Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White)) }
+                }
+                Text("Tap the shutter to capture each page.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Output size", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.weight(1f))
+                    Text("${(imageScale * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+                Slider(value = imageScale, onValueChange = { imageScale = it }, valueRange = 0.35f..1f)
+                if (pages.isNotEmpty()) {
+                    Button(
+                        onClick = {
+                            busy = true
+                            status = "Preparing your PDF locally…"
+                            scope.launch {
+                                try {
+                                    val file = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        createScanPdf(context, pages.map { it.file }, imageScale)
+                                    }
+                                    pendingPdf = file
+                                    status = "PDF ready. Choose where to save it."
+                                    savePdf.launch("FORMA-scan.pdf")
+                                } catch (failure: Exception) {
+                                    status = "Could not create PDF: " + (failure.message ?: "Try capturing the pages again.")
+                                } finally { busy = false }
+                            }
                         },
-                        enabled = pages.isNotEmpty() && !busy
-                    ) { Text("Remove last") }
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Create PDF · ${pages.size} pages") }
                 }
             }
-            Text(pages.size.toString() + " page(s) captured", style = MaterialTheme.typography.titleMedium)
-            if (pages.isNotEmpty()) {
-                Button(
-                    onClick = {
-                        busy = true
-                        status = "Preparing your PDF locally…"
-                        scope.launch {
-                            try {
-                                val file = withContext(kotlinx.coroutines.Dispatchers.IO) { createScanPdf(context, pages.map { it.file }) }
-                                pendingPdf = file
-                                status = "PDF ready. Choose where to save it."
-                                savePdf.launch("FORMA-scan.pdf")
-                            } catch (failure: Exception) {
-                                status = "Could not create PDF: " + (failure.message ?: "Try capturing the pages again.")
-                            } finally { busy = false }
-                        }
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Create PDF") }
-            }
-            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -282,7 +330,7 @@ private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
         }, ContextCompat.getMainExecutor(this))
     }
 
-private fun createScanPdf(context: Context, pages: List<File>): File {
+private fun createScanPdf(context: Context, pages: List<File>, imageScale: Float): File {
     require(pages.isNotEmpty()) { "Capture at least one page before creating a PDF." }
     val document = PdfDocument()
     try {
@@ -298,7 +346,8 @@ private fun createScanPdf(context: Context, pages: List<File>): File {
                 val pageWidth = 595
                 val pageHeight = 842
                 val margin = 24
-                val scale = minOf((pageWidth - margin * 2).toFloat() / bitmap.width, (pageHeight - margin * 2).toFloat() / bitmap.height)
+                val fitScale = minOf((pageWidth - margin * 2).toFloat() / bitmap.width, (pageHeight - margin * 2).toFloat() / bitmap.height)
+                val scale = fitScale * imageScale.coerceIn(0.35f, 1f)
                 val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
                 val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
                 val left = (pageWidth - width) / 2
