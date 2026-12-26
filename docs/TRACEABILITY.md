@@ -31,7 +31,15 @@ Every approved requirement must be traceable through design, implementation, and
 | FRM-032 | Architecture security boundary; PDF spec | Not yet implemented | Malformed-file tests pending | Draft |
 | FRM-040 | This document | Process established | Review audit pending | Draft |
 
-## Change discipline
+## Document Studio traceability\n\n| FRM-057 | PDF Document Studio implementation plan; ADR-0009 | Planned: PDF reader routing | Direct-open, SAF permission-recovery UI tests | Designed |
+| FRM-058 | PDF Document Studio implementation plan; PDF module spec | Planned: bounded page overview/navigation | Page-index, thumbnail and memory tests | Designed |
+| FRM-059 | PDF Document Studio implementation plan; ADR-0009 | Planned: separate-output export pipeline | Source hash unchanged on success/cancel/failure | Designed |
+| FRM-060 | PDF Document Studio implementation plan | Planned: PDF page-image converter | Output count/format/range integration tests | Designed |
+| FRM-061 | PDF Document Studio implementation plan | Existing selectable-text prototype; OCR deferred | Text-bearing and image-only corpus tests | Designed |
+| FRM-062 | PDF module spec; ADR-0009 | Planned: parser/render resource boundary | Malformed/large input and allocation-boundary tests | Designed |
+| FRM-063 | Project privacy baseline; ADR-0009 | Planned: local-only PDF service | Offline tests and network inspection | Designed |
+| FRM-064 | PDF Document Studio implementation plan; ADR-0009 | Planned: validated SAF output pipeline | Cancellation/provider failure/partial-output tests | Designed |
+\n## Change discipline
 
 - Keep requirement IDs stable.
 - Link implementation changes to requirement IDs in pull requests.
