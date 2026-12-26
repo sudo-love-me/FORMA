@@ -378,6 +378,29 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
+private fun shareRecentDocument(context: Context, document: RecentDocument) {
+    try {
+        if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+            throw SecurityException("FORMA no longer has permission to access this file.")
+        }
+        val uri = Uri.parse(document.uri)
+        val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share ${document.displayName}"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No compatible app is available to share this file.", Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "FORMA can no longer access this file. Select it again before sharing.", Toast.LENGTH_LONG).show()
+    } catch (_: Exception) {
+        Toast.makeText(context, "FORMA could not open the share menu for this file.", Toast.LENGTH_LONG).show()
+    }
+}
+
 private fun openSharedStorageFile(context: Context, file: java.io.File) {
     try {
         val root = android.os.Environment.getExternalStorageDirectory().canonicalFile
@@ -1147,6 +1170,7 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onOpenRecent = openRecentDocument,
+                onShareDocument = { document -> shareRecentDocument(context, document) },
                 onRemoveRecent = { document ->
                     recentDocuments = RecentDocumentStore.remove(context, document)
                     formaCollections.forEach { collection ->
