@@ -1211,14 +1211,41 @@ private fun FormaWorkspace(
                 onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
                 recentDocuments = recentDocuments,
                 starredDocumentUris = starredDocumentUris,
+                collections = formaCollections,
                 mediaPermissionRefresh = mediaPermissionRefresh,
                 onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
                 onOpenFiles = { selectedTab = WorkspaceTab.FILES },
-                onRestoreCompleted = { restored ->
+                onRestoreCompleted = { restored, restoredCollections ->
                     restored.forEach { item ->
                         RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
                     }
                     recentDocuments = RecentDocumentStore.load(context)
+                    restoredCollections.forEach { restoredCollection ->
+                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
+                        val baseName = restoredCollection.name.take(38).trim().ifBlank { "Restored collection" }
+                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
+                            "${baseName.take(38)} (Restored)"
+                        } else {
+                            baseName
+                        }
+                        var suffix = 2
+                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
+                            val suffixText = " ($suffix)"
+                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
+                            suffix++
+                        }
+                        val previousIds = formaCollections.map { it.id }.toSet()
+                        val created = FormaCollectionStore.create(context, candidateName)
+                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
+                        formaCollections = created
+                        if (newCollection != null && restoredCollection.documentUris.isNotEmpty()) {
+                            formaCollections = FormaCollectionStore.setDocuments(
+                                context,
+                                newCollection.id,
+                                restoredCollection.documentUris
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -1751,10 +1778,11 @@ private fun SettingsContent(
     onSelectFiles: () -> Unit,
     recentDocuments: List<RecentDocument>,
     starredDocumentUris: Set<String>,
+    collections: List<FormaCollection>,
     mediaPermissionRefresh: Int,
     onRequestGalleryAccess: () -> Unit,
     onOpenFiles: () -> Unit,
-    onRestoreCompleted: (List<RestoredDocument>) -> Unit
+    onRestoreCompleted: (List<RestoredDocument>, List<RestoredCollection>) -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -2098,6 +2126,7 @@ private fun SettingsContent(
                             BackupRestorePanel(
                                 documents = recentDocuments,
                                 starredUris = starredDocumentUris,
+                                collections = collections,
                                 onOpenFiles = onOpenFiles,
                                 onRestoreCompleted = onRestoreCompleted
                             )
