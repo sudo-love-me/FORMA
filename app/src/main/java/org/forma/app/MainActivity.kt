@@ -1001,7 +1001,7 @@ private fun FormaWorkspace(
                 onClose = { csvUri = null },
                 onSave = { content ->
                     pendingCsvContent = content
-                    val defaultName = if (csvUri?.startsWith("forma://new-sheet/") == true) {
+                    val defaultName = if (csvUri?.startsWith("content://org.forma.app.sheets/") == true) {
                         "FORMA-Sheet.csv"
                     } else {
                         "FORMA-table.csv"
@@ -1013,7 +1013,7 @@ private fun FormaWorkspace(
                     csvUri?.let { EditorDraftStore.clearCsv(context, it) }
                     csvUri = null
                 },
-                initialRows = if (csvUri?.startsWith("forma://new-sheet/") == true) {
+                initialRows = if (csvUri?.startsWith("content://org.forma.app.sheets/") == true) {
                     List(12) { List(8) { "" } }
                 } else null
             )
@@ -1132,7 +1132,7 @@ private fun FormaWorkspace(
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onCreateSheet = {
-                    csvUri = "forma://new-sheet/" + java.util.UUID.randomUUID().toString()
+                    csvUri = "content://org.forma.app.sheets/" + java.util.UUID.randomUUID().toString()
                 },
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
