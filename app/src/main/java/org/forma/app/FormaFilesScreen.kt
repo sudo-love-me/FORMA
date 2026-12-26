@@ -395,39 +395,48 @@ internal fun FormaFilesScreen(
                 }
             }
 
-            if (hasAllFilesAccess) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(CircleShape)
-                                .clickable { storageExpanded = !storageExpanded },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = if (storageExpanded) RoundedCornerShape(22.dp) else CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(if (storageExpanded) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else CircleShape)
+                                .clickable { storageExpanded = !storageExpanded }
+                                .padding(horizontal = 18.dp, vertical = if (storageExpanded) 17.dp else 15.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
-                                Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            if (storageExpanded && hasAllFilesAccess) {
+                                Text(
+                                    currentStorageDirectory.relativeToOrSelf(storageRoot).path.takeIf { it != "." } ?: "Shared storage",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
-
                         if (storageExpanded) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            Column(
+                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(11.dp)
                             ) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                    Text("Device Storage", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                if (!hasAllFilesAccess) {
+                                    Text("Storage access is not enabled", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        currentStorageDirectory.relativeToOrSelf(storageRoot).path
-                                            .takeIf { it != "." } ?: "Shared storage",
-                                        modifier = Modifier.fillMaxWidth(),
+                                        "Grant All files access in Android settings to browse shared storage here. You can still import selected files without it.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                } else {
                                     storageStats?.let { (totalBytes, availableBytes) ->
                                         val usedBytes = (totalBytes - availableBytes).coerceAtLeast(0L)
                                         val usedFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
@@ -440,14 +449,12 @@ internal fun FormaFilesScreen(
                                             Text("${formatStorageFileSize(availableBytes)} available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                        if (currentStorageDirectory != storageRoot) {
+                                    if (currentStorageDirectory != storageRoot) {
+                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                             Surface(
                                                 modifier = Modifier.size(44.dp).clickable {
                                                     val parent = currentStorageDirectory.parentFile?.canonicalFile
-                                                    if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
-                                                        currentStorageDirectory = parent
-                                                    }
+                                                    if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) currentStorageDirectory = parent
                                                 },
                                                 shape = CircleShape,
                                                 color = MaterialTheme.colorScheme.primaryContainer
@@ -505,33 +512,6 @@ internal fun FormaFilesScreen(
                                     }
                                     if (storageTruncated) Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("FORMA browses one folder at a time. It does not recursively scan your device. Android-protected app folders are not shown.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable { storageExpanded = !storageExpanded },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
-                                Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            }
-                        }
-                        if (storageExpanded) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text("Storage access is not enabled", style = MaterialTheme.typography.titleSmall)
-                                    Text("Grant All files access in Android settings to browse shared storage here. You can still import selected files without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
