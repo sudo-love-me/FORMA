@@ -11,6 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,7 +34,14 @@ fun FormaSheetsEditorScreen(
     onClose: () -> Unit,
     onWorkbookChanged: (Workbook) -> Unit = {}
 ) {
-    var workbook by remember { mutableStateOf(initialWorkbook) }
+    val context = LocalContext.current
+    var workbook by remember { mutableStateOf(WorkbookDraftStore.load(context) ?: initialWorkbook) }
+    LaunchedEffect(workbook) {
+        delay(350)
+        withContext(Dispatchers.IO) {
+            WorkbookDraftStore.save(context, workbook)
+        }
+    }
     var selected by remember { mutableStateOf(CellAddress(1, 1)) }
     var input by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(RibbonTab.HOME) }
@@ -93,7 +104,10 @@ fun FormaSheetsEditorScreen(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onClose) { Text("Close") }
+            TextButton(onClick = {
+                withContext(Dispatchers.IO) { WorkbookDraftStore.save(context, workbook) }
+                onClose()
+            }) { Text("Close") }
             Column(Modifier.weight(1f)) {
                 Text(workbook.name, fontWeight = FontWeight.SemiBold)
                 Text("Workbook", style = MaterialTheme.typography.labelSmall,
