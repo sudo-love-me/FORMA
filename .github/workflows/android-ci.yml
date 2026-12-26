@@ -98,11 +98,25 @@ jobs:
 
       - name: Install and launch FORMA on emulator
         run: |
+          set -euo pipefail
           adb install app/build/outputs/apk/debug/app-debug.apk
-          adb shell monkey -p org.forma.app 1
-          sleep 5
-          adb shell pidof org.forma.app
-          if adb logcat -d -t 1500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
+          adb shell am start -W -n org.forma.app/.MainActivity
+          sleep 8
+
+          if ! adb shell ps -A | grep -F "org.forma.app" >/dev/null; then
+            echo "FORMA process is not running after launch."
+            adb logcat -d -t 2500
+            exit 1
+          fi
+
+          if ! adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -F "org.forma.app" >/dev/null; then
+            echo "FORMA is not the resumed activity after launch."
+            adb shell dumpsys activity activities
+            adb logcat -d -t 2500
+            exit 1
+          fi
+
+          if adb logcat -d -t 2500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
             echo "FORMA crashed during emulator launch."
             exit 1
           fi
