@@ -100,7 +100,7 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
 private const val SIGNATURE_MAX_PDF_BYTES = 25 * 1024 * 1024
-private const val SIGNATURE_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+private const val SIGNATURE_MAX_IMAGE_BYTES = 32 * 1024 * 1024
 private const val SIGNATURE_MAX_EXPORTED_PNG_BYTES = 32 * 1024 * 1024
 private const val SIGNATURE_MAX_PAGE_COUNT = 2_000
 private const val SIGNATURE_MAX_PAGE_DIMENSION = 20_000
