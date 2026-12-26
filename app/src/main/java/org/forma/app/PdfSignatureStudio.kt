@@ -13,6 +13,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,6 +125,8 @@ internal fun PdfSignatureStudio(
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
     var mode by rememberSaveable { mutableStateOf(SignatureMode.DRAW.name) }
     var pdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var documentUri by remember { mutableStateOf<String?>(null) }
+    var restoringDraft by remember { mutableStateOf(true) }
     var pdfName by remember { mutableStateOf("PDF document") }
     var pageCount by remember { mutableStateOf(0) }
     var pageIndex by rememberSaveable { mutableStateOf(0) }
@@ -131,6 +138,7 @@ internal fun PdfSignatureStudio(
     var activeColor by rememberSaveable { mutableStateOf(AndroidColor.BLACK) }
     var strokeWidth by rememberSaveable { mutableStateOf(3.2f) }
     var typedSignature by remember { mutableStateOf("") }
+    var selectedFontFamily by rememberSaveable { mutableStateOf("cursive") }
     var importedSignature by remember { mutableStateOf<ByteArray?>(null) }
     var signaturePng by remember { mutableStateOf<ByteArray?>(null) }
     var signatureWidth by rememberSaveable { mutableStateOf(0.34f) }
@@ -191,13 +199,22 @@ internal fun PdfSignatureStudio(
             status = "Checking the selected PDF locally…"
             scope.launch {
                 try {
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                     val loaded = withContext(Dispatchers.IO) {
                         val bytes = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES)
                         validatePdf(bytes)
+                        inspectPdfPageCount(context, bytes)
                         bytes
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
                     pdfBytes?.fill(0)
+                    SignatureDraftStore.clear(context)
+                    documentUri = uri.toString()
                     pdfBytes = loaded
                     pdfName = displayName
                     pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, loaded) }
@@ -288,6 +305,16 @@ internal fun PdfSignatureStudio(
                     }
                     RecentDocumentStore.remember(context, uri)
                     status = "Signed PDF saved and verified. Your original document was not changed."
+                    SignatureDraftStore.clear(context)
+                    documentUri?.let { savedUri ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(savedUri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    documentUri = null
                     bytes.fill(0)
                     outputBytes = null
                     hostActivity?.requestedOrientation = originalOrientation
@@ -331,9 +358,9 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
