@@ -378,6 +378,9 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
+private fun formaHasAllFilesAccess(context: Context): Boolean =
+    android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormaWorkspace(
@@ -411,8 +414,34 @@ private fun FormaWorkspace(
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
+    var showFileAccessDialog by rememberSaveable { mutableStateOf(false) }
+    var fileAccessRefresh by remember { mutableStateOf(0) }
+    var fileAccessChoice by rememberSaveable {
+        mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
+    }
 
-    val hasOpenWorkspace = activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
+    LaunchedEffect(selectedTab, fileAccessChoice) {
+        if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
+            showFileAccessDialog = true
+        }
+    }
+
+    DisposableEffect(context) {
+        val lifecycle = (context as? ComponentActivity)?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                fileAccessRefresh++
+                if (formaHasAllFilesAccess(context)) {
+                    fileAccessChoice = "all_files"
+                    workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
+                }
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
+    val hasOpenWorkspace = showFileAccessDialog || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
         isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
@@ -741,6 +770,77 @@ private fun FormaWorkspace(
         openDocument.launch(arrayOf("*/*"))
     }
 
+    if (showFileAccessDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showFileAccessDialog = false
+                fileAccessChoice = "denied"
+                workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+            },
+            title = { Text("Allow FORMA to access files?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Choose how FORMA may access files on your device.")
+                    Text("All files access", style = MaterialTheme.typography.titleSmall)
+                    Text("Allows broad access to shared storage for file management. Android will ask you to enable this special access in Settings.")
+                    Text("Selected files", style = MaterialTheme.typography.titleSmall)
+                    Text("Choose individual files using Android's system picker. FORMA can access only the files you select.")
+                    Text("Don't allow", style = MaterialTheme.typography.titleSmall)
+                    Text("Continue without granting file access. You can change this later in Settings.")
+                }
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        Button(
+                            onClick = {
+                                showFileAccessDialog = false
+                                fileAccessChoice = "all_files_pending"
+                                workspacePreferences.edit().putString("file_access_choice", "all_files_pending").apply()
+                                val intent = Intent(
+                                    AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:" + context.packageName)
+                                )
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    try {
+                                        context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                    } catch (_: Exception) {
+                                        fileAccessChoice = "denied"
+                                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                                        Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Allow access to all files") }
+                    }
+                    Button(
+                        onClick = {
+                            showFileAccessDialog = false
+                            fileAccessChoice = "selected"
+                            workspacePreferences.edit().putString("file_access_choice", "selected").apply()
+                            importDocuments.launch(arrayOf("*/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Select files") }
+                    TextButton(
+                        onClick = {
+                            showFileAccessDialog = false
+                            fileAccessChoice = "denied"
+                            workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Don't allow") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFileAccessDialog = false }) { Text("Not now") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
@@ -981,6 +1081,21 @@ private fun FormaWorkspace(
                 onThemeModeChange = onThemeModeChange,
                 onOpenHelp = { showDocsTutorial = true },
                 onChooseFiles = { openDocument.launch(arrayOf("*/*")) },
+                fileAccessChoice = fileAccessChoice,
+                fileAccessRefresh = fileAccessRefresh,
+                onRequestAllFilesAccess = {
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        try {
+                            context.startActivity(Intent(
+                                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + context.packageName)
+                            ))
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
                 recentDocuments = recentDocuments,
                 starredDocumentUris = starredDocumentUris,
                 mediaPermissionRefresh = mediaPermissionRefresh,
@@ -1511,6 +1626,10 @@ private fun SettingsContent(
     onThemeModeChange: (String) -> Unit,
     onOpenHelp: () -> Unit,
     onChooseFiles: () -> Unit,
+    fileAccessChoice: String,
+    fileAccessRefresh: Int,
+    onRequestAllFilesAccess: () -> Unit,
+    onSelectFiles: () -> Unit,
     recentDocuments: List<RecentDocument>,
     starredDocumentUris: Set<String>,
     mediaPermissionRefresh: Int,
@@ -1527,6 +1646,7 @@ private fun SettingsContent(
         }.getOrDefault("Unknown")
     }
     val galleryAccess = remember(mediaPermissionRefresh) { formaMediaAccess(context) }
+    val allFilesAccess = remember(fileAccessRefresh) { formaHasAllFilesAccess(context) }
     val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
         context, android.Manifest.permission.CAMERA
     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -1744,20 +1864,32 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Files access") {
                             Text(
-                                "FORMA accesses files only when you select them through Android's system file picker. You choose which files to share; FORMA does not need unrestricted access to all files on your device.",
+                                if (allFilesAccess) "All files access is enabled. Android grants broad read/write access to shared storage; protected app-private directories remain restricted."
+                                else "Selected-file access works without broad storage permission. You choose which files FORMA can use, or optionally enable All files access.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
-                                "Access is granted per selected file by Android. If a file becomes unavailable, select it again.",
+                                "Status: " + when {
+                                    allFilesAccess -> "All files access allowed"
+                                    fileAccessChoice == "denied" -> "Not allowed"
+                                    else -> "Selected-file access"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(
-                                onClick = onChooseFiles,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Choose files")
+                            Button(onClick = onSelectFiles, modifier = Modifier.fillMaxWidth()) {
+                                Text("Select files")
                             }
+                            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                                Button(onClick = onRequestAllFilesAccess, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (allFilesAccess) "Manage all files access" else "Allow access to all files")
+                                }
+                            }
+                            Text(
+                                "All files access is optional. Android controls this special permission in system Settings, and you can revoke it there at any time.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     item {
