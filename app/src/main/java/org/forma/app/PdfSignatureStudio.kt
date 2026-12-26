@@ -201,7 +201,7 @@ internal fun PdfSignatureStudio(
         stage = SignatureStage.DOCUMENT.name
         resetSignature()
     }
-    val latestDraftFactory by rememberUpdatedState(newValue = {
+    val latestDraftFactory = rememberUpdatedState(newValue = {
         documentUri?.let { uri ->
             SignatureDraft(
                 documentUri = uri,
@@ -226,7 +226,7 @@ internal fun PdfSignatureStudio(
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                val snapshot = latestDraftFactory()
+                val snapshot = latestDraftFactory.value()
                 if (snapshot != null) {
                     lifecycleOwner?.lifecycleScope?.launch(Dispatchers.IO) {
                         SignatureDraftStore.save(context, snapshot)
