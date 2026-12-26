@@ -286,7 +286,7 @@ internal fun PdfSignatureStudio(
                         bytes to inspectPdfPageCount(context, bytes)
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
-                    documentUri?.let { oldUri ->
+                    documentUri?.takeIf { it != uri.toString() }?.let { oldUri ->
                         runCatching {
                             context.contentResolver.releasePersistableUriPermission(
                                 Uri.parse(oldUri),
