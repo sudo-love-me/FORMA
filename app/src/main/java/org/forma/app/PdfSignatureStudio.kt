@@ -690,7 +690,7 @@ internal fun PdfSignatureStudio(
                                 }
                             }
                         )
-remove toolbar                        Text("Ink color", style = MaterialTheme.typography.labelLarge)
+Text("Ink color", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             listOf(AndroidColor.BLACK, AndroidColor.rgb(25, 73, 145), AndroidColor.rgb(164, 42, 38)).forEach { color ->
                                 val selected = activeColor == color
