@@ -157,7 +157,7 @@ internal fun BackupRestorePanel(
             Text(
                 "The backup button is unavailable because your FORMA library is empty. Import at least one file into Files first. Items merely viewed in Device storage are not included until imported.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             TextButton(onClick = onOpenFiles, modifier = Modifier.fillMaxWidth()) {
                 Text("Open Files to import documents")
