@@ -1145,6 +1145,15 @@ private fun FormaWorkspace(
                     if (updated != formaCollections) formaCollections = updated
                     else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
                 },
+                onSetCollectionDocuments = { id, uris ->
+                    if (uris.size > 500 || uris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                        Toast.makeText(context, "One or more selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val updated = FormaCollectionStore.setDocuments(context, id, uris)
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                    }
+                },
                 searchQuery = fileSearchQuery,
                 onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
