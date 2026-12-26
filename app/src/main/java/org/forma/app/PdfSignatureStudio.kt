@@ -137,7 +137,9 @@ internal fun PdfSignatureStudio(
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     var strokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
-    var redoStrokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
+    var undoHistory by remember { mutableStateOf<List<List<SignatureStroke>>>(emptyList()) }
+    var redoHistory by remember { mutableStateOf<List<List<SignatureStroke>>>(emptyList()) }
+    var isErasing by rememberSaveable { mutableStateOf(false) }
     var activeColor by rememberSaveable { mutableStateOf(AndroidColor.BLACK) }
     var strokeWidth by rememberSaveable { mutableStateOf(3.2f) }
     var typedSignature by remember { mutableStateOf("") }
@@ -201,9 +203,39 @@ internal fun PdfSignatureStudio(
 
     BackHandler(enabled = !busy) { closeStudio() }
 
+    fun recordStrokeChange(next: List<SignatureStroke>) {
+        if (next == strokes) return
+        undoHistory = (undoHistory + listOf(strokes)).takeLast(50)
+        strokes = next
+        redoHistory = emptyList()
+    }
+
+    fun undoStrokeChange() {
+        if (undoHistory.isNotEmpty()) {
+            redoHistory = (redoHistory + listOf(strokes)).takeLast(50)
+            strokes = undoHistory.last()
+            undoHistory = undoHistory.dropLast(1)
+        }
+    }
+
+    fun redoStrokeChange() {
+        if (redoHistory.isNotEmpty()) {
+            undoHistory = (undoHistory + listOf(strokes)).takeLast(50)
+            strokes = redoHistory.last()
+            redoHistory = redoHistory.dropLast(1)
+        }
+    }
+
+    fun eraseAt(point: Offset) {
+        val remaining = strokes.filterNot { stroke -> strokeIsNearPoint(stroke, point, 0.035f) }
+        if (remaining.size != strokes.size) recordStrokeChange(remaining)
+    }
+
     fun resetSignature() {
         strokes = emptyList()
-        redoStrokes = emptyList()
+        undoHistory = emptyList()
+        redoHistory = emptyList()
+        isErasing = false
         typedSignature = ""
         selectedFontFamily = "cursive"
         importedSignature?.fill(0)
@@ -254,7 +286,8 @@ internal fun PdfSignatureStudio(
         onDispose {
             lifecycleOwner?.lifecycle?.removeObserver(observer)
             strokes = emptyList()
-            redoStrokes = emptyList()
+            undoHistory = emptyList()
+            redoHistory = emptyList()
             signaturePng?.fill(0)
             importedSignature?.fill(0)
             pdfBytes?.fill(0)
@@ -618,13 +651,20 @@ internal fun PdfSignatureStudio(
                             expanded = expandedCanvas,
                             landscapeMode = landscapeMode,
                             onExpandedChange = { expandedCanvas = it },
+                            isErasing = isErasing,
+                            undoEnabled = undoHistory.isNotEmpty(),
+                            redoEnabled = redoHistory.isNotEmpty(),
+                            onUndo = { undoStrokeChange() },
+                            onRedo = { redoStrokeChange() },
+                            onClear = { recordStrokeChange(emptyList()) },
+                            onEraseModeChange = { isErasing = it },
+                            onEraseAt = { point -> eraseAt(point) },
                             onStrokeAdded = { stroke ->
                                 if (
                                     strokes.size < SIGNATURE_MAX_CANVAS_STROKES &&
                                     strokes.sumOf { it.points.size } < SIGNATURE_MAX_TOTAL_POINTS
                                 ) {
-                                    strokes = strokes + stroke
-                                    redoStrokes = emptyList()
+                                    recordStrokeChange(strokes + stroke)
                                 } else {
                                     status = "The signature has reached the stroke limit. Clear or undo strokes to continue."
                                 }
@@ -650,33 +690,7 @@ internal fun PdfSignatureStudio(
                                 }
                             }
                         )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (strokes.isNotEmpty()) {
-                                        redoStrokes = (redoStrokes + strokes.last()).takeLast(SIGNATURE_MAX_CANVAS_STROKES)
-                                        strokes = strokes.dropLast(1)
-                                    }
-                                },
-                                enabled = strokes.isNotEmpty() && !busy,
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Undo") }
-                            OutlinedButton(
-                                onClick = {
-                                    if (redoStrokes.isNotEmpty()) {
-                                        strokes = strokes + redoStrokes.last()
-                                        redoStrokes = redoStrokes.dropLast(1)
-                                    }
-                                },
-                                enabled = redoStrokes.isNotEmpty() && !busy,
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Redo") }
-                            TextButton(
-                                onClick = { strokes = emptyList(); redoStrokes = emptyList() },
-                                enabled = strokes.isNotEmpty() && !busy
-                            ) { Text("Clear") }
-                        }
-                        Text("Ink color", style = MaterialTheme.typography.labelLarge)
+remove toolbar                        Text("Ink color", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             listOf(AndroidColor.BLACK, AndroidColor.rgb(25, 73, 145), AndroidColor.rgb(164, 42, 38)).forEach { color ->
                                 val selected = activeColor == color
@@ -946,6 +960,14 @@ private fun SignatureCanvas(
     strokeWidth: Float,
     expanded: Boolean,
     landscapeMode: Boolean,
+    isErasing: Boolean,
+    undoEnabled: Boolean,
+    redoEnabled: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onClear: () -> Unit,
+    onEraseModeChange: (Boolean) -> Unit,
+    onEraseAt: (Offset) -> Unit,
     onExpandedChange: (Boolean) -> Unit,
     onStrokeAdded: (SignatureStroke) -> Unit,
     onStrokeUpdated: (SignatureStroke) -> Unit,
@@ -959,22 +981,41 @@ private fun SignatureCanvas(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Signature canvas", style = MaterialTheme.typography.titleMedium)
-                    Text("Draw naturally inside the space below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Write naturally with your finger or stylus.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "Collapse" else "Expand") }
                 TextButton(onClick = onLandscapeToggle) { Text(if (landscapeMode) "Portrait" else "Landscape") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onUndo, enabled = undoEnabled, modifier = Modifier.weight(1f)) { Text("Undo") }
+                OutlinedButton(onClick = onRedo, enabled = redoEnabled, modifier = Modifier.weight(1f)) { Text("Redo") }
+                FilterChip(
+                    selected = isErasing,
+                    onClick = { onEraseModeChange(!isErasing) },
+                    label = { Text(if (isErasing) "Eraser on" else "Erase") }
+                )
+                TextButton(onClick = onClear, enabled = strokes.isNotEmpty()) { Text("Clear") }
             }
             SignatureDrawingSurface(
                 strokes = strokes,
                 activeColor = activeColor,
                 strokeWidth = strokeWidth,
+                isErasing = isErasing,
+                onEraseAt = onEraseAt,
                 modifier = Modifier.fillMaxWidth().height(when {
                     landscapeMode -> if (expanded) 220.dp else 170.dp
                     expanded -> 520.dp
-                    else -> 320.dp
-                })
-            , onStrokeAdded = onStrokeAdded, onStrokeUpdated = onStrokeUpdated)
-            Text("Use your finger or stylus • Your progress is encrypted for recovery.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> 360.dp
+                }),
+                onStrokeAdded = onStrokeAdded,
+                onStrokeUpdated = onStrokeUpdated
+            )
+            Text(
+                if (isErasing) "Eraser active — drag across a stroke to remove it. Undo restores erased strokes."
+                else "Your signature is encrypted for recovery while you work.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -984,6 +1025,8 @@ private fun SignatureDrawingSurface(
     strokes: List<SignatureStroke>,
     activeColor: Int,
     strokeWidth: Float,
+    isErasing: Boolean,
+    onEraseAt: (Offset) -> Unit,
     modifier: Modifier,
     onStrokeAdded: (SignatureStroke) -> Unit,
     onStrokeUpdated: (SignatureStroke) -> Unit
@@ -991,36 +1034,62 @@ private fun SignatureDrawingSurface(
     val latestStroke by androidx.compose.runtime.rememberUpdatedState(strokes.lastOrNull())
     val latestOnStrokeAdded by androidx.compose.runtime.rememberUpdatedState(onStrokeAdded)
     val latestOnStrokeUpdated by androidx.compose.runtime.rememberUpdatedState(onStrokeUpdated)
+    val latestOnEraseAt by androidx.compose.runtime.rememberUpdatedState(onEraseAt)
     Canvas(
-        modifier.clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFB8BEC7), RoundedCornerShape(12.dp))
-            .semantics { contentDescription = "Signature drawing area. Draw with your finger or stylus." }
-            .pointerInput(activeColor, strokeWidth) {
-                detectDragGestures(
-                    onDragStart = { point ->
-                        latestOnStrokeAdded(
-                            SignatureStroke(
-                                points = listOf(Offset((point.x / size.width).coerceIn(0f, 1f), (point.y / size.height).coerceIn(0f, 1f))),
-                                color = activeColor,
-                                width = strokeWidth
-                            )
-                        )
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val current = latestStroke ?: return@detectDragGestures
-                        if (current.points.size < SIGNATURE_MAX_POINTS_PER_STROKE) {
-                            val point = Offset(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFFEFEFF))
+            .border(1.dp, Color(0xFFD8DEE8), RoundedCornerShape(14.dp))
+            .semantics { contentDescription = "Signature drawing area. Draw with your finger or stylus. Eraser mode removes strokes you touch." }
+            .pointerInput(activeColor, strokeWidth, isErasing) {
+                if (isErasing) {
+                    detectDragGestures(
+                        onDragStart = { point ->
+                            latestOnEraseAt(Offset(
+                                (point.x / size.width).coerceIn(0f, 1f),
+                                (point.y / size.height).coerceIn(0f, 1f)
+                            ))
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            latestOnEraseAt(Offset(
                                 (change.position.x / size.width).coerceIn(0f, 1f),
                                 (change.position.y / size.height).coerceIn(0f, 1f)
-                            )
-                            latestOnStrokeUpdated(current.copy(points = current.points + point))
+                            ))
                         }
-                    }
-                )
+                    )
+                } else {
+                    detectDragGestures(
+                        onDragStart = { point ->
+                            latestOnStrokeAdded(
+                                SignatureStroke(
+                                    points = listOf(Offset((point.x / size.width).coerceIn(0f, 1f), (point.y / size.height).coerceIn(0f, 1f))),
+                                    color = activeColor,
+                                    width = strokeWidth
+                                )
+                            )
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val current = latestStroke ?: return@detectDragGestures
+                            if (current.points.size < SIGNATURE_MAX_POINTS_PER_STROKE) {
+                                val point = Offset(
+                                    (change.position.x / size.width).coerceIn(0f, 1f),
+                                    (change.position.y / size.height).coerceIn(0f, 1f)
+                                )
+                                latestOnStrokeUpdated(current.copy(points = current.points + point))
+                            }
+                        }
+                    )
+                }
             }
     ) {
+        val guideY = size.height * 0.76f
+        drawLine(
+            color = Color(0xFFE9EDF3),
+            start = Offset(24.dp.toPx(), guideY),
+            end = Offset(size.width - 24.dp.toPx(), guideY),
+            strokeWidth = 1.dp.toPx()
+        )
         strokes.forEach { stroke ->
             if (stroke.points.isNotEmpty()) {
                 val path = Path().apply {
@@ -1047,6 +1116,32 @@ private fun SignatureDrawingSurface(
             }
         }
     }
+}
+
+private fun strokeIsNearPoint(stroke: SignatureStroke, point: Offset, radius: Float): Boolean {
+    if (stroke.points.isEmpty()) return false
+    if (stroke.points.size == 1) {
+        val only = stroke.points.first()
+        return kotlin.math.hypot((only.x - point.x).toDouble(), (only.y - point.y).toDouble()) <= radius
+    }
+    for (index in 1 until stroke.points.size) {
+        val start = stroke.points[index - 1]
+        val end = stroke.points[index]
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val lengthSquared = dx * dx + dy * dy
+        val projection = if (lengthSquared <= 0f) 0f else (
+            ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+        ).coerceIn(0f, 1f)
+        val nearestX = start.x + projection * dx
+        val nearestY = start.y + projection * dy
+        val distance = kotlin.math.hypot(
+            (point.x - nearestX).toDouble(),
+            (point.y - nearestY).toDouble()
+        )
+        if (distance <= radius) return true
+    }
+    return false
 }
 
 private fun decodeSignatureOverlay(bytes: ByteArray): Bitmap? {
