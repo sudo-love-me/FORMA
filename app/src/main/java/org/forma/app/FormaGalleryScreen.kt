@@ -1,0 +1,193 @@
+package org.forma.app
+
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal data class FormaMediaItem(
+    val uri: Uri,
+    val displayName: String,
+    val mimeType: String,
+    val dateAddedSeconds: Long
+)
+
+internal enum class FormaMediaAccess { FULL, LIMITED, NONE }
+
+internal fun formaMediaAccess(context: Context): FormaMediaAccess {
+    val images = if (Build.VERSION.SDK_INT >= 33) {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val videos = if (Build.VERSION.SDK_INT >= 33) {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VIDEO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else images
+    if (images && videos) return FormaMediaAccess.FULL
+    if (Build.VERSION.SDK_INT >= 34 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) return FormaMediaAccess.LIMITED
+    return FormaMediaAccess.NONE
+}
+
+internal fun formaMediaPermissionNames(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        android.Manifest.permission.READ_MEDIA_IMAGES,
+        android.Manifest.permission.READ_MEDIA_VIDEO,
+        android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+    )
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(
+        android.Manifest.permission.READ_MEDIA_IMAGES,
+        android.Manifest.permission.READ_MEDIA_VIDEO
+    )
+    else -> arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+}
+
+private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val results = ArrayList<FormaMediaItem>()
+    val collections = listOf(
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI to MediaStore.Images.Media._ID,
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI to MediaStore.Video.Media._ID
+    )
+    for ((collection, idColumn) in collections) {
+        try {
+            resolver.query(
+                collection,
+                arrayOf(idColumn, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DATE_ADDED),
+                null,
+                null,
+                MediaStore.MediaColumns.DATE_ADDED + " DESC"
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndexOrThrow(idColumn)
+                val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                val dateIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                while (cursor.moveToNext() && results.size < 2000) {
+                    val id = cursor.getLong(idIndex)
+                    val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.take(255) else null
+                    val mime = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
+                    val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                    if (id > 0L && mime.startsWith(if (collection == MediaStore.Images.Media.EXTERNAL_CONTENT_URI) "image/" else "video/")) {
+                        results.add(FormaMediaItem(ContentUris.withAppendedId(collection, id), name ?: "Media file", mime, date))
+                    }
+                }
+            }
+        } catch (failure: SecurityException) {
+            // Permission can be revoked while the gallery is being queried.
+            throw failure
+        }
+    }
+    results.sortedByDescending { it.dateAddedSeconds }
+}
+
+@Composable
+internal fun FormaGalleryScreen(
+    access: FormaMediaAccess,
+    onRequestAccess: () -> Unit,
+    onOpen: (FormaMediaItem) -> Unit,
+    onImport: (List<FormaMediaItem>) -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    var media by remember { mutableStateOf<List<FormaMediaItem>>(emptyList()) }
+    var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(access) {
+        media = emptyList()
+        selectedUris = emptySet()
+        error = null
+        if (access != FormaMediaAccess.NONE) {
+            loading = true
+            try {
+                media = queryFormaMedia(context)
+            } catch (_: SecurityException) {
+                error = "Gallery access changed. Grant access again to continue."
+            } catch (_: Exception) {
+                error = "FORMA could not read your gallery. Check permission and try again."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Gallery", style = MaterialTheme.typography.headlineLarge)
+            TextButton(onClick = onClose) { Text("Close") }
+        }
+        when (access) {
+            FormaMediaAccess.NONE -> {
+                Text("Allow FORMA to view photos and videos on this device. Android may offer full or selected-media access.")
+                Button(onClick = onRequestAccess) { Text("Allow gallery access") }
+            }
+            FormaMediaAccess.LIMITED -> {
+                Text("Selected photos and videos are available. You can change access in Android app settings.")
+                TextButton(onClick = onRequestAccess) { Text("Review access") }
+            }
+            FormaMediaAccess.FULL -> Text("Photos and videos on this device")
+        }
+        if (loading) Text("Loading gallery…")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text("${media.size} media items", style = MaterialTheme.typography.labelLarge)
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(media, key = { it.uri.toString() }) { item ->
+                val selected = item.uri.toString() in selectedUris
+                Card(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
+                        }.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(item.displayName, style = MaterialTheme.typography.bodyLarge)
+                            Text(if (item.mimeType.startsWith("video/")) "Video" else "Photo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(if (selected) "Selected" else "Select", color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { onOpen(item) }) { Text("Open") }
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = { onImport(media.filter { it.uri.toString() in selectedUris }) },
+            enabled = selectedUris.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Add selected (${selectedUris.size}) to Files") }
+    }
+}
