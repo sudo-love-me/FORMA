@@ -376,6 +376,7 @@ internal fun PdfSignatureStudio(
                             activeColor = activeColor,
                             strokeWidth = strokeWidth,
                             expanded = expandedCanvas,
+                            landscapeMode = landscapeMode,
                             onExpandedChange = { expandedCanvas = it },
                             onStrokeAdded = { stroke ->
                                 if (strokes.size < SIGNATURE_MAX_CANVAS_STROKES) {
@@ -674,6 +675,7 @@ private fun SignatureCanvas(
     activeColor: Int,
     strokeWidth: Float,
     expanded: Boolean,
+    landscapeMode: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onStrokeAdded: (SignatureStroke) -> Unit,
     onStrokeUpdated: (SignatureStroke) -> Unit,
@@ -690,7 +692,7 @@ private fun SignatureCanvas(
                     Text("Draw naturally inside the space below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "Collapse" else "Expand") }
-                TextButton(onClick = onLandscapeToggle) { Text("Landscape") }
+                TextButton(onClick = onLandscapeToggle) { Text(if (landscapeMode) "Portrait" else "Landscape") }
             }
             SignatureDrawingSurface(
                 strokes = strokes,
