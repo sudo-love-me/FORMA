@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -147,6 +148,13 @@ internal fun PdfSignatureStudio(
     val hostActivity = remember(context) { findHostActivity(context) }
     val originalOrientation = remember(hostActivity) { hostActivity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
 
+    fun closeStudio() {
+        hostActivity?.requestedOrientation = originalOrientation
+        onClose()
+    }
+
+    BackHandler(enabled = true) { closeStudio() }
+
     fun resetSignature() {
         strokes = emptyList()
         redoStrokes = emptyList()
@@ -158,9 +166,8 @@ internal fun PdfSignatureStudio(
         signatureY = 0.70f
         signatureWidth = 0.34f
     }
-    DisposableEffect(activity) {
+    DisposableEffect(hostActivity) {
         onDispose {
-            if (hostActivity != null) hostActivity.requestedOrientation = originalOrientation
             strokes = emptyList()
             redoStrokes = emptyList()
             signaturePng = null
@@ -260,6 +267,7 @@ internal fun PdfSignatureStudio(
                     }
                     status = "Signed PDF saved and verified. Your original document was not changed."
                     outputBytes = null
+                    hostActivity?.requestedOrientation = originalOrientation
                     onSaved()
                 } catch (failure: Exception) {
                     status = failure.message ?: "FORMA could not verify the saved PDF."
@@ -318,7 +326,7 @@ internal fun PdfSignatureStudio(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
+                TextButton(onClick = { closeStudio() }, enabled = !busy) { Text("Close") }
             }
 
             SignatureProgress(stage = SignatureStage.valueOf(stage))
