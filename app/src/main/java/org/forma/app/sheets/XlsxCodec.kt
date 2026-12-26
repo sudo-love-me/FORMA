@@ -47,7 +47,7 @@ object XlsxCodec {
         }
         val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
         return Workbook(
-            id = "imported-workbook",
+            id = "workbook-" + java.util.UUID.randomUUID().toString(),
             name = workbookName.take(255).ifBlank { "Imported workbook" },
             sheets = worksheets,
             activeSheetId = visible.id
