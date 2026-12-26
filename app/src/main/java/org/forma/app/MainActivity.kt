@@ -997,7 +997,9 @@ private fun FormaWorkspace(
                     bottom = padding.calculateBottomPadding()
                 ),
                 access = formaMediaAccess(context),
+                hasVideoAccess = formaHasVideoAccess(context),
                 onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onRequestVideoAccess = { galleryPermission.launch(formaVideoPermissionNames()) },
                 onOpen = { item ->
                     if (item.mimeType.startsWith("image/")) {
                         imageUri = item.uri.toString()
@@ -1137,7 +1139,13 @@ private fun FormaWorkspace(
                 starredDocumentUris = starredDocumentUris,
                 mediaPermissionRefresh = mediaPermissionRefresh,
                 onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
-                onOpenFiles = { selectedTab = WorkspaceTab.FILES }
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
+                onRestoreCompleted = { restored ->
+                    restored.forEach { item ->
+                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
+                    }
+                    recentDocuments = RecentDocumentStore.load(context)
+                }
             )
         }
             }
@@ -1671,7 +1679,8 @@ private fun SettingsContent(
     starredDocumentUris: Set<String>,
     mediaPermissionRefresh: Int,
     onRequestGalleryAccess: () -> Unit,
-    onOpenFiles: () -> Unit
+    onOpenFiles: () -> Unit,
+    onRestoreCompleted: (List<RestoredDocument>) -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -2015,7 +2024,8 @@ private fun SettingsContent(
                             BackupRestorePanel(
                                 documents = recentDocuments,
                                 starredUris = starredDocumentUris,
-                                onOpenFiles = onOpenFiles
+                                onOpenFiles = onOpenFiles,
+                                onRestoreCompleted = onRestoreCompleted
                             )
                         }
                     }
