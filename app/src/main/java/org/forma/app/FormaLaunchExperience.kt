@@ -1,250 +1,203 @@
 package org.forma.app
 
+import android.graphics.Color as AndroidColor
 import android.provider.Settings
 import android.util.Log
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
-private const val TRACE = "FORMA_LAUNCH_TRACE"
-private const val FULL_MS = 5_600
-private const val RETURN_MS = 1_500
-private val SilverStops = arrayOf(
-    0f to Color.White, .3f to Color(0xFFC3C8CE), .52f to Color(0xFF747A82),
-    .62f to Color(0xFFEEF1F4), 1f to Color(0xFF858B93)
-)
-private val ShellStops = arrayOf(
-    0f to Color(0xFFE8604C), .2f to Color(0xFF9E1515), .43f to Color(0xFF5A1C0B),
-    .66f to Color(0xFF180807), 1f to Color(0xFF050303)
-)
-private val Red = Color(0xFFE50914)
-private fun path(data: String) = PathParser().parsePathString(data).toPath().apply {
-    fillType = PathFillType.EvenOdd
-}
-private val FPath by lazy {
-    path("M250 70H442L412 114H290Q268 114 262 132H394L368 172H248L220 250H166L218 112Q230 72 250 70Z")
-}
-private val Letters by lazy {
-    listOf(
-        87f to "M0 0H52L54 18H51Q47 4 30 4H19V32H28Q38 32 39 23H42V46H39Q38 36 28 36H19V59Q19 67 27 68V70H0V68Q7 67 7 59V11Q7 3 0 2Z",
-        163f to "M34-1C55-1 68 15 68 35S55 71 34 71S0 55 0 35S13-1 34-1ZM34 2C21 2 14 16 14 35S21 68 34 68S54 54 54 35S47 2 34 2Z",
-        253f to "M0 0H32Q58 0 58 18Q58 33 40 36L60 65Q63 68 68 68V70H52L28 38H19V59Q19 67 27 68V70H0V68Q7 67 7 59V11Q7 3 0 2ZM19 3V35H29Q44 35 44 19Q44 3 29 3Z",
-        343f to "M0 70V68Q8 67 9 60L13 6Q11 2 4 2V0H22L44 52L65 0H82V2Q74 3 74 11V59Q74 67 82 68V70H54V68Q62 67 62 59V9L38 70H36L15 14L12 60Q13 67 20 68V70Z",
-        447f to "M32 0H38L64 61Q67 68 72 68V70H44V68Q53 68 50 61L44 46H20L15 60Q13 67 22 68V70H0V68Q7 67 10 60ZM32 17L21 43H43Z"
-    ).map { (x, d) -> x to path(d) }
-}
-private fun clamp(v: Float) = v.coerceIn(0f, 1f)
-private fun smooth(v: Float) = v * v * (3f - 2f * v)
-private fun phase(t: Float, start: Float, length: Float) = clamp((t - start) / length)
-private fun mix(a: Float, b: Float, p: Float) = a + (b - a) * p
-private fun walkX(t: Float): Float {
-    if (t < 1.6f) {
-        val p = phase(t, .8f, .8f)
-        return mix(-100f, 166f, p * (1.65f - .65f * p))
-    }
-    val tail = when {
-        t < 2.4f -> mix(108f, 172f, phase(t, 1.6f, .8f))
-        t < 3.6f -> mix(172f, 312f, phase(t, 2.4f, 1.2f))
-        else -> mix(312f, 462f, phase(t, 3.6f, 1f))
-    }
-    return tail + 58f
-}
+private const val FIRST_LAUNCH_DURATION_MS = 5_600L
+private const val RETURNING_LAUNCH_DURATION_MS = 1_500L
+private const val FIRST_LAUNCH_FALLBACK_MS = 6_400L
+private const val RETURNING_LAUNCH_FALLBACK_MS = 1_700L
 
-/** Offline, native Compose launch animation based on the supplied FORMA vector choreography. */
+/** Plays the bundled FORMA sequence locally. The entire screen is a tap-to-open surface. */
 @Composable
-internal fun FormaLaunchExperience(isFirstLaunch: Boolean, onFinished: () -> Unit) {
+internal fun FormaLaunchExperience(
+    isFirstLaunch: Boolean,
+    onFinished: () -> Unit
+) {
     val context = LocalContext.current
-    val callback = rememberUpdatedState(onFinished)
-    val completed = remember { AtomicBoolean(false) }
+    val finishState = rememberUpdatedState(onFinished)
+    val finished = remember { AtomicBoolean(false) }
     val finish = remember {
         {
-            if (completed.compareAndSet(false, true)) {
-                Log.i(TRACE, "Native launch animation completed")
-                callback.value.invoke()
+            if (finished.compareAndSet(false, true)) {
+                Log.i("FORMA_LAUNCH_TRACE", "Launch finish callback invoked; firstLaunch=$isFirstLaunch")
+                finishState.value.invoke()
             }
         }
     }
-    val motionEnabled = remember {
+    val animationsEnabled = remember {
         runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        }.onFailure { Log.w(TRACE, "Unable to read animation scale; retaining standard motion") }
-            .getOrDefault(true)
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) > 0f
+        }.getOrDefault(true)
     }
-    val timeline = remember { Animatable(0f) }
-    LaunchedEffect(isFirstLaunch, motionEnabled) {
-        if (!motionEnabled) {
-            Log.i(TRACE, "Native launch animation skipped for reduced motion")
-            finish()
-        } else {
-            Log.i(TRACE, "Native launch animation started; firstLaunch=$isFirstLaunch")
-            timeline.animateTo(
-                1f,
-                tween(
-                    durationMillis = if (isFirstLaunch) FULL_MS else RETURN_MS,
-                    easing = LinearEasing
-                )
-            )
-            finish()
-        }
+
+    if (!animationsEnabled) {
+        LaunchedEffect(Unit) { finish() }
+        Box(Modifier.fillMaxSize().background(Color.Black))
+        return
     }
-    Canvas(
-        Modifier.fillMaxSize().background(Color.Black).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClickLabel = "Open FORMA now",
-            onClick = finish
-        ).semantics { contentDescription = "FORMA launch animation. Tap to continue." }
-    ) {
-        val t = timeline.value * 5.6f
-        val unit = minOf(size.width / 600f, size.height / 1067f)
-        withTransform({
-            translate((size.width - 600f * unit) / 2f, (size.height - 1067f * unit) / 2f)
-            scale(unit, unit, Offset.Zero)
-            clipRect(0f, 0f, 600f, 1067f)
-            translate(0f, 260f)
-        }) {
-            drawGlow(260f, 256f, 180f, 14f, if (t < .52f) 0f else clamp(1f - (t - .52f) / .8f))
-            val drop = phase(t, 0f, .8f)
-            val dropY = if (drop < .65f) -620f * (1f - (drop / .65f) * (drop / .65f))
-                else -24f * sin((drop - .65f) / .35f * PI.toFloat())
-            withTransform({ translate(-45f, dropY) }) { drawSilver(FPath) }
-            if (t >= 1.6f) {
-                val wipe = if (t < 4.6f) walkX(t) - 58f else 600f
-                withTransform({
-                    clipRect(0f, 340f, wipe, 420f)
-                    translate(285f, 350f)
-                    scale(.78f, .78f, Offset.Zero)
-                    translate(-303f, -350f)
-                }) {
-                    Letters.forEach { (x, letter) ->
-                        withTransform({ translate(x, 350f) }) { drawSilver(letter) }
+
+    val webView = remember(isFirstLaunch) {
+        WebView(context).apply {
+            setBackgroundColor(AndroidColor.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        Log.e(
+                            "FORMA_LAUNCH_TRACE",
+                            "Launch JavaScript error at line=${message.lineNumber()} source=${message.sourceId()}"
+                        )
+                    }
+                    return true
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): Boolean {
+                    if (request.url.scheme == "forma" &&
+                        request.url.host == "animation-finished"
+                    ) {
+                        Log.i("FORMA_LAUNCH_TRACE", "Launch animation completion signal received")
+                        finish()
+                    }
+                    // The launch document is bundled locally. Block every other navigation.
+                    return true
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest,
+                    error: android.webkit.WebResourceError
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        Log.e(
+                            "FORMA_LAUNCH_TRACE",
+                            "Launch document load failed; errorCode=${error.errorCode}"
+                        )
+                        finish()
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: android.webkit.RenderProcessGoneDetail
+                ): Boolean {
+                    Log.e(
+                        "FORMA_LAUNCH_TRACE",
+                        "Launch WebView renderer exited; crashed=${detail.didCrash()}"
+                    )
+                    finish()
+                    return true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    Log.i("FORMA_LAUNCH_TRACE", "Launch HTML page finished loading")
+                    if (view == null) {
+                        Log.e("FORMA_LAUNCH_TRACE", "Launch WebView finished without a view")
+                        finish()
+                        return
+                    }
+                    val playbackRate = if (isFirstLaunch) {
+                        1f
+                    } else {
+                        FIRST_LAUNCH_DURATION_MS.toFloat() /
+                            RETURNING_LAUNCH_DURATION_MS.toFloat()
+                    }
+                    view.evaluateJavascript(
+                        "(function(){return typeof window.formaSetPlaybackRate === 'function' " +
+                            "&& window.formaSetPlaybackRate($playbackRate);})()"
+                    ) { result ->
+                        if (result == "true") {
+                            Log.i(
+                                "FORMA_LAUNCH_TRACE",
+                                "Launch animation JS ready; playback rate applied"
+                            )
+                        } else {
+                            Log.e(
+                                "FORMA_LAUNCH_TRACE",
+                                "Launch animation script did not initialize"
+                            )
+                            finish()
+                        }
                     }
                 }
             }
-            drawUnderline(t)
-            drawScorpion(t)
+            val html = context.assets.open("brand/forma-launch-animation.html").use { input ->
+                input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+            loadDataWithBaseURL("https://forma.invalid/", html, "text/html", "UTF-8", null)
         }
     }
-}
 
-private fun DrawScope.drawSilver(p: Path) {
-    val b = p.getBounds()
-    drawPath(p, Brush.linearGradient(*SilverStops, start = b.topLeft,
-        end = Offset(b.left + b.width * .2f, b.bottom)))
-    clipPath(p) {
-        var y = b.top
-        while (y < b.bottom) {
-            drawLine(Color.White.copy(alpha = .3f), Offset(b.left, y), Offset(b.right, y), .6f)
-            drawLine(Color.Black.copy(alpha = .3f), Offset(b.left, y + 2.8f), Offset(b.right, y + 2.8f), .7f)
-            y += 4f
+    val fallbackDuration = if (isFirstLaunch) {
+        FIRST_LAUNCH_FALLBACK_MS
+    } else {
+        RETURNING_LAUNCH_FALLBACK_MS
+    }
+    LaunchedEffect(webView, fallbackDuration) {
+        delay(fallbackDuration)
+        finish()
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.destroy()
         }
     }
-    drawPath(p, Color.White.copy(alpha = .6f), style = Stroke(1f))
-}
-private fun DrawScope.drawGlow(x: Float, y: Float, rx: Float, ry: Float, alpha: Float) {
-    if (alpha <= 0f) return
-    withTransform({ translate(x, y); scale(1f, ry / rx, Offset.Zero) }) {
-        drawCircle(Brush.radialGradient(
-            0f to Red.copy(alpha = .8f), 1f to Color.Transparent,
-            center = Offset.Zero, radius = rx
-        ), radius = rx, alpha = alpha)
-    }
-}
-private fun DrawScope.drawUnderline(t: Float) {
-    drawGlow(286f, 430f, 230f, 20f, .7f * phase(t, 4.8f, .8f))
-    val w = 424f * smooth(phase(t, 4.6f, .9f))
-    if (w > 0f) drawRect(
-        Brush.horizontalGradient(
-            0f to Color.Transparent, .2f to Red, .5f to Color(0xFFFFC2C8),
-            .8f to Red, 1f to Color.Transparent, startX = 74f, endX = 74f + w
-        ), Offset(74f, 429f), androidx.compose.ui.geometry.Size(w, 3f)
-    )
-}
-private fun DrawScope.drawScorpion(t: Float) {
-    if (t < .8f) return
-    val jump = phase(t, 5f, .45f)
-    val face = cos(PI.toFloat() * phase(t, 4.6f, .25f))
-    val x = mix(walkX(minOf(t, 4.6f)), 200f, smooth(jump))
-    val y = mix(415f, 278f, jump) - 150f * sin(PI.toFloat() * jump)
-    val scale = mix(.72f, .64f, jump)
-    withTransform({
-        translate(x, y)
-        scale(scale * face, scale, Offset.Zero)
-        rotate(-24f * sin(2f * PI.toFloat() * jump), Offset.Zero)
-    }) {
-        val body = Path().apply { addOval(Rect(-42f, -57f, 58f, -13f)) }
-        val shell = Brush.verticalGradient(*ShellStops, startY = -60f, endY = 0f)
-        drawPath(body, shell)
-        drawPath(body, Color(0xFFB8261F), style = Stroke(1.4f))
-        for (i in 0..4) {
-            val p = Path().apply {
-                moveTo(-35f + i * 17f, -48f)
-                quadraticTo(-30f + i * 17f, -64f, -20f + i * 17f, -48f)
-                lineTo(-22f + i * 17f, -22f)
-            }
-            drawPath(p, Color(0xFF8F2417), style = Stroke(2f, cap = StrokeCap.Round))
-        }
-        // Curved segmented tail and raised sting.
-        val tail = Path().apply {
-            moveTo(-33f, -40f); cubicTo(-92f, -62f, -100f, -112f, -68f, -132f)
-            cubicTo(-43f, -151f, -18f, -137f, -12f, -118f)
-        }
-        drawPath(tail, Color(0xFF7D2117), style = Stroke(13f, cap = StrokeCap.Round))
-        drawPath(tail, Color(0xFFE04A32), style = Stroke(2f, cap = StrokeCap.Round))
-        drawPath(path("M-15 -124Q-2 -145 5 -165Q10 -149 1 -127Z"), shell)
-        // Eight articulated legs with alternating gait.
-        for (i in 0..7) {
-            val side = if (i < 4) -1f else 1f
-            val n = i % 4
-            val phase = sin(t * 20f + i * PI.toFloat())
-            val hx = -28f + n * 17f
-            val hy = if (side < 0f) -39f else -24f
-            val kneeX = hx + (n - 1.5f) * 13f + phase * 4f
-            val kneeY = hy - if (side < 0f) 22f else 17f
-            val footX = kneeX + (n - 1.5f) * 8f + phase * 7f
-            val leg = Path().apply {
-                moveTo(hx, hy); lineTo(kneeX, kneeY); lineTo(footX, -5f)
-            }
-            drawPath(leg, Color(0xFF8D2A1B), style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(leg, Color(0xFF160706), style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        // Forward claws.
-        val claw = path("M25 -37Q47 -54 66 -42L80 -26L67 -24L54 -35Q42 -23 31 -19Z")
-        drawPath(claw, shell)
-        drawPath(claw, Color(0xFFD2362A), style = Stroke(1.5f))
-        val pincer = path("M67 -27Q88 -38 103 -20Q91 -23 82 -12L68 -17Z")
-        drawPath(pincer, shell)
-        drawPath(pincer, Color(0xFFD2362A), style = Stroke(1.5f))
-        drawCircle(Red, 2.2f, Offset(37f, -42f))
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().clickable(
+                enabled = true,
+                onClickLabel = "Open FORMA now",
+                role = Role.Button,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = finish
+            )
+        )
     }
 }

@@ -7,15 +7,14 @@
 - Preserve the black-red metallic scorpion finish, silver F, and silver FORMA wordmark. Do not substitute the rejected single-F-only identity.
 
 ## Launch animation
-- Use the supplied FORMA Launch Animation choreography: silver F drops into place; the black-red metallic scorpion walks left-to-right and reveals FORMA behind it; the red underline/glow completes the lockup.
-- Keep the animation bundled and offline. No video download or remote requests.
-- First launch: play the complete 5.6-second sequence. Persist completion so later launches use a 1.5-second accelerated version. The entire launch screen is tappable to open FORMA immediately; do not display a Skip button. Guard completion so repeated taps and animation callbacks transition only once. Keep a bounded fallback timeout.
-- Respect system reduced motion / disabled animations by skipping directly to the workspace.
+- Implement the supplied FORMA choreography with native Jetpack Compose drawing and animation: silver F drops into place; the black-red metallic scorpion walks left-to-right and reveals FORMA behind it; the red underline/glow completes the lockup.
+- Keep all launch artwork bundled and offline. No WebView, HTML, JavaScript, video download, or remote requests.
+- First launch: play the complete 5.6-second sequence. Persist completion so later launches use a 1.5-second accelerated version. The entire launch screen is tappable to open FORMA immediately; do not display a Skip button. Guard completion so repeated taps and animation completion transition only once.
+- Respect the Android system animation scale by skipping directly to the workspace when animations are disabled.
 
 ## Android integration
-- The launch page is a bundled, trusted asset. Disable network loads, DOM storage, content access, and JavaScript access to external windows.
-- Destroy the WebView when the launch screen exits.
-- App logo and banner render from local SVG assets without network access.
+- Render the launch sequence directly in a Compose Canvas, with a single normalized timeline controlling all animation phases.
+- Keep the app logo and banner bundled locally; do not change the approved banner artwork.
 - Keep the Android adaptive icon native and legible at small sizes.
 
 ## Required verification before merge
