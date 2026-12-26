@@ -116,7 +116,6 @@ internal fun PdfSignatureStudio(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
     val scope = rememberCoroutineScope()
 
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
@@ -213,6 +212,10 @@ internal fun PdfSignatureStudio(
                         BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
                         require(options.outWidth in 1..4_096 && options.outHeight in 1..4_096) {
                             "The signature image dimensions must not exceed 4096 × 4096 pixels."
+                        }
+                        val aspectRatio = options.outWidth.toFloat() / options.outHeight.toFloat()
+                        require(aspectRatio in 1.2f..8f) {
+                            "Use a horizontal signature image with an aspect ratio between 1.2:1 and 8:1."
                         }
                         val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
                             ?: error("FORMA could not decode this signature image.")
