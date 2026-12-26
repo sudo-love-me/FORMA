@@ -325,6 +325,10 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
 
     private fun worksheetXml(sheet: Worksheet): String {
         val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
+        val paneXml = if (sheet.frozenRows > 0 || sheet.frozenColumns > 0) {
+            val topLeft = CellAddress(sheet.frozenRows + 1, sheet.frozenColumns + 1)
+            "<pane xSplit=\\"${sheet.frozenColumns}\\" ySplit=\\"${sheet.frozenRows}\\" topLeftCell=\\"$topLeft\\" activePane=\\"bottomRight\\" state=\\"frozen\\"/>"
+        } else ""
         val rows = grouped.entries.joinToString("") { (row, cells) ->
             "<row r=\"$row\">" + cells.joinToString("") { (address, record) ->
                 val ref = address.toString()
@@ -340,7 +344,7 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
         }
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetViews><sheetView workbookViewId="0"><pane xSplit="${sheet.frozenColumns}" ySplit="${sheet.frozenRows}" state="frozen" topLeftCell="A1"/></sheetView></sheetViews>
+<sheetViews><sheetView workbookViewId="0">$paneXml</sheetView></sheetViews>
 <sheetData>$rows</sheetData>
 </worksheet>"""
     }
