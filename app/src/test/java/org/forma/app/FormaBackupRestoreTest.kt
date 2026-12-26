@@ -69,6 +69,45 @@ class FormaBackupRestoreTest {
     }
 
     @Test
+    fun restoresExistingVersionOnePasswordProtectedArchives() {
+        val original = "Legacy FORMA backup payload".toByteArray(Charsets.UTF_8)
+        val password = "correct horse battery staple".toCharArray()
+        val salt = ByteArray(16) { (it + 1).toByte() }
+        val iv = ByteArray(12) { (it + 11).toByte() }
+        val spec = javax.crypto.spec.PBEKeySpec(password, salt, 310_000, 256)
+        val keyBytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec).encoded
+        spec.clearPassword()
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, iv)
+        )
+        cipher.updateAAD(
+            byteArrayOf(0x46, 0x4f, 0x52, 0x4d, 0x41, 0x42, 0x4b, 0x31, 1)
+        )
+        keyBytes.fill(0)
+        val legacyArchive = ByteArrayOutputStream()
+        val header = java.io.DataOutputStream(legacyArchive)
+        header.write(byteArrayOf(0x46, 0x4f, 0x52, 0x4d, 0x41, 0x42, 0x4b, 0x31))
+        header.writeByte(1)
+        header.writeInt(310_000)
+        header.write(salt)
+        header.write(iv)
+        header.write(cipher.doFinal(original))
+        header.flush()
+
+        val restored = ByteArrayOutputStream()
+        FormaBackupRestore.decryptArchiveStreams(
+            ByteArrayInputStream(legacyArchive.toByteArray()),
+            restored,
+            password.copyOf()
+        )
+        assertArrayEquals(original, restored.toByteArray())
+    }
+
+    @Test
     fun unencryptedArchiveRoundTripsAndCarriesExplicitModeHeader() {
         val original = "Unencrypted FORMA document payload".toByteArray(Charsets.UTF_8)
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(original)
