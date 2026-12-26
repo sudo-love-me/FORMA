@@ -518,6 +518,7 @@ private fun FormaWorkspace(
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+    var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
@@ -549,7 +550,7 @@ private fun FormaWorkspace(
     }
 
     val hasOpenWorkspace = showFileAccessDialog || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
+        isCreatingPresentation || isCreatingSheets || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
             activeToolName != null -> activeToolName = null
@@ -558,6 +559,7 @@ private fun FormaWorkspace(
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
             csvUri != null -> csvUri = null
+            isCreatingSheets -> isCreatingSheets = false
             isCreatingPresentation -> isCreatingPresentation = false
             isCreatingNote -> isCreatingNote = false
             selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
@@ -975,7 +977,11 @@ private fun FormaWorkspace(
         val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN && !galleryOpen
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-        if (activeToolName != null) {
+        if (isCreatingSheets) {
+            org.forma.app.sheets.FormaSheetsEditorScreen(
+                onClose = { isCreatingSheets = false }
+            )
+        } else if (activeToolName != null) {
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
                 onClose = { activeToolName = null },
@@ -1160,6 +1166,7 @@ private fun FormaWorkspace(
                     }
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
+                onCreateSheet = { isCreatingSheets = true },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onOpenDocsTutorial = { showDocsTutorial = true },
                 onToolSelected = { activeToolName = it.name },
@@ -1487,6 +1494,7 @@ private fun CreateContent(
     onCreateNote: () -> Unit,
     onCreateTemplate: (String) -> Unit,
     onCreatePresentation: () -> Unit,
+    onCreateSheet: () -> Unit,
     onOpenDocument: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
@@ -1558,6 +1566,7 @@ private fun CreateContent(
                 FormaToolActionCard("Share a file", "Open Android's installed sharing options") { onShareDocument() }
                 FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
                 FormaToolActionCard("PDF Reader", "Open and navigate PDF documents") { onOpenDocument() }
+                FormaToolActionCard("Sheets", "Create and edit spreadsheet workbooks") { onCreateSheet() }
                 FormaToolActionCard("CSV Editor", "Open and edit supported CSV tables") { onOpenDocument() }
                 FormaToolActionCard("Image Preview", "Open supported image files") { onOpenDocument() }
             }
