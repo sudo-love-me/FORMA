@@ -35,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -349,14 +352,33 @@ fun FormaSheetsScreen(
                                 )
                                 .clickable { select(address) }
                                 .padding(horizontal = 5.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.CenterStart
+                            contentAlignment = when (record.style.verticalAlignment) {
+                                VerticalAlignment.TOP -> Alignment.TopStart
+                                VerticalAlignment.CENTER -> Alignment.Center
+                                VerticalAlignment.BOTTOM -> Alignment.BottomStart
+                            }
                         ) {
+                            val decoration = when {
+                                record.style.underline && record.style.strikeThrough ->
+                                    TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                                record.style.underline -> TextDecoration.Underline
+                                record.style.strikeThrough -> TextDecoration.LineThrough
+                                else -> TextDecoration.None
+                            }
                             Text(
                                 display,
-                                fontSize = 12.sp,
-                                maxLines = 1,
+                                fontSize = record.style.fontSizeSp.sp,
+                                maxLines = if (record.style.wrapText) 3 else 1,
+                                softWrap = record.style.wrapText,
                                 overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
+                                fontStyle = if (record.style.italic) FontStyle.Italic else FontStyle.Normal,
+                                textDecoration = decoration,
+                                textAlign = when (record.style.horizontalAlignment) {
+                                    HorizontalAlignment.LEFT, HorizontalAlignment.GENERAL -> TextAlign.Start
+                                    HorizontalAlignment.CENTER -> TextAlign.Center
+                                    HorizontalAlignment.RIGHT -> TextAlign.End
+                                },
                                 color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else MaterialTheme.colorScheme.onSurface
                             )
                         }
