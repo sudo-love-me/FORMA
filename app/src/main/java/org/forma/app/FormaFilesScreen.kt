@@ -69,9 +69,9 @@ internal fun FormaFilesScreen(
     onCreateCollection: (String) -> Unit,
     onRenameCollection: (String, String) -> Unit,
     onDeleteCollection: (String) -> Unit,
-    onAddDocumentToCollection: (String, String) -> Unit,
+    onAddDocumentToCollection: (String, String, String) -> Unit,
     onRemoveDocumentFromCollection: (String, String) -> Unit,
-    onSetCollectionDocuments: (String, Set<String>) -> Unit,
+    onSetCollectionDocuments: (String, Map<String, String>) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     recentFilesGrid: Boolean,
@@ -97,7 +97,7 @@ internal fun FormaFilesScreen(
     var renameCollectionName by rememberSaveable { mutableStateOf("") }
     var deleteCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var addToCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCollectionUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingCollectionDocuments by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val storageRoot = remember { Environment.getExternalStorageDirectory().canonicalFile }
     var currentStorageDirectory by remember(hasAllFilesAccess) { mutableStateOf(storageRoot) }
@@ -197,8 +197,12 @@ internal fun FormaFilesScreen(
 
     val activeCollection = collections.firstOrNull { it.id == selectedCollectionId }
     val collectionDocuments = activeCollection?.let { collection ->
-        recentDocuments.filter { it.uri in collection.documentUris }
-            .filter { it.displayName.contains(searchQuery.trim(), ignoreCase = true) }
+        collection.documentUris.mapNotNull { uri ->
+            val displayName = collection.documentNames[uri]
+                ?: recentDocuments.firstOrNull { it.uri == uri }?.displayName
+                ?: return@mapNotNull null
+            RecentDocument(uri, displayName)
+        }.filter { it.displayName.contains(searchQuery.trim(), ignoreCase = true) }
     }.orEmpty()
 
     LazyColumn(
@@ -309,7 +313,7 @@ internal fun FormaFilesScreen(
                     Text(activeCollection.name, style = MaterialTheme.typography.headlineSmall)
                     Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = {
-                        pendingCollectionUris = activeCollection.documentUris
+                        pendingCollectionDocuments = activeCollection.documentNames
                         addToCollectionId = activeCollection.id
                     }, modifier = Modifier.fillMaxWidth()) {
                         FormaSvgIcon("add", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
@@ -574,7 +578,7 @@ internal fun FormaFilesScreen(
                                     onToggleStar = { onToggleStar(document) },
                                     onRemove = { onRemoveRecent(document) },
                                     onAddToCollection = { id ->
-                                        onAddDocumentToCollection(id, document.uri)
+                                        onAddDocumentToCollection(id, document.uri, document.displayName)
                                     },
                                     collections = collections
                                 )
@@ -676,22 +680,26 @@ internal fun FormaFilesScreen(
 
     addToCollectionId?.let { id ->
         val targetCollection = collections.firstOrNull { it.id == id }
+        val targetCollectionDocuments = targetCollection?.documentUris?.mapNotNull { uri ->
+            targetCollection.documentNames[uri]?.let { RecentDocument(uri, it) }
+        }.orEmpty()
+        val selectableDocuments = (recentDocuments + targetCollectionDocuments).distinctBy { it.uri }
         AlertDialog(
             onDismissRequest = { addToCollectionId = null },
             title = { Text("Add files to collection") },
             text = {
                 if (targetCollection == null) {
                     Text("This collection is no longer available.")
-                } else if (recentDocuments.isEmpty()) {
+                } else if (selectableDocuments.isEmpty()) {
                     Text("Your Document Library is empty. Import or open files first.")
                 } else {
                     LazyColumn(Modifier.height(340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(recentDocuments, key = { it.uri }) { document ->
+                        items(selectableDocuments, key = { it.uri }) { document ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
-                                    checked = document.uri in pendingCollectionUris,
+                                    checked = document.uri in pendingCollectionDocuments,
                                     onCheckedChange = { checked ->
-                                        pendingCollectionUris = if (checked) pendingCollectionUris + document.uri else pendingCollectionUris - document.uri
+                                        pendingCollectionDocuments = if (checked) pendingCollectionDocuments + (document.uri to document.displayName) else pendingCollectionDocuments - document.uri
                                     }
                                 )
                                 Column(Modifier.weight(1f)) {
@@ -706,8 +714,8 @@ internal fun FormaFilesScreen(
                 TextButton(
                     enabled = targetCollection != null,
                     onClick = {
-                        if (targetCollection != null && pendingCollectionUris != targetCollection.documentUris) {
-                            onSetCollectionDocuments(id, pendingCollectionUris)
+                        if (targetCollection != null && pendingCollectionDocuments != targetCollection.documentNames) {
+                            onSetCollectionDocuments(id, pendingCollectionDocuments)
                         }
                         addToCollectionId = null
                     }
