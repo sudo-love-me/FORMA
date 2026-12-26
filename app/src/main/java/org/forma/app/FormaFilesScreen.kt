@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,7 +58,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -434,9 +436,19 @@ internal fun FormaFilesScreen(
             }
 
             item {
+                val storageCornerRadius by animateDpAsState(
+                    targetValue = if (storageExpanded) 22.dp else 28.dp,
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                    label = "device-storage-corner-radius"
+                )
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = if (storageExpanded) RoundedCornerShape(22.dp) else CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                            alignment = Alignment.TopCenter
+                        ),
+                    shape = RoundedCornerShape(storageCornerRadius),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
@@ -444,7 +456,7 @@ internal fun FormaFilesScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(if (storageExpanded) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else CircleShape)
+                                .clip(RoundedCornerShape(topStart = storageCornerRadius, topEnd = storageCornerRadius))
                                 .clickable { storageExpanded = !storageExpanded }
                                 .padding(horizontal = 18.dp, vertical = if (storageExpanded) 17.dp else 15.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
