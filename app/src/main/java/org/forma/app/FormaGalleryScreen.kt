@@ -112,12 +112,7 @@ internal fun formaHasVideoAccess(context: Context): Boolean {
         context,
         android.Manifest.permission.READ_MEDIA_VIDEO
     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    val selectedMediaGranted = Build.VERSION.SDK_INT >= 34 &&
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    return videoGranted || selectedMediaGranted
+    return videoGranted
 }
 
 internal fun formaVideoPermissionNames(): Array<String> = when {
@@ -312,7 +307,7 @@ internal fun FormaGalleryScreen(
         }
         if (loading) Text("Loading gallery…", style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (mediaFilter == "Videos" && !hasVideoAccess) {
+        if (mediaFilter == "Videos" && !hasVideoAccess && visibleMedia.isEmpty()) {
             Text(
                 "Video access has not been granted. Photo access alone does not always include videos.",
                 style = MaterialTheme.typography.bodyMedium,
