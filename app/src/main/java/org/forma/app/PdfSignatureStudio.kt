@@ -784,19 +784,22 @@ internal fun PdfSignatureStudio(
                                     typedSignature.ifBlank { "Signature preview" },
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                                     color = premiumNavy, fontSize = 32.sp, fontStyle = FontStyle.Italic,
-                                    fontFamily = when (selectedFontFamily) {
-                                        "casual" -> FontFamily.Cursive
-                                        "serif" -> FontFamily.Serif
-                                        "sans-serif" -> FontFamily.SansSerif
-                                        else -> FontFamily.Cursive
-                                    }
+                                    fontFamily = FontFamily(signatureTypeface(selectedFontFamily)),
+                                    fontStyle = FontStyle.Normal
                                 )
                                 Text("FONT STYLE", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 Row(
                                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("cursive" to "Cursive", "casual" to "Handwritten", "serif" to "Serif", "sans-serif" to "Simple").forEach { (family, label) ->
+                                    listOf(
+                                        "cursive" to "Cursive",
+                                        "handwritten" to "Handwritten",
+                                        "serif" to "Serif",
+                                        "simple" to "Simple",
+                                        "mono" to "Mono",
+                                        "classic" to "Classic"
+                                    ).forEach { (family, label) ->
                                         FilterChip(
                                             selected = selectedFontFamily == family,
                                             onClick = { selectedFontFamily = family },
@@ -1127,22 +1130,21 @@ private fun SignatureCanvas(
                     Text("↷  Redo", maxLines = 1, softWrap = false)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 FilterChip(
                     selected = isErasing,
                     onClick = { onEraseModeChange(!isErasing) },
                     label = { Text(if (isErasing) "Erasing" else "Erase", maxLines = 1, softWrap = false) },
-                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(11.dp)
                 )
-                OutlinedButton(
-                    onClick = onClear,
-                    enabled = strokes.isNotEmpty(),
-                    modifier = Modifier.weight(1f).height(40.dp),
-                    shape = RoundedCornerShape(11.dp)
-                ) {
-                    Text("Clear", maxLines = 1, softWrap = false)
-                }
+            }
+            OutlinedButton(
+                onClick = onClear,
+                enabled = strokes.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = RoundedCornerShape(11.dp)
+            ) {
+                Text("Clear", maxLines = 1, softWrap = false)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1450,6 +1452,18 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
     }
 }
 
+private fun signatureTypeface(fontFamily: String): android.graphics.Typeface {
+    return when (fontFamily) {
+        "cursive" -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
+        "handwritten" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
+        "serif" -> android.graphics.Typeface.SERIF
+        "simple" -> android.graphics.Typeface.SANS_SERIF
+        "mono" -> android.graphics.Typeface.MONOSPACE
+        "classic" -> android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD_ITALIC)
+        else -> android.graphics.Typeface.SANS_SERIF
+    }
+}
+
 private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
     require(value.length <= 80 && value.isNotBlank()) { "Enter a valid signature." }
     val bitmap = Bitmap.createBitmap(1_600, 560, Bitmap.Config.ARGB_8888)
@@ -1458,7 +1472,7 @@ private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.BLACK
             textSize = 118f
-            typeface = android.graphics.Typeface.create(fontFamily, android.graphics.Typeface.NORMAL)
+            typeface = signatureTypeface(fontFamily)
         }
         val measured = paint.measureText(value)
         require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
