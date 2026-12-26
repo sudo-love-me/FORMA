@@ -2,9 +2,9 @@ package org.forma.app.sheets
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.round
 
 /**
  * Small, deterministic formula evaluator. It parses formulas into a bounded AST;
@@ -95,7 +95,7 @@ class FormulaEngine(
                     char == ')' -> { tokens += Token(TokenType.RIGHT_PAREN, ")"); index++ }
                     char == ',' -> { tokens += Token(TokenType.COMMA, ","); index++ }
                     char == ':' -> { tokens += Token(TokenType.COLON, ":"); index++ }
-                    char in "+-*/^&=<>%" -> tokens += operator()
+                    char in "+-*/^&=<>" -> tokens += operator()
                     else -> throw FormulaSyntaxException()
                 }
                 if (tokens.size > 2_000) throw FormulaLimitException()
@@ -210,7 +210,7 @@ class FormulaEngine(
                 TokenType.OPERATOR -> {
                     if (token.text != "+" && token.text != "-") throw FormulaSyntaxException()
                     advance()
-                    Node.Unary(token.text, expression(6))
+                    Node.Unary(token.text, expression(5))
                 }
                 TokenType.LEFT_PAREN -> {
                     advance()
@@ -294,7 +294,6 @@ class FormulaEngine(
                         "*" -> number(a * b)
                         "/" -> if (b == 0.0) CellValue.Error(ErrorCode.DIV_ZERO) else number(a / b)
                         "^" -> number(a.pow(b))
-                        "%" -> if (b == 0.0) CellValue.Error(ErrorCode.DIV_ZERO) else number(a % b)
                         else -> CellValue.Error(ErrorCode.VALUE)
                     }
                 }
@@ -305,8 +304,9 @@ class FormulaEngine(
             // IF is deliberately lazy so an error in an unused branch is not evaluated.
             if (node.name == "IF") {
                 if (node.arguments.size !in 2..3) return CellValue.Error(ErrorCode.VALUE)
-                val condition = truthy(evaluateNode(node.arguments[0]))
-                    ?: return CellValue.Error(ErrorCode.VALUE)
+                val conditionValue = evaluateNode(node.arguments[0])
+                if (conditionValue is CellValue.Error) return conditionValue
+                val condition = truthy(conditionValue) ?: return CellValue.Error(ErrorCode.VALUE)
                 return if (condition) evaluateNode(node.arguments[1])
                 else node.arguments.getOrNull(2)?.let(::evaluateNode) ?: CellValue.BooleanValue(false)
             }
@@ -322,15 +322,24 @@ class FormulaEngine(
                 "MAX" -> number(numbers.maxOrNull() ?: 0.0)
                 "COUNT" -> number(flattened.count { it is CellValue.Number }.toDouble())
                 "COUNTA" -> number(flattened.count { it != CellValue.Blank }.toDouble())
-                "ABS" -> oneNumber(numbers) { abs(it) }
-                "ROUND" -> {
-                    if (numbers.isEmpty() || numbers.size > 2) CellValue.Error(ErrorCode.VALUE)
+                "ABS" -> {
+                    if (node.arguments.size != 1) CellValue.Error(ErrorCode.VALUE)
                     else {
-                        val digits = (numbers.getOrNull(1) ?: 0.0).toInt()
-                        if (digits !in -15..15) CellValue.Error(ErrorCode.NUM)
+                        val operand = numeric(evaluateNode(node.arguments[0]))
+                        if (operand == null) CellValue.Error(ErrorCode.VALUE) else number(abs(operand))
+                    }
+                }
+                "ROUND" -> {
+                    if (node.arguments.size !in 1..2) CellValue.Error(ErrorCode.VALUE)
+                    else {
+                        val operand = numeric(evaluateNode(node.arguments[0]))
+                        val digitsValue = node.arguments.getOrNull(1)?.let(::evaluateNode)?.let(::numeric) ?: 0.0
+                        if (operand == null) CellValue.Error(ErrorCode.VALUE)
+                        else if (digitsValue % 1.0 != 0.0 || digitsValue !in -15.0..15.0) CellValue.Error(ErrorCode.NUM)
                         else {
-                            val factor = 10.0.pow(digits.toDouble())
-                            number(round(numbers[0] * factor) / factor)
+                            val factor = 10.0.pow(digitsValue)
+                            val rounded = floor(abs(operand) * factor + 0.5) / factor
+                            number(if (operand < 0.0) -rounded else rounded)
                         }
                     }
                 }
@@ -359,9 +368,6 @@ class FormulaEngine(
             }
             return result
         }
-
-        private fun oneNumber(values: List<Double>, transform: (Double) -> Double): CellValue =
-            if (values.size != 1) CellValue.Error(ErrorCode.VALUE) else number(transform(values[0]))
 
         private fun number(value: Double): CellValue =
             if (value.isFinite()) CellValue.Number(value) else CellValue.Error(ErrorCode.NUM)
@@ -400,7 +406,7 @@ class FormulaEngine(
             "=", "<>", "<", ">", "<=", ">=" -> 1
             "&" -> 2
             "+", "-" -> 3
-            "*", "/", "%" -> 4
+            "*", "/" -> 4
             "^" -> 5
             else -> -1
         }
