@@ -109,6 +109,23 @@ internal object FormaCollectionStore {
     fun removeDocument(context: Context, id: String, uri: String): List<FormaCollection> =
         updateDocuments(context, id, uri, add = false)
 
+    /**
+     * Replaces collection membership in one encrypted write. This avoids repeated
+     * synchronous commits when users select many files at once.
+     */
+    fun setDocuments(context: Context, id: String, uris: Set<String>): List<FormaCollection> =
+        synchronized(lock) {
+            if (!isValidId(id) || uris.size > maximumDocumentsPerCollection || uris.any { !isValidUri(it) }) {
+                return read(context) ?: emptyList()
+            }
+            val current = read(context) ?: return emptyList()
+            if (current.none { it.id == id }) return current
+            val updated = current.map { collection ->
+                if (collection.id == id) collection.copy(documentUris = uris.toSet()) else collection
+            }
+            if (save(context, updated)) updated else current
+        }
+
     private fun updateDocuments(
         context: Context,
         id: String,
