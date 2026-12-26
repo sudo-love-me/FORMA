@@ -1,0 +1,387 @@
+package org.forma.app.sheets
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private enum class RibbonTab(val label: String) {
+    HOME("Home"), INSERT("Insert"), FORMULAS("Formulas"),
+    DATA("Data"), REVIEW("Review"), VIEW("View")
+}
+
+@Composable
+fun FormaSheetsScreen(
+    initialWorkbook: Workbook = Workbook.blank(),
+    onClose: () -> Unit,
+    onSave: (Workbook) -> Unit,
+    onOpen: () -> Unit
+) {
+    var workbook by remember { mutableStateOf(initialWorkbook) }
+    var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
+    var formulaInput by remember { mutableStateOf("") }
+    var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
+    var showRename by remember { mutableStateOf(false) }
+    var renameValue by remember { mutableStateOf("") }
+    var showNewSheet by remember { mutableStateOf(false) }
+    var newSheetName by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Ready") }
+    val undoStack = remember { mutableStateListOf<Workbook>() }
+    val redoStack = remember { mutableStateListOf<Workbook>() }
+    val activeSheet = workbook.activeSheet()
+    val selectedRecord = activeSheet.cell(selectedAddress)
+
+    fun commit(next: Workbook) {
+        if (next == workbook) return
+        undoStack.add(workbook)
+        if (undoStack.size > 100) undoStack.removeAt(0)
+        redoStack.clear()
+        workbook = next
+    }
+
+    fun updateSelected(value: String) {
+        val parsed: CellValue = when {
+            value.startsWith("=") -> try {
+                CellValue.Formula(value)
+            } catch (_: IllegalArgumentException) {
+                status = "Formula exceeds the supported limit"
+                return
+            }
+            value.isEmpty() -> CellValue.Blank
+            value.toDoubleOrNull()?.isFinite() == true -> CellValue.Number(value.toDouble())
+            else -> try {
+                CellValue.Text(value)
+            } catch (_: IllegalArgumentException) {
+                status = "Cell text exceeds the supported limit"
+                return
+            }
+        }
+        try {
+            val updatedSheet = activeSheet.withCell(selectedAddress, selectedRecord.copy(value = parsed))
+            commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) updatedSheet else it }))
+            status = "Saved locally in this editing session"
+        } catch (_: IllegalArgumentException) {
+            status = "Worksheet cell limit reached"
+        }
+    }
+
+    fun select(address: CellAddress) {
+        selectedAddress = address
+        val value = activeSheet.cell(address).value
+        formulaInput = when (value) {
+            CellValue.Blank -> ""
+            is CellValue.Text -> value.value
+            is CellValue.Number -> value.value.toString()
+            is CellValue.BooleanValue -> if (value.value) "TRUE" else "FALSE"
+            is CellValue.Formula -> value.expression
+            is CellValue.Error -> "#${value.code.name}!"
+        }
+    }
+
+    fun updateStyle(transform: (CellStyle) -> CellStyle) {
+        val current = activeSheet.cell(selectedAddress)
+        val nextSheet = activeSheet.withCell(selectedAddress, current.copy(style = transform(current.style)))
+        commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) nextSheet else it }))
+    }
+
+    if (showRename) {
+        AlertDialog(
+            onDismissRequest = { showRename = false },
+            title = { Text("Rename worksheet") },
+            text = {
+                OutlinedTextField(
+                    value = renameValue,
+                    onValueChange = { renameValue = it.take(WorkbookLimits.MAX_SHEET_NAME_LENGTH) },
+                    singleLine = true,
+                    label = { Text("Worksheet name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        Worksheet.validateSheetName(renameValue)
+                        require(workbook.sheets.none { it.id != activeSheet.id && it.name.equals(renameValue, true) })
+                        commit(workbook.copy(sheets = workbook.sheets.map {
+                            if (it.id == activeSheet.id) it.copy(name = renameValue) else it
+                        }))
+                        showRename = false
+                    } catch (_: IllegalArgumentException) {
+                        status = "Invalid or duplicate worksheet name"
+                    }
+                }) { Text("Rename") }
+            },
+            dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showNewSheet) {
+        AlertDialog(
+            onDismissRequest = { showNewSheet = false },
+            title = { Text("New worksheet") },
+            text = {
+                OutlinedTextField(
+                    value = newSheetName,
+                    onValueChange = { newSheetName = it.take(WorkbookLimits.MAX_SHEET_NAME_LENGTH) },
+                    singleLine = true,
+                    label = { Text("Worksheet name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        Worksheet.validateSheetName(newSheetName)
+                        val id = "sheet-${workbook.sheets.size + 1}-${System.nanoTime()}"
+                        commit(workbook.withSheet(Worksheet(id, newSheetName)).withActiveSheet(id))
+                        showNewSheet = false
+                    } catch (_: IllegalArgumentException) {
+                        status = "Invalid or duplicate worksheet name"
+                    }
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showNewSheet = false }) { Text("Cancel") } }
+        )
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(onClick = onClose) { Text("Close") }
+            Column(Modifier.weight(1f)) {
+                Text(workbook.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("FORMA Sheets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onOpen) { Text("Open") }
+            Button(onClick = { onSave(workbook) }) { Text("Save") }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            RibbonTab.entries.forEach { tab ->
+                TextButton(onClick = { ribbon = tab }) {
+                    Text(tab.label, fontWeight = if (ribbon == tab) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            when (ribbon) {
+                RibbonTab.HOME -> Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    TextButton(onClick = {
+                        if (undoStack.isNotEmpty()) {
+                            redoStack.add(workbook)
+                            workbook = undoStack.removeAt(undoStack.lastIndex)
+                            select(selectedAddress)
+                        }
+                    }, enabled = undoStack.isNotEmpty()) { Text("Undo") }
+                    TextButton(onClick = {
+                        if (redoStack.isNotEmpty()) {
+                            undoStack.add(workbook)
+                            workbook = redoStack.removeAt(redoStack.lastIndex)
+                            select(selectedAddress)
+                        }
+                    }, enabled = redoStack.isNotEmpty()) { Text("Redo") }
+                    TextButton(onClick = { updateStyle { it.copy(bold = !it.bold) } }) { Text("B") }
+                    TextButton(onClick = { updateStyle { it.copy(italic = !it.italic) } }) { Text("I") }
+                    TextButton(onClick = { updateStyle { it.copy(underline = !it.underline) } }) { Text("U") }
+                    TextButton(onClick = { updateStyle { it.copy(wrapText = !it.wrapText) } }) { Text("Wrap") }
+                    TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.LEFT) } }) { Text("Left") }
+                    TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.CENTER) } }) { Text("Center") }
+                    TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.RIGHT) } }) { Text("Right") }
+                }
+                RibbonTab.INSERT -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                    TextButton(onClick = { showNewSheet = true }) { Text("New sheet") }
+                    TextButton(onClick = { status = "Charts are planned for a later compatibility milestone" }) { Text("Chart") }
+                    TextButton(onClick = { status = "Table formatting is not available yet" }) { Text("Table") }
+                }
+                RibbonTab.FORMULAS -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF").forEach { function ->
+                        TextButton(onClick = {
+                            formulaInput = "=$function("
+                            status = "Enter arguments, then apply the formula"
+                        }) { Text(function) }
+                    }
+                }
+                RibbonTab.DATA -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                    TextButton(onClick = { status = "Sort and filter are not available yet" }) { Text("Sort") }
+                    TextButton(onClick = { status = "Filter is not available yet" }) { Text("Filter") }
+                }
+                RibbonTab.REVIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                    TextButton(onClick = { status = "Comments are not available yet" }) { Text("New comment") }
+                }
+                RibbonTab.VIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                    TextButton(onClick = {
+                        val next = activeSheet.copy(frozenRows = if (activeSheet.frozenRows == 0) selectedAddress.row else 0)
+                        commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) next else it }))
+                    }) { Text(if (activeSheet.frozenRows == 0) "Freeze rows" else "Unfreeze") }
+                    TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename sheet") }
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
+                Text(selectedAddress.toString(), Modifier.padding(horizontal = 10.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedTextField(
+                value = formulaInput,
+                onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Formula bar") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            TextButton(onClick = { updateSelected(formulaInput) }) { Text("Apply") }
+        }
+
+        val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
+        val displayRows = 60
+        val displayColumns = 12
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
+            GridHeaderCell("#", 48.dp)
+            repeat(displayColumns) { column ->
+                GridHeaderCell(columnLabel(column + 1), 88.dp)
+            }
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            items((1..displayRows).toList(), key = { it }) { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    GridHeaderCell(row.toString(), 48.dp)
+                    repeat(displayColumns) { column ->
+                        val address = CellAddress(row, column + 1)
+                        val record = activeSheet.cell(address)
+                        val raw = record.value
+                        val display = if (raw is CellValue.Formula) {
+                            when (val result = formulaEngine.evaluate(address)) {
+                                is CellValue.Number -> result.value.toString()
+                                is CellValue.Text -> result.value
+                                is CellValue.BooleanValue -> if (result.value) "TRUE" else "FALSE"
+                                is CellValue.Error -> "#${result.code.name}!"
+                                else -> ""
+                            }
+                        } else when (raw) {
+                            CellValue.Blank -> ""
+                            is CellValue.Text -> raw.value
+                            is CellValue.Number -> raw.value.toString()
+                            is CellValue.BooleanValue -> if (raw.value) "TRUE" else "FALSE"
+                            is CellValue.Error -> "#${raw.code.name}!"
+                            is CellValue.Formula -> ""
+                        }
+                        val selected = selectedAddress == address
+                        Box(
+                            Modifier.width(88.dp).height(42.dp)
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                                .border(
+                                    width = if (selected) 2.dp else 0.5.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                                .clickable { select(address) }
+                                .padding(horizontal = 5.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                display,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
+                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer).padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            workbook.sheets.forEach { sheet ->
+                Surface(
+                    color = if (sheet.id == workbook.activeSheetId) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.clickable {
+                        workbook = workbook.withActiveSheet(sheet.id)
+                        selectedAddress = CellAddress(1, 1)
+                        formulaInput = ""
+                    }
+                ) {
+                    Text(sheet.name, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = if (sheet.id == workbook.activeSheetId) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+            TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
+            TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
+        }
+        Text(status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun GridHeaderCell(label: String, width: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.width(width).height(32.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant).padding(horizontal = 5.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun columnLabel(column: Int): String {
+    var current = column
+    val result = StringBuilder()
+    while (current > 0) {
+        val remainder = (current - 1) % 26
+        result.append(('A'.code + remainder).toChar())
+        current = (current - 1) / 26
+    }
+    return result.reverse().toString()
+}
