@@ -253,21 +253,17 @@ object RecentDocumentStore {
     fun rememberRestored(
         context: Context,
         uri: Uri,
-        displayName: String,
-        destinationTree: Uri
+        displayName: String
     ): List<RecentDocument> {
-        if (!DocumentsContract.isTreeUri(destinationTree) ||
-            uri.scheme != "content" ||
-            uri.authority != destinationTree.authority ||
-            !uri.toString().startsWith(destinationTree.toString().trimEnd('/') + "/document/")
-        ) return load(context)
+        if (uri.scheme != "content" || uri.authority.isNullOrBlank()) return load(context)
+        val persistedUris = context.contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission }
+            .map { it.uri.toString() }
+            .toSet()
+        if (!hasPersistedTreeAccess(uri.toString(), persistedUris)) return load(context)
 
         val safeName = sanitizeDisplayName(displayName)
         if (safeName.isBlank()) return load(context)
-        val persistedTree = context.contentResolver.persistedUriPermissions.any { permission ->
-            permission.isReadPermission && permission.uri == destinationTree
-        }
-        if (!persistedTree) return load(context)
 
         val document = RecentDocument(uri.toString(), safeName)
         val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
