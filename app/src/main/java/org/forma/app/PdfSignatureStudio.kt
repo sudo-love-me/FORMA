@@ -407,6 +407,14 @@ internal fun PdfSignatureStudio(
                     documentUri = null
                     bytes.fill(0)
                     outputBytes = null
+                    pdfBytes?.fill(0)
+                    pdfBytes = null
+                    previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    previewBitmap = null
+                    pageCount = 0
+                    pageIndex = 0
+                    resetSignature()
+                    stage = SignatureStage.DOCUMENT.name
                     hostActivity?.requestedOrientation = originalOrientation
                     onSaved()
                 } catch (failure: Exception) {
@@ -606,7 +614,10 @@ internal fun PdfSignatureStudio(
                             landscapeMode = landscapeMode,
                             onExpandedChange = { expandedCanvas = it },
                             onStrokeAdded = { stroke ->
-                                if (strokes.size < SIGNATURE_MAX_CANVAS_STROKES) {
+                                if (
+                                    strokes.size < SIGNATURE_MAX_CANVAS_STROKES &&
+                                    strokes.sumOf { it.points.size } < SIGNATURE_MAX_TOTAL_POINTS
+                                ) {
                                     strokes = strokes + stroke
                                     redoStrokes = emptyList()
                                 } else {
