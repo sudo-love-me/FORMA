@@ -158,9 +158,46 @@ internal fun PdfSignatureStudio(
     val hostActivity = remember(context) { findHostActivity(context) }
     val originalOrientation = remember(hostActivity) { hostActivity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
 
+    val latestDraftFactory = rememberUpdatedState(newValue = {
+        documentUri?.let { uri ->
+            SignatureDraft(
+                documentUri = uri,
+                documentName = pdfName,
+                stage = stage,
+                mode = mode,
+                activeColor = activeColor,
+                strokeWidth = strokeWidth,
+                typedText = typedSignature,
+                fontFamily = selectedFontFamily,
+                pageIndex = pageIndex,
+                signatureX = signatureX,
+                signatureY = signatureY,
+                signatureWidth = signatureWidth,
+                strokes = strokes,
+                importedPng = importedSignature?.copyOf()
+            )
+        }
+    })
+
     fun closeStudio() {
-        hostActivity?.requestedOrientation = originalOrientation
-        onClose()
+        val draft = latestDraftFactory.value()
+        if (draft == null) {
+            hostActivity?.requestedOrientation = originalOrientation
+            onClose()
+            return
+        }
+        busy = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { SignatureDraftStore.save(context, draft) }
+            draft.importedPng?.fill(0)
+            if (saved) {
+                hostActivity?.requestedOrientation = originalOrientation
+                onClose()
+            } else {
+                status = "FORMA could not securely save the latest signing progress. Keep this screen open and try again."
+                busy = false
+            }
+        }
     }
 
     BackHandler(enabled = !busy) { closeStudio() }
@@ -198,27 +235,6 @@ internal fun PdfSignatureStudio(
         stage = SignatureStage.DOCUMENT.name
         resetSignature()
     }
-    val latestDraftFactory = rememberUpdatedState(newValue = {
-        documentUri?.let { uri ->
-            SignatureDraft(
-                documentUri = uri,
-                documentName = pdfName,
-                stage = stage,
-                mode = mode,
-                activeColor = activeColor,
-                strokeWidth = strokeWidth,
-                typedText = typedSignature,
-                fontFamily = selectedFontFamily,
-                pageIndex = pageIndex,
-                signatureX = signatureX,
-                signatureY = signatureY,
-                signatureWidth = signatureWidth,
-                strokes = strokes,
-                importedPng = importedSignature?.copyOf()
-            )
-        }
-    })
-
     DisposableEffect(hostActivity) {
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
