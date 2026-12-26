@@ -2,6 +2,7 @@ package org.forma.app
 
 import android.graphics.Color as AndroidColor
 import android.provider.Settings
+import android.util.Log
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -42,6 +43,7 @@ internal fun FormaLaunchExperience(
     val finish = remember {
         {
             if (finished.compareAndSet(false, true)) {
+                Log.i("FORMA_LAUNCH_TRACE", "Launch finish callback invoked; firstLaunch=$isFirstLaunch")
                 finishState.value.invoke()
             }
         }
@@ -90,6 +92,7 @@ internal fun FormaLaunchExperience(
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    Log.i("FORMA_LAUNCH_TRACE", "Launch HTML page finished loading")
                     if (!isFirstLaunch && view != null) {
                         val playbackRate =
                             FIRST_LAUNCH_DURATION_MS.toFloat() /
