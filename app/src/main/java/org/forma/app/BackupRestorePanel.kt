@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -45,6 +48,9 @@ internal fun BackupRestorePanel(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmationVisible by remember { mutableStateOf(false) }
     var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
+    var pendingBackupEncrypted by remember { mutableStateOf(true) }
+    var encryptedBackup by remember { mutableStateOf(true) }
+    var unencryptedAcknowledged by remember { mutableStateOf(false) }
     var restoreSource by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -53,7 +59,7 @@ internal fun BackupRestorePanel(
     ) { destination ->
         val secret = pendingPassword
         pendingPassword = null
-        if (destination == null || secret == null) {
+        if (destination == null || (pendingBackupEncrypted && secret == null)) {
             secret?.fill('\u0000')
             Toast.makeText(context, "Backup cancelled. Your original files were not changed.", Toast.LENGTH_LONG).show()
         } else {
@@ -74,7 +80,7 @@ internal fun BackupRestorePanel(
                     }
                     Toast.makeText(
                         context,
-                        "Encrypted backup created: ${result.backedUp} files, ${result.bytes / 1_048_576} MB.",
+                        "${if (pendingBackupEncrypted) "Encrypted" else "Unencrypted"} backup created: ${result.backedUp} files, ${result.bytes / 1_048_576} MB.",
                         Toast.LENGTH_LONG
                     ).show()
                 } catch (failure: Exception) {
@@ -99,7 +105,7 @@ internal fun BackupRestorePanel(
         val secret = pendingPassword
         restoreSource = null
         pendingPassword = null
-        if (source == null || destination == null || secret == null) {
+        if (source == null || destination == null) {
             secret?.fill('\u0000')
             Toast.makeText(context, "Restore cancelled. No files were changed.", Toast.LENGTH_LONG).show()
         } else {
@@ -134,12 +140,27 @@ internal fun BackupRestorePanel(
         ActivityResultContracts.OpenDocument()
     ) { source ->
         if (source == null) {
-            pendingPassword?.fill('\u0000')
-            pendingPassword = null
             Toast.makeText(context, "Restore cancelled. No files were changed.", Toast.LENGTH_SHORT).show()
         } else {
-            restoreSource = source
-            chooseDestination.launch(null)
+            busy = true
+            scope.launch {
+                try {
+                    val mode = withContext(Dispatchers.IO) {
+                        FormaBackupRestore.inspectBackupEncryption(context, source)
+                    }
+                    restoreSource = source
+                    password = ""
+                    confirmation = ""
+                    passwordVisible = false
+                    confirmationVisible = false
+                    unencryptedAcknowledged = false
+                    dialogAction = if (mode == BackupEncryptionMode.ENCRYPTED) "restore" else "restore_unencrypted"
+                } catch (failure: Exception) {
+                    Toast.makeText(context, failure.message ?: "FORMA could not identify this backup.", Toast.LENGTH_LONG).show()
+                } finally {
+                    busy = false
+                }
+            }
         }
     }
 
@@ -148,7 +169,7 @@ internal fun BackupRestorePanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "Back up the actual contents of files in your FORMA library. The archive is encrypted with a password you choose and can be restored on another device.",
+            "Back up the actual contents of files in your FORMA library. Choose whether to protect the backup with a password. Both formats can be restored on another device.",
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
@@ -176,14 +197,15 @@ internal fun BackupRestorePanel(
             },
             enabled = !busy && documents.isNotEmpty(),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Create encrypted backup") }
+        ) { Text("Create backup") }
         TextButton(
             onClick = {
-                dialogAction = "restore"
+                pendingPassword?.fill('\u0000')
+                pendingPassword = null
                 password = ""
                 confirmation = ""
-                passwordVisible = false
-                confirmationVisible = false
+                unencryptedAcknowledged = false
+                chooseBackup.launch(arrayOf("application/vnd.forma.backup", "application/octet-stream", "*/*"))
             },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
@@ -192,7 +214,7 @@ internal fun BackupRestorePanel(
             Text("Processing backup securely…", color = MaterialTheme.colorScheme.primary)
         }
         Text(
-            "Restore verifies the archive's authentication tag, manifest, file sizes and SHA-256 hashes before creating files in the folder you select. It does not delete existing files. If the storage provider fails midway, completed files remain in the destination and failures are reported. Backup archives are encrypted before the selected storage provider receives them; that provider may sync the encrypted archive.",
+            "Restore verifies encrypted archive authentication or the unencrypted archive checksum, plus the manifest, file sizes and SHA-256 hashes, before creating files in the folder you select. It does not delete existing files. Unencrypted backups can be read by anyone who obtains the archive. The selected storage provider may sync the backup.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -200,39 +222,84 @@ internal fun BackupRestorePanel(
 
     if (dialogAction != null) {
         val isBackup = dialogAction == "backup"
+        val isUnencryptedRestore = dialogAction == "restore_unencrypted"
+        val needsPassword = (isBackup && encryptedBackup) || dialogAction == "restore"
         AlertDialog(
             onDismissRequest = {
                 dialogAction = null
+                restoreSource = null
+                pendingPassword?.fill('\u0000')
+                pendingPassword = null
                 password = ""
                 confirmation = ""
                 passwordVisible = false
                 confirmationVisible = false
+                unencryptedAcknowledged = false
             },
-            title = { Text(if (isBackup) "Protect your backup" else "Unlock backup") },
+            title = {
+                Text(
+                    when {
+                        isBackup -> "Create backup"
+                        isUnencryptedRestore -> "Restore unencrypted backup"
+                        else -> "Unlock encrypted backup"
+                    }
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        if (isBackup) "Choose a password of at least 12 characters. You will need this exact password to restore the archive."
-                        else "Enter the password used when this FORMA backup was created."
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it.take(128) },
-                        label = { Text("Backup password") },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Text(if (passwordVisible) "Hide" else "Show")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (isBackup && password.length in 1 until 12) {
-                        Text("Use at least 12 characters. The location button becomes available when the password is valid and both entries match.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     if (isBackup) {
+                        Text("Choose how this backup should be stored.")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = encryptedBackup, onClick = {
+                                encryptedBackup = true
+                                unencryptedAcknowledged = false
+                            })
+                            Column {
+                                Text("Encrypted (recommended)", style = MaterialTheme.typography.bodyMedium)
+                                Text("Requires your password to restore. FORMA cannot recover a forgotten password.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = !encryptedBackup, onClick = {
+                                encryptedBackup = false
+                                password = ""
+                                confirmation = ""
+                                passwordVisible = false
+                                confirmationVisible = false
+                                unencryptedAcknowledged = false
+                            })
+                            Column {
+                                Text("Unencrypted", style = MaterialTheme.typography.bodyMedium)
+                                Text("No password needed to restore. Anyone who obtains this file may read its contents.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    } else if (isUnencryptedRestore) {
+                        Text("This backup is not encrypted. Anyone who can access the archive may be able to read its contents. Continue only if you trust this file.")
+                    } else {
+                        Text("Enter the password used when this encrypted FORMA backup was created.")
+                    }
+
+                    if (needsPassword) {
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it.take(128) },
+                            label = { Text("Backup password") },
+                            singleLine = true,
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Text(if (passwordVisible) "Hide" else "Show")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (isBackup && password.length in 1 until 12) {
+                            Text("Use at least 12 characters.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+
+                    if (isBackup && encryptedBackup) {
                         OutlinedTextField(
                             value = confirmation,
                             onValueChange = { confirmation = it.take(128) },
@@ -253,35 +320,63 @@ internal fun BackupRestorePanel(
                             Text("Re-enter the same password to confirm it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+
+                    if ((isBackup && !encryptedBackup) || isUnencryptedRestore) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = unencryptedAcknowledged, onCheckedChange = { unencryptedAcknowledged = it })
+                            Text(
+                                if (isBackup) "I understand this backup will not be encrypted."
+                                else "I understand this backup is not encrypted.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
+                val canContinue = when {
+                    isBackup && encryptedBackup -> password.length >= 12 && password.length <= 128 && password == confirmation
+                    isBackup -> unencryptedAcknowledged
+                    isUnencryptedRestore -> unencryptedAcknowledged
+                    else -> password.length >= 12 && password.length <= 128
+                }
                 TextButton(
-                    enabled = password.length >= 12 &&
-                        (!isBackup || password == confirmation),
+                    enabled = canContinue && !busy,
                     onClick = {
                         pendingPassword?.fill('\u0000')
-                        pendingPassword = password.toCharArray()
+                        pendingPassword = when {
+                            isBackup && encryptedBackup -> password.toCharArray()
+                            dialogAction == "restore" -> password.toCharArray()
+                            else -> null
+                        }
+                        if (isBackup) {
+                            pendingBackupEncrypted = encryptedBackup
+                            createBackup.launch("FORMA-backup.forma")
+                        } else {
+                            chooseDestination.launch(null)
+                        }
                         password = ""
                         confirmation = ""
                         passwordVisible = false
                         confirmationVisible = false
+                        unencryptedAcknowledged = false
                         dialogAction = null
-                        if (isBackup) {
-                            createBackup.launch("FORMA-backup.forma")
-                        } else {
-                            chooseBackup.launch(arrayOf("application/vnd.forma.backup", "application/octet-stream", "*/*"))
-                        }
                     }
-                ) { Text(if (isBackup) "Choose backup location" else "Choose backup file") }
+                ) {
+                    Text(if (isBackup) "Choose backup location" else "Choose restore folder")
+                }
             },
             dismissButton = {
                 TextButton(onClick = {
                     dialogAction = null
+                    restoreSource = null
+                    pendingPassword?.fill('\u0000')
+                    pendingPassword = null
                     password = ""
                     confirmation = ""
                     passwordVisible = false
                     confirmationVisible = false
+                    unencryptedAcknowledged = false
                 }) { Text("Cancel") }
             }
         )
