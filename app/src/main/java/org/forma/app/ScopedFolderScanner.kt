@@ -3,8 +3,10 @@ package org.forma.app
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Performs a bounded metadata-only scan beneath one folder explicitly selected by the user.
@@ -26,7 +28,7 @@ internal object ScopedFolderScanner {
 
     private data class PendingDirectory(val directory: File, val depth: Int)
 
-    suspend fun scan(storageRoot: File, selectedDirectory: File): ScopedFolderScanResult {
+    suspend fun scan(storageRoot: File, selectedDirectory: File): ScopedFolderScanResult = withContext(Dispatchers.IO) {
         val root = storageRoot.canonicalFile
         val selected = selectedDirectory.canonicalFile
         val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
