@@ -22,6 +22,8 @@ internal object FormaCollectionStore {
     private const val encryptedKey = "collections_encrypted_v1"
     private const val maximumCollections = 100
     private const val maximumDocumentsPerCollection = 500
+    private const val maximumTotalDocumentReferences = 20_000L
+    private const val maximumSerializedBytes = 1_048_576
     private const val maximumNameLength = 48
     private val lock = Any()
     private val allowedIcons = setOf(
@@ -43,34 +45,61 @@ internal object FormaCollectionStore {
         val encrypted = preferences(context).getString(encryptedKey, null) ?: return emptyList()
         return try {
             val json = RecentDocumentCrypto.decrypt(encrypted, encryptedKey)
+            require(json.toByteArray(Charsets.UTF_8).size <= maximumSerializedBytes) {
+                "Stored collection metadata exceeds the supported size."
+            }
             val array = JSONArray(json)
-            buildList {
-                for (index in 0 until minOf(array.length(), maximumCollections)) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val id = item.optString("id")
-                    val name = sanitizeName(item.optString("name"))
-                    val icon = item.optString("icon").takeIf { it in allowedIcons } ?: "folder"
-                    val documentsJson = item.optJSONArray("documents") ?: JSONArray()
-                    val documentNames = linkedMapOf<String, String>()
-                    for (documentIndex in 0 until minOf(documentsJson.length(), maximumDocumentsPerCollection)) {
-                        val document = documentsJson.optJSONObject(documentIndex) ?: continue
-                        val uri = document.optString("uri")
-                        val displayName = sanitizeDisplayName(document.optString("name"))
-                        if (isValidUri(uri) && displayName.isNotBlank()) {
-                            documentNames[uri] = displayName
-                        }
-                    }
-                    // Read the original URI-only format defensively if an early draft was installed.
-                    val legacyUris = item.optJSONArray("uris") ?: JSONArray()
-                    for (uriIndex in 0 until minOf(legacyUris.length(), maximumDocumentsPerCollection)) {
-                        val uri = legacyUris.optString(uriIndex)
-                        if (isValidUri(uri) && uri !in documentNames) documentNames[uri] = "Untitled file"
-                    }
-                    if (isValidId(id) && name.isNotBlank()) {
-                        add(FormaCollection(id, name, icon, documentNames.keys, documentNames))
-                    }
+            require(array.length() <= maximumCollections) {
+                "Stored collection metadata exceeds the collection limit."
+            }
+
+            val parsed = mutableListOf<FormaCollection>()
+            var totalReferences = 0L
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index)
+                    ?: throw IllegalArgumentException("Stored collection entry is invalid.")
+                val id = item.optString("id")
+                val name = sanitizeName(item.optString("name"))
+                val icon = item.optString("icon").takeIf { it in allowedIcons } ?: "folder"
+                val documentsJson = item.optJSONArray("documents") ?: JSONArray()
+                val legacyUris = item.optJSONArray("uris") ?: JSONArray()
+                require(documentsJson.length() <= maximumDocumentsPerCollection &&
+                    legacyUris.length() <= maximumDocumentsPerCollection
+                ) { "A stored collection exceeds the file limit." }
+
+                totalReferences += documentsJson.length().toLong() + legacyUris.length().toLong()
+                require(totalReferences <= maximumTotalDocumentReferences) {
+                    "Stored collection metadata exceeds the total file-reference limit."
                 }
-            }.distinctBy { it.id }
+
+                val documentNames = linkedMapOf<String, String>()
+                for (documentIndex in 0 until documentsJson.length()) {
+                    val document = documentsJson.optJSONObject(documentIndex)
+                        ?: throw IllegalArgumentException("Stored collection file entry is invalid.")
+                    val uri = document.optString("uri")
+                    val displayName = sanitizeDisplayName(document.optString("name"))
+                    require(isValidUri(uri) && displayName.isNotBlank()) {
+                        "Stored collection file reference is invalid."
+                    }
+                    documentNames[uri] = displayName
+                }
+
+                // Read the original URI-only format defensively if an early draft was installed.
+                for (uriIndex in 0 until legacyUris.length()) {
+                    val uri = legacyUris.optString(uriIndex)
+                    require(isValidUri(uri)) { "Stored legacy collection file reference is invalid." }
+                    if (uri !in documentNames) documentNames[uri] = "Untitled file"
+                }
+
+                require(isValidId(id) && name.isNotBlank()) {
+                    "Stored collection identity or name is invalid."
+                }
+                parsed += FormaCollection(id, name, icon, documentNames.keys, documentNames)
+            }
+            require(parsed.map { it.id }.distinct().size == parsed.size) {
+                "Stored collection identifiers are duplicated."
+            }
+            parsed
         } catch (_: Exception) {
             // Preserve the encrypted record on authentication, key or parsing failure.
             null
@@ -167,19 +196,30 @@ internal object FormaCollectionStore {
     }
 
     private fun save(context: Context, collections: List<FormaCollection>): Boolean = try {
+        require(collections.size <= maximumCollections) {
+            "The collection limit has been reached."
+        }
+        val totalReferences = collections.sumOf { it.documentUris.size.toLong() }
+        require(totalReferences <= maximumTotalDocumentReferences) {
+            "The total collection file-reference limit has been reached."
+        }
+        require(collections.all { collection ->
+            collection.documentUris.size <= maximumDocumentsPerCollection &&
+                collection.documentUris.all(::isValidUri) &&
+                isValidId(collection.id) &&
+                sanitizeName(collection.name).isNotBlank()
+        }) { "Collection data failed validation." }
+
         val array = JSONArray()
-        collections.take(maximumCollections).forEach { collection ->
-            if (!isValidId(collection.id)) return@forEach
+        collections.forEach { collection ->
             val documents = JSONArray()
-            collection.documentUris.filter(::isValidUri)
-                .take(maximumDocumentsPerCollection)
-                .forEach { uri ->
-                    documents.put(
-                        JSONObject()
-                            .put("uri", uri)
-                            .put("name", sanitizeDisplayName(collection.documentNames[uri].orEmpty()))
-                    )
-                }
+            collection.documentUris.forEach { uri ->
+                documents.put(
+                    JSONObject()
+                        .put("uri", uri)
+                        .put("name", sanitizeDisplayName(collection.documentNames[uri].orEmpty()))
+                )
+            }
             array.put(
                 JSONObject()
                     .put("id", collection.id)
@@ -188,7 +228,11 @@ internal object FormaCollectionStore {
                     .put("documents", documents)
             )
         }
-        val ciphertext = RecentDocumentCrypto.encrypt(array.toString(), encryptedKey)
+        val serialized = array.toString()
+        require(serialized.toByteArray(Charsets.UTF_8).size <= maximumSerializedBytes) {
+            "Collection metadata exceeds the 1 MB storage limit. Remove some files or collections and try again."
+        }
+        val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedKey)
         preferences(context).edit().putString(encryptedKey, ciphertext).commit()
     } catch (_: Exception) {
         false
