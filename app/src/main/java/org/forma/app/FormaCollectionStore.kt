@@ -9,7 +9,8 @@ data class FormaCollection(
     val id: String,
     val name: String,
     val icon: String,
-    val documentUris: Set<String>
+    val documentUris: Set<String>,
+    val documentNames: Map<String, String> = emptyMap()
 )
 
 /**
@@ -49,15 +50,24 @@ internal object FormaCollectionStore {
                     val id = item.optString("id")
                     val name = sanitizeName(item.optString("name"))
                     val icon = item.optString("icon").takeIf { it in allowedIcons } ?: "folder"
-                    val urisJson = item.optJSONArray("uris") ?: JSONArray()
-                    val uris = buildSet {
-                        for (uriIndex in 0 until minOf(urisJson.length(), maximumDocumentsPerCollection)) {
-                            val uri = urisJson.optString(uriIndex)
-                            if (isValidUri(uri)) add(uri)
+                    val documentsJson = item.optJSONArray("documents") ?: JSONArray()
+                    val documentNames = linkedMapOf<String, String>()
+                    for (documentIndex in 0 until minOf(documentsJson.length(), maximumDocumentsPerCollection)) {
+                        val document = documentsJson.optJSONObject(documentIndex) ?: continue
+                        val uri = document.optString("uri")
+                        val displayName = sanitizeDisplayName(document.optString("name"))
+                        if (isValidUri(uri) && displayName.isNotBlank()) {
+                            documentNames[uri] = displayName
                         }
                     }
+                    // Read the original URI-only format defensively if an early draft was installed.
+                    val legacyUris = item.optJSONArray("uris") ?: JSONArray()
+                    for (uriIndex in 0 until minOf(legacyUris.length(), maximumDocumentsPerCollection)) {
+                        val uri = legacyUris.optString(uriIndex)
+                        if (isValidUri(uri) && uri !in documentNames) documentNames[uri] = "Untitled file"
+                    }
                     if (isValidId(id) && name.isNotBlank()) {
-                        add(FormaCollection(id, name, icon, uris))
+                        add(FormaCollection(id, name, icon, documentNames.keys, documentNames))
                     }
                 }
             }.distinctBy { it.id }
@@ -103,25 +113,30 @@ internal object FormaCollectionStore {
         if (save(context, updated)) updated else current
     }
 
-    fun addDocument(context: Context, id: String, uri: String): List<FormaCollection> =
-        updateDocuments(context, id, uri, add = true)
+    fun addDocument(context: Context, id: String, uri: String, displayName: String): List<FormaCollection> =
+        updateDocuments(context, id, uri, displayName, add = true)
 
     fun removeDocument(context: Context, id: String, uri: String): List<FormaCollection> =
-        updateDocuments(context, id, uri, add = false)
+        updateDocuments(context, id, uri, null, add = false)
 
     /**
      * Replaces collection membership in one encrypted write. This avoids repeated
      * synchronous commits when users select many files at once.
      */
-    fun setDocuments(context: Context, id: String, uris: Set<String>): List<FormaCollection> =
+    fun setDocuments(context: Context, id: String, documents: Map<String, String>): List<FormaCollection> =
         synchronized(lock) {
-            if (!isValidId(id) || uris.size > maximumDocumentsPerCollection || uris.any { !isValidUri(it) }) {
+            if (!isValidId(id) || documents.size > maximumDocumentsPerCollection ||
+                documents.any { (uri, name) -> !isValidUri(uri) || sanitizeDisplayName(name).isBlank() }
+            ) {
                 return read(context) ?: emptyList()
             }
             val current = read(context) ?: return emptyList()
             if (current.none { it.id == id }) return current
+            val safeDocuments = documents.mapValues { (_, name) -> sanitizeDisplayName(name) }
             val updated = current.map { collection ->
-                if (collection.id == id) collection.copy(documentUris = uris.toSet()) else collection
+                if (collection.id == id) {
+                    collection.copy(documentUris = safeDocuments.keys, documentNames = safeDocuments)
+                } else collection
             }
             if (save(context, updated)) updated else current
         }
@@ -130,20 +145,23 @@ internal object FormaCollectionStore {
         context: Context,
         id: String,
         uri: String,
+        displayName: String?,
         add: Boolean
     ): List<FormaCollection> = synchronized(lock) {
         if (!isValidId(id) || !isValidUri(uri)) return read(context) ?: emptyList()
         val current = read(context) ?: return emptyList()
         val target = current.firstOrNull { it.id == id } ?: return current
-        val updatedUris = target.documentUris.toMutableSet()
+        val updatedNames = target.documentNames.toMutableMap()
         if (add) {
-            if (updatedUris.size >= maximumDocumentsPerCollection && uri !in updatedUris) return current
-            updatedUris.add(uri)
+            if (target.documentUris.size >= maximumDocumentsPerCollection && uri !in target.documentUris) return current
+            val safeName = sanitizeDisplayName(displayName.orEmpty())
+            if (safeName.isBlank()) return current
+            updatedNames[uri] = safeName
         } else {
-            updatedUris.remove(uri)
+            updatedNames.remove(uri)
         }
         val updated = current.map {
-            if (it.id == id) it.copy(documentUris = updatedUris) else it
+            if (it.id == id) it.copy(documentUris = updatedNames.keys, documentNames = updatedNames) else it
         }
         if (save(context, updated)) updated else current
     }
@@ -152,16 +170,22 @@ internal object FormaCollectionStore {
         val array = JSONArray()
         collections.take(maximumCollections).forEach { collection ->
             if (!isValidId(collection.id)) return@forEach
-            val uris = JSONArray()
+            val documents = JSONArray()
             collection.documentUris.filter(::isValidUri)
                 .take(maximumDocumentsPerCollection)
-                .forEach(uris::put)
+                .forEach { uri ->
+                    documents.put(
+                        JSONObject()
+                            .put("uri", uri)
+                            .put("name", sanitizeDisplayName(collection.documentNames[uri].orEmpty()))
+                    )
+                }
             array.put(
                 JSONObject()
                     .put("id", collection.id)
                     .put("name", sanitizeName(collection.name))
                     .put("icon", collection.icon.takeIf { it in allowedIcons } ?: "folder")
-                    .put("uris", uris)
+                    .put("documents", documents)
             )
         }
         val ciphertext = RecentDocumentCrypto.encrypt(array.toString(), encryptedKey)
@@ -174,6 +198,9 @@ internal object FormaCollectionStore {
         value.filterNot { it.isISOControl() || it == '/' || it == '\\' }
             .trim()
             .take(maximumNameLength)
+
+    private fun sanitizeDisplayName(value: String): String =
+        value.filterNot { it.isISOControl() }.trim().take(255).ifBlank { "Untitled file" }
 
     private fun isValidId(value: String): Boolean =
         value.length in 1..64 && value.all { it.isLetterOrDigit() || it == '-' }
