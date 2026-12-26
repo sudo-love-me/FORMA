@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -276,6 +277,7 @@ internal fun PdfSignatureStudio(
                             "FORMA could not verify the saved PDF. Choose another destination and try again."
                         }
                     }
+                    RecentDocumentStore.remember(context, uri)
                     status = "Signed PDF saved and verified. Your original document was not changed."
                     outputBytes = null
                     hostActivity?.requestedOrientation = originalOrientation
@@ -555,7 +557,7 @@ internal fun PdfSignatureStudio(
                                     overlay.asImageBitmap(),
                                     contentDescription = "Signature preview. Drag to reposition.",
                                     modifier = Modifier
-                                        .offset(x = maxWidth * signatureX, y = maxHeight * signatureY)
+                                        .absoluteOffset(x = maxWidth * signatureX, y = maxHeight * signatureY)
                                         .width(overlayWidth)
                                         .height(overlayHeight)
                                         .pointerInput(pagePreview, overlay, signatureWidth) {
@@ -819,7 +821,7 @@ private fun signatureDisplayName(context: Context, uri: Uri): String {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index)?.take(160) else null
+                if (index >= 0) cursor.getString(index)?.map { if (it.isISOControl()) ' ' else it }?.joinToString("")?.trim()?.take(160) else null
             } else null
         } ?: "PDF document"
     } catch (_: Exception) {
@@ -905,7 +907,15 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
             if (stroke.points.size == 1) {
                 path.lineTo(first.x * width + 0.2f, first.y * height + 0.2f)
             } else {
-                stroke.points.drop(1).forEach { point -> path.lineTo(point.x * width, point.y * height) }
+                for (index in 1 until stroke.points.size) {
+                    val previous = stroke.points[index - 1]
+                    val current = stroke.points[index]
+                    val midpointX = (previous.x + current.x) * width / 2f
+                    val midpointY = (previous.y + current.y) * height / 2f
+                    path.quadTo(previous.x * width, previous.y * height, midpointX, midpointY)
+                }
+                val last = stroke.points.last()
+                path.lineTo(last.x * width, last.y * height)
             }
             canvas.drawPath(path, paint)
         }
