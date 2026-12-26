@@ -1043,12 +1043,15 @@ private fun FormaWorkspace(
                     "application/octet-stream"
                 )) },
                 onSave = { workbook ->
-                    try {
-                        pendingXlsxBytes = XlsxCodec.export(workbook)
-                        saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
-                    } catch (failure: Exception) {
-                        Toast.makeText(context, "Workbook export failed: " +
-                            (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                    workspaceScope.launch {
+                        try {
+                            val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
+                            pendingXlsxBytes = bytes
+                            saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Workbook export failed: " +
+                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             )
