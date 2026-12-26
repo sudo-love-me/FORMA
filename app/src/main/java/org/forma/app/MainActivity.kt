@@ -879,9 +879,8 @@ private fun FormaWorkspace(
                 },
                 onImport = { selected ->
                     try {
-                        var updatedDocuments = recentDocuments
                         selected.forEach { item ->
-                            updatedDocuments = RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
+                            RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
                         }
                         recentDocuments = RecentDocumentStore.load(context)
                         val storedCount = selected.count { item ->
