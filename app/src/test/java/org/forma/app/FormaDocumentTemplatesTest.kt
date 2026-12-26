@@ -2,7 +2,6 @@ package org.forma.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,11 +20,11 @@ class FormaDocumentTemplatesTest {
 
         expectedTitles.forEach { title ->
             val template = FormaDocumentTemplates.find(title)
-            assertNotNull("Missing template: $title", template)
+                ?: throw AssertionError("Missing template: $title")
             if (title == "Presentation") {
-                assertTrue(template!!.opensPresentation)
+                assertTrue(template.opensPresentation)
             } else {
-                assertFalse(template!!.opensPresentation)
+                assertFalse(template.opensPresentation)
                 assertTrue("$title should contain starter content", template.body.isNotBlank())
                 assertEquals(title, template.title)
                 assertTrue(template.heading.isNotBlank())
@@ -42,8 +41,9 @@ class FormaDocumentTemplatesTest {
     fun templatesContainPlaceholdersInsteadOfPersonalData() {
         listOf("Resume", "Business Proposal", "Meeting Notes", "Invoice", "Project Plan")
             .forEach { title ->
-                val body = FormaDocumentTemplates.find(title)!!.body
-                assertTrue("$title should use editable placeholders", body.contains("["))
+                val template = FormaDocumentTemplates.find(title)
+                    ?: throw AssertionError("Missing template: $title")
+                assertTrue("$title should use editable placeholders", template.body.contains("["))
             }
     }
 }
