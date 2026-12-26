@@ -1,5 +1,7 @@
 package org.forma.app.sheets
 
+import java.util.UUID
+
 /**
  * Bounded, sparse workbook domain model.
  *
