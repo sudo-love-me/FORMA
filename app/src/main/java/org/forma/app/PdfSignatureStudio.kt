@@ -1143,7 +1143,7 @@ private fun renderSignaturePage(
 ): SignaturePagePreview {
     val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
         ?: error("The selected PDF provider cannot open a seekable document for preview.")
-    descriptor.use { fileDescriptor ->
+    return descriptor.use { fileDescriptor ->
         PdfRenderer(fileDescriptor).use { renderer ->
             require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
             renderer.openPage(pageIndex).use { page ->
