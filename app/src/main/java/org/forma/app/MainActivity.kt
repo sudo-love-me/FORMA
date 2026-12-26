@@ -500,6 +500,7 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val workspaceScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -1030,7 +1031,7 @@ private fun FormaWorkspace(
         },
         bottomBar = {}
     ) { padding ->
-        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN && !galleryOpen
+        val navVisible = activeToolName == null && !isCreatingSheets && selectedTab != WorkspaceTab.SCAN && !galleryOpen
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
         if (isCreatingSheets) {
