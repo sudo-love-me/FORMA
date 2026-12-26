@@ -1,5 +1,7 @@
 package org.forma.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -18,6 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.asImageBitmap
+import com.caverock.androidsvg.SVG
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -109,6 +115,22 @@ internal fun FormaLaunchExperience(isFirstLaunch: Boolean, onFinished: () -> Uni
         }.onFailure { Log.w(TRACE, "Unable to read animation scale; retaining standard motion") }
             .getOrDefault(true)
     }
+    val scorpionArtwork = remember(context) {
+        runCatching {
+            val svg = context.assets.open("brand/forma-scorpion.svg").use { input ->
+                SVG.getFromInputStream(input)
+            }
+            // Render once at 2x source resolution; every animation frame reuses
+            // this immutable bitmap instead of rebuilding dozens of vector paths.
+            svg.setDocumentWidth("880px")
+            svg.setDocumentHeight("620px")
+            Bitmap.createBitmap(880, 620, Bitmap.Config.ARGB_8888).also { bitmap ->
+                svg.renderToCanvas(AndroidCanvas(bitmap))
+            }.asImageBitmap()
+        }.onFailure {
+            Log.e(TRACE, "Unable to load canonical banner scorpion artwork", it)
+        }.getOrNull()
+    }
     val timeline = remember { Animatable(0f) }
     LaunchedEffect(isFirstLaunch, motionEnabled) {
         if (!motionEnabled) {
@@ -176,7 +198,7 @@ internal fun FormaLaunchExperience(isFirstLaunch: Boolean, onFinished: () -> Uni
                 }
             }
             drawUnderline(t)
-            drawScorpion(t)
+            drawScorpion(t, scorpionArtwork)
         }
     }
 }
@@ -222,19 +244,16 @@ private fun DrawScope.drawUnderline(t: Float) {
         ), Offset(74f, 429f), androidx.compose.ui.geometry.Size(w, 3f)
     )
 }
-private fun DrawScope.drawScorpion(t: Float) {
-    if (t < .8f) return
+private fun DrawScope.drawScorpion(t: Float, artwork: androidx.compose.ui.graphics.ImageBitmap?) {
+    if (t < .8f || artwork == null) return
 
-    // Keep the original choreography and endpoint, but give the animal a
-    // substantially larger silhouette and a more articulated, armored form.
     val settle = smooth(phase(t, 5f, .45f))
     val x = mix(walkX(minOf(t, 4.6f)), 200f, settle)
     val y = mix(415f, 278f, settle) - 150f * sin(PI.toFloat() * phase(t, 5f, .45f))
     val bodyScale = mix(.94f, .88f, settle)
     val gaitTime = minOf(t, 4.7f)
-    // The scorpion travels back toward the silver F during its leap.
-    // Face left while airborne, then turn back toward the F as it lands.
-    // This keeps the claws leading the movement instead of the tail.
+    // The original banner scorpion faces right. Mirror it only during the
+    // existing return leap so its pincers lead toward the silver F.
     val facingX = if (t >= 5f && settle < .92f) -bodyScale else bodyScale
 
     withTransform({
@@ -242,159 +261,13 @@ private fun DrawScope.drawScorpion(t: Float) {
         scale(facingX, bodyScale, Offset.Zero)
         rotate(-3.5f * sin(gaitTime * 2.2f) * (1f - settle), Offset.Zero)
     }) {
-        val armor = Brush.linearGradient(
-            0f to Color(0xFF7D201A),
-            .16f to Color(0xFF34100E),
-            .38f to Color(0xFF080909),
-            .58f to Color(0xFF242326),
-            .76f to Color(0xFF090707),
-            1f to Color(0xFF7B211B),
-            start = Offset(-80f, -150f),
-            end = Offset(100f, 10f)
+        // This is the exact scorpion group extracted from forma-banner.svg.
+        // The transparent margins in its source viewBox preserve its original
+        // proportions while keeping the same walking path and landing point.
+        drawImage(
+            image = artwork,
+            dstOffset = IntOffset(-153, -215),
+            dstSize = IntSize(360, 254)
         )
-        val redEdge = Color(0xFFB52B22)
-        val hotEdge = Color(0xFFE45A43)
-        val darkMetal = Color(0xFF08090B)
-        val jointMetal = Color(0xFF282326)
-
-        // Rear abdomen: overlapping armored tergites with dark seams and
-        // narrow crimson reflections rather than a single smooth oval.
-        val abdomen = Path().apply {
-            moveTo(-52f, -49f)
-            cubicTo(-83f, -58f, -111f, -45f, -117f, -25f)
-            cubicTo(-123f, -6f, -105f, 8f, -76f, 7f)
-            cubicTo(-52f, 6f, -34f, -8f, -27f, -27f)
-            cubicTo(-22f, -39f, -34f, -48f, -52f, -49f)
-            close()
-        }
-        drawPath(abdomen, darkMetal)
-        for (segment in 0..4) {
-            val sx = -111f + segment * 17f
-            val sy = -25f + 3f * sin(segment * .7f)
-            val plate = Path().apply {
-                moveTo(sx, sy - 17f)
-                cubicTo(sx + 9f, sy - 23f, sx + 20f, sy - 18f, sx + 23f, sy - 7f)
-                cubicTo(sx + 25f, sy + 3f, sx + 16f, sy + 12f, sx + 5f, sy + 11f)
-                cubicTo(sx - 3f, sy + 8f, sx - 5f, sy - 7f, sx, sy - 17f)
-                close()
-            }
-            drawPath(plate, armor)
-            drawPath(plate, redEdge.copy(alpha = .75f), style = Stroke(1.6f))
-            drawLine(
-                Color(0xFFFF8264).copy(alpha = .42f),
-                Offset(sx + 3f, sy - 13f),
-                Offset(sx + 13f, sy - 15f),
-                1.1f
-            )
-        }
-
-        // Eight jointed walking legs. Each has a shadow, an armored upper
-        // segment, a bright rim, visible joints and a tapered lower segment.
-        for (i in 0..7) {
-            val side = if (i < 4) -1f else 1f
-            val n = i % 4
-            val stride = sin(gaitTime * 12f + n * PI.toFloat() + if (side < 0f) 0f else PI.toFloat())
-            val lift = maxOf(0f, stride) * 8f * (1f - settle)
-            val hipX = -43f + n * 16f
-            val hipY = if (side < 0f) -38f else -19f
-            val kneeX = hipX + (n - 1.35f) * 17f + stride * 8f
-            val kneeY = hipY + side * 27f - lift
-            val footX = kneeX + (n - 1.3f) * 13f + stride * 12f
-            val footY = 8f - lift * .45f
-            val upper = Path().apply {
-                moveTo(hipX, hipY)
-                quadraticTo(hipX + 7f, hipY + side * 10f, kneeX, kneeY)
-            }
-            val lower = Path().apply {
-                moveTo(kneeX, kneeY)
-                quadraticTo(kneeX + 4f, kneeY + side * 12f, footX, footY)
-            }
-            drawPath(upper, Color(0xFF020303), style = Stroke(10f, cap = StrokeCap.Round))
-            drawPath(lower, Color(0xFF020303), style = Stroke(7f, cap = StrokeCap.Round))
-            drawPath(upper, armor, style = Stroke(6f, cap = StrokeCap.Round))
-            drawPath(lower, Color(0xFF292326), style = Stroke(3.6f, cap = StrokeCap.Round))
-            drawPath(upper, redEdge.copy(alpha = .8f), style = Stroke(1.1f, cap = StrokeCap.Round))
-            drawCircle(jointMetal, 4.8f, Offset(kneeX, kneeY))
-            drawCircle(hotEdge.copy(alpha = .75f), 1.35f, Offset(kneeX - 1f, kneeY - 1f))
-            drawCircle(darkMetal, 3.2f, Offset(hipX, hipY))
-            drawLine(Color(0xFF8D3028), Offset(footX - 3f, footY), Offset(footX + 3f, footY + 1f), 1.5f)
-        }
-
-        // Main carapace, with a raised central ridge, segmented side plates,
-        // subtle pitting and a specular highlight along the upper shell.
-        val carapace = Path().apply {
-            moveTo(-58f, -45f)
-            cubicTo(-48f, -67f, -17f, -76f, 13f, -65f)
-            cubicTo(35f, -58f, 49f, -43f, 51f, -25f)
-            cubicTo(53f, -9f, 38f, 1f, 13f, 1f)
-            lineTo(-39f, -4f)
-            cubicTo(-63f, -10f, -73f, -27f, -58f, -45f)
-            close()
-        }
-        drawPath(carapace, Color(0xFF020303))
-        drawPath(carapace, armor)
-        drawPath(carapace, redEdge, style = Stroke(2f))
-        val ridge = Path().apply {
-            moveTo(-47f, -48f)
-            cubicTo(-22f, -72f, 13f, -68f, 37f, -45f)
-        }
-        drawPath(ridge, Color(0xFFFF8062).copy(alpha = .58f), style = Stroke(2f, cap = StrokeCap.Round))
-        drawPath(ridge, Color.White.copy(alpha = .18f), style = Stroke(1f, cap = StrokeCap.Round))
-        for (i in 0..5) {
-            val px = -42f + i * 14f
-            drawCircle(Color(0xFFB63A2D).copy(alpha = .42f), 1.15f, Offset(px, -40f + (i % 2) * 5f))
-        }
-
-        // Tail is built from individually articulated armored rings. The
-        // segments follow a controlled curve and lead to a distinct stinger.
-        for (i in 0 until ScorpionTailPoints.lastIndex) {
-            val a = ScorpionTailPoints[i]
-            val b = ScorpionTailPoints[i + 1]
-            val control = Offset((a.x + b.x) * .5f - 5f, (a.y + b.y) * .5f - 5f)
-            val segment = Path().apply {
-                moveTo(a.x, a.y)
-                quadraticTo(control.x, control.y, b.x, b.y)
-            }
-            drawPath(segment, Color(0xFF020303), style = Stroke(20f - i * 1.4f, cap = StrokeCap.Round))
-            drawPath(segment, armor, style = Stroke(15f - i * 1.1f, cap = StrokeCap.Round))
-            drawPath(segment, redEdge.copy(alpha = .9f), style = Stroke(1.5f, cap = StrokeCap.Round))
-            drawCircle(jointMetal, 3.2f - i * .15f, b)
-            drawCircle(hotEdge.copy(alpha = .7f), 1.1f, Offset(b.x - 1f, b.y - 1f))
-        }
-        val stinger = ScorpionStingerPath
-        drawPath(stinger, Color(0xFF020303))
-        drawPath(stinger, Brush.linearGradient(
-            0f to Color(0xFFB83A2D), .35f to Color(0xFF171012), 1f to Color(0xFF050505),
-            start = Offset(-84f, -170f), end = Offset(-62f, -120f)
-        ))
-        drawPath(stinger, hotEdge.copy(alpha = .85f), style = Stroke(1.2f))
-        drawLine(Color.White.copy(alpha = .45f), Offset(-73f, -159f), Offset(-70f, -143f), 1f)
-
-        // Two powerful forward pedipalps with separate pincers and hooked
-        // fingers. They are intentionally distinct from the walking legs.
-        val armLeft = Path().apply {
-            moveTo(35f, -43f); cubicTo(52f, -59f, 72f, -60f, 86f, -46f)
-            cubicTo(95f, -37f, 99f, -26f, 105f, -23f)
-        }
-        val armRight = Path().apply {
-            moveTo(29f, -20f); cubicTo(48f, -6f, 70f, -8f, 86f, -20f)
-            cubicTo(96f, -27f, 102f, -30f, 109f, -28f)
-        }
-        for (arm in listOf(armLeft, armRight)) {
-            drawPath(arm, Color(0xFF020303), style = Stroke(13f, cap = StrokeCap.Round))
-            drawPath(arm, armor, style = Stroke(9f, cap = StrokeCap.Round))
-            drawPath(arm, redEdge, style = Stroke(1.4f, cap = StrokeCap.Round))
-        }
-        val clawUpper = ScorpionClawUpperPath
-        val clawLower = ScorpionClawLowerPath
-        for (claw in listOf(clawUpper, clawLower)) {
-            drawPath(claw, Color(0xFF020303))
-            drawPath(claw, armor)
-            drawPath(claw, hotEdge.copy(alpha = .9f), style = Stroke(1.5f))
-        }
-        drawCircle(Color(0xFFFF6B51), 2.2f, Offset(28f, -49f))
-        drawCircle(Color(0xFF350C0B), 4.5f, Offset(28f, -49f), style = Stroke(1.2f))
-        drawLine(Color.White.copy(alpha = .3f), Offset(-26f, -61f), Offset(3f, -65f), 1.1f)
     }
 }
-
