@@ -308,15 +308,10 @@ class FormulaEngine(
                 return if (condition) evaluateNode(node.arguments[1])
                 else node.arguments.getOrNull(2)?.let(::evaluateNode) ?: CellValue.BooleanValue(false)
             }
-            val values = node.arguments.map(::evaluateNode)
-            values.firstOrNull { it is CellValue.Error }?.let { return it }
-            val flattened = values.flatMap { value ->
-                when (value) {
-                    is CellValue.Number, is CellValue.Text, is CellValue.BooleanValue -> listOf(value)
-                    CellValue.Blank -> emptyList()
-                    else -> listOf(value)
-                }
+            val flattened = node.arguments.flatMap { argument ->
+                collectArgumentValues(argument) ?: return CellValue.Error(ErrorCode.VALUE)
             }
+            flattened.firstOrNull { it is CellValue.Error }?.let { return it }
             val numbers = flattened.mapNotNull(::numeric)
             return when (node.name) {
                 "SUM" -> number(numbers.sum())
@@ -339,6 +334,28 @@ class FormulaEngine(
                 }
                 else -> CellValue.Error(ErrorCode.NAME)
             }
+        }
+
+        private fun collectArgumentValues(node: Node): List<CellValue>? {
+            if (node !is Node.Range) {
+                val value = evaluateNode(node)
+                return if (value is CellValue.Blank) emptyList() else listOf(value)
+            }
+            val firstRow = min(node.start.row, node.end.row)
+            val lastRow = max(node.start.row, node.end.row)
+            val firstColumn = min(node.start.column, node.end.column)
+            val lastColumn = max(node.start.column, node.end.column)
+            val count = (lastRow - firstRow + 1).toLong() * (lastColumn - firstColumn + 1).toLong()
+            if (count > maxRangeCells) throw FormulaLimitException()
+            val result = ArrayList<CellValue>(count.toInt())
+            for (row in firstRow..lastRow) {
+                for (column in firstColumn..lastColumn) {
+                    budget.consume()
+                    val value = resolveCell(CellAddress(row, column), visiting, budget)
+                    if (value !is CellValue.Blank) result += value
+                }
+            }
+            return result
         }
 
         private fun oneNumber(values: List<Double>, transform: (Double) -> Double): CellValue =
