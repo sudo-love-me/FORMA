@@ -263,7 +263,7 @@ object XlsxCodec {
                             CellValue.Number(number)
                         }
                     }
-                    if (cellValue != CellValue.Blank) {
+                    if (cellValue != CellValue.Blank || style != CellStyle()) {
                         if (cells.size >= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet cell limit exceeded.")
                         cells[cellAddress] = CellRecord(cellValue, style)
                     }
