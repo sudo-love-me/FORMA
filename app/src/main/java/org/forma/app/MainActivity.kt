@@ -2008,7 +2008,8 @@ private fun SettingsContent(
                         SettingsDetailCard(title = "Protect your documents") {
                             BackupRestorePanel(
                                 documents = recentDocuments,
-                                starredUris = starredDocumentUris
+                                starredUris = starredDocumentUris,
+                                onOpenFiles = { selectedTab = WorkspaceTab.FILES }
                             )
                         }
                     }
