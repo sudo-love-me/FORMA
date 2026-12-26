@@ -122,6 +122,11 @@ internal fun FormaGalleryScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Opening Gallery is an explicit user action, so request media access at this point.
+    LaunchedEffect(Unit) {
+        if (access == FormaMediaAccess.NONE) onRequestAccess()
+    }
+
     LaunchedEffect(access) {
         media = emptyList()
         selectedUris = emptySet()
