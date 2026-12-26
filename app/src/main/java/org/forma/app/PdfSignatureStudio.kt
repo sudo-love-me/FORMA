@@ -893,9 +893,14 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
             }
             canvas.drawPath(path, paint)
         }
-        return ByteArrayOutputStream().use { output ->
-            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the signature image." }
-            output.toByteArray()
+        val cropped = cropTransparentBitmap(bitmap)
+        return try {
+            ByteArrayOutputStream().use { output ->
+                check(cropped.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the signature image." }
+                output.toByteArray()
+            }
+        } finally {
+            if (cropped !== bitmap && !cropped.isRecycled) cropped.recycle()
         }
     } finally {
         bitmap.recycle()
@@ -915,13 +920,61 @@ private fun renderTypedSignature(value: String): ByteArray {
         val measured = paint.measureText(value)
         require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
         canvas.drawText(value, 50f, 340f, paint)
-        return ByteArrayOutputStream().use { output ->
-            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the typed signature." }
-            output.toByteArray()
+        val cropped = cropTransparentBitmap(bitmap)
+        return try {
+            ByteArrayOutputStream().use { output ->
+                check(cropped.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the typed signature." }
+                output.toByteArray()
+            }
+        } finally {
+            if (cropped !== bitmap && !cropped.isRecycled) cropped.recycle()
         }
     } finally {
         bitmap.recycle()
     }
+}
+
+private fun cropTransparentBitmap(source: Bitmap): Bitmap {
+    val width = source.width
+    val height = source.height
+    val pixels = IntArray(Math.multiplyExact(width, height))
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    var minX = width
+    var minY = height
+    var maxX = -1
+    var maxY = -1
+    for (y in 0 until height) {
+        val row = y * width
+        for (x in 0 until width) {
+            if (pixels[row + x] ushr 24 != 0) {
+                if (x < minX) minX = x
+                if (x > maxX) maxX = x
+                if (y < minY) minY = y
+                if (y > maxY) maxY = y
+            }
+        }
+    }
+    require(maxX >= minX && maxY >= minY) { "The signature canvas is empty." }
+
+    val contentWidth = maxX - minX + 1
+    val contentHeight = maxY - minY + 1
+    val horizontalPadding = maxOf(18, (contentWidth * 0.06f).toInt())
+    val verticalPadding = maxOf(18, (contentHeight * 0.12f).toInt())
+    var left = (minX - horizontalPadding).coerceAtLeast(0)
+    var top = (minY - verticalPadding).coerceAtLeast(0)
+    var right = (maxX + horizontalPadding + 1).coerceAtMost(width)
+    var bottom = (maxY + verticalPadding + 1).coerceAtMost(height)
+
+    val cropWidth = right - left
+    val cropHeight = bottom - top
+    val minimumWidth = (cropHeight * 1.2f).toInt()
+    if (cropWidth < minimumWidth) {
+        val extra = minimumWidth - cropWidth
+        left = (left - extra / 2).coerceAtLeast(0)
+        right = (left + minimumWidth).coerceAtMost(width)
+        if (right - left < minimumWidth) left = (right - minimumWidth).coerceAtLeast(0)
+    }
+    return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
 }
 
 private fun applyVisibleSignature(
