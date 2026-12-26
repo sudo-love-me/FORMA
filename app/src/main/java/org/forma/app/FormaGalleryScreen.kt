@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,11 +22,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,7 +154,7 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 }
 
 @Composable
-private fun FormaMediaThumbnail(item: FormaMediaItem) {
+private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
         value = withContext(Dispatchers.IO) {
@@ -183,12 +187,12 @@ private fun FormaMediaThumbnail(item: FormaMediaItem) {
         Image(
             bitmap = thumbnail!!.asImageBitmap(),
             contentDescription = if (item.mimeType.startsWith("video/")) "Video thumbnail" else "Photo thumbnail",
-            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)),
             contentScale = ContentScale.Crop
         )
     } else {
         Box(
-            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(12.dp))
+            modifier = modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
@@ -203,13 +207,20 @@ internal fun FormaGalleryScreen(
     onRequestAccess: () -> Unit,
     onOpen: (FormaMediaItem) -> Unit,
     onImport: (List<FormaMediaItem>) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var media by remember { mutableStateOf<List<FormaMediaItem>>(emptyList()) }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var mediaFilter by rememberSaveable { mutableStateOf("All") }
+    val visibleMedia = when (mediaFilter) {
+        "Photos" -> media.filter { it.mimeType.startsWith("image/") }
+        "Videos" -> media.filter { it.mimeType.startsWith("video/") }
+        else -> media
+    }
 
     // Opening Gallery is an explicit user action, so request media access at this point.
     LaunchedEffect(Unit) {
@@ -235,11 +246,18 @@ internal fun FormaGalleryScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Gallery", style = MaterialTheme.typography.headlineLarge)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Gallery", style = MaterialTheme.typography.headlineLarge)
+                Text("${visibleMedia.size} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TextButton(onClick = onClose) { Text("Close") }
         }
         when (access) {
@@ -251,32 +269,50 @@ internal fun FormaGalleryScreen(
                 Text("Selected photos and videos are available. You can change access in Android app settings.")
                 TextButton(onClick = onRequestAccess) { Text("Review access") }
             }
-            FormaMediaAccess.FULL -> Text("Photos and videos on this device")
+            FormaMediaAccess.FULL -> Text("Photos and videos on this device", style = MaterialTheme.typography.bodySmall)
         }
-        if (loading) Text("Loading gallery…")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Photos", "Videos").forEach { filter ->
+                FilterChip(
+                    selected = mediaFilter == filter,
+                    onClick = { mediaFilter = filter },
+                    label = { Text(filter) }
+                )
+            }
+        }
+        if (loading) Text("Loading gallery…", style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("${media.size} media items", style = MaterialTheme.typography.labelLarge)
-        LazyColumn(
+        if (!loading && error == null && visibleMedia.isEmpty()) {
+            Text("No ${mediaFilter.lowercase()} available in the current permission scope.", style = MaterialTheme.typography.bodyMedium)
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 112.dp),
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(media, key = { it.uri.toString() }) { item ->
+            items(visibleMedia, key = { it.uri.toString() }) { item ->
                 val selected = item.uri.toString() in selectedUris
-                Card(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
-                        }.padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
+                    }
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FormaMediaThumbnail(item)
-                        Spacer(Modifier.size(10.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(item.displayName, style = MaterialTheme.typography.bodyLarge)
-                            Text(if (item.mimeType.startsWith("video/")) "Video" else "Photo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(item.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (selected) "Selected" else if (item.mimeType.startsWith("video/")) "Video" else "Photo",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            TextButton(onClick = { onOpen(item) }) { Text("Open") }
                         }
-                        Text(if (selected) "Selected" else "Select", color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = { onOpen(item) }) { Text("Open") }
                     }
                 }
             }
@@ -286,5 +322,6 @@ internal fun FormaGalleryScreen(
             enabled = selectedUris.isNotEmpty(),
             modifier = Modifier.fillMaxWidth()
         ) { Text("Add selected (${selectedUris.size}) to Files") }
+    }
     }
 }
