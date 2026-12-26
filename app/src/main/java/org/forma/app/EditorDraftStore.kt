@@ -143,6 +143,16 @@ object EditorDraftStore {
         editor.commit()
     }
 
+    /**
+     * Reports whether encrypted or legacy presentation recovery data exists.
+     * Call after loadPresentation when deciding whether it is safe to start a
+     * fresh draft; a decryption failure must never be mistaken for no draft.
+     */
+    fun hasPresentationDraft(context: Context): Boolean {
+        val prefs = preferences(context)
+        return prefs.contains(PRESENTATION_KEY) || prefs.contains(LEGACY_PRESENTATION_KEY)
+    }
+
     fun loadPresentation(context: Context): String? {
         val prefs = preferences(context)
         val encrypted = prefs.getString(PRESENTATION_KEY, null)
