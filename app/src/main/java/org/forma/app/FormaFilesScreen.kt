@@ -23,13 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -83,6 +83,7 @@ internal fun FormaFilesScreen(
     onOpenGallery: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
+    onShareDocument: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(FormaFileFilter.ALL.name) }
@@ -324,6 +325,7 @@ internal fun FormaFilesScreen(
                     document = document,
                     isStarred = document.uri in starredDocuments,
                     onOpen = { onOpenRecent(document) },
+                    onShare = { onShareDocument(document) },
                     onToggleStar = { onToggleStar(document) },
                     onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
                     removeLabel = "Remove from collection"
@@ -567,6 +569,7 @@ internal fun FormaFilesScreen(
                                     modifier = Modifier.weight(1f),
                                     isStarred = document.uri in starredDocuments,
                                     onOpen = { onOpenRecent(document) },
+                                    onShare = { onShareDocument(document) },
                                     onToggleStar = { onToggleStar(document) },
                                     onRemove = { onRemoveRecent(document) },
                                     onAddToCollection = { id ->
@@ -584,6 +587,7 @@ internal fun FormaFilesScreen(
                             document = document,
                             isStarred = document.uri in starredDocuments,
                             onOpen = { onOpenRecent(document) },
+                            onShare = { onShareDocument(document) },
                             onToggleStar = { onToggleStar(document) },
                             onRemove = { onRemoveRecent(document) },
                             onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri) },
@@ -680,8 +684,8 @@ internal fun FormaFilesScreen(
                 } else if (recentDocuments.isEmpty()) {
                     Text("Your Document Library is empty. Import or open files first.")
                 } else {
-                    Column(Modifier.height(340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        recentDocuments.forEach { document ->
+                    LazyColumn(Modifier.height(340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(recentDocuments, key = { it.uri }) { document ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = document.uri in pendingCollectionUris,
@@ -748,6 +752,7 @@ private fun FormaFilesDocumentCard(
     modifier: Modifier = Modifier,
     isStarred: Boolean,
     onOpen: () -> Unit,
+    onShare: () -> Unit,
     onToggleStar: () -> Unit,
     onRemove: () -> Unit,
     onAddToCollection: ((String) -> Unit)? = null,
@@ -781,6 +786,9 @@ private fun FormaFilesDocumentCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(document.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(typeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onShare) {
+                    FormaSvgIcon("share", "Share file", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = onToggleStar) {
                     FormaSvgIcon(if (isStarred) "star" else "star_outline", if (isStarred) "Remove star" else "Star file", Modifier.size(19.dp), tint = if (isStarred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
