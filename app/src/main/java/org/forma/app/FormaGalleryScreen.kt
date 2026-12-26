@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -227,6 +228,7 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
 internal fun FormaGalleryScreen(
     access: FormaMediaAccess,
     hasVideoAccess: Boolean,
+    permissionRefresh: Int,
     onRequestAccess: () -> Unit,
     onRequestVideoAccess: () -> Unit,
     onOpen: (FormaMediaItem) -> Unit,
@@ -251,7 +253,7 @@ internal fun FormaGalleryScreen(
         if (access == FormaMediaAccess.NONE) onRequestAccess()
     }
 
-    LaunchedEffect(access, hasVideoAccess) {
+    LaunchedEffect(access, hasVideoAccess, permissionRefresh) {
         media = emptyList()
         selectedUris = emptySet()
         error = null
@@ -269,11 +271,13 @@ internal fun FormaGalleryScreen(
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)
-            .navigationBarsPadding().padding(bottom = 82.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .padding(bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -355,10 +359,16 @@ internal fun FormaGalleryScreen(
                 }
             }
         }
+        }
         Button(
             onClick = { onImport(media.filter { it.uri.toString() in selectedUris }) },
             enabled = selectedUris.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .height(64.dp),
+            shape = RoundedCornerShape(28.dp)
         ) { Text("Add selected (${selectedUris.size}) to Files") }
     }
 }
