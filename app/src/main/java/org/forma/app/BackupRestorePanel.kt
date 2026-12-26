@@ -271,11 +271,11 @@ internal fun BackupRestorePanel(
                             })
                             Column {
                                 Text("Unencrypted", style = MaterialTheme.typography.bodyMedium)
-                                Text("No password needed to restore. Anyone who obtains this file may read its contents.", style = MaterialTheme.typography.bodySmall)
+                                Text("No password needed to restore. Anyone who obtains this file may read or modify its contents. Its checksum detects accidental corruption, not deliberate tampering.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     } else if (isUnencryptedRestore) {
-                        Text("This backup is not encrypted. Anyone who can access the archive may be able to read its contents. Continue only if you trust this file.")
+                        Text("This backup is not encrypted. Anyone who obtains it may read or modify its contents. Its checksum detects accidental corruption, not deliberate tampering. Continue only if you trust this file.")
                     } else {
                         Text("Enter the password used when this encrypted FORMA backup was created.")
                     }
