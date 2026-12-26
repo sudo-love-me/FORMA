@@ -272,7 +272,7 @@ object EditorDraftStore {
     private fun workbookEncryptedKey(id: String): String = "workbook_encrypted_" + uriHash(id)
     private fun workbookPurpose(id: String): String = "workbook_draft_${uriHash(id)}"
     private fun isValidWorkbookId(id: String): Boolean =
-        id.isNotBlank() && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "-_" }"
+        id.isNotBlank() && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "-_" }
 
     private fun uriHash(uri: String): String =
         MessageDigest.getInstance("SHA-256").digest(uri.toByteArray(Charsets.UTF_8))
