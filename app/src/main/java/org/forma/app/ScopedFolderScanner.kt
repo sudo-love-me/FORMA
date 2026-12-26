@@ -68,7 +68,7 @@ internal object ScopedFolderScanner {
                 continue
             }
 
-            if (!directory.path.startsWith(selectedPrefix) ||
+            if ((directory != selected && !directory.path.startsWith(selectedPrefix)) ||
                 !directory.isDirectory ||
                 !directory.canRead() ||
                 !visitedPaths.add(directory.path) ||
