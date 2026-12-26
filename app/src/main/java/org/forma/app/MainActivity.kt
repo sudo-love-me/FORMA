@@ -1085,11 +1085,38 @@ private fun FormaWorkspace(
                 starredDocuments = starredDocumentUris,
                 collections = formaCollections,
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
-                onCreateCollection = { name -> formaCollections = FormaCollectionStore.create(context, name) },
-                onRenameCollection = { id, name -> formaCollections = FormaCollectionStore.rename(context, id, name) },
-                onDeleteCollection = { id -> formaCollections = FormaCollectionStore.delete(context, id) },
-                onAddDocumentToCollection = { id, uri -> formaCollections = FormaCollectionStore.addDocument(context, id, uri) },
-                onRemoveDocumentFromCollection = { id, uri -> formaCollections = FormaCollectionStore.removeDocument(context, id, uri) },
+                onCreateCollection = { name ->
+                    val updated = FormaCollectionStore.create(context, name)
+                    if (updated.size > formaCollections.size) {
+                        formaCollections = updated
+                    } else {
+                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onRenameCollection = { id, name ->
+                    val updated = FormaCollectionStore.rename(context, id, name)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                },
+                onDeleteCollection = { id ->
+                    val updated = FormaCollectionStore.delete(context, id)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                },
+                onAddDocumentToCollection = { id, uri ->
+                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
+                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val updated = FormaCollectionStore.addDocument(context, id, uri)
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onRemoveDocumentFromCollection = { id, uri ->
+                    val updated = FormaCollectionStore.removeDocument(context, id, uri)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                },
                 searchQuery = fileSearchQuery,
                 onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
