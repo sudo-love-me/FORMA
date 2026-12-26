@@ -1,5 +1,9 @@
 package org.forma.app
 
+import org.forma.app.sheets.FormaSheetsScreen
+import org.forma.app.sheets.Workbook
+import org.forma.app.sheets.XlsxCodec
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -517,6 +521,9 @@ private fun FormaWorkspace(
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
+    var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
+    var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
+    var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
@@ -549,10 +556,11 @@ private fun FormaWorkspace(
     }
 
     val hasOpenWorkspace = showFileAccessDialog || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
+        isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
             activeToolName != null -> activeToolName = null
+            isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null }
             showDocsTutorial -> showDocsTutorial = false
             galleryOpen -> galleryOpen = false
             pdfUri != null -> pdfUri = null
@@ -640,6 +648,28 @@ private fun FormaWorkspace(
         }
     }
 
+    val saveXlsx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri: Uri? ->
+        val bytes = pendingXlsxBytes
+        if (uri == null) {
+            Toast.makeText(context, "Save cancelled. Your workbook remains open.", Toast.LENGTH_LONG).show()
+        } else if (bytes != null) {
+            try {
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw IllegalStateException("The selected location could not be opened.")
+                output.use { it.write(bytes) }
+                recentDocuments = RecentDocumentStore.remember(context, uri)
+                Toast.makeText(context, "XLSX workbook exported.", Toast.LENGTH_SHORT).show()
+            } catch (failure: Exception) {
+                Toast.makeText(context, "Workbook wasn't saved. Your work remains open. " +
+                    (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
+            } finally {
+                pendingXlsxBytes = null
+            }
+        }
+    }
+
     val savePresentation = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri: Uri? ->
@@ -707,6 +737,34 @@ private fun FormaWorkspace(
                 pdfUri = uri.toString()
             } else if (mimeType.startsWith("image/")) {
                 imageUri = uri.toString()
+            } else if (mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+                uri.lastPathSegment.orEmpty().endsWith(".xlsx", true)
+            ) {
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not read this workbook.")
+                    val bytes = input.use { stream ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    val imported = withContext(Dispatchers.IO) {
+                        XlsxCodec.import(bytes, uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported workbook")
+                    }
+                    sheetsWorkbook = imported
+                    isCreatingSheets = true
+                } catch (failure: Exception) {
+                    Toast.makeText(context, "Workbook could not be safely opened: " +
+                        (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
+                }
             } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
                 csvUri = uri.toString()
             } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
@@ -975,7 +1033,25 @@ private fun FormaWorkspace(
         val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN && !galleryOpen
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-        if (activeToolName != null) {
+        if (isCreatingSheets) {
+            FormaSheetsScreen(
+                initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
+                onClose = { isCreatingSheets = false; sheetsWorkbook = null },
+                onOpen = { openDocument.launch(arrayOf(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/octet-stream"
+                )) },
+                onSave = { workbook ->
+                    try {
+                        pendingXlsxBytes = XlsxCodec.export(workbook)
+                        saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
+                    } catch (failure: Exception) {
+                        Toast.makeText(context, "Workbook export failed: " +
+                            (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                    }
+                }
+            )
+        } else if (activeToolName != null) {
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
                 onClose = { activeToolName = null },
@@ -1164,7 +1240,8 @@ private fun FormaWorkspace(
                 onOpenDocsTutorial = { showDocsTutorial = true },
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onCreateSheets = { sheetsWorkbook = Workbook.blank(); isCreatingSheets = true }
             )
             WorkspaceTab.FILES -> FormaFilesScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -1491,7 +1568,8 @@ private fun CreateContent(
     onOpenDocsTutorial: () -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
     onScan: () -> Unit,
-    onShareDocument: () -> Unit
+    onShareDocument: () -> Unit,
+    onCreateSheets: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -1559,6 +1637,7 @@ private fun CreateContent(
                 FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
                 FormaToolActionCard("PDF Reader", "Open and navigate PDF documents") { onOpenDocument() }
                 FormaToolActionCard("CSV Editor", "Open and edit supported CSV tables") { onOpenDocument() }
+                FormaToolActionCard("Sheets", "Create and edit Excel-compatible workbooks") { onCreateSheets() }
                 FormaToolActionCard("Image Preview", "Open supported image files") { onOpenDocument() }
             }
         }
