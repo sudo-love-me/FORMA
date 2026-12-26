@@ -95,22 +95,29 @@ internal fun FormaFilesScreen(
                 require(directory.isDirectory && directory.canRead()) {
                     "This folder cannot be read. Choose another folder."
                 }
-                val children = directory.listFiles()
-                    ?: throw SecurityException("Android did not allow this folder to be listed.")
-                val safeChildren = children.filter { child ->
-                    try {
-                        val canonical = child.canonicalFile
-                        val contained = canonical.path == root.path || canonical.path.startsWith(rootPrefix)
-                        val directChild = canonical.parentFile == directory
-                        val protectedAndroidFolder = directory == root &&
-                            child.name.equals("Android", ignoreCase = true)
-                        contained && directChild && !protectedAndroidFolder && !child.name.startsWith(".")
-                    } catch (_: java.io.IOException) {
-                        false
-                    } catch (_: SecurityException) {
-                        false
+                val safeChildren = ArrayList<File>(251)
+                val androidDirectory = root.resolve("Android").canonicalFile
+                java.nio.file.Files.newDirectoryStream(directory.toPath()).use { stream ->
+                    for (childPath in stream) {
+                        if (safeChildren.size >= 251) break
+                        val child = childPath.toFile()
+                        try {
+                            val canonical = child.canonicalFile
+                            val contained = canonical.path == root.path || canonical.path.startsWith(rootPrefix)
+                            val directChild = canonical.parentFile == directory
+                            val protectedAndroidFolder = directory == androidDirectory &&
+                                child.name.lowercase() in setOf("data", "obb")
+                            if (contained && directChild && !protectedAndroidFolder && !child.name.startsWith(".")) {
+                                safeChildren.add(canonical)
+                            }
+                        } catch (_: java.io.IOException) {
+                            // Skip entries whose canonical path cannot be verified.
+                        } catch (_: SecurityException) {
+                            // Skip entries Android does not allow FORMA to inspect.
+                        }
                     }
-                }.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+                }
+                safeChildren.sortWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
                 safeChildren.take(250) to (safeChildren.size > 250)
             }
             storageEntries = result.first
