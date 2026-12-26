@@ -92,7 +92,7 @@ internal fun BackupRestorePanel(
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
-                    secret.fill('\u0000')
+                    secret?.fill('\u0000')
                     busy = false
                 }
             }
@@ -123,14 +123,14 @@ internal fun BackupRestorePanel(
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
-                    secret.fill('\u0000')
+                    secret?.fill('\u0000')
                     Toast.makeText(
                         context,
                         failure.message ?: "The backup could not be restored. Check the destination folder before retrying.",
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
-                    secret.fill('\u0000')
+                    secret?.fill('\u0000')
                     busy = false
                 }
             }
