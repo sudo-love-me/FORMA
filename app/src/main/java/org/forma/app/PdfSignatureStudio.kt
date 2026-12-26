@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,8 +41,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -477,7 +474,7 @@ internal fun PdfSignatureStudio(
                     }
                     PrivacyNote("Your signature is used for this document only. FORMA does not save it as a reusable signature.")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; clearSignatureState() }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; resetSignature() }, enabled = !busy, modifier = Modifier.weight(1f)) {
                             Text("Back")
                         }
                         Button(
