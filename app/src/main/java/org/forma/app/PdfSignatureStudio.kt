@@ -101,6 +101,7 @@ import java.security.MessageDigest
 
 private const val SIGNATURE_MAX_PDF_BYTES = 25 * 1024 * 1024
 private const val SIGNATURE_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+private const val SIGNATURE_MAX_EXPORTED_PNG_BYTES = 32 * 1024 * 1024
 private const val SIGNATURE_MAX_PAGE_COUNT = 2_000
 private const val SIGNATURE_MAX_PAGE_DIMENSION = 20_000
 private const val SIGNATURE_MAX_CANVAS_STROKES = 100
@@ -410,6 +411,47 @@ internal fun PdfSignatureStudio(
                 } catch (failure: Exception) {
                     status = failure.message ?: "FORMA could not import this image."
                 } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val exportSignaturePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+        val exportStrokes = strokes.map { stroke -> stroke.copy(points = stroke.points.toList()) }
+        if (uri == null) {
+            status = "PNG export cancelled. Your signature remains on the canvas."
+        } else if (exportStrokes.isEmpty()) {
+            status = "Draw a signature before exporting it."
+        } else {
+            busy = true
+            scope.launch {
+                var pngBytes: ByteArray? = null
+                try {
+                    pngBytes = withContext(Dispatchers.IO) {
+                        renderSignatureStrokes(exportStrokes, width = 4_096, height = 1_434)
+                    }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
+                            stream.write(pngBytes!!)
+                            stream.flush()
+                        } ?: error("The selected save location could not be opened.")
+                        val written = readSignatureInput(context, uri, SIGNATURE_MAX_EXPORTED_PNG_BYTES)
+                        require(MessageDigest.isEqual(sha256(pngBytes!!), sha256(written))) {
+                            "FORMA could not verify the exported PNG. Choose another destination and try again."
+                        }
+                        require(written.size >= 8 &&
+                            written.copyOfRange(0, 8).contentEquals(byteArrayOf(
+                                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+                            ))) {
+                            "The saved file did not pass PNG format verification."
+                        }
+                    }
+                    status = "Transparent signature PNG saved and verified. You can reuse it from Import."
+                } catch (failure: Exception) {
+                    status = failure.message ?: "FORMA could not export the signature PNG."
+                } finally {
+                    pngBytes?.fill(0)
                     busy = false
                 }
             }
@@ -824,7 +866,34 @@ internal fun PdfSignatureStudio(
                         }
                     }
 
-                    PrivacyNote("Your signature is used for this document only. FORMA does not save it as a reusable signature.")
+                    if (SignatureMode.valueOf(mode) == SignatureMode.DRAW) {
+                        Surface(
+                            color = premiumSurface,
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Reuse your signature", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Export your drawing as a transparent PNG, up to 4096 × 1434 pixels. You can import it again whenever you need it.",
+                                    color = premiumMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                OutlinedButton(
+                                    onClick = { exportSignaturePng.launch("FORMA-signature.png") },
+                                    enabled = !busy && strokes.isNotEmpty(),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Export transparent PNG", maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
+                    PrivacyNote("Your signature stays on this device. FORMA exports it only when you choose Export transparent PNG.")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = { discardCurrentDocument() }, enabled = !busy,
@@ -1406,9 +1475,15 @@ private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: I
     }
 }
 
-private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
-    val width = 1_600
-    val height = 560
+private fun renderSignatureStrokes(
+    strokes: List<SignatureStroke>,
+    width: Int = 1_600,
+    height: Int = 560
+): ByteArray {
+    require(width in 1..4_096 && height in 1..4_096 && width.toLong() * height.toLong() <= 8_000_000L) {
+        "The signature image dimensions exceed FORMA's safe rendering limit."
+    }
+    val scale = width / 1_600f
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     try {
         val canvas = AndroidCanvas(bitmap)
@@ -1420,7 +1495,7 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
         strokes.forEach { stroke ->
             require(stroke.points.size <= SIGNATURE_MAX_POINTS_PER_STROKE) { "The signature contains too many drawing points." }
             paint.color = stroke.color
-            paint.strokeWidth = (stroke.width * 2.2f).coerceIn(3f, 18f)
+            paint.strokeWidth = (stroke.width * 2.2f * scale).coerceIn(3f * scale, 18f * scale)
             val path = AndroidPath()
             val first = stroke.points.firstOrNull() ?: return@forEach
             path.moveTo(first.x * width, first.y * height)
