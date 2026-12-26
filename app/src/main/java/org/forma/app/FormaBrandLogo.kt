@@ -14,19 +14,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVG
-import java.util.zip.GZIPInputStream
 
 private const val BRAND_TAG = "FormaBrandArtwork"
 
 @Composable
 internal fun FormaBrandLogo(modifier: Modifier = Modifier.height(112.dp)) {
-    FormaBrandArtwork("brand/forma-app-logo.svg.gz", 1024, 1024,
+    FormaBrandArtwork("brand/forma-app-logo.svg", 1024, 1024,
         "FORMA black and red metallic scorpion app logo", modifier)
 }
 
 @Composable
 internal fun FormaBrandBanner(modifier: Modifier = Modifier.height(150.dp)) {
-    FormaBrandArtwork("brand/forma-banner.svg.gz", 1024, 500,
+    FormaBrandArtwork("brand/forma-banner.svg", 1024, 500,
         "FORMA metallic scorpion brand banner", modifier)
 }
 
@@ -42,7 +41,7 @@ private fun FormaBrandArtwork(
     val bitmap = remember(context, assetName) {
         runCatching {
             val svg = context.assets.open(assetName).use { input ->
-                GZIPInputStream(input).use { SVG.getFromInputStream(it) }
+                SVG.getFromInputStream(input)
             }
             svg.setDocumentWidth("${width}px")
             svg.setDocumentHeight("${height}px")

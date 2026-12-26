@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.GZIPInputStream
 
 private const val FIRST_LAUNCH_DURATION_MS = 5_600L
 private const val RETURNING_LAUNCH_DURATION_MS = 1_500L
@@ -106,8 +105,8 @@ internal fun FormaLaunchExperience(
                     }
                 }
             }
-            val html = context.assets.open("brand/forma-launch-animation.html.gz").use { input ->
-                GZIPInputStream(input).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val html = context.assets.open("brand/forma-launch-animation.html").use { input ->
+                input.bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
             loadDataWithBaseURL("https://forma.invalid/", html, "text/html", "UTF-8", null)
         }
