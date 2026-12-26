@@ -230,6 +230,21 @@ object RecentDocumentStore {
         }
     }
 
+    /**
+     * Stores a MediaStore URI without requesting a persistable document-provider grant.
+     * Access remains governed by Android's media permission and may disappear when revoked.
+     */
+    fun rememberMedia(context: Context, uri: Uri, displayName: String): List<RecentDocument> {
+        val uriValue = uri.toString()
+        if (!isValidDocumentUri(uriValue) || uri.authority != "media") return load(context)
+        val safeName = sanitizeDisplayName(displayName)
+        if (safeName.isBlank()) return load(context)
+        val document = RecentDocument(uriValue, safeName)
+        val updated = (listOf(document) + load(context).filterNot { it.uri == uriValue })
+            .take(maximumRecentDocuments)
+        return if (save(context, updated)) updated else load(context)
+    }
+
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
         val uriValue = uri.toString()
         if (!isValidDocumentUri(uriValue)) return load(context)
