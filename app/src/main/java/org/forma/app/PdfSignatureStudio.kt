@@ -266,10 +266,6 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    DisposableEffect(previewBitmap) {
-        onDispose { previewBitmap?.takeIf { !it.isRecycled }?.recycle() }
-    }
-
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             busy = true
@@ -397,8 +393,7 @@ internal fun PdfSignatureStudio(
                         } ?: error("The selected save location could not be opened.")
                         val written = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES * 2)
                         require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
-                            "FORMA could not verify the saved PDF. Choose another destination and try again."
-                        }
+                            "FORMA could not verify the saved PDF. Choose another destination and try again."                        }
                     }
                     RecentDocumentStore.remember(context, uri)
                     status = "Signed PDF saved and verified. Your original document was not changed."
@@ -416,7 +411,8 @@ internal fun PdfSignatureStudio(
                     outputBytes = null
                     pdfBytes?.fill(0)
                     pdfBytes = null
-                    previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    // Do not manually recycle a bitmap previously exposed to Compose.
+                    // BitmapPainter may still reference it during a pending draw pass.
                     previewBitmap = null
                     pageCount = 0
                     pageIndex = 0
@@ -527,7 +523,8 @@ internal fun PdfSignatureStudio(
             val rendered = withContext(Dispatchers.IO) {
                 renderSignaturePage(context, sourceUri, source, pageIndex)
             }
-            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+            // Replacing state releases the old preview for garbage collection.
+            // Explicit recycle() is unsafe while Compose may still be drawing it.
             previewBitmap = rendered.bitmap
             pageRotation = rendered.rotation
             if (rendered.rotation != 0) {
@@ -535,7 +532,6 @@ internal fun PdfSignatureStudio(
             }
         } catch (failure: Exception) {
             status = failure.message ?: "FORMA could not preview this PDF page."
-            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
             previewBitmap = null
         } finally {
             previewLoading = false
@@ -797,10 +793,9 @@ internal fun PdfSignatureStudio(
                             signature?.let(::decodeSignatureOverlay)
                         }
                         val latestSignatureX by androidx.compose.runtime.rememberUpdatedState(signatureX)
-                        val latestSignatureY by androidx.compose.runtime.rememberUpdatedState(signatureY)
-                        DisposableEffect(overlay) {
-                            onDispose { overlay?.takeIf { !it.isRecycled }?.recycle() }
-                        }
+                        val latestSignatureY by androidx.compose.runtime.rememberUpdatedState(signatureY)                        // The Image composable owns an ImageBitmap view of this bitmap.
+                        // Let it become collectible after the composition stops referencing it;
+                        // recycling here can race with Compose's draw pass.
                         if (pagePreview != null && overlay != null) {
                             BoxWithConstraints(
                                 Modifier.fillMaxWidth().aspectRatio(pagePreview.width.toFloat() / pagePreview.height.toFloat())
@@ -1198,152 +1193,3 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
             if (stroke.points.size == 1) {
                 path.lineTo(first.x * width + 0.2f, first.y * height + 0.2f)
             } else {
-                for (index in 1 until stroke.points.size) {
-                    val previous = stroke.points[index - 1]
-                    val current = stroke.points[index]
-                    val midpointX = (previous.x + current.x) * width / 2f
-                    val midpointY = (previous.y + current.y) * height / 2f
-                    path.quadTo(previous.x * width, previous.y * height, midpointX, midpointY)
-                }
-                val last = stroke.points.last()
-                path.lineTo(last.x * width, last.y * height)
-            }
-            canvas.drawPath(path, paint)
-        }
-        val cropped = cropTransparentBitmap(bitmap)
-        return try {
-            ByteArrayOutputStream().use { output ->
-                check(cropped.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the signature image." }
-                output.toByteArray()
-            }
-        } finally {
-            if (cropped !== bitmap && !cropped.isRecycled) cropped.recycle()
-        }
-    } finally {
-        bitmap.recycle()
-    }
-}
-
-private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
-    require(value.length <= 80 && value.isNotBlank()) { "Enter a valid signature." }
-    val bitmap = Bitmap.createBitmap(1_600, 560, Bitmap.Config.ARGB_8888)
-    try {
-        val canvas = AndroidCanvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = AndroidColor.BLACK
-            textSize = 118f
-            typeface = android.graphics.Typeface.create(fontFamily, android.graphics.Typeface.NORMAL)
-        }
-        val measured = paint.measureText(value)
-        require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
-        canvas.drawText(value, 50f, 340f, paint)
-        val cropped = cropTransparentBitmap(bitmap)
-        return try {
-            ByteArrayOutputStream().use { output ->
-                check(cropped.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the typed signature." }
-                output.toByteArray()
-            }
-        } finally {
-            if (cropped !== bitmap && !cropped.isRecycled) cropped.recycle()
-        }
-    } finally {
-        bitmap.recycle()
-    }
-}
-
-private fun cropTransparentBitmap(source: Bitmap): Bitmap {
-    val width = source.width
-    val height = source.height
-    val pixels = IntArray(Math.multiplyExact(width, height))
-    source.getPixels(pixels, 0, width, 0, 0, width, height)
-    var minX = width
-    var minY = height
-    var maxX = -1
-    var maxY = -1
-    for (y in 0 until height) {
-        val row = y * width
-        for (x in 0 until width) {
-            if (pixels[row + x] ushr 24 != 0) {
-                if (x < minX) minX = x
-                if (x > maxX) maxX = x
-                if (y < minY) minY = y
-                if (y > maxY) maxY = y
-            }
-        }
-    }
-    require(maxX >= minX && maxY >= minY) { "The signature canvas is empty." }
-
-    val contentWidth = maxX - minX + 1
-    val contentHeight = maxY - minY + 1
-    val horizontalPadding = maxOf(18, (contentWidth * 0.06f).toInt())
-    val verticalPadding = maxOf(18, (contentHeight * 0.12f).toInt())
-    var left = (minX - horizontalPadding).coerceAtLeast(0)
-    var top = (minY - verticalPadding).coerceAtLeast(0)
-    var right = (maxX + horizontalPadding + 1).coerceAtMost(width)
-    var bottom = (maxY + verticalPadding + 1).coerceAtMost(height)
-
-    val cropWidth = right - left
-    val cropHeight = bottom - top
-    val minimumWidth = (cropHeight * 1.2f).toInt()
-    if (cropWidth < minimumWidth) {
-        val extra = minimumWidth - cropWidth
-        left = (left - extra / 2).coerceAtLeast(0)
-        right = (left + minimumWidth).coerceAtMost(width)
-        if (right - left < minimumWidth) left = (right - minimumWidth).coerceAtLeast(0)
-    }
-    return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
-}
-
-private fun applyVisibleSignature(
-    context: Context,
-    pdfBytes: ByteArray,
-    signaturePng: ByteArray,
-    pageIndex: Int,
-    xFraction: Float,
-    yFraction: Float,
-    widthFraction: Float
-): ByteArray {
-    require(xFraction.isFinite() && yFraction.isFinite() && widthFraction.isFinite()) { "Invalid signature placement." }
-    require(xFraction in 0f..1f && yFraction in 0f..1f && widthFraction in 0.12f..0.62f) {
-        "The signature placement is outside the supported range."
-    }
-    require(pdfBytes.size in 8..SIGNATURE_MAX_PDF_BYTES) { "The source PDF exceeds FORMA's supported size limit." }
-    require(signaturePng.size in 8..SIGNATURE_MAX_IMAGE_BYTES) { "The signature image exceeds FORMA's supported size limit." }
-
-    PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
-        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
-        require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT && pageIndex in 0 until document.numberOfPages) {
-            "The selected PDF page is unavailable."
-        }
-        val page = document.getPage(pageIndex)
-        require(page.rotation == 0) {
-            "This page is rotated. Signature placement on rotated PDF pages is not supported yet."
-        }
-        val box = page.cropBox
-        require(box.width > 0f && box.height > 0f && box.width <= SIGNATURE_MAX_PAGE_DIMENSION && box.height <= SIGNATURE_MAX_PAGE_DIMENSION) {
-            "This PDF page has unsupported dimensions."
-        }
-        val image = PDImageXObject.createFromByteArray(document, signaturePng, "FORMA visible signature")
-        val drawWidth = box.width * widthFraction
-        val drawHeight = drawWidth * image.height.toFloat() / image.width.toFloat()
-        require(drawHeight <= box.height) { "The signature is too tall for this page. Reduce its size." }
-        val x = box.lowerLeftX + box.width * xFraction
-        val top = box.upperRightY - box.height * yFraction
-        val y = top - drawHeight
-        require(x >= box.lowerLeftX && y >= box.lowerLeftY && x + drawWidth <= box.upperRightX && y + drawHeight <= box.upperRightY) {
-            "The signature must fit completely inside the visible page."
-        }
-        PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
-            stream.drawImage(image, x, y, drawWidth, drawHeight)
-        }
-        return ByteArrayOutputStream().use { output ->
-            document.save(output)
-            require(output.size() <= SIGNATURE_MAX_PDF_BYTES * 2) { "The signed PDF exceeds FORMA's output size limit." }
-            output.toByteArray()
-        }
-    }
-}
-
-private fun sha256(bytes: ByteArray): ByteArray =
-    MessageDigest.getInstance("SHA-256").digest(bytes)
