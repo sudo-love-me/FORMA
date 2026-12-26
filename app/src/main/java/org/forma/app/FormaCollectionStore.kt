@@ -31,39 +31,45 @@ internal object FormaCollectionStore {
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun load(context: Context): List<FormaCollection> = synchronized(lock) {
+        read(context) ?: emptyList()
+    }
+
+    /**
+     * Returns null when encrypted data exists but cannot be authenticated or parsed.
+     * Mutation methods use this distinction to avoid overwriting data after a key failure.
+     */
+    private fun read(context: Context): List<FormaCollection>? {
         val encrypted = preferences(context).getString(encryptedKey, null) ?: return emptyList()
-        try {
+        return try {
             val json = RecentDocumentCrypto.decrypt(encrypted, encryptedKey)
             val array = JSONArray(json)
             buildList {
-                for (index in 0 until array.length()) {
+                for (index in 0 until minOf(array.length(), maximumCollections)) {
                     val item = array.optJSONObject(index) ?: continue
                     val id = item.optString("id")
                     val name = sanitizeName(item.optString("name"))
                     val icon = item.optString("icon").takeIf { it in allowedIcons } ?: "folder"
                     val urisJson = item.optJSONArray("uris") ?: JSONArray()
                     val uris = buildSet {
-                        for (uriIndex in 0 until urisJson.length()) {
+                        for (uriIndex in 0 until minOf(urisJson.length(), maximumDocumentsPerCollection)) {
                             val uri = urisJson.optString(uriIndex)
                             if (isValidUri(uri)) add(uri)
-                            if (size >= maximumDocumentsPerCollection) break
                         }
                     }
                     if (isValidId(id) && name.isNotBlank()) {
                         add(FormaCollection(id, name, icon, uris))
                     }
-                    if (size >= maximumCollections) break
                 }
             }.distinctBy { it.id }
         } catch (_: Exception) {
-            // Fail closed. Do not fall back to plaintext collection metadata.
-            emptyList()
+            // Preserve the encrypted record on authentication, key or parsing failure.
+            null
         }
     }
 
     fun create(context: Context, name: String, icon: String = "folder"): List<FormaCollection> =
         synchronized(lock) {
-            val current = load(context)
+            val current = read(context) ?: return emptyList()
             val safeName = sanitizeName(name)
             if (safeName.isBlank() || current.size >= maximumCollections) return current
             if (current.any { it.name.equals(safeName, ignoreCase = true) }) return current
@@ -79,7 +85,7 @@ internal object FormaCollectionStore {
 
     fun rename(context: Context, id: String, name: String): List<FormaCollection> =
         synchronized(lock) {
-            if (!isValidId(id)) return load(context)
+            if (!isValidId(id)) return read(context) ?: emptyList()
             val current = load(context)
             val safeName = sanitizeName(name)
             if (safeName.isBlank() || current.any { it.id != id && it.name.equals(safeName, true) }) {
@@ -109,7 +115,7 @@ internal object FormaCollectionStore {
         uri: String,
         add: Boolean
     ): List<FormaCollection> = synchronized(lock) {
-        if (!isValidId(id) || !isValidUri(uri)) return load(context)
+        if (!isValidId(id) || !isValidUri(uri)) return read(context) ?: emptyList()
         val current = load(context)
         val target = current.firstOrNull { it.id == id } ?: return current
         val updatedUris = target.documentUris.toMutableSet()
