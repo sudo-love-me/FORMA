@@ -310,6 +310,30 @@ class FormulaEngine(
                 return if (condition) evaluateNode(node.arguments[1])
                 else node.arguments.getOrNull(2)?.let(::evaluateNode) ?: CellValue.BooleanValue(false)
             }
+            if (node.name == "ABS") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val raw = evaluateNode(node.arguments[0])
+                if (raw is CellValue.Error) return raw
+                val operand = numeric(raw) ?: return CellValue.Error(ErrorCode.VALUE)
+                return number(abs(operand))
+            }
+            if (node.name == "ROUND") {
+                if (node.arguments.size !in 1..2) return CellValue.Error(ErrorCode.VALUE)
+                val rawOperand = evaluateNode(node.arguments[0])
+                if (rawOperand is CellValue.Error) return rawOperand
+                val operand = numeric(rawOperand) ?: return CellValue.Error(ErrorCode.VALUE)
+                val digitsValue = if (node.arguments.size == 1) 0.0 else {
+                    val rawDigits = evaluateNode(node.arguments[1])
+                    if (rawDigits is CellValue.Error) return rawDigits
+                    numeric(rawDigits) ?: return CellValue.Error(ErrorCode.VALUE)
+                }
+                if (digitsValue % 1.0 != 0.0 || digitsValue !in -15.0..15.0) {
+                    return CellValue.Error(ErrorCode.NUM)
+                }
+                val factor = 10.0.pow(digitsValue)
+                val rounded = floor(abs(operand) * factor + 0.5) / factor
+                return number(if (operand < 0.0) -rounded else rounded)
+            }
             val flattened = node.arguments.flatMap { argument ->
                 collectArgumentValues(argument) ?: return CellValue.Error(ErrorCode.VALUE)
             }
@@ -322,27 +346,6 @@ class FormulaEngine(
                 "MAX" -> number(numbers.maxOrNull() ?: 0.0)
                 "COUNT" -> number(flattened.count { it is CellValue.Number }.toDouble())
                 "COUNTA" -> number(flattened.count { it != CellValue.Blank }.toDouble())
-                "ABS" -> {
-                    if (node.arguments.size != 1) CellValue.Error(ErrorCode.VALUE)
-                    else {
-                        val operand = numeric(evaluateNode(node.arguments[0]))
-                        if (operand == null) CellValue.Error(ErrorCode.VALUE) else number(abs(operand))
-                    }
-                }
-                "ROUND" -> {
-                    if (node.arguments.size !in 1..2) CellValue.Error(ErrorCode.VALUE)
-                    else {
-                        val operand = numeric(evaluateNode(node.arguments[0]))
-                        val digitsValue = node.arguments.getOrNull(1)?.let(::evaluateNode)?.let(::numeric) ?: 0.0
-                        if (operand == null) CellValue.Error(ErrorCode.VALUE)
-                        else if (digitsValue % 1.0 != 0.0 || digitsValue !in -15.0..15.0) CellValue.Error(ErrorCode.NUM)
-                        else {
-                            val factor = 10.0.pow(digitsValue)
-                            val rounded = floor(abs(operand) * factor + 0.5) / factor
-                            number(if (operand < 0.0) -rounded else rounded)
-                        }
-                    }
-                }
                 else -> CellValue.Error(ErrorCode.NAME)
             }
         }
