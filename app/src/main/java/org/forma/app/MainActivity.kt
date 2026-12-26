@@ -1131,9 +1131,6 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
-                onCreateSheet = {
-                    csvUri = "content://org.forma.app.sheets/" + java.util.UUID.randomUUID().toString()
-                },
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
@@ -1171,6 +1168,9 @@ private fun FormaWorkspace(
                     }
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
+                onCreateSheet = {
+                    csvUri = "content://org.forma.app.sheets/" + java.util.UUID.randomUUID().toString()
+                },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onOpenDocsTutorial = { showDocsTutorial = true },
                 onToolSelected = { activeToolName = it.name },
@@ -1498,6 +1498,7 @@ private fun CreateContent(
     onCreateNote: () -> Unit,
     onCreateTemplate: (String) -> Unit,
     onCreatePresentation: () -> Unit,
+    onCreateSheet: () -> Unit,
     onOpenDocument: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
@@ -1557,6 +1558,7 @@ private fun CreateContent(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormaToolActionCard("Sheets", "Create and edit spreadsheet workbooks") { onCreateSheet() }
                 FormaToolActionCard("Edit PDF", "Add a text annotation to page one") { onToolSelected(FormaDocumentTool.EDIT_PDF) }
                 FormaToolActionCard("PDF Signature", "Create and place a signature on a PDF") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
                 FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
