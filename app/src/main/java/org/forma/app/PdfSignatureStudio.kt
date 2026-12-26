@@ -99,6 +99,7 @@ private const val SIGNATURE_MAX_PAGE_COUNT = 2_000
 private const val SIGNATURE_MAX_PAGE_DIMENSION = 20_000
 private const val SIGNATURE_MAX_CANVAS_STROKES = 100
 private const val SIGNATURE_MAX_POINTS_PER_STROKE = 5_000
+private const val SIGNATURE_MAX_TOTAL_POINTS = 25_000
 
 private enum class SignatureStage { DOCUMENT, CREATE, PLACE }
 private enum class SignatureMode { DRAW, TYPE, IMPORT }
@@ -556,9 +557,14 @@ internal fun PdfSignatureStudio(
                             },
                             onStrokeUpdated = { updated ->
                                 if (strokes.isNotEmpty()) {
-                                    val next = strokes.toMutableList()
-                                    next[next.lastIndex] = updated
-                                    strokes = next
+                                    val currentPointCount = strokes.sumOf { it.points.size }
+                                    if (currentPointCount < SIGNATURE_MAX_TOTAL_POINTS) {
+                                        val next = strokes.toMutableList()
+                                        next[next.lastIndex] = updated
+                                        strokes = next
+                                    } else {
+                                        status = "The signature has reached the drawing limit. Undo or clear strokes to continue."
+                                    }
                                 }
                             },
                             onLandscapeToggle = {
@@ -709,7 +715,7 @@ internal fun PdfSignatureStudio(
                         val pagePreview = previewBitmap
                         val signature = signaturePng
                         val overlay = remember(signature) {
-                            signature?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                            signature?.let(::decodeSignatureOverlay)
                         }
                         val latestSignatureX by androidx.compose.runtime.rememberUpdatedState(signatureX)
                         val latestSignatureY by androidx.compose.runtime.rememberUpdatedState(signatureY)
@@ -967,6 +973,32 @@ private fun SignatureDrawingSurface(
                 )
             }
         }
+    }
+}
+
+private fun decodeSignatureOverlay(bytes: ByteArray): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth in 1..4_096 && bounds.outHeight in 1..4_096)
+        var sampleSize = 1
+        while (
+            (bounds.outWidth / sampleSize).toLong() *
+                (bounds.outHeight / sampleSize).toLong() > 1_200_000L
+        ) {
+            sampleSize *= 2
+        }
+        BitmapFactory.decodeByteArray(
+            bytes,
+            0,
+            bytes.size,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+        )
+    } catch (_: Exception) {
+        null
     }
 }
 
