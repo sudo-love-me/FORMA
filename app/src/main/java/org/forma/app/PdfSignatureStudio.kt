@@ -98,7 +98,7 @@ private const val SIGNATURE_MAX_IMAGE_BYTES = 8 * 1024 * 1024
 private const val SIGNATURE_MAX_PAGE_COUNT = 2_000
 private const val SIGNATURE_MAX_PAGE_DIMENSION = 20_000
 private const val SIGNATURE_MAX_CANVAS_STROKES = 100
-private const val SIGNATURE_MAX_POINTS_PER_STROKE = 10_000
+private const val SIGNATURE_MAX_POINTS_PER_STROKE = 5_000
 
 private enum class SignatureStage { DOCUMENT, CREATE, PLACE }
 private enum class SignatureMode { DRAW, TYPE, IMPORT }
@@ -545,7 +545,7 @@ internal fun PdfSignatureStudio(
                             OutlinedButton(
                                 onClick = {
                                     if (strokes.isNotEmpty()) {
-                                        redoStrokes = redoStrokes + strokes.last()
+                                        redoStrokes = (redoStrokes + strokes.last()).takeLast(SIGNATURE_MAX_CANVAS_STROKES)
                                         strokes = strokes.dropLast(1)
                                     }
                                 },
@@ -637,14 +637,18 @@ internal fun PdfSignatureStudio(
                         }
                         Button(
                             onClick = {
-                                val image = createCurrentSignature()
-                                if (image == null) {
-                                    status = "Create or import a signature before continuing."
-                                } else {
-                                    signaturePng?.fill(0)
-                                    signaturePng = image
-                                    stage = SignatureStage.PLACE.name
-                                    status = "Review the signature placement before applying it."
+                                try {
+                                    val image = createCurrentSignature()
+                                    if (image == null) {
+                                        status = "Create or import a signature before continuing."
+                                    } else {
+                                        signaturePng?.fill(0)
+                                        signaturePng = image
+                                        stage = SignatureStage.PLACE.name
+                                        status = "Review the signature placement before applying it."
+                                    }
+                                } catch (failure: Exception) {
+                                    status = failure.message ?: "FORMA could not prepare the signature preview. Review the drawing and try again."
                                 }
                             },
                             enabled = !busy && when (SignatureMode.valueOf(mode)) {
