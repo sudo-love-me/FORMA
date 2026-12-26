@@ -199,8 +199,14 @@ object FormaBackupRestore {
                     }
                 }
             } catch (failure: Exception) {
-                runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
-                throw failure
+                // Do not delete the selected destination on failure. A document provider may
+                // have returned an existing user-selected document; deleting it here could
+                // destroy the user's previous backup. Leave any incomplete output visible so
+                // the user can inspect and remove it safely.
+                throw IOException(
+                    "The backup could not be written completely. Check the selected destination before retrying.",
+                    failure
+                )
             }
             return BackupResult(manifestEntries.size, totalBytes)
         } finally {
