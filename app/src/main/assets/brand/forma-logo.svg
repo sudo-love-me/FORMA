@@ -1,70 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" role="img" aria-labelledby="title desc">
-<title id="title">FORMA Black Chrome Scorpion</title><desc id="desc">A clearly identifiable eight-legged scorpion with segmented raised tail and pincers, a silver geometric F and premium silver FORMA wordmark.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">FORMA F monogram</title>
+<desc id="desc">A single premium geometric silver F monogram with subtle black-chrome depth and a restrained crimson edge accent.</desc>
 <defs>
- <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".24" stop-color="#8f98a4"/><stop offset=".48" stop-color="#f5f6f8"/><stop offset=".72" stop-color="#7c8590"/><stop offset="1" stop-color="#e4e8ed"/></linearGradient>
- <linearGradient id="blackchrome" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0f2f5"/><stop offset=".12" stop-color="#353b44"/><stop offset=".32" stop-color="#080a0e"/><stop offset=".55" stop-color="#737e8b"/><stop offset=".73" stop-color="#11151b"/><stop offset="1" stop-color="#aeb7c2"/></linearGradient>
- <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff9ba0"/><stop offset=".28" stop-color="#c51c35"/><stop offset=".58" stop-color="#480813"/><stop offset=".82" stop-color="#ed3549"/><stop offset="1" stop-color="#5b0916"/></linearGradient>
- <filter id="glow" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+ <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFFFFF"/>
+  <stop offset=".18" stop-color="#9CA6B2"/>
+  <stop offset=".36" stop-color="#F7F8FA"/>
+  <stop offset=".57" stop-color="#697481"/>
+  <stop offset=".76" stop-color="#E8EBEF"/>
+  <stop offset="1" stop-color="#929DA9"/>
+ </linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#F04458"/><stop offset=".55" stop-color="#8D1024"/><stop offset="1" stop-color="#3B080F"/>
+ </linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="blur"/>
+  <feOffset dy="8" result="offset"/>
+  <feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer>
+  <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+ </filter>
 </defs>
-<!-- Monogram -->
-<path d="M150 70H480L452 116H218L188 158H420L391 204H158L95 292H35L126 164Z" fill="url(#silver)" stroke="#fff" stroke-opacity=".65" stroke-width="3"/>
-<path d="M178 160H420L392 204H149Z" fill="#737e8a" opacity=".38"/>
-<!-- Scorpion, facing right: tail arches up and back, four paired legs, two pincers -->
-<g transform="translate(440 292)" stroke-linecap="round" stroke-linejoin="round">
- <!-- tail curve, built as overlapping articulated plates -->
- <path d="M-18 -12C-100 -48 -153 -95 -154 -157C-155 -211 -121 -242 -83 -237C-51 -234 -31 -212 -26 -186" fill="none" stroke="#05070a" stroke-width="38"/>
- <path d="M-18 -12C-100 -48 -153 -95 -154 -157C-155 -211 -121 -242 -83 -237C-51 -234 -31 -212 -26 -186" fill="none" stroke="url(#blackchrome)" stroke-width="29"/>
- <g fill="url(#blackchrome)" stroke="#090b0f" stroke-width="4">
-  <ellipse cx="-145" cy="-112" rx="20" ry="17" transform="rotate(-55 -145 -112)"/>
-  <ellipse cx="-143" cy="-151" rx="20" ry="17" transform="rotate(-85 -143 -151)"/>
-  <ellipse cx="-128" cy="-190" rx="20" ry="17" transform="rotate(-55 -128 -190)"/>
-  <ellipse cx="-99" cy="-220" rx="20" ry="17" transform="rotate(-25 -99 -220)"/>
-  <ellipse cx="-61" cy="-222" rx="19" ry="16" transform="rotate(12 -61 -222)"/>
- </g>
- <g fill="none" stroke="url(#red)" stroke-width="5">
-  <path d="M-158 -126l25 7M-151 -164l24 7M-135 -199l25 8M-105 -232l21 12M-67 -237l17 12"/>
- </g>
- <!-- stinger -->
- <path d="M-29 -178C-3 -171 18 -149 22 -120C4 -130 -12 -148 -29 -178Z" fill="url(#red)" stroke="#26050b" stroke-width="5"/>
- <path d="M-22 -172C-8 -159 0 -147 8 -133" fill="none" stroke="#ff8b91" stroke-width="3"/>
- <!-- segmented abdomen -->
- <path d="M-54 -12C-36 -48 18 -58 63 -35C88 -22 94 11 74 35C43 62 -15 54 -48 26Z" fill="url(#blackchrome)" stroke="#080a0d" stroke-width="8"/>
- <g fill="none" stroke="url(#red)" stroke-width="8">
-  <path d="M-35 -28Q8 -5 72 -20"/><path d="M-43 -5Q10 18 83 3"/><path d="M-35 19Q14 39 66 27"/>
- </g>
- <path d="M-15 -30Q10 -44 42 -31" fill="none" stroke="#f5f7fa" stroke-opacity=".8" stroke-width="4"/>
- <!-- cephalothorax / head -->
- <path d="M57 -22C87 -48 132 -35 145 -4C151 22 128 44 96 39L63 24Z" fill="url(#blackchrome)" stroke="#080a0d" stroke-width="7"/>
- <path d="M83 -20Q115 -38 137 -10" fill="none" stroke="url(#red)" stroke-width="7"/>
- <ellipse cx="132" cy="-11" rx="5" ry="4" fill="#ff263f"/>
- <!-- eight articulated legs, four on each side of the body -->
- <g fill="none" stroke="#090c10" stroke-width="18">
-  <path d="M-42 16L-68 39L-88 75L-101 99M-22 25L-42 54L-51 91L-55 117M5 31L0 65L9 99L18 121M31 27L43 57L62 87L78 107"/>
-  <path d="M-34 8L-55 27L-72 57L-83 78M-12 20L-28 47L-33 79L-34 100M15 24L17 54L31 82L43 102M43 18L64 43L82 69L94 88"/>
- </g>
- <g fill="none" stroke="url(#blackchrome)" stroke-width="12">
-  <path d="M-42 16L-68 39L-88 75L-101 99M-22 25L-42 54L-51 91L-55 117M5 31L0 65L9 99L18 121M31 27L43 57L62 87L78 107"/>
-  <path d="M-34 8L-55 27L-72 57L-83 78M-12 20L-28 47L-33 79L-34 100M15 24L17 54L31 82L43 102M43 18L64 43L82 69L94 88"/>
- </g>
- <g fill="none" stroke="url(#red)" stroke-width="4">
-  <path d="M-108 91l15 -7M-70 116l13 -8M-2 104l12 2M53 99l13 -4M-74 65l13 -5M-34 88l12 -5M31 70l12 -5M82 57l12 -4"/>
- </g>
- <!-- paired pincers -->
- <path d="M129 12C154 13 174 27 191 45L217 56" fill="none" stroke="url(#blackchrome)" stroke-width="17"/>
- <path d="M132 22C161 42 176 61 193 83" fill="none" stroke="url(#blackchrome)" stroke-width="16"/>
- <path d="M190 45C212 34 231 38 244 55C224 54 211 61 201 72Z" fill="url(#red)" stroke="#1a050a" stroke-width="5"/>
- <path d="M190 83C209 97 229 94 243 78C223 82 211 76 201 64Z" fill="url(#red)" stroke="#1a050a" stroke-width="5"/>
- <path d="M142 15Q169 28 189 48M144 25Q169 49 191 79" fill="none" stroke="#dce1e8" stroke-width="3" opacity=".8"/>
+<g filter="url(#shadow)">
+ <path d="M105 82H414L382 145H191L174 207H350L319 269H143L91 430H20L111 160Z"
+       fill="#11161D" stroke="url(#edge)" stroke-width="7" stroke-linejoin="bevel"/>
+ <path d="M105 72H414L382 135H191L174 197H350L319 259H143L91 420H20L111 150Z"
+       fill="url(#chrome)" stroke="#F8FAFC" stroke-opacity=".72" stroke-width="3" stroke-linejoin="bevel"/>
+ <path d="M119 86H389L371 120H177L155 211H327L309 245H129L81 394"
+       fill="none" stroke="#FFFFFF" stroke-opacity=".52" stroke-width="5"/>
 </g>
-<!-- Custom geometric wordmark -->
-<g fill="url(#silver)" stroke="#f4f6f8" stroke-opacity=".45" stroke-width="2">
- <path d="M640 160H804V181H667V225H783V246H667V296H640Z"/>
- <path fill-rule="evenodd" d="M909 157C963 157 996 184 996 228S963 300 909 300S822 273 822 228S855 157 909 157ZM909 179C871 179 850 197 850 228S871 278 909 278S968 259 968 228S947 179 909 179Z"/>
- <path fill-rule="evenodd" d="M1030 160H1134C1174 160 1195 178 1195 210C1195 237 1179 252 1152 258L1205 296H1167L1118 261H1057V296H1030ZM1057 181V240H1131C1155 240 1168 230 1168 210S1155 181 1131 181Z"/>
- <path d="M1224 160H1254L1311 242L1368 160H1398V296H1371V199L1311 283L1251 199V296H1224Z"/>
- <path d="M1432 296L1492 160H1520L1580 296H1551L1537 264H1475L1461 296ZM1484 243H1528L1506 192Z"/>
-</g>
-<path d="M632 350Q1090 315 1562 350" fill="none" stroke="#f20d31" stroke-width="9" opacity=".8" filter="url(#glow)"/>
-<path d="M632 350Q1090 315 1562 350" fill="none" stroke="url(#red)" stroke-width="6"/>
 </svg>
