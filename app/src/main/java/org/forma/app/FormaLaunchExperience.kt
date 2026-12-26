@@ -107,8 +107,10 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
             val walkStart = w * 0.12f
             val walkEnd = w * 0.83f
             val walkProgress = ((progress - 0.16f) / 0.68f).coerceIn(0f, 1f)
-            val scorpionX = walkStart + (walkEnd - walkStart) * easeInOut(walkProgress)
-            val revealFront = scorpionX - w * 0.025f
+            val walkingX = walkStart + (walkEnd - walkStart) * easeInOut(walkProgress)
+            val resolveProgress = ((progress - 0.84f) / 0.16f).coerceIn(0f, 1f)
+            val scorpionX = walkingX + (w * 0.50f - walkingX) * easeInOut(resolveProgress)
+            val revealFront = walkingX - w * 0.025f
 
             var cursorX = startX
             word.forEachIndexed { index, letter ->
@@ -124,7 +126,7 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
 
             // Black-chrome body and crimson segmented plates.
             val bodyY = baseline - textSize * 0.32f
-            val scale = (textSize / 78f).coerceIn(0.62f, 1.25f)
+            val scale = (textSize / 78f).coerceIn(0.62f, 1.25f) * (1f - 0.38f * easeOut(resolveProgress))
             val legStroke = 3.4f * scale
             val bodyRadius = 12f * scale
             val bodyCenter = Offset(scorpionX, bodyY)
@@ -138,10 +140,10 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
                 val side = leg.first
                 val yFactor = leg.second
                 val reach = leg.third
-                val phase = if (index % 2 == 0) 1f else -1f
+                val gait = kotlin.math.sin(progress * 92f + index * Math.PI.toFloat()).toFloat()
                 val foot = Offset(
                     scorpionX + side * textSize * reach * 0.30f,
-                    bodyY + textSize * (0.22f + (if (progress < 0.84f) phase * 0.018f else 0f))
+                    bodyY + textSize * (0.22f + if (progress < 0.84f) gait * 0.055f else 0f)
                 )
                 val knee = Offset(scorpionX + side * textSize * 0.20f, bodyY + textSize * yFactor)
                 drawLine(Color(0xFF454D57), bodyCenter, knee, legStroke, cap = StrokeCap.Round)
