@@ -40,15 +40,15 @@
  <ellipse cx="132" cy="-11" rx="5" ry="4" fill="#ff263f"/>
  <!-- eight articulated legs, four on each side of the body -->
  <g fill="none" stroke="#090c10" stroke-width="18">
-  <path d="M-35 4L-72 38L-101 82L-119 104M-23 20L-50 58L-64 103L-72 129M5 30L-4 73L-1 116L8 140M32 31L35 72L54 111L69 130"/>
-  <path d="M-15 1L-42 -31L-67 -53L-82 -62M5 10L-4 -25L-11 -53L-9 -69M35 10L48 -21L69 -41L87 -49M58 9L84 -12L111 -23L129 -23"/>
+  <path d="M-42 16L-68 39L-88 75L-101 99M-22 25L-42 54L-51 91L-55 117M5 31L0 65L9 99L18 121M31 27L43 57L62 87L78 107"/>
+  <path d="M-34 8L-55 27L-72 57L-83 78M-12 20L-28 47L-33 79L-34 100M15 24L17 54L31 82L43 102M43 18L64 43L82 69L94 88"/>
  </g>
  <g fill="none" stroke="url(#blackchrome)" stroke-width="12">
-  <path d="M-35 4L-72 38L-101 82L-119 104M-23 20L-50 58L-64 103L-72 129M5 30L-4 73L-1 116L8 140M32 31L35 72L54 111L69 130"/>
-  <path d="M-15 1L-42 -31L-67 -53L-82 -62M5 10L-4 -25L-11 -53L-9 -69M35 10L48 -21L69 -41L87 -49M58 9L84 -12L111 -23L129 -23"/>
+  <path d="M-42 16L-68 39L-88 75L-101 99M-22 25L-42 54L-51 91L-55 117M5 31L0 65L9 99L18 121M31 27L43 57L62 87L78 107"/>
+  <path d="M-34 8L-55 27L-72 57L-83 78M-12 20L-28 47L-33 79L-34 100M15 24L17 54L31 82L43 102M43 18L64 43L82 69L94 88"/>
  </g>
  <g fill="none" stroke="url(#red)" stroke-width="4">
-  <path d="M-108 91l15 -7M-70 116l13 -8M-2 104l12 2M53 99l13 -4M-74 -54l13 4M-14 -46l12 4M65 -36l12 -4M105 -21l12 -2"/>
+  <path d="M-108 91l15 -7M-70 116l13 -8M-2 104l12 2M53 99l13 -4M-74 65l13 -5M-34 88l12 -5M31 70l12 -5M82 57l12 -4"/>
  </g>
  <!-- paired pincers -->
  <path d="M129 12C154 13 174 27 191 45L217 56" fill="none" stroke="url(#blackchrome)" stroke-width="17"/>
