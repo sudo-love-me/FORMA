@@ -127,7 +127,14 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 
 
 @Composable
-fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
+fun CsvEditorScreen(
+    uri: Uri,
+    onClose: () -> Unit,
+    onSave: (String) -> Unit,
+    onReselect: () -> Unit,
+    onDiscard: () -> Unit,
+    initialRows: List<List<String>>? = null
+) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
@@ -147,7 +154,11 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         try {
             val recovered = EditorDraftStore.loadCsv(context, uri.toString())
             recoveredDraft = recovered != null
-            val loadedRows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
+            val loadedRows = when {
+                recovered != null -> CsvDocument.parse(recovered)
+                initialRows != null -> initialRows.map { it.toList() }
+                else -> loadCsv(context, uri)
+            }
             rows = loadedRows
             editHistory = CsvEditHistory(loadedRows)
         } catch (failure: Exception) {
