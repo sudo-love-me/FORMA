@@ -412,7 +412,12 @@ internal fun FormaFilesScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text(
+                                "Device Storage",
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center
+                            )
                             if (storageExpanded && hasAllFilesAccess) {
                                 Text(
                                     currentStorageDirectory.relativeToOrSelf(storageRoot).path.takeIf { it != "." } ?: "Shared storage",
