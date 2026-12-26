@@ -69,7 +69,18 @@ internal fun BackupRestorePanel(
             busy = true
             scope.launch {
                 try {
-                    val items = documents.map { document ->
+                    val backupDocumentsByUri = linkedMapOf<String, RecentDocument>()
+                    documents.forEach { document ->
+                        backupDocumentsByUri[document.uri] = document
+                    }
+                    collections.forEach { collection ->
+                        collection.documentNames.forEach { (uri, displayName) ->
+                            if (uri !in backupDocumentsByUri && RecentDocumentStore.hasReadAccess(context, uri)) {
+                                backupDocumentsByUri[uri] = RecentDocument(uri, displayName)
+                            }
+                        }
+                    }
+                    val items = backupDocumentsByUri.values.map { document ->
                         BackupDocument(
                             uri = document.uri,
                             displayName = document.displayName,
