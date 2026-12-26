@@ -171,6 +171,8 @@ internal fun BackupRestorePanel(
                 dialogAction = "backup"
                 password = ""
                 confirmation = ""
+                passwordVisible = false
+                confirmationVisible = false
             },
             enabled = !busy && documents.isNotEmpty(),
             modifier = Modifier.fillMaxWidth()
@@ -180,6 +182,8 @@ internal fun BackupRestorePanel(
                 dialogAction = "restore"
                 password = ""
                 confirmation = ""
+                passwordVisible = false
+                confirmationVisible = false
             },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
