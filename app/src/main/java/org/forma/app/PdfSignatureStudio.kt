@@ -166,6 +166,7 @@ internal fun PdfSignatureStudio(
         strokes = emptyList()
         redoStrokes = emptyList()
         typedSignature = ""
+        selectedFontFamily = "cursive"
         importedSignature?.fill(0)
         signaturePng?.fill(0)
         importedSignature = null
@@ -174,6 +175,25 @@ internal fun PdfSignatureStudio(
         signatureX = 0.33f
         signatureY = 0.70f
         signatureWidth = 0.34f
+    }
+
+    fun discardCurrentDocument() {
+        SignatureDraftStore.clear(context)
+        documentUri?.let { savedUri ->
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(
+                    Uri.parse(savedUri),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        documentUri = null
+        pdfBytes?.fill(0)
+        pdfBytes = null
+        pageCount = 0
+        pageIndex = 0
+        stage = SignatureStage.DOCUMENT.name
+        resetSignature()
     }
     DisposableEffect(hostActivity) {
         onDispose {
@@ -213,8 +233,17 @@ internal fun PdfSignatureStudio(
                         bytes
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
-                    pdfBytes?.fill(0)
+                    documentUri?.let { oldUri ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(oldUri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
                     SignatureDraftStore.clear(context)
+                    resetSignature()
+                    pdfBytes?.fill(0)
                     documentUri = uri.toString()
                     pdfBytes = loaded
                     pdfName = displayName
@@ -492,7 +521,7 @@ internal fun PdfSignatureStudio(
                             Text("Create your signature", style = MaterialTheme.typography.titleLarge)
                             Text("Use your finger or stylus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; resetSignature() }, enabled = !busy) {
+                        TextButton(onClick = { discardCurrentDocument() }, enabled = !busy) {
                             Text("Change PDF")
                         }
                     }
@@ -632,7 +661,7 @@ internal fun PdfSignatureStudio(
                     }
                     PrivacyNote("Your signature is used for this document only. FORMA does not save it as a reusable signature.")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; resetSignature() }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { discardCurrentDocument() }, enabled = !busy, modifier = Modifier.weight(1f)) {
                             Text("Back")
                         }
                         Button(
@@ -1011,7 +1040,7 @@ private fun renderSignaturePage(context: Context, bytes: ByteArray, pageIndex: I
                     require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
                         "This page exceeds FORMA's preview memory limit."
                     }
-                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
+                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
                     try {
                         bitmap.eraseColor(AndroidColor.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
