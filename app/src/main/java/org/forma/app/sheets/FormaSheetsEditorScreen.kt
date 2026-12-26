@@ -11,10 +11,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,7 +39,21 @@ fun FormaSheetsEditorScreen(
     onWorkbookChanged: (Workbook) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val lifecycle = (context as? ComponentActivity)?.lifecycle
+    val saveScope = rememberCoroutineScope()
     var workbook by remember { mutableStateOf(WorkbookDraftStore.load(context) ?: initialWorkbook) }
+    val latestWorkbook by rememberUpdatedState(workbook)
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                saveScope.launch(Dispatchers.IO) {
+                    WorkbookDraftStore.save(context, latestWorkbook)
+                }
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     LaunchedEffect(workbook) {
         delay(350)
         withContext(Dispatchers.IO) {
