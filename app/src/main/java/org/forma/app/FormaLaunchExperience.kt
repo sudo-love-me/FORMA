@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -114,13 +115,21 @@ internal fun FormaLaunchExperience(isFirstLaunch: Boolean, onFinished: () -> Uni
             finish()
         } else {
             Log.i(TRACE, "Native launch animation started; firstLaunch=$isFirstLaunch")
-            timeline.animateTo(
-                1f,
-                tween(
-                    durationMillis = if (isFirstLaunch) FULL_MS else RETURN_MS,
-                    easing = LinearEasing
+            val durationMs = if (isFirstLaunch) FULL_MS else RETURN_MS
+            // Keep the visual timeline as the source of animation progress, but
+            // bound completion so a stalled frame clock cannot strand the user
+            // on the launch screen indefinitely.
+            val completedVisually = withTimeoutOrNull(durationMs + 2_000L) {
+                timeline.animateTo(
+                    1f,
+                    tween(durationMillis = durationMs, easing = LinearEasing)
                 )
-            )
+                true
+            } ?: false
+            if (!completedVisually) {
+                Log.w(TRACE, "Launch animation frame clock exceeded its completion deadline")
+                timeline.snapTo(1f)
+            }
             finish()
         }
     }
