@@ -218,7 +218,10 @@ fun CsvEditorScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Edit CSV", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (initialRows != null) "FORMA Sheets" else "Edit CSV",
+                style = MaterialTheme.typography.headlineSmall
+            )
             Button(onClick = onClose) { Text("Close") }
         }
         Text(
