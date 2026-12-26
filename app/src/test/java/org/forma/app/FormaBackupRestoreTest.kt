@@ -69,6 +69,74 @@ class FormaBackupRestoreTest {
     }
 
     @Test
+    fun unencryptedArchiveRoundTripsAndCarriesExplicitModeHeader() {
+        val original = "Unencrypted FORMA document payload".toByteArray(Charsets.UTF_8)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(original)
+        val archive = ByteArrayOutputStream()
+
+        FormaBackupRestore.writeUnencryptedArchiveStreams(
+            ByteArrayInputStream(original),
+            archive,
+            original.size.toLong(),
+            digest
+        )
+
+        val encoded = archive.toByteArray()
+        assertEquals(2, encoded[8].toInt())
+        assertEquals(0, encoded[9].toInt())
+
+        val restored = ByteArrayOutputStream()
+        FormaBackupRestore.decryptArchiveStreams(
+            ByteArrayInputStream(encoded),
+            restored,
+            null
+        )
+        assertArrayEquals(original, restored.toByteArray())
+    }
+
+    @Test
+    fun rejectsTamperedUnencryptedArchivePayload() {
+        val original = "Unencrypted document".toByteArray(Charsets.UTF_8)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(original)
+        val archive = ByteArrayOutputStream()
+        FormaBackupRestore.writeUnencryptedArchiveStreams(
+            ByteArrayInputStream(original),
+            archive,
+            original.size.toLong(),
+            digest
+        )
+        val tampered = archive.toByteArray().also { bytes ->
+            bytes[bytes.lastIndex] = (bytes.last().toInt() xor 0x01).toByte()
+        }
+
+        assertThrows(Exception::class.java) {
+            FormaBackupRestore.decryptArchiveStreams(
+                ByteArrayInputStream(tampered),
+                ByteArrayOutputStream(),
+                null
+            )
+        }
+    }
+
+    @Test
+    fun refusesToRestoreEncryptedArchiveWithoutPassword() {
+        val archive = ByteArrayOutputStream()
+        FormaBackupRestore.encryptArchiveStreams(
+            ByteArrayInputStream("document".toByteArray()),
+            archive,
+            "correct horse battery staple".toCharArray()
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            FormaBackupRestore.decryptArchiveStreams(
+                ByteArrayInputStream(archive.toByteArray()),
+                ByteArrayOutputStream(),
+                null
+            )
+        }
+    }
+
+    @Test
     fun rejectsBackupEncryptedWithDifferentPassword() {
         val encrypted = ByteArrayOutputStream()
         FormaBackupRestore.encryptArchiveStreams(
