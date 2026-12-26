@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,8 @@ internal fun BackupRestorePanel(
     var dialogAction by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmationVisible by remember { mutableStateOf(false) }
     var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
     var restoreSource by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -198,6 +201,8 @@ internal fun BackupRestorePanel(
                 dialogAction = null
                 password = ""
                 confirmation = ""
+                passwordVisible = false
+                confirmationVisible = false
             },
             title = { Text(if (isBackup) "Protect your backup" else "Unlock backup") },
             text = {
@@ -211,20 +216,38 @@ internal fun BackupRestorePanel(
                         onValueChange = { password = it.take(128) },
                         label = { Text("Backup password") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (isBackup && password.length in 1 until 12) {
+                        Text("Use at least 12 characters. The location button becomes available when the password is valid and both entries match.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (isBackup) {
                         OutlinedTextField(
                             value = confirmation,
                             onValueChange = { confirmation = it.take(128) },
                             label = { Text("Confirm password") },
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (confirmationVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                TextButton(onClick = { confirmationVisible = !confirmationVisible }) {
+                                    Text(if (confirmationVisible) "Hide" else "Show")
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (confirmation.isNotEmpty() && password != confirmation) {
+                            Text("The passwords do not match.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else if (password.length >= 12 && confirmation.isEmpty()) {
+                            Text("Re-enter the same password to confirm it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             },
@@ -237,6 +260,8 @@ internal fun BackupRestorePanel(
                         pendingPassword = password.toCharArray()
                         password = ""
                         confirmation = ""
+                        passwordVisible = false
+                        confirmationVisible = false
                         dialogAction = null
                         if (isBackup) {
                             createBackup.launch("FORMA-backup.forma")
@@ -251,6 +276,8 @@ internal fun BackupRestorePanel(
                     dialogAction = null
                     password = ""
                     confirmation = ""
+                    passwordVisible = false
+                    confirmationVisible = false
                 }) { Text("Cancel") }
             }
         )
