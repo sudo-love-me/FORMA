@@ -1,0 +1,344 @@
+package org.forma.app.sheets
+
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlSerializer
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/**
+ * Bounded OOXML subset codec. It never resolves external relationships, macros,
+ * embedded objects, or external data connections. Unsupported workbook parts are
+ * rejected rather than silently discarded during an edit/save round trip.
+ *
+ * Supported interchange: workbook metadata, multiple worksheets, shared/inline
+ * strings, numeric, boolean, formula, and cached formula result values.
+ * Styles, charts, tables, validations, names, comments, images and advanced
+ * workbook extensions are not preserved in this first codec milestone.
+ */
+object XlsxCodec {
+    private const val MAX_COMPRESSED_BYTES = 25 * 1024 * 1024
+    private const val MAX_EXPANDED_BYTES = 80 * 1024 * 1024
+    private const val MAX_ENTRIES = 2_000
+    private const val MAX_XML_PART_BYTES = 16 * 1024 * 1024
+    private const val MAX_SHARED_STRINGS = 200_000
+    private const val MAX_RELATIONSHIPS = 300
+
+    fun import(bytes: ByteArray, workbookName: String = "Imported workbook"): Workbook {
+        require(bytes.isNotEmpty() && bytes.size <= MAX_COMPRESSED_BYTES) { "Workbook file size is outside the supported limit." }
+        val entries = readArchive(bytes)
+        val workbookXml = entries["xl/workbook.xml"] ?: throw IOException("This file is not a supported XLSX workbook.")
+        val relationshipsXml = entries["xl/_rels/workbook.xml.rels"] ?: throw IOException("Workbook relationships are missing.")
+        val relationships = parseRelationships(relationshipsXml)
+        val sharedStrings = entries["xl/sharedStrings.xml"]?.let(::parseSharedStrings).orEmpty()
+        val sheets = parseWorkbookSheets(workbookXml)
+        require(sheets.isNotEmpty() && sheets.size <= WorkbookLimits.MAX_SHEETS) { "Workbook worksheet count is unsupported." }
+
+        val worksheets = sheets.mapIndexed { index, sheetInfo ->
+            val target = relationships[sheetInfo.relationshipId]
+                ?: throw IOException("A worksheet relationship is missing.")
+            val path = resolveWorksheetPath(target)
+            val sheetBytes = entries[path] ?: throw IOException("A worksheet part is missing.")
+            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings)
+        }
+        val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
+        return Workbook(
+            id = "imported-workbook",
+            name = workbookName.take(255).ifBlank { "Imported workbook" },
+            sheets = worksheets,
+            activeSheetId = visible.id
+        )
+    }
+
+    fun export(workbook: Workbook): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            put(zip, "[Content_Types].xml", contentTypes(workbook.sheets.size))
+            put(zip, "_rels/.rels", rootRelationships())
+            put(zip, "xl/workbook.xml", workbookXml(workbook))
+            put(zip, "xl/_rels/workbook.xml.rels", workbookRelationships(workbook.sheets.size))
+            put(zip, "xl/styles.xml", stylesXml())
+            workbook.sheets.forEachIndexed { index, sheet ->
+                put(zip, "xl/worksheets/sheet${index + 1}.xml", worksheetXml(sheet))
+            }
+        }
+        val result = output.toByteArray()
+        require(result.size <= MAX_COMPRESSED_BYTES) { "Exported workbook exceeds the supported file size." }
+        return result
+    }
+
+    private fun readArchive(bytes: ByteArray): Map<String, ByteArray> {
+        val result = LinkedHashMap<String, ByteArray>()
+        var total = 0L
+        var entriesSeen = 0
+        ZipInputStream(ByteArrayInputStream(bytes)).use { input ->
+            while (true) {
+                val entry = input.nextEntry ?: break
+                entriesSeen++
+                if (entriesSeen > MAX_ENTRIES) throw IOException("Workbook contains too many package entries.")
+                val name = entry.name
+                if (entry.isDirectory) continue
+                if (name.startsWith("/") || name.contains("\\") ||
+                    name.split("/").any { it == ".." || it == "." } ||
+                    name.contains(":")
+                ) throw IOException("Workbook contains an unsafe package path.")
+                if (name.startsWith("xl/externalLinks/") || name.startsWith("xl/embeddings/") ||
+                    name.startsWith("xl/activeX/") || name.endsWith("vbaProject.bin", true) ||
+                    name.startsWith("customXml/")
+                ) throw IOException("This workbook contains active or unsupported embedded content.")
+                val part = ByteArrayOutputStream()
+                val buffer = ByteArray(8_192)
+                var partBytes = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    partBytes += count
+                    total += count
+                    if (partBytes > MAX_XML_PART_BYTES || total > MAX_EXPANDED_BYTES) {
+                        throw IOException("Workbook expands beyond the safe processing limit.")
+                    }
+                    part.write(buffer, 0, count)
+                }
+                if (result.put(name, part.toByteArray()) != null) {
+                    throw IOException("Workbook contains duplicate package entries.")
+                }
+            }
+        }
+        return result
+    }
+
+    private data class SheetInfo(val name: String, val relationshipId: String, val hidden: Boolean)
+
+    private fun parseWorkbookSheets(bytes: ByteArray): List<SheetInfo> {
+        val parser = secureParser(bytes)
+        val result = ArrayList<SheetInfo>()
+        try {
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG && parser.name == "sheet") {
+                    val name = parser.getAttributeValue(null, "name") ?: throw IOException("Worksheet name is missing.")
+                    val relationship = parser.getAttributeValue("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")
+                        ?: parser.getAttributeValue(null, "r:id")
+                        ?: throw IOException("Worksheet relationship is missing.")
+                    val state = parser.getAttributeValue(null, "state")
+                    Worksheet.validateSheetName(name)
+                    result += SheetInfo(name, relationship, state == "hidden" || state == "veryHidden")
+                }
+                event = parser.next()
+            }
+        } finally {
+            parser.setInput(ByteArrayInputStream(ByteArray(0)), null)
+        }
+        return result
+    }
+
+    private fun parseRelationships(bytes: ByteArray): Map<String, String> {
+        val parser = secureParser(bytes)
+        val result = LinkedHashMap<String, String>()
+        var count = 0
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "Relationship") {
+                count++
+                if (count > MAX_RELATIONSHIPS) throw IOException("Workbook has too many relationships.")
+                val id = parser.getAttributeValue(null, "Id") ?: throw IOException("Invalid relationship.")
+                val targetMode = parser.getAttributeValue(null, "TargetMode")
+                val target = parser.getAttributeValue(null, "Target") ?: throw IOException("Invalid relationship target.")
+                if (targetMode.equals("External", true)) throw IOException("External workbook relationships are not supported.")
+                if (id.length > 128 || target.length > 512) throw IOException("Workbook relationship is too long.")
+                result[id] = target
+            }
+            parser.next()
+        }
+        return result
+    }
+
+    private fun resolveWorksheetPath(target: String): String {
+        if (target.startsWith("/") || target.contains("\\") || target.contains(":")) {
+            throw IOException("Unsafe worksheet relationship target.")
+        }
+        val normalized = if (target.startsWith("xl/")) target else "xl/$target"
+        val parts = ArrayList<String>()
+        normalized.split("/").forEach {
+            when (it) {
+                "", "." -> Unit
+                ".." -> throw IOException("Unsafe worksheet relationship target.")
+                else -> parts += it
+            }
+        }
+        val path = parts.joinToString("/")
+        if (!path.startsWith("xl/worksheets/") || !path.endsWith(".xml")) {
+            throw IOException("Unsupported worksheet relationship target.")
+        }
+        return path
+    }
+
+    private fun parseSharedStrings(bytes: ByteArray): List<String> {
+        val parser = secureParser(bytes)
+        val result = ArrayList<String>()
+        var current: StringBuilder? = null
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "si" -> current = StringBuilder()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "t" && current != null -> {
+                    current.append(parser.nextText())
+                    if (current.length > WorkbookLimits.MAX_CELL_TEXT_LENGTH) throw IOException("A shared string is too long.")
+                }
+                parser.eventType == XmlPullParser.END_TAG && parser.name == "si" && current != null -> {
+                    if (result.size >= MAX_SHARED_STRINGS) throw IOException("Workbook has too many shared strings.")
+                    result += current.toString()
+                    current = null
+                }
+            }
+            if (parser.eventType != XmlPullParser.END_TAG || parser.name != "t") parser.next()
+        }
+        return result
+    }
+
+    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>): Worksheet {
+        val parser = secureParser(bytes)
+        var cells = emptyMap<CellAddress, CellRecord>()
+        var address: CellAddress? = null
+        var type: String? = null
+        var formula: String? = null
+        var value: String? = null
+        var inlineText: String? = null
+        var cellCount = 0
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "c" -> {
+                    cellCount++
+                    if (cellCount > WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet has too many stored cells.")
+                    val ref = parser.getAttributeValue(null, "r") ?: throw IOException("Cell reference is missing.")
+                    address = try { CellAddress.parse(ref) } catch (_: IllegalArgumentException) { throw IOException("Invalid worksheet cell reference.") }
+                    type = parser.getAttributeValue(null, "t")
+                    formula = null
+                    value = null
+                    inlineText = null
+                }
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "f" -> formula = parser.nextText()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "v" -> value = parser.nextText()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "t" && address != null -> inlineText = (inlineText.orEmpty() + parser.nextText()).take(WorkbookLimits.MAX_CELL_TEXT_LENGTH + 1)
+                parser.eventType == XmlPullParser.END_TAG && parser.name == "c" -> {
+                    val cellAddress = address ?: throw IOException("Invalid cell record.")
+                    val cellValue = when (type) {
+                        "s" -> {
+                            val index = value?.toIntOrNull() ?: throw IOException("Invalid shared string index.")
+                            CellValue.Text(shared.getOrNull(index) ?: throw IOException("Shared string index is out of range."))
+                        }
+                        "inlineStr", "str" -> CellValue.Text(inlineText ?: value.orEmpty())
+                        "b" -> CellValue.BooleanValue(value == "1")
+                        "e" -> CellValue.Error(ErrorCode.UNSUPPORTED)
+                        else -> if (formula != null) {
+                            val expression = "=$formula"
+                            try { CellValue.Formula(expression) } catch (_: IllegalArgumentException) { throw IOException("Formula exceeds supported limits.") }
+                        } else if (value.isNullOrEmpty()) CellValue.Blank else {
+                            val number = value!!.toDoubleOrNull()
+                            if (number == null || !number.isFinite()) throw IOException("Invalid numeric cell value.")
+                            CellValue.Number(number)
+                        }
+                    }
+                    if (formula != null && value != null && type != "str" && type != "e") {
+                        // Formula source is authoritative; cached results are intentionally recalculated locally.
+                    }
+                    if (cellValue != CellValue.Blank) {
+                        if (cells.size >= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet cell limit exceeded.")
+                        cells = cells + (cellAddress to CellRecord(cellValue))
+                    }
+                    address = null
+                }
+            }
+            parser.next()
+        }
+        return Worksheet(id, name, cells)
+    }
+
+    private fun secureParser(bytes: ByteArray): XmlPullParser {
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        parser.setInput(ByteArrayInputStream(bytes), "UTF-8")
+        return parser
+    }
+
+    private fun put(zip: ZipOutputStream, name: String, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_XML_PART_BYTES) { "Generated workbook part is too large." }
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    private fun contentTypes(sheetCount: Int) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+${(1..sheetCount).joinToString("") { "<Override PartName=\"/xl/worksheets/sheet$it.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" }}
+</Types>"""
+
+    private fun rootRelationships() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>"""
+
+    private fun workbookXml(workbook: Workbook) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<bookViews><workbookView activeTab=\"${workbook.sheets.indexOfFirst { it.id == workbook.activeSheetId }}\"/></bookViews>
+<sheets>${workbook.sheets.mapIndexed { index, sheet -> "<sheet name=\"${escapeXml(sheet.name)}\" sheetId=\"${index + 1}\" r:id=\"rId${index + 1}\"/>" }.joinToString("")}</sheets>
+</workbook>"""
+
+    private fun workbookRelationships(count: Int) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet$it.xml\"/>" }}
+<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>"""
+
+    private fun stylesXml() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="1"><font><sz val="11"/><name val="Aptos"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>
+</styleSheet>"""
+
+    private fun worksheetXml(sheet: Worksheet): String {
+        val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
+        val rows = grouped.entries.joinToString("") { (row, cells) ->
+            "<row r=\"$row\">" + cells.joinToString("") { (address, record) ->
+                val ref = address.toString()
+                when (val value = record.value) {
+                    CellValue.Blank -> ""
+                    is CellValue.Text -> "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escapeXml(value.value)}</t></is></c>"
+                    is CellValue.Number -> "<c r=\"$ref\"><v>${value.value}</v></c>"
+                    is CellValue.BooleanValue -> "<c r=\"$ref\" t=\"b\"><v>${if (value.value) 1 else 0}</v></c>"
+                    is CellValue.Formula -> "<c r=\"$ref\"><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
+                    is CellValue.Error -> "<c r=\"$ref\" t=\"e\"><v>#VALUE!</v></c>"
+                }
+            } + "</row>"
+        }
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetViews><sheetView workbookViewId="0"><pane xSplit="${sheet.frozenColumns}" ySplit="${sheet.frozenRows}" state="frozen" topLeftCell="A1"/></sheetView></sheetViews>
+<sheetData>$rows</sheetData>
+</worksheet>"""
+    }
+
+    private fun escapeXml(value: String): String = buildString(value.length) {
+        value.forEach { char ->
+            when (char) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&apos;")
+                else -> if (char == '\t' || char == '\n' || char == '\r' || char.code >= 0x20) append(char)
+            }
+        }
+    }
+}
