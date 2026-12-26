@@ -267,11 +267,10 @@ internal fun PdfSignatureStudio(
                             Intent.FLAG_GRANT_READ_URI_PERMISSION
                         )
                     }
-                    val loaded = withContext(Dispatchers.IO) {
+                    val (loaded, inspectedPageCount) = withContext(Dispatchers.IO) {
                         val bytes = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES)
                         validatePdf(bytes)
-                        inspectPdfPageCount(context, bytes)
-                        bytes
+                        bytes to inspectPdfPageCount(context, bytes)
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
                     documentUri?.let { oldUri ->
@@ -288,10 +287,17 @@ internal fun PdfSignatureStudio(
                     documentUri = uri.toString()
                     pdfBytes = loaded
                     pdfName = displayName
-                    pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, loaded) }
+                    pageCount = inspectedPageCount
                     pageIndex = 0
                     stage = SignatureStage.CREATE.name
-                    status = "PDF ready. Create a signature to continue."
+                    val canRecoverAfterExit = context.contentResolver.persistedUriPermissions.any {
+                        it.uri == uri && it.isReadPermission
+                    }
+                    status = if (canRecoverAfterExit) {
+                        "PDF ready. Create a signature to continue."
+                    } else {
+                        "PDF ready, but this storage provider did not grant persistent access. Keep FORMA open or select a PDF from a provider that supports recovery."
+                    }
                 } catch (failure: Exception) {
                     status = failure.message ?: "FORMA could not open this PDF."
                 } finally {
@@ -413,7 +419,6 @@ internal fun PdfSignatureStudio(
                     val recoveredPdf = withContext(Dispatchers.IO) {
                         readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also {
                             validatePdf(it)
-                            inspectPdfPageCount(context, it)
                         }
                     }
                     documentUri = recovered.documentUri
