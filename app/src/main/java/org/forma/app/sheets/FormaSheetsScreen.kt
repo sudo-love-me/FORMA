@@ -357,7 +357,7 @@ fun FormaSheetsScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
-                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb) else MaterialTheme.colorScheme.onSurface
+                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
