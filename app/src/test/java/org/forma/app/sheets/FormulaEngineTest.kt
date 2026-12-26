@@ -65,6 +65,21 @@ class FormulaEngineTest {
         assertEquals(CellValue.Error(ErrorCode.VALUE), result("A1" to CellValue.Formula("=1+"), target = "A1"))
     }
 
+    @Test fun usesExcelStyleRoundHalfAwayFromZeroAndValidatesArguments() {
+        assertEquals(
+            CellValue.Number(-3.0),
+            result("A1" to CellValue.Formula("=ROUND(-2.5,0)"), target = "A1")
+        )
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            result("A1" to CellValue.Formula("=ABS(2,3)"), target = "A1")
+        )
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            result("A1" to CellValue.Formula("=ROUND(\"text\",1)"), target = "A1")
+        )
+    }
+
     @Test fun supportsStringConcatenationAndComparisons() {
         assertEquals(
             CellValue.Text("FORMAsheets"),
