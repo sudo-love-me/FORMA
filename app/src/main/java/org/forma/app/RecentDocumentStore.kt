@@ -146,6 +146,26 @@ object RecentDocumentStore {
     fun isStarred(context: Context, uri: String): Boolean =
         isValidDocumentUri(uri) && uri in loadStarred(context)
 
+    /**
+     * Checks the currently granted read path for a saved document. Tree-scoped child
+     * documents are authorized by their persisted parent tree grant.
+     */
+    fun hasReadAccess(context: Context, uriValue: String): Boolean {
+        if (!isValidDocumentUri(uriValue)) return false
+        return try {
+            val uri = Uri.parse(uriValue)
+            val persistedUris = context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+            uriValue in persistedUris ||
+                hasPersistedTreeAccess(uriValue, persistedUris) ||
+                (uri.authority == "media" && formaCanReadMediaUri(context, uri))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val updated = loadStarred(context).toMutableSet().apply {
