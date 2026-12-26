@@ -215,7 +215,7 @@ object RecentDocumentStore {
                     val uri = item.optString("uri")
                     val name = sanitizeDisplayName(item.optString("name"))
                     val document = RecentDocument(uri, name)
-                    if (isValidDocumentUri(uri) && (document.hasPersistedReadAccess(persistedUris) || (Uri.parse(uri).authority == "media" && formaMediaAccess(context) != FormaMediaAccess.NONE))) {
+                    if (isValidDocumentUri(uri) && (document.hasPersistedReadAccess(persistedUris) || (Uri.parse(uri).authority == "media" && formaCanReadMediaUri(context, Uri.parse(uri))))) {
                         add(document)
                     }
                 }
