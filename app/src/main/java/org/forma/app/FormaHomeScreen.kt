@@ -60,7 +60,6 @@ internal fun FormaHomeContent(
     onOpenDocument: () -> Unit,
     onCreateNote: () -> Unit,
     onCreatePresentation: () -> Unit,
-    onCreateSheet: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
     onScan: () -> Unit,
@@ -155,8 +154,7 @@ internal fun FormaHomeContent(
                                 "PDF to Word" to "description",
                                 "Export as PDF" to "picture_as_pdf",
                                 "Templates" to "folder_open",
-                                "Slides" to "slideshow",
-                                "Sheets" to "description"
+                                "Slides" to "slideshow"
                             )
                             quickTools.forEach { (title, iconAsset) ->
                                 val click: () -> Unit = when (title) {
@@ -165,7 +163,6 @@ internal fun FormaHomeContent(
                                     "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
                                     "Templates" -> onOpenDiscover
                                     "Slides" -> onCreatePresentation
-                                    "Sheets" -> onCreateSheet
                                     "Export as PDF" -> ({ onToolSelected(FormaDocumentTool.EXPORT_AS_PDF) })
                                     else -> onCreateNote
                                 }
