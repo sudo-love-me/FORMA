@@ -90,6 +90,7 @@ internal object ScopedFolderScanner {
                             break
                         }
 
+                        if (Files.isSymbolicLink(entryPath)) continue
                         val child = entryPath.toFile()
                         if (child.name.startsWith(".")) continue
 
