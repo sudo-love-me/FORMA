@@ -92,7 +92,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.security.MessageDigest
 
 private const val SIGNATURE_MAX_PDF_BYTES = 25 * 1024 * 1024
