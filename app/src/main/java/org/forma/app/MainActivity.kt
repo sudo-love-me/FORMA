@@ -879,12 +879,22 @@ private fun FormaWorkspace(
                 },
                 onImport = { selected ->
                     try {
-                        selected.forEach { item -> recentDocuments = RecentDocumentStore.rememberMedia(context, item.uri, item.displayName) }
+                        var updatedDocuments = recentDocuments
+                        selected.forEach { item ->
+                            updatedDocuments = RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
+                        }
                         recentDocuments = RecentDocumentStore.load(context)
-                        galleryOpen = false
-                        Toast.makeText(context, "Selected media added to Files. Access remains controlled by Android gallery permission.", Toast.LENGTH_LONG).show()
-                    } catch (failure: Exception) {
-                        Toast.makeText(context, "Could not add selected media. Check gallery permission and try again.", Toast.LENGTH_LONG).show()
+                        val storedCount = selected.count { item ->
+                            recentDocuments.any { document -> document.uri == item.uri.toString() }
+                        }
+                        if (storedCount == selected.size) {
+                            galleryOpen = false
+                            Toast.makeText(context, "$storedCount media item(s) added to Files.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Only $storedCount of ${selected.size} media item(s) could be saved to the library. Check secure storage and gallery access.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Could not add selected media. Check secure storage and gallery permission, then try again.", Toast.LENGTH_LONG).show()
                     }
                 },
                 onClose = { galleryOpen = false }
