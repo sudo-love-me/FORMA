@@ -63,6 +63,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload launch animation screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-launch-smoke-screenshot
+          path: app/build/reports/forma-launch-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Install Android emulator components
         run: |
           sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
@@ -129,22 +138,43 @@ jobs:
             exit 1
           fi
 
-          # Confirm the embedded animation JavaScript initialized and emitted
-          # its completion signal; foreground-only checks cannot detect a blank splash.
-          if ! grep -F "Launch animation JS ready; playback rate applied" /tmp/forma-logcat.txt; then
-            echo "FORMA launch animation JavaScript did not initialize."
+          # WebView initialization is asynchronous after the Activity becomes
+          # foreground. Wait for the actual animation readiness signal instead
+          # of racing the renderer startup.
+          wait_for_log() {
+            local expected="$1"
+            local attempts="$2"
+            for attempt in $(seq 1 "$attempts"); do
+              if grep -F "$expected" /tmp/forma-logcat.txt >/dev/null; then
+                grep -F "$expected" /tmp/forma-logcat.txt
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+
+          if ! wait_for_log "Launch animation JS ready; playback rate applied" 15; then
+            echo "FORMA launch animation JavaScript did not initialize within 15 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             exit 1
           fi
-          if ! grep -F "Launch animation completion signal received" /tmp/forma-logcat.txt; then
-            echo "FORMA launch animation did not report completion."
+
+          # Capture a real launch frame after the renderer has had time to draw.
+          sleep 1
+          mkdir -p app/build/reports
+          adb shell screencap -p /sdcard/forma-launch-smoke.png
+          adb pull /sdcard/forma-launch-smoke.png app/build/reports/forma-launch-smoke.png
+
+          if ! wait_for_log "Launch animation completion signal received" 8; then
+            echo "FORMA launch animation did not report completion within 8 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             exit 1
           fi
 
           # The first-launch animation is 5.6 seconds; verify the workspace
           # remains foreground after the launch transition has completed.
-          sleep 2
+          sleep 1
           if ! adb shell dumpsys activity activities \
               | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
               | grep -F "org.forma.app" >/dev/null; then

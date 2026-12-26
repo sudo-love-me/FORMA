@@ -133,6 +133,7 @@ internal fun FormaLaunchExperience(
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    Log.i("FORMA_LAUNCH_TRACE", "Launch HTML page finished loading")
                     if (view == null) {
                         Log.e("FORMA_LAUNCH_TRACE", "Launch WebView finished without a view")
                         finish()
