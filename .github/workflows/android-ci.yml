@@ -63,15 +63,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload launch animation screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: forma-launch-smoke-screenshot
-          path: app/build/reports/forma-launch-smoke.png
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Install Android emulator components
         run: |
           sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
@@ -189,6 +180,15 @@ jobs:
             echo "A fatal application or native crash occurred during emulator launch."
             exit 1
           fi
+
+      - name: Upload launch animation screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-launch-smoke-screenshot
+          path: app/build/reports/forma-launch-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   update-dependency-metadata:
     name: Update dependency locks on main
