@@ -110,13 +110,14 @@ internal object ScopedFolderScanner {
                         try {
                             when {
                                 canonical.isDirectory -> {
-                                    if (next.depth < MAX_DEPTH &&
-                                        pending.size + directoriesVisited < MAX_DIRECTORIES
-                                    ) {
-                                        pending.addLast(PendingDirectory(canonical, next.depth + 1))
-                                    } else if (next.depth >= MAX_DEPTH) {
+                                    if (next.depth >= MAX_DEPTH) {
                                         limitReached = true
                                         limitMessage = "The 6-level depth limit was reached. Results may be incomplete."
+                                    } else if (pending.size + directoriesVisited < MAX_DIRECTORIES) {
+                                        pending.addLast(PendingDirectory(canonical, next.depth + 1))
+                                    } else {
+                                        limitReached = true
+                                        limitMessage = "The 300-directory limit was reached. Results may be incomplete."
                                     }
                                 }
                                 canonical.isFile && canonical.canRead() -> discovered.add(canonical)
