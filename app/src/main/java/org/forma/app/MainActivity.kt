@@ -378,6 +378,41 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
+private fun openSharedStorageFile(context: Context, file: java.io.File) {
+    try {
+        val root = android.os.Environment.getExternalStorageDirectory().canonicalFile
+        val candidate = file.canonicalFile
+        val rootPrefix = root.path.trimEnd(java.io.File.separatorChar) + java.io.File.separator
+        if (!formaHasAllFilesAccess(context) ||
+            !(candidate.path == root.path || candidate.path.startsWith(rootPrefix)) ||
+            !candidate.isFile || !candidate.canRead()
+        ) {
+            Toast.makeText(context, "This file is no longer accessible. Refresh storage access and try again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            context.packageName + ".files",
+            candidate
+        )
+        val mimeType = android.webkit.MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(candidate.extension.lowercase()) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Open " + candidate.name + " with"))
+    } catch (_: android.content.ActivityNotFoundException) {
+        Toast.makeText(context, "No installed app can open this file type.", Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "FORMA could not securely open this file.", Toast.LENGTH_LONG).show()
+    } catch (_: java.io.IOException) {
+        Toast.makeText(context, "FORMA could not verify this file's location.", Toast.LENGTH_LONG).show()
+    } catch (_: IllegalArgumentException) {
+        Toast.makeText(context, "FORMA could not create a secure file link.", Toast.LENGTH_LONG).show()
+    }
+}
+
 private fun formaHasAllFilesAccess(context: Context): Boolean =
     android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
 
@@ -1058,6 +1093,8 @@ private fun FormaWorkspace(
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
                 onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
+                hasAllFilesAccess = formaHasAllFilesAccess(context),
+                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
                 onOpenGallery = { galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
