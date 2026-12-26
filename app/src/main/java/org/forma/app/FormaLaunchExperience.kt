@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import android.provider.Settings
 import android.graphics.Paint
 import android.graphics.Typeface
-import kotlinx.coroutines.withFrameNanos
+import androidx.compose.runtime.withFrameNanos
 
 private val FormaInk = Color(0xFF080A0D)
 private val FormaChrome = Color(0xFFBFC6CF)
@@ -80,7 +80,6 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
                 color = android.graphics.Color.rgb(220, 225, 232)
                 textSize = textSize
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacingCompat = 0f
             }
             val widths = word.map { paint.measureText(it.toString()) }
             val gap = textSize * 0.055f
@@ -129,7 +128,6 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
             val legStroke = 3.4f * scale
             val bodyRadius = 12f * scale
             val bodyCenter = Offset(scorpionX, bodyY)
-            val chromeStroke = Stroke(width = legStroke, cap = StrokeCap.Round)
             val legs = listOf(
                 Triple(-1f, -0.18f, 0.34f), Triple(-1f, 0.02f, 0.56f),
                 Triple(-1f, 0.20f, 0.76f), Triple(-0.45f, 0.34f, 0.94f),
@@ -197,7 +195,3 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
 private fun easeOut(value: Float): Float = 1f - (1f - value) * (1f - value)
 private fun easeInOut(value: Float): Float = value * value * (3f - 2f * value)
 
-// Android's Paint does not expose a portable letter-spacing property.
-private var Paint.letterSpacingCompat: Float
-    get() = 0f
-    set(@Suppress("UNUSED_PARAMETER") value) { }
