@@ -930,7 +930,7 @@ private fun FormaWorkspace(
         },
         bottomBar = {}
     ) { padding ->
-        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN
+        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN && !galleryOpen
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
         if (activeToolName != null) {
@@ -1024,6 +1024,7 @@ private fun FormaWorkspace(
                 ),
                 access = formaMediaAccess(context),
                 hasVideoAccess = formaHasVideoAccess(context),
+                permissionRefresh = mediaPermissionRefresh,
                 onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
                 onRequestVideoAccess = { galleryPermission.launch(formaVideoPermissionNames()) },
                 onOpen = { item ->
