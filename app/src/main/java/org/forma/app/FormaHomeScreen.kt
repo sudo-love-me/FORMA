@@ -103,8 +103,8 @@ internal fun FormaHomeContent(
                         color = Color(0xFF15191F),
                         shadowElevation = 1.dp
                     ) {
-                        FormaBrandLogo(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp).height(104.dp)
+                        FormaBrandBanner(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp).height(150.dp)
                         )
                     }
                 }

@@ -1,31 +1,26 @@
-# FORMA single-letter brand and launch acceptance
+# FORMA brand artwork and launch acceptance
 
-## Visual identity
+## Brand assets
+- App logo: use the supplied 1024 × 1024 black-background scorpion artwork as the canonical app-logo artwork.
+- Banner: use the supplied 1024 × 500 artwork for the Home brand banner.
+- Launcher icon: use an Android-native vector adaptation of the scorpion/F identity on a black adaptive-icon background.
+- Preserve the black-red metallic scorpion finish, silver F, and silver FORMA wordmark. Do not substitute the rejected single-F-only identity.
 
-- The complete app identity is a single geometric, metallic-silver capital F.
-- Do not include a scorpion, spider, mascot, wordmark, underline, shield, or enclosing badge.
-- Use a restrained black background and subtle crimson edge accent.
-- The same F silhouette must be used in the in-app brand panel, Android adaptive launcher icon, and launch intro.
-- Keep the F bold, legible, and centered at small launcher sizes.
+## Launch animation
+- Use the supplied FORMA Launch Animation choreography: silver F drops into place; the black-red metallic scorpion walks left-to-right and reveals FORMA behind it; the red underline/glow completes the lockup.
+- Keep the animation bundled and offline. No video download or remote requests.
+- Keep the authored 5.6-second sequence, with tap-to-skip and a bounded fallback timeout.
+- Respect system reduced motion / disabled animations by skipping directly to the workspace.
 
-## Launch experience
-
-- Use a short, elegant vector-only reveal of the single F (approximately 1.25 seconds).
-- The F fades/scales into place with a restrained metallic sheen; no extra symbols or text.
-- Tap-to-skip opens the workspace immediately.
-- A system animator duration scale of zero skips the intro.
-- The workspace must appear automatically after the short intro; never wait indefinitely.
-
-## Accessibility and resilience
-
-- Use bundled vector/drawing primitives; no video, network request, or large raster animation.
-- Verify portrait layout and short/tall display sizes.
-- Keep the monogram centered and within safe visible bounds.
+## Android integration
+- The launch page is a bundled, trusted asset. Disable network loads, DOM storage, content access, and JavaScript access to external windows.
+- Destroy the WebView when the launch screen exits.
+- App logo and banner render from local SVG assets without network access.
+- Keep the Android adaptive icon native and legible at small sizes.
 
 ## Required verification before merge
-
-- Android CI: Gradle dependency verification, debug build, unit tests and lint.
-- Emulator smoke test: install, launch, and check for fatal exceptions.
-- Manual visual inspection: F silhouette, metallic finish, centering, skip behavior and reduced-motion behavior.
+- Android CI: dependency verification, debug build, unit tests and lint.
+- Emulator smoke test: install, launch, ensure the animation completes or can be skipped, and check for fatal exceptions.
+- Manual visual inspection: app icon, Home banner, animation sequence, skip behavior and reduced-motion behavior.
 - Physical-device testing on Samsung Galaxy A33 and Samsung Galaxy A07.
 - Do not merge until CI is green and both physical-device checks are recorded.
