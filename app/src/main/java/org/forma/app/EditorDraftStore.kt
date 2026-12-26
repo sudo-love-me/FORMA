@@ -33,7 +33,9 @@ object EditorDraftStore {
                 prefs.edit().remove(legacyCsvKey(documentUri)).commit()
                 content
             } catch (_: Exception) {
-                prefs.edit().remove(encryptedKey).remove(legacyCsvKey(documentUri)).commit()
+                // Keep authenticated ciphertext for recovery if the Keystore is temporarily
+                // unavailable. Never fall back to a legacy plaintext draft.
+                prefs.edit().remove(legacyCsvKey(documentUri)).commit()
                 null
             }
         }
@@ -72,8 +74,9 @@ object EditorDraftStore {
                 .remove(legacyKey!!)
                 .commit()
             if (!committed) {
+                // Preserve any previous encrypted CSV draft and last-document reference.
+                // Remove only legacy plaintext remnants after a failed secure write.
                 prefs.edit()
-                    .remove(csvEncryptedKey(documentUri))
                     .remove(legacyKey)
                     .remove(LEGACY_LAST_CSV_URI_KEY)
                     .commit()
@@ -94,7 +97,8 @@ object EditorDraftStore {
                 RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
                     .takeIf(::isValidUri)
             } catch (_: Exception) {
-                prefs.edit().remove(LAST_CSV_URI_KEY).remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                // A transient Keystore failure must not erase the encrypted recovery pointer.
+                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
                 null
             }
         }
@@ -147,7 +151,8 @@ object EditorDraftStore {
                 prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
                 content
             } catch (_: Exception) {
-                prefs.edit().remove(PRESENTATION_KEY).remove(LEGACY_PRESENTATION_KEY).commit()
+                // Preserve encrypted presentation data if decryption temporarily fails.
+                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
                 null
             }
         }
