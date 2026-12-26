@@ -95,7 +95,7 @@ internal fun BackupRestorePanel(
                     }
                     Toast.makeText(
                         context,
-                        "${if (pendingBackupEncrypted) "Encrypted" else "Unencrypted"} backup created: ${result.backedUp} files, ${result.bytes / 1_048_576} MB.",
+                        "${if (pendingBackupEncrypted) "Encrypted" else "Unencrypted"} backup created: ${result.backedUp} files and ${collections.size} collections, ${result.bytes / 1_048_576} MB.",
                         Toast.LENGTH_LONG
                     ).show()
                 } catch (failure: Exception) {
@@ -139,9 +139,9 @@ internal fun BackupRestorePanel(
                         onRestoreCompleted(result.restoredDocuments, result.restoredCollections)
                     }
                     val message = if (result.failedNames.isEmpty()) {
-                        "Restored ${result.restored} files."
+                        "Restored ${result.restored} files and ${result.restoredCollections.size} collections."
                     } else {
-                        "Restored ${result.restored}; failed ${result.failedNames.size}. Check the destination for completed files."
+                        "Restored ${result.restored} files and ${result.restoredCollections.size} collections; failed ${result.failedNames.size} files. Check the destination for completed files."
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
