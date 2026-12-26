@@ -2,17 +2,9 @@ package org.forma.app
 
 import android.os.Environment
 import android.os.StatFs
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,25 +14,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,11 +47,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private enum class FormaFileFilter(val label: String) {
-    ALL("All"), PDF("PDF"), IMAGES("Images"), TEXT("Text"), CSV("CSV"), OTHER("Other")
+    ALL("All"), DOCUMENTS("Documents"), IMAGES("Images"), VIDEOS("Videos"),
+    AUDIO("Audio"), ARCHIVES("Archives"), OTHER("Other")
 }
 
 @Composable
@@ -60,7 +64,13 @@ internal fun FormaFilesScreen(
     modifier: Modifier = Modifier,
     recentDocuments: List<RecentDocument>,
     starredDocuments: Set<String>,
+    collections: List<FormaCollection>,
     onToggleStar: (RecentDocument) -> Unit,
+    onCreateCollection: (String) -> Unit,
+    onRenameCollection: (String, String) -> Unit,
+    onDeleteCollection: (String) -> Unit,
+    onAddDocumentToCollection: (String, String) -> Unit,
+    onRemoveDocumentFromCollection: (String, String) -> Unit,
     searchQuery: String,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
@@ -76,13 +86,22 @@ internal fun FormaFilesScreen(
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(FormaFileFilter.ALL.name) }
     var sortByName by rememberSaveable { mutableStateOf(false) }
+    var quickView by rememberSaveable { mutableStateOf("ALL") }
+    var selectedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCreateCollection by rememberSaveable { mutableStateOf(false) }
+    var newCollectionName by rememberSaveable { mutableStateOf("") }
+    var renameCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameCollectionName by rememberSaveable { mutableStateOf("") }
+    var addToCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCollectionUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+
     val storageRoot = remember { Environment.getExternalStorageDirectory().canonicalFile }
     var currentStorageDirectory by remember(hasAllFilesAccess) { mutableStateOf(storageRoot) }
     var storageEntries by remember { mutableStateOf<List<File>>(emptyList()) }
     var storageError by remember { mutableStateOf<String?>(null) }
     var storageLoading by remember { mutableStateOf(false) }
     var storageTruncated by remember { mutableStateOf(false) }
-    var storageExpanded by rememberSaveable { mutableStateOf(true) }
+    var storageExpanded by rememberSaveable { mutableStateOf(false) }
     var storageCategory by rememberSaveable { mutableStateOf("All") }
     var storageSort by rememberSaveable { mutableStateOf("Name") }
     val storageStats = remember(hasAllFilesAccess) {
@@ -91,16 +110,6 @@ internal fun FormaFilesScreen(
             stats.totalBytes to stats.availableBytes
         }.getOrNull() else null
     }
-    val visibleStorageEntries = storageEntries
-        .filter { entry -> entry.isDirectory || matchesStorageCategory(entry, storageCategory) }
-        .filter { entry -> searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true) }
-        .let { entries ->
-            when (storageSort) {
-                "Size" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.length() }))
-                "Modified" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { -it.lastModified() }))
-                else -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-            }
-        }
 
     LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
         if (!hasAllFilesAccess) {
@@ -143,7 +152,6 @@ internal fun FormaFilesScreen(
                         }
                     }
                 }
-                safeChildren.sortWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
                 safeChildren.take(250) to (safeChildren.size > 250)
             }
             storageEntries = result.first
@@ -157,288 +165,526 @@ internal fun FormaFilesScreen(
     }
 
     val filter = FormaFileFilter.entries.firstOrNull { it.name == selectedFilter } ?: FormaFileFilter.ALL
-    val filteredDocuments = recentDocuments
-        .asSequence()
+    val filteredDocuments = recentDocuments.asSequence()
         .filter { it.displayName.contains(searchQuery.trim(), ignoreCase = true) }
         .filter { matchesFormaFileFilter(it, filter) }
-        .let { if (sortByName) it.sortedBy { document -> document.displayName.lowercase() } else it }
-        .toList()
+        .filter { document ->
+            when (quickView) {
+                "STARRED" -> document.uri in starredDocuments
+                "RECENT" -> true
+                "COLLECTIONS", "ALL", "LIBRARY" -> true
+                else -> true
+            }
+        }
+        .let { sequence ->
+            val viewItems = sequence.toList()
+            when {
+                quickView == "RECENT" -> viewItems.take(12)
+                sortByName -> viewItems.sortedBy { it.displayName.lowercase() }
+                else -> viewItems
+            }
+        }
+
+    val activeCollection = collections.firstOrNull { it.id == selectedCollectionId }
+    val collectionDocuments = activeCollection?.let { collection ->
+        recentDocuments.filter { it.uri in collection.documentUris }
+            .filter { it.displayName.contains(searchQuery.trim(), ignoreCase = true) }
+    }.orEmpty()
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 136.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                Text("Files", style = MaterialTheme.typography.headlineLarge)
-                Text("A focused library for documents you choose to open in FORMA.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("FORMA Files", style = MaterialTheme.typography.headlineLarge)
+                Text("Your files, documents and collections in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Quick access", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAccessCard("Recent", "history", quickView == "RECENT", Modifier.weight(1f)) { quickView = "RECENT"; selectedCollectionId = null }
+                QuickAccessCard("Starred", "star", quickView == "STARRED", Modifier.weight(1f)) { quickView = "STARRED"; selectedCollectionId = null }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAccessCard("Collections", "folder_open", quickView == "COLLECTIONS", Modifier.weight(1f)) { quickView = "COLLECTIONS"; selectedCollectionId = null }
+                QuickAccessCard("Your Library", "folder", quickView == "LIBRARY", Modifier.weight(1f)) { quickView = "LIBRARY"; selectedCollectionId = null }
+            }
+        }
+
+        if (selectedCollectionId == null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(Modifier.size(46.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                            Box(contentAlignment = Alignment.Center) {
-                                FormaSvgIcon("folder_open", null, Modifier.size(25.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Collections", style = MaterialTheme.typography.titleLarge)
+                            Text("Group files without moving or duplicating them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { newCollectionName = ""; showCreateCollection = true }) {
+                            FormaSvgIcon("add", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("New")
+                        }
+                    }
+                    if (collections.isEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                FormaSvgIcon("folder_open", null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("No collections yet", style = MaterialTheme.typography.titleSmall)
+                                    Text("Create collections such as Work, School or Receipts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Your document library", style = MaterialTheme.typography.titleMedium)
-                            Text("${recentDocuments.size} saved file entries", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        collections.chunked(2).forEach { rowCollections ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rowCollections.forEach { collection ->
+                                    Card(
+                                        modifier = Modifier.weight(1f).clickable {
+                                            selectedCollectionId = collection.id
+                                            quickView = "COLLECTIONS"
+                                        },
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                    ) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FormaSvgIcon("folder_open", null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Text(collection.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${collection.documentUris.size} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                if (rowCollections.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onImportDocuments, modifier = Modifier.weight(1f)) {
-                            FormaSvgIcon("upload_file", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(7.dp))
-                            Text("Import files")
-                        }
-                        TextButton(onClick = onCreateNote, modifier = Modifier.weight(1f)) {
-                            FormaSvgIcon("add", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(5.dp))
-                            Text("New document")
-                        }
-                    }
-                    TextButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth()) {
-                        FormaSvgIcon("description", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(7.dp))
-                        Text("Browse Gallery · Photos & videos")
                     }
                 }
             }
+        } else if (activeCollection != null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { selectedCollectionId = null }) {
+                            FormaSvgIcon("arrow_back", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("Collections")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
+                            renameCollectionId = activeCollection.id
+                            renameCollectionName = activeCollection.name
+                        }) { Text("Rename") }
+                        TextButton(onClick = {
+                            onDeleteCollection(activeCollection.id)
+                            selectedCollectionId = null
+                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    }
+                    Text(activeCollection.name, style = MaterialTheme.typography.headlineSmall)
+                    Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = {
+                        pendingCollectionUris = activeCollection.documentUris
+                        addToCollectionId = activeCollection.id
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        FormaSvgIcon("add", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add files to collection")
+                    }
+                    if (collectionDocuments.isEmpty()) {
+                        Text("This collection is empty. Add documents from Your Document Library.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            items(collectionDocuments, key = { it.uri }) { document ->
+                FormaFilesDocumentCard(
+                    document = document,
+                    isStarred = document.uri in starredDocuments,
+                    onOpen = { onOpenRecent(document) },
+                    onToggleStar = { onToggleStar(document) },
+                    onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
+                    removeLabel = "Remove from collection"
+                )
+            }
         }
-        if (hasAllFilesAccess) {
+
+        if (selectedCollectionId == null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("FORMA Library", style = MaterialTheme.typography.titleLarge)
+                    Text("Browse your accessible files by type.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FormaFileFilter.entries.forEach { option ->
+                            FilterChip(
+                                selected = option == filter,
+                                onClick = { selectedFilter = option.name; quickView = "ALL" },
+                                label = { Text(option.label) }
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { storageExpanded = !storageExpanded }
-                                .padding(vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text("Device Storage", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    currentStorageDirectory.relativeToOrSelf(storageRoot).path
-                                        .takeIf { it != "." } ?: "Shared storage",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    FormaSvgIcon("folder", null, Modifier.size(23.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Your Document Library", style = MaterialTheme.typography.titleMedium)
+                                Text("${recentDocuments.size} saved file entries", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        if (storageExpanded) {
-                            storageStats?.let { (totalBytes, availableBytes) ->
-                                val usedBytes = (totalBytes - availableBytes).coerceAtLeast(0L)
-                                val usedFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Internal storage", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${formatStorageFileSize(usedBytes)} used of ${formatStorageFileSize(totalBytes)}", style = MaterialTheme.typography.titleMedium)
-                                    Box(
-                                        Modifier.fillMaxWidth().height(8.dp)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxWidth(usedFraction).height(8.dp)
-                                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
-                                        )
-                                    }
-                                    Text("${formatStorageFileSize(availableBytes)} available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(onClick = onImportDocuments, modifier = Modifier.weight(1f)) {
+                                FormaSvgIcon("upload_file", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Import files")
                             }
-                            Text("Browse by type", style = MaterialTheme.typography.titleSmall)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("All", "Images", "Videos", "Audio", "Documents", "Archives", "Other").forEach { category ->
-                                    FilterChip(
-                                        selected = storageCategory == category,
-                                        onClick = { storageCategory = category },
-                                        label = { Text(category) }
-                                    )
-                                }
+                            TextButton(onClick = onCreateNote, modifier = Modifier.weight(1f)) {
+                                FormaSvgIcon("add", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(5.dp))
+                                Text("New document")
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Name", "Size", "Modified").forEach { sort ->
-                                    TextButton(onClick = { storageSort = sort }) {
-                                        Text(if (storageSort == sort) "$sort ✓" else sort)
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Start,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val parent = currentStorageDirectory.parentFile?.canonicalFile
-                                        if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
-                                            currentStorageDirectory = parent
-                                        }
-                                    },
-                                    enabled = currentStorageDirectory != storageRoot
-                                ) {
-                                    FormaSvgIcon("arrow_upward", "Go back to parent folder", Modifier.size(22.dp).rotate(270f), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                            when {
-                                storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
-                                storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                visibleStorageEntries.isEmpty() -> Text(if (storageEntries.isEmpty()) "This folder is empty or contains no accessible items." else "No items match this category or search.", style = MaterialTheme.typography.bodySmall)
-                            }
-                            visibleStorageEntries.forEach { entry ->
-                                Row(
-                                    Modifier.fillMaxWidth().clickable {
-                                        if (entry.isDirectory) currentStorageDirectory = entry
-                                        else onOpenStorageFile(entry)
-                                    }.padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    FormaSvgIcon(
-                                        if (entry.isDirectory) "folder_open" else "description",
-                                        null,
-                                        Modifier.size(22.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
-                                }
-                            }
-                            if (storageTruncated) {
-                                Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(
-                                "FORMA lists one folder at a time. It does not recursively scan or index your device. Android-protected app folders are not shown.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        }
+                        TextButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth()) {
+                            FormaSvgIcon("image", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Browse Gallery · Photos & videos")
                         }
                     }
                 }
             }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Browse by type", style = MaterialTheme.typography.titleMedium)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormaFileFilter.entries.forEach { option ->
-                        val selected = option == filter
+
+            if (hasAllFilesAccess) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Surface(
-                            modifier = Modifier.clickable { selectedFilter = option.name },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+                            modifier = Modifier.fillMaxWidth().clip(CircleShape)
+                                .clickable { storageExpanded = !storageExpanded },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            Text(
-                                option.label,
-                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                            )
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
+                                Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            }
                         }
-                    }
-                }
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Library", style = MaterialTheme.typography.titleLarge)
-                    Text("${filteredDocuments.size} matching files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { sortByName = !sortByName }) {
-                    Text(if (sortByName) "Name ↑" else "Recent ↓")
-                }
-                TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) {
-                    Text(if (recentFilesGrid) "List" else "Grid")
-                }
-                if (recentFilesExpanded) {
-                    TextButton(onClick = { onRecentFilesExpandedChange(false) }) {
-                        Text("Hide")
-                    }
-                }
-            }
-        }
-        if (filteredDocuments.isEmpty()) {
-            item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        FormaSvgIcon("folder_open", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (recentDocuments.isEmpty()) "Your library is empty" else "No matching files", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (recentDocuments.isEmpty()) "Import a document from your device or create a new text document. FORMA only sees files you select." else "Try another file type or search term.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (recentDocuments.isEmpty()) Button(onClick = onImportDocuments) { Text("Import your first file") }
-                    }
-                }
-            }
-        } else if (recentFilesExpanded) {
-            if (recentFilesGrid) {
-                items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { document ->
-                            FormaFilesDocumentCard(
-                                document, Modifier.weight(1f), document.uri in starredDocuments,
-                                { onOpenRecent(document) }, { onToggleStar(document) }, { onRemoveRecent(document) }
-                            )
+
+                        if (storageExpanded) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                    Text("Device Storage", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                    Text(
+                                        currentStorageDirectory.relativeToOrSelf(storageRoot).path
+                                            .takeIf { it != "." } ?: "Shared storage",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    storageStats?.let { (totalBytes, availableBytes) ->
+                                        val usedBytes = (totalBytes - availableBytes).coerceAtLeast(0L)
+                                        val usedFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Internal storage", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("${formatStorageFileSize(usedBytes)} used of ${formatStorageFileSize(totalBytes)}", style = MaterialTheme.typography.titleMedium)
+                                            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                                Box(Modifier.fillMaxWidth(usedFraction).height(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)))
+                                            }
+                                            Text("${formatStorageFileSize(availableBytes)} available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                        if (currentStorageDirectory != storageRoot) {
+                                            Surface(
+                                                modifier = Modifier.size(44.dp).clickable {
+                                                    val parent = currentStorageDirectory.parentFile?.canonicalFile
+                                                    if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
+                                                        currentStorageDirectory = parent
+                                                    }
+                                                },
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primaryContainer
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    FormaSvgIcon("arrow_upward", "Go back to parent folder", Modifier.size(22.dp).rotate(270f), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text("Browse by type", style = MaterialTheme.typography.titleSmall)
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Images", "Videos", "Audio", "Documents", "Archives", "Other").forEach { category ->
+                                            FilterChip(selected = storageCategory == category, onClick = { storageCategory = category }, label = { Text(category) })
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("Name", "Size", "Modified").forEach { sort ->
+                                            FilterChip(selected = storageSort == sort, onClick = { storageSort = sort }, label = { Text(sort) })
+                                        }
+                                    }
+                                    when {
+                                        storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
+                                        storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        storageEntries.isEmpty() -> Text("This folder is empty or contains no accessible items.", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    val visibleStorageEntries = storageEntries
+                                        .filter { entry -> entry.isDirectory || matchesStorageCategory(entry, storageCategory) }
+                                        .filter { entry -> searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true) }
+                                        .let { entries ->
+                                            when (storageSort) {
+                                                "Size" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.length() }))
+                                                "Modified" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { -it.lastModified() }))
+                                                else -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+                                            }
+                                        }
+                                    if (visibleStorageEntries.isEmpty() && storageEntries.isNotEmpty()) {
+                                        Text("No items match this category or search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    visibleStorageEntries.forEach { entry ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable {
+                                                if (entry.isDirectory) currentStorageDirectory = entry else onOpenStorageFile(entry)
+                                            }.padding(vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            FormaSvgIcon(if (entry.isDirectory) "folder_open" else "description", null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
+                                        }
+                                    }
+                                    if (storageTruncated) Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("FORMA browses one folder at a time. It does not recursively scan your device. Android-protected app folders are not shown.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else {
-                items(filteredDocuments, key = { it.uri }) { document ->
-                    FormaFilesDocumentCard(
-                        document, isStarred = document.uri in starredDocuments,
-                        onOpen = { onOpenRecent(document) },
-                        onToggleStar = { onToggleStar(document) },
-                        onRemove = { onRemoveRecent(document) }
-                    )
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Device Storage", style = MaterialTheme.typography.titleMedium)
+                            Text("Grant All files access in Android settings to browse shared storage here. You can still import selected files without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
-        } else {
-            item { TextButton(onClick = { onRecentFilesExpandedChange(true) }) { Text("Show ${filteredDocuments.size} files") } }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (quickView == "STARRED") "Starred files" else if (quickView == "RECENT") "Recent files" else "Library files", style = MaterialTheme.typography.titleLarge)
+                        Text("${filteredDocuments.size} matching files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { sortByName = !sortByName }) { Text(if (sortByName) "Name ↑" else "Recent ↓") }
+                    TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) { Text(if (recentFilesGrid) "List" else "Grid") }
+                }
+            }
+
+            if (filteredDocuments.isEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            FormaSvgIcon("folder_open", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (quickView == "STARRED") "No starred files yet" else if (recentDocuments.isEmpty()) "Your Document Library is empty" else "No matching files", style = MaterialTheme.typography.titleMedium)
+                            Text(if (recentDocuments.isEmpty()) "Import a document or create a new text document. FORMA only sees files you select." else "Try another category or search term.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (recentDocuments.isEmpty()) Button(onClick = onImportDocuments) { Text("Import your first file") }
+                        }
+                    }
+                }
+            } else if (recentFilesExpanded) {
+                if (recentFilesGrid) {
+                    items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { document ->
+                                FormaFilesDocumentCard(
+                                    document = document,
+                                    modifier = Modifier.weight(1f),
+                                    isStarred = document.uri in starredDocuments,
+                                    onOpen = { onOpenRecent(document) },
+                                    onToggleStar = { onToggleStar(document) },
+                                    onRemove = { onRemoveRecent(document) },
+                                    onAddToCollection = { id ->
+                                        onAddDocumentToCollection(id, document.uri)
+                                    },
+                                    collections = collections
+                                )
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    items(filteredDocuments, key = { it.uri }) { document ->
+                        FormaFilesDocumentCard(
+                            document = document,
+                            isStarred = document.uri in starredDocuments,
+                            onOpen = { onOpenRecent(document) },
+                            onToggleStar = { onToggleStar(document) },
+                            onRemove = { onRemoveRecent(document) },
+                            onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri) },
+                            collections = collections
+                        )
+                    }
+                }
+            } else {
+                item { TextButton(onClick = { onRecentFilesExpandedChange(true) }) { Text("Show ${filteredDocuments.size} files") } }
+            }
         }
-        item {
-            Text(
-                "Use the document picker for selected-file access, or browse shared storage above when All files access is enabled. Gallery separately displays photos and videos after you grant media access.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    }
+
+    if (showCreateCollection) {
+        AlertDialog(
+            onDismissRequest = { showCreateCollection = false },
+            title = { Text("Create collection") },
+            text = {
+                OutlinedTextField(
+                    value = newCollectionName,
+                    onValueChange = { newCollectionName = it.take(48) },
+                    label = { Text("Collection name") },
+                    singleLine = true,
+                    supportingText = { Text("Up to 48 characters. Collection names must be unique.") }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newCollectionName.trim().isNotEmpty() &&
+                        collections.none { it.name.equals(newCollectionName.trim(), true) },
+                    onClick = {
+                        onCreateCollection(newCollectionName)
+                        showCreateCollection = false
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreateCollection = false }) { Text("Cancel") } }
+        )
+    }
+
+    renameCollectionId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { renameCollectionId = null },
+            title = { Text("Rename collection") },
+            text = {
+                OutlinedTextField(
+                    value = renameCollectionName,
+                    onValueChange = { renameCollectionName = it.take(48) },
+                    label = { Text("Collection name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameCollectionName.trim().isNotEmpty() &&
+                        collections.none { it.id != id && it.name.equals(renameCollectionName.trim(), true) },
+                    onClick = {
+                        onRenameCollection(id, renameCollectionName)
+                        renameCollectionId = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renameCollectionId = null }) { Text("Cancel") } }
+        )
+    }
+
+    addToCollectionId?.let { id ->
+        val targetCollection = collections.firstOrNull { it.id == id }
+        AlertDialog(
+            onDismissRequest = { addToCollectionId = null },
+            title = { Text("Add files to collection") },
+            text = {
+                if (targetCollection == null) {
+                    Text("This collection is no longer available.")
+                } else if (recentDocuments.isEmpty()) {
+                    Text("Your Document Library is empty. Import or open files first.")
+                } else {
+                    Column(Modifier.height(340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        recentDocuments.forEach { document ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = document.uri in pendingCollectionUris,
+                                    onCheckedChange = { checked ->
+                                        pendingCollectionUris = if (checked) pendingCollectionUris + document.uri else pendingCollectionUris - document.uri
+                                    }
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(document.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = targetCollection != null,
+                    onClick = {
+                        targetCollection?.let { collection ->
+                            (collection.documentUris - pendingCollectionUris).forEach { uri ->
+                                onRemoveDocumentFromCollection(id, uri)
+                            }
+                            (pendingCollectionUris - collection.documentUris).forEach { uri ->
+                                onAddDocumentToCollection(id, uri)
+                            }
+                        }
+                        addToCollectionId = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { addToCollectionId = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun QuickAccessCard(
+    title: String,
+    icon: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(76.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FormaSvgIcon(icon, null, Modifier.size(23.dp), tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -450,12 +696,18 @@ private fun FormaFilesDocumentCard(
     isStarred: Boolean,
     onOpen: () -> Unit,
     onToggleStar: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onAddToCollection: ((String) -> Unit)? = null,
+    collections: List<FormaCollection> = emptyList(),
+    removeLabel: String = "Remove from library"
 ) {
     val extension = document.displayName.substringAfterLast('.', "").uppercase().take(8)
     val typeLabel = when (extension) {
         "PDF" -> "PDF DOCUMENT"
         "PNG", "JPG", "JPEG", "WEBP", "HEIC", "GIF", "BMP" -> "IMAGE"
+        "MP4", "MKV", "MOV", "3GP", "WEBM", "AVI", "M4V" -> "VIDEO"
+        "MP3", "M4A", "AAC", "WAV", "OGG", "FLAC", "OPUS" -> "AUDIO"
+        "ZIP", "RAR", "7Z", "TAR", "GZ", "BZ2" -> "ARCHIVE"
         "TXT", "MD", "RTF" -> "TEXT DOCUMENT"
         "CSV", "XLS", "XLSX" -> "SPREADSHEET"
         else -> if (extension.isBlank()) "FILE" else "$extension FILE"
@@ -465,21 +717,11 @@ private fun FormaFilesDocumentCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Box(contentAlignment = Alignment.Center) {
-                        FormaSvgIcon(
-                            when (extension) {
-                                "PDF" -> "picture_as_pdf"
-                                "PNG", "JPG", "JPEG", "WEBP", "HEIC", "GIF", "BMP" -> "description"
-                                "CSV", "XLS", "XLSX" -> "description"
-                                else -> "description"
-                            },
-                            typeLabel,
-                            Modifier.size(22.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        FormaSvgIcon("description", typeLabel, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
                 Spacer(Modifier.width(10.dp))
@@ -493,7 +735,33 @@ private fun FormaFilesDocumentCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onOpen) { Text("Open") }
-                TextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                if (onAddToCollection != null && collections.isNotEmpty()) {
+                    var showCollectionChoices by remember(document.uri) { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { showCollectionChoices = true }) { Text("Organize") }
+                        if (showCollectionChoices) {
+                            AlertDialog(
+                                onDismissRequest = { showCollectionChoices = false },
+                                title = { Text("Add to collection") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        collections.forEach { collection ->
+                                            TextButton(
+                                                onClick = {
+                                                    onAddToCollection(collection.id)
+                                                    showCollectionChoices = false
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text(collection.name) }
+                                        }
+                                    }
+                                },
+                                confirmButton = { TextButton(onClick = { showCollectionChoices = false }) { Text("Close") } }
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onRemove) { Text(removeLabel, color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -501,20 +769,23 @@ private fun FormaFilesDocumentCard(
 
 private fun matchesStorageCategory(file: File, category: String): Boolean {
     if (file.isDirectory) return true
-    val extension = file.extension.lowercase()
+    return matchesExtension(file.extension, category)
+}
+
+private fun matchesExtension(extensionValue: String, category: String): Boolean {
+    val extension = extensionValue.lowercase()
+    val images = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp")
+    val videos = setOf("mp4", "mkv", "mov", "3gp", "webm", "avi", "m4v")
+    val audio = setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
+    val documents = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md", "odt", "ods")
+    val archives = setOf("zip", "rar", "7z", "tar", "gz", "bz2")
     return when (category) {
-        "Images" -> extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp")
-        "Videos" -> extension in setOf("mp4", "mkv", "mov", "3gp", "webm", "avi", "m4v")
-        "Audio" -> extension in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
-        "Documents" -> extension in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md")
-        "Archives" -> extension in setOf("zip", "rar", "7z", "tar", "gz", "bz2")
-        "Other" -> extension !in setOf(
-            "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp",
-            "mp4", "mkv", "mov", "3gp", "webm", "avi", "m4v",
-            "mp3", "m4a", "aac", "wav", "ogg", "flac", "opus",
-            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md",
-            "zip", "rar", "7z", "tar", "gz", "bz2"
-        )
+        "Images" -> extension in images
+        "Videos" -> extension in videos
+        "Audio" -> extension in audio
+        "Documents" -> extension in documents
+        "Archives" -> extension in archives
+        "Other" -> extension !in images && extension !in videos && extension !in audio && extension !in documents && extension !in archives
         else -> true
     }
 }
@@ -528,18 +799,11 @@ private fun formatStorageFileSize(bytes: Long): String {
         size /= 1024.0
         unitIndex++
     }
-    return if (unitIndex == 0) "${bytes} B" else String.format(java.util.Locale.ROOT, "%.1f %s", size, units[unitIndex])
+    return if (unitIndex == 0) "$bytes B" else String.format(java.util.Locale.ROOT, "%.1f %s", size, units[unitIndex])
 }
 
-private fun matchesFormaFileFilter(document: RecentDocument, filter: FormaFileFilter): Boolean {
-    if (filter == FormaFileFilter.ALL) return true
-    val extension = document.displayName.substringAfterLast('.', "").lowercase()
-    return when (filter) {
+private fun matchesFormaFileFilter(document: RecentDocument, filter: FormaFileFilter): Boolean =
+    when (filter) {
         FormaFileFilter.ALL -> true
-        FormaFileFilter.PDF -> extension == "pdf"
-        FormaFileFilter.IMAGES -> extension in setOf("png", "jpg", "jpeg", "webp", "heic", "gif", "bmp")
-        FormaFileFilter.TEXT -> extension in setOf("txt", "md", "rtf")
-        FormaFileFilter.CSV -> extension == "csv"
-        FormaFileFilter.OTHER -> extension !in setOf("pdf", "png", "jpg", "jpeg", "webp", "heic", "gif", "bmp", "txt", "md", "rtf", "csv")
+        else -> matchesExtension(document.displayName.substringAfterLast('.', ""), filter.label)
     }
-}
