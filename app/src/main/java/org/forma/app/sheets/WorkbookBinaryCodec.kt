@@ -32,6 +32,9 @@ internal object WorkbookBinaryCodec {
                 data.writeUTF(sheet.id)
                 data.writeUTF(sheet.name)
                 data.writeBoolean(sheet.hidden)
+                require(sheet.columnWidths.size <= MAX_DIMENSIONS && sheet.rowHeights.size <= MAX_DIMENSIONS) {
+                    "Workbook dimension metadata limit exceeded."
+                }
                 data.writeInt(sheet.frozenRows)
                 data.writeInt(sheet.frozenColumns)
                 data.writeInt(sheet.columnWidths.size)
