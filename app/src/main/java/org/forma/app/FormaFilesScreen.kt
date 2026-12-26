@@ -224,22 +224,28 @@ internal fun FormaFilesScreen(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { storageExpanded = !storageExpanded },
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { storageExpanded = !storageExpanded }
+                                .padding(vertical = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Device storage", style = MaterialTheme.typography.titleMedium)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text("Device Storage", style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     currentStorageDirectory.relativeToOrSelf(storageRoot).path
                                         .takeIf { it != "." } ?: "Shared storage",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
-                            Text(if (storageExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
                         }
                         if (storageExpanded) {
                             storageStats?.let { (totalBytes, availableBytes) ->
@@ -279,7 +285,7 @@ internal fun FormaFilesScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(
@@ -291,7 +297,7 @@ internal fun FormaFilesScreen(
                                     },
                                     enabled = currentStorageDirectory != storageRoot
                                 ) {
-                                    FormaSvgIcon("arrow_upward", "Go to parent folder", Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                                    FormaSvgIcon("arrow_back", "Go back to parent folder", Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                                 }
                             }
                             when {
