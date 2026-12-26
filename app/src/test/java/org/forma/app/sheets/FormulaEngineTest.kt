@@ -80,6 +80,17 @@ class FormulaEngineTest {
         )
     }
 
+    @Test fun tokenizesNotEqualComparisonOperator() {
+        assertEquals(
+            CellValue.BooleanValue(true),
+            result("A1" to CellValue.Formula("=4<>5"), target = "A1")
+        )
+        assertEquals(
+            CellValue.BooleanValue(false),
+            result("A1" to CellValue.Formula("=4<>4"), target = "A1")
+        )
+    }
+
     @Test fun supportsStringConcatenationAndComparisons() {
         assertEquals(
             CellValue.Text("FORMAsheets"),
