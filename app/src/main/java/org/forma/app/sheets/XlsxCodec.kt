@@ -85,7 +85,7 @@ object XlsxCodec {
                 if (entriesSeen > MAX_ENTRIES) throw IOException("Workbook contains too many package entries.")
                 val name = entry.name
                 if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.contains("\") ||
+                if (name.startsWith("/") || name.contains("\\") ||
                     name.split("/").any { it == ".." || it == "." } ||
                     name.contains(":")
                 ) throw IOException("Workbook contains an unsafe package path.")
@@ -94,7 +94,7 @@ object XlsxCodec {
                     name.startsWith("customXml/") || name.startsWith("xl/charts/") ||
                     name.startsWith("xl/drawings/") || name.startsWith("xl/tables/") ||
                     name.startsWith("xl/pivotTables/") || name.startsWith("xl/pivotCache/") ||
-                    name.startsWith("xl/slicer") || name.contains("comments", true)
+                    name.startsWith("xl/slicer") || name.lowercase().contains("comments")
                 ) throw IOException("This workbook contains active or unsupported embedded content.")
                 val part = ByteArrayOutputStream()
                 val buffer = ByteArray(8_192)
@@ -163,7 +163,7 @@ object XlsxCodec {
     }
 
     private fun resolveWorksheetPath(target: String): String {
-        if (target.startsWith("/") || target.contains("\") || target.contains(":")) {
+        if (target.startsWith("/") || target.contains("\\") || target.contains(":")) {
             throw IOException("Unsafe worksheet relationship target.")
         }
         val normalized = if (target.startsWith("xl/")) target else "xl/$target"
