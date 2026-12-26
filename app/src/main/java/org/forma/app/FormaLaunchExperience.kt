@@ -224,10 +224,14 @@ private fun DrawScope.drawScorpion(t: Float) {
     val y = mix(415f, 278f, settle) - 150f * sin(PI.toFloat() * phase(t, 5f, .45f))
     val bodyScale = mix(.94f, .88f, settle)
     val gaitTime = minOf(t, 4.7f)
+    // The scorpion travels back toward the silver F during its leap.
+    // Face left while airborne, then turn back toward the F as it lands.
+    // This keeps the claws leading the movement instead of the tail.
+    val facingX = if (settle < .92f) -bodyScale else bodyScale
 
     withTransform({
         translate(x, y)
-        scale(bodyScale, bodyScale, Offset.Zero)
+        scale(facingX, bodyScale, Offset.Zero)
         rotate(-3.5f * sin(gaitTime * 2.2f) * (1f - settle), Offset.Zero)
     }) {
         val armor = Brush.linearGradient(
