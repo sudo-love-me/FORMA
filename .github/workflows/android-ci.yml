@@ -99,6 +99,13 @@ jobs:
       - name: Install and launch FORMA on emulator
         run: |
           set -euo pipefail
+          # The hosted x86_64 emulator uses a software-backed display renderer.
+          # Run this lifecycle smoke test with Android's reduced-motion setting so
+          # it validates install, Activity startup, launch-screen handoff, and
+          # workspace foreground without making CI success depend on emulator
+          # frame-rendering throughput. The full animation remains enabled on
+          # normal devices and is covered by the user's physical-device check.
+          adb shell settings put global animator_duration_scale 0
           adb logcat -c
           # Capture every Android log buffer from before launch; the previous
           # 2,500-line tail could discard the app's actual startup/crash evidence.
