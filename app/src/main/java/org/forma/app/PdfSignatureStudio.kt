@@ -17,6 +17,10 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -196,8 +201,43 @@ internal fun PdfSignatureStudio(
         stage = SignatureStage.DOCUMENT.name
         resetSignature()
     }
+    val latestDraftFactory by rememberUpdatedState(newValue = {
+        documentUri?.let { uri ->
+            SignatureDraft(
+                documentUri = uri,
+                documentName = pdfName,
+                stage = stage,
+                mode = mode,
+                activeColor = activeColor,
+                strokeWidth = strokeWidth,
+                typedText = typedSignature,
+                fontFamily = selectedFontFamily,
+                pageIndex = pageIndex,
+                signatureX = signatureX,
+                signatureY = signatureY,
+                signatureWidth = signatureWidth,
+                strokes = strokes,
+                importedPng = importedSignature?.copyOf()
+            )
+        }
+    })
+
     DisposableEffect(hostActivity) {
+        val lifecycleOwner = hostActivity as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val snapshot = latestDraftFactory()
+                if (snapshot != null) {
+                    lifecycleOwner?.lifecycleScope?.launch(Dispatchers.IO) {
+                        SignatureDraftStore.save(context, snapshot)
+                        snapshot.importedPng?.fill(0)
+                    }
+                }
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose {
+            lifecycleOwner?.lifecycle?.removeObserver(observer)
             strokes = emptyList()
             redoStrokes = emptyList()
             signaturePng?.fill(0)
