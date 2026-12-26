@@ -13,7 +13,13 @@ class XlsxCodecExportTest {
     @Test
     fun exportsWellFormedMultiSheetWorkbookWithTypedCellsAndFormulaSource() {
         var first = Worksheet("s1", "Summary")
-        first = first.withCell(CellAddress.parse("A1"), CellRecord(CellValue.Text("Revenue & costs")))
+        first = first.withCell(
+            CellAddress.parse("A1"),
+            CellRecord(
+                CellValue.Text("Revenue & costs"),
+                CellStyle(bold = true, italic = true, fillColorArgb = 0xFFFFE699L, numberFormat = "#,##0.00")
+            )
+        )
         first = first.withCell(CellAddress.parse("B1"), CellRecord(CellValue.Number(1250.5)))
         first = first.withCell(CellAddress.parse("C1"), CellRecord(CellValue.Formula("=SUM(B1,2)")))
         val second = Worksheet("s2", "Details").withCell(
@@ -37,6 +43,12 @@ class XlsxCodecExportTest {
         assertTrue(workbookXml.contains("name=\"Details\""))
         val sheetXml = entries.getValue("xl/worksheets/sheet1.xml").toString(Charsets.UTF_8)
         assertTrue(sheetXml.contains("Revenue &amp; costs"))
+        assertTrue(sheetXml.contains(" s=\\"1\\""))
+        val stylesXml = entries.getValue("xl/styles.xml").toString(Charsets.UTF_8)
+        assertTrue(stylesXml.contains("<b/>"))
+        assertTrue(stylesXml.contains("<i/>"))
+        assertTrue(stylesXml.contains("FFFFE699"))
+        assertTrue(stylesXml.contains("#,##0.00"))
         assertTrue(sheetXml.contains("<f>SUM(B1,2)</f>"))
         assertTrue(sheetXml.contains("<v>1250.5</v>"))
         assertEquals(2, entries.keys.count { it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml") })
