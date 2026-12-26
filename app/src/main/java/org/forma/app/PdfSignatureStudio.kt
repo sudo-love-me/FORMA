@@ -439,7 +439,7 @@ internal fun PdfSignatureStudio(
     fun createCurrentSignature(): ByteArray? {
         return when (SignatureMode.valueOf(mode)) {
             SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
-            SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let(::renderTypedSignature)
+            SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let { renderTypedSignature(it, selectedFontFamily) }
             SignatureMode.IMPORT -> importedSignature?.copyOf()
         }
     }
@@ -577,6 +577,7 @@ internal fun PdfSignatureStudio(
                                         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                         CircleShape
                                     ).semantics { contentDescription = if (selected) "Selected ink color" else "Select ink color" },
+                                    shape = CircleShape,
                                     color = Color(color),
                                     onClick = { activeColor = color }
                                 ) {}
@@ -598,8 +599,25 @@ internal fun PdfSignatureStudio(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 32.sp,
-                            fontStyle = FontStyle.Italic
+                            fontStyle = FontStyle.Italic,
+                            fontFamily = when (selectedFontFamily) {
+                                "casual" -> FontFamily.Cursive
+                                "serif" -> FontFamily.Serif
+                                "sans-serif" -> FontFamily.SansSerif
+                                else -> FontFamily.Cursive
+                            }
                         )
+                        Text("Font style", style = MaterialTheme.typography.labelLarge)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("cursive" to "Cursive", "casual" to "Handwritten", "serif" to "Serif", "sans-serif" to "Simple").forEach { (family, label) ->
+                                FilterChip(
+                                    selected = selectedFontFamily == family,
+                                    onClick = { selectedFontFamily = family },
+                                    label = { Text(label) },
+                                    enabled = !busy
+                                )
+                            }
+                        }
                     } else {
                         Card {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -838,9 +856,13 @@ private fun SignatureCanvas(
                 strokes = strokes,
                 activeColor = activeColor,
                 strokeWidth = strokeWidth,
-                modifier = Modifier.fillMaxWidth().height(if (expanded) 520.dp else 320.dp)
+                modifier = Modifier.fillMaxWidth().height(when {
+                    landscapeMode -> if (expanded) 220.dp else 170.dp
+                    expanded -> 520.dp
+                    else -> 320.dp
+                })
             , onStrokeAdded = onStrokeAdded, onStrokeUpdated = onStrokeUpdated)
-            Text("Use your finger or stylus • Signature strokes stay in memory during this session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Use your finger or stylus • Your progress is encrypted for recovery.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -980,12 +1002,12 @@ private fun renderSignaturePage(context: Context, bytes: ByteArray, pageIndex: I
                     require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
                         "This page has dimensions FORMA cannot safely preview."
                     }
-                    val targetWidth = minOf(1_200, page.width)
+                    val targetWidth = minOf(900, page.width)
                     val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
-                    require(targetWidth.toLong() * targetHeight.toLong() <= 3_000_000L) {
+                    require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
                         "This page exceeds FORMA's preview memory limit."
                     }
-                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.RGB_565)
                     try {
                         bitmap.eraseColor(AndroidColor.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -1057,7 +1079,7 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
     }
 }
 
-private fun renderTypedSignature(value: String): ByteArray {
+private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
     require(value.length <= 80 && value.isNotBlank()) { "Enter a valid signature." }
     val bitmap = Bitmap.createBitmap(1_600, 560, Bitmap.Config.ARGB_8888)
     try {
@@ -1065,7 +1087,7 @@ private fun renderTypedSignature(value: String): ByteArray {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.BLACK
             textSize = 118f
-            typeface = android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
+            typeface = android.graphics.Typeface.create(fontFamily, android.graphics.Typeface.NORMAL)
         }
         val measured = paint.measureText(value)
         require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
