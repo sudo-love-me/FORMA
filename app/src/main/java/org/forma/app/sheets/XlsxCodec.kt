@@ -43,7 +43,7 @@ object XlsxCodec {
                 ?: throw IOException("A worksheet relationship is missing.")
             val path = resolveWorksheetPath(target)
             val sheetBytes = entries[path] ?: throw IOException("A worksheet part is missing.")
-            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings)
+            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden)
         }
         val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
         return Workbook(
@@ -193,12 +193,12 @@ object XlsxCodec {
                     current = null
                 }
             }
-            if (parser.eventType != XmlPullParser.END_TAG || parser.name != "t") parser.next()
+            parser.next()
         }
         return result
     }
 
-    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>): Worksheet {
+    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean): Worksheet {
         val parser = secureParser(bytes)
         var cells = emptyMap<CellAddress, CellRecord>()
         var address: CellAddress? = null
@@ -253,7 +253,7 @@ object XlsxCodec {
             }
             parser.next()
         }
-        return Worksheet(id, name, cells)
+        return Worksheet(id = id, name = name, cells = cells, hidden = hidden)
     }
 
     private fun secureParser(bytes: ByteArray): XmlPullParser {
