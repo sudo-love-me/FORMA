@@ -671,7 +671,8 @@ private fun FormaWorkspace(
             val persistedReadAccess = context.contentResolver.persistedUriPermissions.any {
                 it.isReadPermission && it.uri == uri
             }
-            if (!persistedReadAccess) {
+            val mediaReadAccess = uri.authority == "media" && formaCanReadMediaUri(context, uri)
+            if (!persistedReadAccess && !mediaReadAccess) {
                 throw SecurityException("FORMA no longer has permission to open this file.")
             }
             val type = context.contentResolver.getType(uri).orEmpty()
