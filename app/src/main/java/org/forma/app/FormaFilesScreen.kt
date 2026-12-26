@@ -114,6 +114,7 @@ internal fun FormaFilesScreen(
     var storageTruncated by remember { mutableStateOf(false) }
     var showScanConfirmation by rememberSaveable { mutableStateOf(false) }
     var scanGeneration by remember { mutableStateOf(0) }
+    var scanTargetDirectory by remember { mutableStateOf<File?>(null) }
     var scanLoading by remember { mutableStateOf(false) }
     var scanResults by remember { mutableStateOf<List<File>>(emptyList()) }
     var scanSummary by remember { mutableStateOf<ScopedFolderScanResult?>(null) }
@@ -128,6 +129,7 @@ internal fun FormaFilesScreen(
     }
 
     LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
+        if (scanTargetDirectory != currentStorageDirectory) scanTargetDirectory = null
         scanResults = emptyList()
         scanSummary = null
         if (!hasAllFilesAccess) {
@@ -182,7 +184,8 @@ internal fun FormaFilesScreen(
         }
     }
 
-    LaunchedEffect(scanGeneration) {
+    LaunchedEffect(scanGeneration, scanTargetDirectory) {
+        val targetDirectory = scanTargetDirectory ?: return@LaunchedEffect
         if (scanGeneration <= 0 || !hasAllFilesAccess) return@LaunchedEffect
         scanLoading = true
         scanResults = emptyList()
@@ -190,7 +193,7 @@ internal fun FormaFilesScreen(
         try {
             val result = ScopedFolderScanner.scan(
                 storageRoot = storageRoot,
-                selectedDirectory = currentStorageDirectory
+                selectedDirectory = targetDirectory
             )
             scanResults = result.files
             scanSummary = result
@@ -513,6 +516,12 @@ internal fun FormaFilesScreen(
                                         ) {
                                             Text(if (scanLoading) "Scanning selected folder…" else "Scan this folder and subfolders")
                                         }
+                                        if (scanLoading) {
+                                            TextButton(onClick = {
+                                                scanTargetDirectory = null
+                                                scanLoading = false
+                                            }) { Text("Cancel scan") }
+                                        }
                                     } else {
                                         Text(
                                             "To scan, open a specific folder first. FORMA will only scan that folder and its subfolders.",
@@ -736,6 +745,7 @@ internal fun FormaFilesScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showScanConfirmation = false
+                    scanTargetDirectory = currentStorageDirectory
                     scanGeneration += 1
                 }) { Text("Start scan") }
             },
