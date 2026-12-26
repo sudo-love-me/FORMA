@@ -36,7 +36,14 @@ data class BackupDocument(
 
 data class BackupResult(val backedUp: Int, val bytes: Long)
 data class RestoredDocument(val uri: String, val displayName: String)
-data class RestoreResult(val restored: Int, val failedNames: List<String>, val restoredDocuments: List<RestoredDocument>)
+data class BackupCollection(val name: String, val icon: String, val documentUris: Set<String>)
+data class RestoredCollection(val name: String, val icon: String, val documentUris: Set<String>)
+data class RestoreResult(
+    val restored: Int,
+    val failedNames: List<String>,
+    val restoredDocuments: List<RestoredDocument>,
+    val restoredCollections: List<RestoredCollection>
+)
 
 enum class BackupEncryptionMode { ENCRYPTED, UNENCRYPTED }
 
@@ -68,11 +75,23 @@ object FormaBackupRestore {
         val starred: Boolean
     )
 
+    private data class ManifestCollection(
+        val name: String,
+        val icon: String,
+        val entries: Set<String>
+    )
+
+    private data class ValidatedArchive(
+        val files: List<Pair<ManifestEntry, File>>,
+        val collections: List<ManifestCollection>
+    )
+
     fun createBackup(
         context: Context,
         documents: List<BackupDocument>,
         destination: Uri,
-        password: CharArray?
+        password: CharArray?,
+        collections: List<BackupCollection> = emptyList()
     ): BackupResult {
         val zipFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.zip")
         val encryptedFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.forma")
@@ -80,7 +99,9 @@ object FormaBackupRestore {
             password?.let(::validatePassword)
             require(documents.isNotEmpty()) { "There are no accessible documents to back up." }
             require(documents.size <= maximumFiles) { "The backup contains too many files." }
+            require(collections.size <= 100) { "The backup contains too many collections." }
             val manifestEntries = mutableListOf<ManifestEntry>()
+            val entryNameByUri = linkedMapOf<String, String>()
             var totalBytes = 0L
             ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
                 documents.forEachIndexed { index, document ->
@@ -109,6 +130,7 @@ object FormaBackupRestore {
                         }
                         zip.closeEntry()
                     }
+                    entryNameByUri[document.uri] = entryName
                     manifestEntries += ManifestEntry(
                         entryName = entryName,
                         displayName = safeName(document.displayName),
@@ -131,6 +153,20 @@ object FormaBackupRestore {
                                     .put("size", item.size)
                                     .put("sha256", item.sha256)
                                     .put("starred", item.starred)
+                            )
+                        }
+                    })
+                    .put("collections", JSONArray().apply {
+                        collections.forEach { collection ->
+                            val entries = JSONArray()
+                            collection.documentUris.mapNotNull { entryNameByUri[it] }
+                                .take(500)
+                                .forEach(entries::put)
+                            put(
+                                JSONObject()
+                                    .put("name", safeCollectionName(collection.name))
+                                    .put("icon", safeCollectionIcon(collection.icon))
+                                    .put("entries", entries)
                             )
                         }
                     })
@@ -180,7 +216,9 @@ object FormaBackupRestore {
             }
             decryptArchive(context, source, decryptedZip, password)
             require(stagingDirectory.mkdirs()) { "Could not create a private restore staging directory." }
-            val stagedFiles = extractAndValidate(decryptedZip, stagingDirectory)
+            val validatedArchive = extractAndValidate(decryptedZip, stagingDirectory)
+            val stagedFiles = validatedArchive.files
+            val restoredUriByEntry = linkedMapOf<String, String>()
             val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
                 destinationTree,
                 DocumentsContract.getTreeDocumentId(destinationTree)
@@ -204,6 +242,7 @@ object FormaBackupRestore {
                     val documentId = DocumentsContract.getDocumentId(created)
                     val treeScopedUri = DocumentsContract.buildDocumentUriUsingTree(destinationTree, documentId)
                     restoredDocuments += RestoredDocument(treeScopedUri.toString(), entry.displayName)
+                    restoredUriByEntry[entry.entryName] = treeScopedUri.toString()
                     restored++
                 } catch (_: Exception) {
                     createdUri?.let { partialUri ->
@@ -212,7 +251,14 @@ object FormaBackupRestore {
                     failures += entry.displayName
                 }
             }
-            return RestoreResult(restored, failures, restoredDocuments)
+            val restoredCollections = validatedArchive.collections.map { collection ->
+                RestoredCollection(
+                    name = collection.name,
+                    icon = collection.icon,
+                    documentUris = collection.entries.mapNotNull { restoredUriByEntry[it] }.toSet()
+                )
+            }
+            return RestoreResult(restored, failures, restoredDocuments, restoredCollections)
         } finally {
             password?.fill('\u0000')
             decryptedZip.delete()
@@ -422,7 +468,7 @@ object FormaBackupRestore {
         if (finalChunk.isNotEmpty()) output.write(finalChunk)
     }
 
-    private fun extractAndValidate(zipFile: File, stagingDirectory: File): List<Pair<ManifestEntry, File>> {
+    private fun extractAndValidate(zipFile: File, stagingDirectory: File): ValidatedArchive {
         val stagedByEntry = linkedMapOf<String, Triple<File, Long, String>>()
         var totalBytes = 0L
         var manifestBytes: ByteArray? = null
@@ -496,7 +542,31 @@ object FormaBackupRestore {
             validated += entry to staged.first
         }
         require(seen.size == stagedByEntry.size) { "The backup contains unlisted files." }
-        return validated
+
+        val collectionArray = root.optJSONArray("collections") ?: JSONArray()
+        require(collectionArray.length() <= 100) { "The backup contains too many collections." }
+        val allowedCollectionIcons = setOf("folder", "briefcase", "graduation-cap", "receipt", "heart", "bookmark")
+        val validatedCollections = mutableListOf<ManifestCollection>()
+        val collectionNames = mutableSetOf<String>()
+        for (index in 0 until collectionArray.length()) {
+            val item = collectionArray.getJSONObject(index)
+            val name = safeCollectionName(item.getString("name"))
+            require(collectionNames.add(name.lowercase(java.util.Locale.ROOT))) {
+                "The backup contains duplicate collection names."
+            }
+            val icon = item.optString("icon").takeIf { it in allowedCollectionIcons } ?: "folder"
+            val entriesArray = item.optJSONArray("entries") ?: JSONArray()
+            require(entriesArray.length() <= 500) { "A backup collection contains too many files." }
+            val entries = linkedSetOf<String>()
+            for (entryIndex in 0 until entriesArray.length()) {
+                val entryName = entriesArray.getString(entryIndex)
+                require(entryName in seen && entries.add(entryName)) {
+                    "A backup collection references an invalid or duplicate file."
+                }
+            }
+            validatedCollections += ManifestCollection(name, icon, entries)
+        }
+        return ValidatedArchive(validated, validatedCollections)
     }
 
     private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
@@ -528,6 +598,18 @@ object FormaBackupRestore {
         }
         return cleaned
     }
+
+    private fun safeCollectionName(value: String): String {
+        val cleaned = value.filterNot { it.isISOControl() || it == '/' || it == '\\\\' }
+            .trim()
+            .take(48)
+        require(cleaned.isNotBlank()) { "The backup contains an invalid collection name." }
+        return cleaned
+    }
+
+    private fun safeCollectionIcon(value: String): String =
+        value.takeIf { it in setOf("folder", "briefcase", "graduation-cap", "receipt", "heart", "bookmark") }
+            ?: "folder"
 
     private fun safeMime(value: String): String =
         value.takeIf { it.matches(Regex("[A-Za-z0-9!#$&^_.+-]{1,80}/[A-Za-z0-9!#$&^_.+-]{1,80}")) }
