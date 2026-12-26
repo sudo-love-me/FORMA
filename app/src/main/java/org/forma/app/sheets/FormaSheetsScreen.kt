@@ -42,6 +42,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.DecimalFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.floor
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -328,22 +332,8 @@ fun FormaSheetsScreen(
                         val address = CellAddress(row, column + 1)
                         val record = activeSheet.cell(address)
                         val raw = record.value
-                        val display = if (raw is CellValue.Formula) {
-                            when (val result = formulaEngine.evaluate(address)) {
-                                is CellValue.Number -> result.value.toString()
-                                is CellValue.Text -> result.value
-                                is CellValue.BooleanValue -> if (result.value) "TRUE" else "FALSE"
-                                is CellValue.Error -> "#${result.code.name}!"
-                                else -> ""
-                            }
-                        } else when (raw) {
-                            CellValue.Blank -> ""
-                            is CellValue.Text -> raw.value
-                            is CellValue.Number -> raw.value.toString()
-                            is CellValue.BooleanValue -> if (raw.value) "TRUE" else "FALSE"
-                            is CellValue.Error -> "#${raw.code.name}!"
-                            is CellValue.Formula -> ""
-                        }
+                        val evaluated = if (raw is CellValue.Formula) formulaEngine.evaluate(address) else raw
+                        val display = formatCellValue(evaluated, record.style)
                         val selected = selectedAddress == address
                         Box(
                             Modifier.width(88.dp).height(42.dp)
@@ -425,6 +415,20 @@ private fun GridHeaderCell(label: String, width: androidx.compose.ui.unit.Dp) {
     }
 }
 
+private fun formatCellValue(value: CellValue, style: CellStyle): String = when (value) {
+    CellValue.Blank -> ""
+    is CellValue.Text -> value.value
+    is CellValue.BooleanValue -> if (value.value) "TRUE" else "FALSE"
+    is CellValue.Error -> "#${value.code.name}!"
+    is CellValue.Formula -> value.expression
+    is CellValue.Number -> try {
+        when (style.numberFormat) {
+            "General" -> if (value.value % 1.0 == 0.0) value.value.toLong().toString() else value.value.toString()
+            "mm-dd-yy" -> LocalDate.of(1899, 12, 30).plusDays(floor(value.value).toLong()).format(DateTimeFormatter.ofPattern("MM-dd-yy"))
+            else -> DecimalFormat(style.numberFormat).format(value.value)
+        }
+    } catch (_: Exception) { value.value.toString() }
+}
 private fun columnLabel(column: Int): String {
     var current = column
     val result = StringBuilder()
