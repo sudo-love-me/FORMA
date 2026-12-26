@@ -431,6 +431,7 @@ private fun FormaWorkspace(
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
+    var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -1042,7 +1043,13 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
+                collections = formaCollections,
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onCreateCollection = { name -> formaCollections = FormaCollectionStore.create(context, name) },
+                onRenameCollection = { id, name -> formaCollections = FormaCollectionStore.rename(context, id, name) },
+                onDeleteCollection = { id -> formaCollections = FormaCollectionStore.delete(context, id) },
+                onAddDocumentToCollection = { id, uri -> formaCollections = FormaCollectionStore.addDocument(context, id, uri) },
+                onRemoveDocumentFromCollection = { id, uri -> formaCollections = FormaCollectionStore.removeDocument(context, id, uri) },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
