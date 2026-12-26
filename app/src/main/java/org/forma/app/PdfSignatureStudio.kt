@@ -433,14 +433,18 @@ internal fun PdfSignatureStudio(
                             stream.flush()
                         } ?: error("The selected save location could not be opened.")
                         val written = readSignatureInput(context, uri, SIGNATURE_MAX_EXPORTED_PNG_BYTES)
-                        require(MessageDigest.isEqual(sha256(pngBytes!!), sha256(written))) {
-                            "FORMA could not verify the exported PNG. Choose another destination and try again."
-                        }
-                        require(written.size >= 8 &&
-                            written.copyOfRange(0, 8).contentEquals(byteArrayOf(
-                                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
-                            ))) {
-                            "The saved file did not pass PNG format verification."
+                        try {
+                            require(MessageDigest.isEqual(sha256(pngBytes!!), sha256(written))) {
+                                "FORMA could not verify the exported PNG. Choose another destination and try again."
+                            }
+                            require(written.size >= 8 &&
+                                written.copyOfRange(0, 8).contentEquals(byteArrayOf(
+                                    0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+                                ))) {
+                                "The saved file did not pass PNG format verification."
+                            }
+                        } finally {
+                            written.fill(0)
                         }
                     }
                     status = "Transparent signature PNG saved and verified. You can reuse it from Import."
