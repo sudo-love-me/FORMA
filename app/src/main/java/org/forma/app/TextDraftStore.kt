@@ -47,13 +47,13 @@ object TextDraftStore {
                     .remove(LEGACY_SAVE_LABEL)
                     .remove(LEGACY_URI)
                     .commit()
-                if (legacyRemoved) draft.takeIf { it.hasUserContent() } else {
-                    prefs.edit().clear().commit()
-                    null
-                }
+                // Keep the authenticated ciphertext if cleanup of legacy keys fails.
+                // A failed cleanup must never erase the only recoverable encrypted draft.
+                draft.takeIf { it.hasUserContent() }
             } catch (_: Exception) {
                 // Never fall back to plaintext after an authentication or key failure.
-                prefs.edit().clear().commit()
+                // Preserve the ciphertext: a transient Keystore error must not destroy it.
+                removeLegacyPlaintext(prefs)
                 null
             }
         }
@@ -111,16 +111,29 @@ object TextDraftStore {
                     .remove(LEGACY_URI)
                     .commit()
             ) {
-                // Fail closed if encrypted persistence fails.
-                prefs.edit().clear().commit()
+                // SharedPreferences did not commit the replacement. Keep the previous
+                // encrypted draft intact; remove only any legacy plaintext remnants.
+                removeLegacyPlaintext(prefs)
             }
         } catch (_: Exception) {
-            prefs.edit().clear().commit()
+            // Encryption failure must not erase a previously saved encrypted draft.
+            // Legacy plaintext is not retained when secure migration/update fails.
+            removeLegacyPlaintext(prefs)
         }
     }
 
     fun clear(context: Context) {
         preferences(context).edit().clear().commit()
+    }
+
+    private fun removeLegacyPlaintext(prefs: android.content.SharedPreferences) {
+        prefs.edit()
+            .remove(LEGACY_TITLE)
+            .remove(LEGACY_BODY)
+            .remove(LEGACY_HEADING)
+            .remove(LEGACY_SAVE_LABEL)
+            .remove(LEGACY_URI)
+            .commit()
     }
 
     private fun encode(draft: TextDraft): String =
