@@ -70,7 +70,11 @@ fun FormaSheetsEditorScreen(
     val redo = remember { mutableStateListOf<Workbook>() }
     val sheet = workbook.activeSheet()
     val record = sheet.cell(selected)
-    val result = remember(sheet, selected) { FormulaEngine(sheet).evaluate(selected) }
+    val formulaEngine = remember(sheet) { FormulaEngine(sheet) }
+    val result = remember(formulaEngine, selected) { formulaEngine.evaluate(selected) }
+    LaunchedEffect(sheet.id, selected, record.value) {
+        input = record.value.editorText()
+    }
 
     fun publish(next: Workbook) {
         if (next == workbook) return
@@ -229,7 +233,7 @@ fun FormaSheetsEditorScreen(
                         val address = CellAddress(row, col)
                         val cell = sheet.cell(address)
                         val value = if (cell.value is CellValue.Formula) {
-                            FormulaEngine(sheet).evaluate(address).displayText()
+                            formulaEngine.evaluate(address).displayText()
                         } else cell.value.displayText()
                         val selectedCell = address == selected
                         Box(
