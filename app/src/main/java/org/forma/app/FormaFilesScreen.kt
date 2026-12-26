@@ -206,7 +206,7 @@ internal fun FormaFilesScreen(
         }
         item {
             Text(
-                "Files are listed only after you select them through Android's document picker. FORMA does not scan your device or request unrestricted storage access.",
+                "Documents are added through Android's document picker. Gallery separately displays photos and videos only after you grant media access. FORMA does not request unrestricted all-files access.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
