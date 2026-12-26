@@ -93,6 +93,7 @@ internal fun FormaFilesScreen(
     var newCollectionName by rememberSaveable { mutableStateOf("") }
     var renameCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var renameCollectionName by rememberSaveable { mutableStateOf("") }
+    var deleteCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var addToCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCollectionUris by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -236,7 +237,7 @@ internal fun FormaFilesScreen(
             }
         }
 
-        if (selectedCollectionId == null) {
+        if (selectedCollectionId == null && quickView != "LIBRARY") {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,10 +302,7 @@ internal fun FormaFilesScreen(
                             renameCollectionId = activeCollection.id
                             renameCollectionName = activeCollection.name
                         }) { Text("Rename") }
-                        TextButton(onClick = {
-                            onDeleteCollection(activeCollection.id)
-                            selectedCollectionId = null
-                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { deleteCollectionId = activeCollection.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
                     Text(activeCollection.name, style = MaterialTheme.typography.headlineSmall)
                     Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -333,7 +331,7 @@ internal fun FormaFilesScreen(
             }
         }
 
-        if (selectedCollectionId == null) {
+        if (selectedCollectionId == null && quickView != "COLLECTIONS") {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("FORMA Library", style = MaterialTheme.typography.titleLarge)
@@ -632,6 +630,25 @@ internal fun FormaFilesScreen(
                 ) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { renameCollectionId = null }) { Text("Cancel") } }
+        )
+    }
+
+    deleteCollectionId?.let { id ->
+        val target = collections.firstOrNull { it.id == id }
+        AlertDialog(
+            onDismissRequest = { deleteCollectionId = null },
+            title = { Text("Delete collection?") },
+            text = { Text("This removes the collection and its organization only. The original documents will not be deleted.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (target != null) onDeleteCollection(id)
+                        selectedCollectionId = null
+                        deleteCollectionId = null
+                    }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleteCollectionId = null }) { Text("Cancel") } }
         )
     }
 
