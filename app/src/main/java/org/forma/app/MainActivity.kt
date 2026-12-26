@@ -378,6 +378,29 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
+private fun shareRecentDocument(context: Context, document: RecentDocument) {
+    try {
+        if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+            throw SecurityException("FORMA no longer has permission to access this file.")
+        }
+        val uri = Uri.parse(document.uri)
+        val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share ${document.displayName}"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No compatible app is available to share this file.", Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "FORMA can no longer access this file. Select it again before sharing.", Toast.LENGTH_LONG).show()
+    } catch (_: Exception) {
+        Toast.makeText(context, "FORMA could not open the share menu for this file.", Toast.LENGTH_LONG).show()
+    }
+}
+
 private fun openSharedStorageFile(context: Context, file: java.io.File) {
     try {
         val root = android.os.Environment.getExternalStorageDirectory().canonicalFile
@@ -401,7 +424,13 @@ private fun openSharedStorageFile(context: Context, file: java.io.File) {
             setDataAndType(uri, mimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Open " + candidate.name + " with"))
+        val chooser = Intent.createChooser(intent, "Open " + candidate.name + " with")
+        val transition = android.app.ActivityOptions.makeCustomAnimation(
+            context,
+            android.R.anim.fade_in,
+            android.R.anim.fade_out
+        )
+        context.startActivity(chooser, transition.toBundle())
     } catch (_: android.content.ActivityNotFoundException) {
         Toast.makeText(context, "No installed app can open this file type.", Toast.LENGTH_LONG).show()
     } catch (_: SecurityException) {
@@ -431,6 +460,7 @@ private fun FormaWorkspace(
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
+    var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -732,11 +762,7 @@ private fun FormaWorkspace(
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
         try {
             val uri = Uri.parse(document.uri)
-            val persistedReadAccess = context.contentResolver.persistedUriPermissions.any {
-                it.isReadPermission && it.uri == uri
-            }
-            val mediaReadAccess = uri.authority == "media" && formaCanReadMediaUri(context, uri)
-            if (!persistedReadAccess && !mediaReadAccess) {
+            if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
                 throw SecurityException("FORMA no longer has permission to open this file.")
             }
             val type = context.contentResolver.getType(uri).orEmpty()
@@ -992,8 +1018,14 @@ private fun FormaWorkspace(
             )
         } else if (galleryOpen) {
             FormaGalleryScreen(
+                modifier = Modifier.padding(
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding()
+                ),
                 access = formaMediaAccess(context),
+                hasVideoAccess = formaHasVideoAccess(context),
                 onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onRequestVideoAccess = { galleryPermission.launch(formaVideoPermissionNames()) },
                 onOpen = { item ->
                     if (item.mimeType.startsWith("image/")) {
                         imageUri = item.uri.toString()
@@ -1080,8 +1112,58 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
+                collections = formaCollections,
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onCreateCollection = { name ->
+                    val updated = FormaCollectionStore.create(context, name)
+                    if (updated.size > formaCollections.size) {
+                        formaCollections = updated
+                    } else {
+                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onRenameCollection = { id, name ->
+                    val updated = FormaCollectionStore.rename(context, id, name)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                },
+                onDeleteCollection = { id ->
+                    val updated = FormaCollectionStore.delete(context, id)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                },
+                onAddDocumentToCollection = { id, uri, displayName ->
+                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
+                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val existingCollection = formaCollections.firstOrNull { it.id == id }
+                        if (existingCollection != null && uri in existingCollection.documentUris) {
+                            Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
+                            if (updated != formaCollections) formaCollections = updated
+                            else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onRemoveDocumentFromCollection = { id, uri ->
+                    val updated = FormaCollectionStore.removeDocument(context, id, uri)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                },
+                onSetCollectionDocuments = { id, documents ->
+                    val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
+                    val newlyAddedUris = documents.keys - existingUris
+                    if (documents.size > 500 || newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                        Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                    }
+                },
                 searchQuery = fileSearchQuery,
+                onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
                 onRecentFilesGridChange = { selected ->
@@ -1105,7 +1187,13 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onShareDocument = { document -> shareRecentDocument(context, document) },
+                onRemoveRecent = { document ->
+                    recentDocuments = RecentDocumentStore.remove(context, document)
+                    formaCollections.forEach { collection ->
+                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    }
+                }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -1131,8 +1219,50 @@ private fun FormaWorkspace(
                 onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
                 recentDocuments = recentDocuments,
                 starredDocumentUris = starredDocumentUris,
+                collections = formaCollections,
                 mediaPermissionRefresh = mediaPermissionRefresh,
-                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) }
+                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
+                onRestoreCompleted = { restored, restoredCollections ->
+                    restored.forEach { item ->
+                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
+                    }
+                    recentDocuments = RecentDocumentStore.load(context)
+                    restoredCollections.forEach { restoredCollection ->
+                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
+                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
+                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
+                            "${baseName.take(37)} (Restored)"
+                        } else {
+                            baseName
+                        }
+                        var suffix = 2
+                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
+                            val suffixText = " ($suffix)"
+                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
+                            suffix++
+                        }
+                        val previousIds = formaCollections.map { it.id }.toSet()
+                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
+                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
+                        if (newCollection == null) {
+                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
+                        } else {
+                            formaCollections = created
+                            val accessibleDocuments = restoredCollection.documents
+                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                            if (accessibleDocuments.isNotEmpty()) {
+                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
+                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
+                                if (savedDocuments == accessibleDocuments) {
+                                    formaCollections = updated
+                                } else {
+                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                }
             )
         }
             }
@@ -1664,8 +1794,11 @@ private fun SettingsContent(
     onSelectFiles: () -> Unit,
     recentDocuments: List<RecentDocument>,
     starredDocumentUris: Set<String>,
+    collections: List<FormaCollection>,
     mediaPermissionRefresh: Int,
-    onRequestGalleryAccess: () -> Unit
+    onRequestGalleryAccess: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onRestoreCompleted: (List<RestoredDocument>, List<RestoredCollection>) -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1708,7 +1841,7 @@ private fun SettingsContent(
         ),
         SettingsCategory(
             "Backup & Restore",
-            "Create encrypted backups and restore document contents",
+            "Create encrypted or unencrypted backups and restore document contents",
             "description",
             "backup restore archive encrypted password export import recover files documents"
         ),
@@ -1989,7 +2122,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Privacy") {
                             Text(
-                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. By default, documents are opened and saved through Android's system document picker, and FORMA receives access only to files you select. An optional All files access mode can be enabled in Android Settings for broader shared-storage file management; it is never enabled silently and can be revoked in system Settings. Gallery access is separately requested only when you open Gallery and is limited to photos and videos; Android may grant full or selected-media access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file names and document identifiers are encrypted at rest with a hardware-backed Android Keystore key. If secure hardware is unavailable, FORMA does not expose or persist recent-file metadata. Camera access is requested only when you open Scan; gallery access is requested only when you open Gallery. Captured pages are used to create the PDF you choose to save.",
+                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. By default, documents are opened and saved through Android's system document picker, and FORMA receives access only to files you select. An optional All files access mode can be enabled in Android Settings for broader shared-storage file management; it is never enabled silently and can be revoked in system Settings. Gallery access is separately requested only when you open Gallery and is limited to photos and videos; Android may grant full or selected-media access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file and collection names, along with document identifiers and collection membership, are encrypted at rest with a hardware-backed Android Keystore key. If secure hardware is unavailable, FORMA does not expose or persist recent-file metadata. Camera access is requested only when you open Scan; gallery access is requested only when you open Gallery. Captured pages are used to create the PDF you choose to save.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -1997,7 +2130,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Legal information") {
                             Text(
-                                "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent copies of important files. FORMA's encrypted backup exports the contents of files currently in your library; verify each backup and retain its password separately. Review generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
+                                "FORMA is an experimental development preview. Features and supported file handling may change. Keep independent copies of important files. FORMA's backup exports the contents of files currently in Your Document Library together with Collections and their organization; verify each backup and retain its password separately. Review generated documents before relying on them. The PDF signature tool places a visual image and is not a certificate-backed digital signature. AI features shown in Discover are planned and are not available in this build. These draft terms require legal review before public distribution.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -2008,7 +2141,10 @@ private fun SettingsContent(
                         SettingsDetailCard(title = "Protect your documents") {
                             BackupRestorePanel(
                                 documents = recentDocuments,
-                                starredUris = starredDocumentUris
+                                starredUris = starredDocumentUris,
+                                collections = collections,
+                                onOpenFiles = onOpenFiles,
+                                onRestoreCompleted = onRestoreCompleted
                             )
                         }
                     }
