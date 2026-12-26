@@ -1235,15 +1235,24 @@ private fun FormaWorkspace(
                             suffix++
                         }
                         val previousIds = formaCollections.map { it.id }.toSet()
-                        val created = FormaCollectionStore.create(context, candidateName)
+                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
                         val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
-                        formaCollections = created
-                        if (newCollection != null && restoredCollection.documentUris.isNotEmpty()) {
-                            formaCollections = FormaCollectionStore.setDocuments(
-                                context,
-                                newCollection.id,
-                                restoredCollection.documentUris
-                            )
+                        if (newCollection == null) {
+                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
+                        } else {
+                            formaCollections = created
+                            val accessibleUris = restoredCollection.documentUris
+                                .filter { RecentDocumentStore.hasReadAccess(context, it) }
+                                .toSet()
+                            if (accessibleUris.isNotEmpty()) {
+                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleUris)
+                                val savedUris = updated.firstOrNull { it.id == newCollection.id }?.documentUris
+                                if (savedUris == accessibleUris) {
+                                    formaCollections = updated
+                                } else {
+                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
+                                }
+                            }
                         }
                     }
                 }
