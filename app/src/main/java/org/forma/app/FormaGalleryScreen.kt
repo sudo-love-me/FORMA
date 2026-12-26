@@ -271,7 +271,7 @@ internal fun FormaGalleryScreen(
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)
-            .navigationBarsPadding().padding(bottom = 88.dp),
+            .navigationBarsPadding().padding(bottom = 82.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
