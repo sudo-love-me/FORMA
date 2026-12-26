@@ -600,7 +600,7 @@ object FormaBackupRestore {
     }
 
     private fun safeCollectionName(value: String): String {
-        val cleaned = value.filterNot { it.isISOControl() || it == '/' || it == '\\\\' }
+        val cleaned = value.filterNot { it.isISOControl() || it == '/' || it == '\\' }
             .trim()
             .take(48)
         require(cleaned.isNotBlank()) { "The backup contains an invalid collection name." }
