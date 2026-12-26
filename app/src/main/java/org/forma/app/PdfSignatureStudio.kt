@@ -86,6 +86,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -325,6 +326,91 @@ internal fun PdfSignatureStudio(
                     busy = false
                 }
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val recovered = withContext(Dispatchers.IO) { SignatureDraftStore.load(context) }
+            if (recovered != null) {
+                val recoveredUri = Uri.parse(recovered.documentUri)
+                val hasGrant = context.contentResolver.persistedUriPermissions.any {
+                    it.uri == recoveredUri && it.isReadPermission
+                }
+                if (!hasGrant) {
+                    status = "A signing draft was found, but Android no longer grants access to its PDF. Select the original PDF again to continue."
+                } else {
+                    val recoveredPdf = withContext(Dispatchers.IO) {
+                        readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also {
+                            validatePdf(it)
+                            inspectPdfPageCount(context, it)
+                        }
+                    }
+                    documentUri = recovered.documentUri
+                    pdfBytes = recoveredPdf
+                    pdfName = recovered.documentName
+                    pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, recoveredPdf) }
+                    stage = runCatching { SignatureStage.valueOf(recovered.stage).name }.getOrDefault(SignatureStage.CREATE.name)
+                    mode = runCatching { SignatureMode.valueOf(recovered.mode).name }.getOrDefault(SignatureMode.DRAW.name)
+                    activeColor = recovered.activeColor
+                    strokeWidth = recovered.strokeWidth
+                    typedSignature = recovered.typedText
+                    selectedFontFamily = recovered.fontFamily
+                    pageIndex = recovered.pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                    signatureX = recovered.signatureX
+                    signatureY = recovered.signatureY
+                    signatureWidth = recovered.signatureWidth
+                    strokes = recovered.strokes
+                    importedSignature = recovered.importedPng
+                    if (stage == SignatureStage.PLACE.name) {
+                        signaturePng = withContext(Dispatchers.IO) {
+                            when (SignatureMode.valueOf(mode)) {
+                                SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
+                                SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
+                                    renderTypedSignature(it, selectedFontFamily)
+                                }
+                                SignatureMode.IMPORT -> importedSignature?.copyOf()
+                            }
+                        }
+                    }
+                    status = "Your encrypted signing draft has been restored."
+                }
+            }
+        } catch (failure: Exception) {
+            status = "FORMA could not restore the signing draft. Your encrypted recovery data has been retained."
+        } finally {
+            restoringDraft = false
+        }
+    }
+
+    LaunchedEffect(
+        documentUri, stage, mode, activeColor, strokeWidth, typedSignature,
+        selectedFontFamily, pageIndex, signatureX, signatureY, signatureWidth,
+        strokes, importedSignature
+    ) {
+        val uri = documentUri ?: return@LaunchedEffect
+        if (restoringDraft) return@LaunchedEffect
+        delay(350)
+        val draft = SignatureDraft(
+            documentUri = uri,
+            documentName = pdfName,
+            stage = stage,
+            mode = mode,
+            activeColor = activeColor,
+            strokeWidth = strokeWidth,
+            typedText = typedSignature,
+            fontFamily = selectedFontFamily,
+            pageIndex = pageIndex,
+            signatureX = signatureX,
+            signatureY = signatureY,
+            signatureWidth = signatureWidth,
+            strokes = strokes,
+            importedPng = importedSignature?.copyOf()
+        )
+        val saved = withContext(Dispatchers.IO) { SignatureDraftStore.save(context, draft) }
+        draft.importedPng?.fill(0)
+        if (!saved) {
+            status = "Encrypted recovery could not be updated. Keep FORMA open until the draft is saved."
         }
     }
 
