@@ -1,0 +1,65 @@
+package org.forma.app.sheets
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FormulaEngineTest {
+    private fun sheet(vararg cells: Pair<String, CellValue>): Worksheet {
+        var result = Worksheet("s1", "Sheet1")
+        cells.forEach { (address, value) ->
+            result = result.withCell(CellAddress.parse(address), CellRecord(value))
+        }
+        return result
+    }
+
+    private fun result(vararg cells: Pair<String, CellValue>, target: String): CellValue =
+        FormulaEngine(sheet(*cells)).evaluate(CellAddress.parse(target))
+
+    @Test fun evaluatesArithmeticWithPrecedenceAndParentheses() {
+        assertEquals(CellValue.Number(14.0), result("A1" to CellValue.Formula("=2+3*4"), target = "A1"))
+        assertEquals(CellValue.Number(20.0), result("A1" to CellValue.Formula("=(2+3)*4"), target = "A1"))
+    }
+
+    @Test fun resolvesCellReferencesAndDetectsCircularReferences() {
+        assertEquals(
+            CellValue.Number(12.0),
+            result("A1" to CellValue.Number(5.0), "A2" to CellValue.Formula("=A1+7"), target = "A2")
+        )
+        assertEquals(
+            CellValue.Error(ErrorCode.CIRCULAR),
+            result("A1" to CellValue.Formula("=A2"), "A2" to CellValue.Formula("=A1"), target = "A1")
+        )
+    }
+
+    @Test fun evaluatesCommonFunctionsAndLazyIf() {
+        assertEquals(
+            CellValue.Number(10.0),
+            result("A1" to CellValue.Formula("=SUM(2,3,5)"), target = "A1")
+        )
+        assertEquals(
+            CellValue.Text("ok"),
+            result("A1" to CellValue.Formula("=IF(1=1,\"ok\",1/0)"), target = "A1")
+        )
+        assertEquals(
+            CellValue.Number(2.5),
+            result("A1" to CellValue.Formula("=ROUND(2.46,1)"), target = "A1")
+        )
+    }
+
+    @Test fun returnsDeterministicErrorsForUnsupportedAndInvalidExpressions() {
+        assertEquals(CellValue.Error(ErrorCode.NAME), result("A1" to CellValue.Formula("=UNKNOWN(1)"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.DIV_ZERO), result("A1" to CellValue.Formula("=1/0"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.VALUE), result("A1" to CellValue.Formula("=1+"), target = "A1"))
+    }
+
+    @Test fun supportsStringConcatenationAndComparisons() {
+        assertEquals(
+            CellValue.Text("FORMAsheets"),
+            result("A1" to CellValue.Formula("=\"FORMA\"&\"sheets\""), target = "A1")
+        )
+        assertEquals(
+            CellValue.BooleanValue(true),
+            result("A1" to CellValue.Formula("=4>=4"), target = "A1")
+        )
+    }
+}
