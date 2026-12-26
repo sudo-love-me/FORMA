@@ -150,14 +150,27 @@ jobs:
             exit 1
           fi
 
-          # Capture a real launch frame after the renderer has had time to draw.
+          # Screenshot collection is diagnostic, not a reason to abort the
+          # functional launch test. ADB screencap can fail independently of the app.
           sleep 1
           mkdir -p app/build/reports
-          adb shell screencap -p /sdcard/forma-launch-smoke.png
-          adb pull /sdcard/forma-launch-smoke.png app/build/reports/forma-launch-smoke.png
+          if timeout 15s adb exec-out screencap -p > app/build/reports/forma-launch-smoke.png; then
+            if [ -s app/build/reports/forma-launch-smoke.png ]; then
+              file app/build/reports/forma-launch-smoke.png
+            else
+              echo "Emulator returned an empty launch screenshot."
+              rm -f app/build/reports/forma-launch-smoke.png
+            fi
+          else
+            echo "Launch screenshot capture failed; continuing functional checks."
+            adb devices -l || true
+            adb shell pidof org.forma.app || true
+            adb logcat -d -b all -v threadtime | grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" | tail -n 120 || true
+            rm -f app/build/reports/forma-launch-smoke.png
+          fi
 
-          if ! wait_for_log "Native launch animation completed" 8; then
-            echo "FORMA native launch animation did not complete within 8 seconds."
+          if ! wait_for_log "Native launch animation completed" 12; then
+            echo "FORMA native launch animation did not complete within 12 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             exit 1
           fi

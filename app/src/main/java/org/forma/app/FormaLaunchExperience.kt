@@ -54,6 +54,13 @@ private fun path(data: String) = PathParser().parsePathString(data).toPath().app
 private val FPath by lazy {
     path("M250 70H442L412 114H290Q268 114 262 132H394L368 172H248L220 250H166L218 112Q230 72 250 70Z")
 }
+private val ScorpionStingerPath by lazy { path("M-83 -128Q-70 -149 -66 -174Q-54 -156 -66 -130L-75 -117Z") }
+private val ScorpionClawUpperPath by lazy { path("M91 -38Q111 -57 133 -46Q143 -40 145 -28Q131 -36 119 -33Q108 -29 100 -20Z") }
+private val ScorpionClawLowerPath by lazy { path("M94 -25Q113 -8 137 -15Q146 -18 151 -29Q136 -25 123 -29Q109 -34 99 -39Z") }
+private val ScorpionTailPoints = listOf(
+    Offset(-88f, -30f), Offset(-120f, -49f), Offset(-139f, -78f),
+    Offset(-133f, -108f), Offset(-108f, -128f), Offset(-79f, -126f)
+)
 private val Letters by lazy {
     listOf(
         87f to "M0 0H52L54 18H51Q47 4 30 4H19V32H28Q38 32 39 23H42V46H39Q38 36 28 36H19V59Q19 67 27 68V70H0V68Q7 67 7 59V11Q7 3 0 2Z",
@@ -311,13 +318,9 @@ private fun DrawScope.drawScorpion(t: Float) {
 
         // Tail is built from individually articulated armored rings. The
         // segments follow a controlled curve and lead to a distinct stinger.
-        val tailPoints = listOf(
-            Offset(-88f, -30f), Offset(-120f, -49f), Offset(-139f, -78f),
-            Offset(-133f, -108f), Offset(-108f, -128f), Offset(-79f, -126f)
-        )
-        for (i in 0 until tailPoints.lastIndex) {
-            val a = tailPoints[i]
-            val b = tailPoints[i + 1]
+        for (i in 0 until ScorpionTailPoints.lastIndex) {
+            val a = ScorpionTailPoints[i]
+            val b = ScorpionTailPoints[i + 1]
             val control = Offset((a.x + b.x) * .5f - 5f, (a.y + b.y) * .5f - 5f)
             val segment = Path().apply {
                 moveTo(a.x, a.y)
@@ -329,7 +332,7 @@ private fun DrawScope.drawScorpion(t: Float) {
             drawCircle(jointMetal, 3.2f - i * .15f, b)
             drawCircle(hotEdge.copy(alpha = .7f), 1.1f, Offset(b.x - 1f, b.y - 1f))
         }
-        val stinger = path("M-83 -128Q-70 -149 -66 -174Q-54 -156 -66 -130L-75 -117Z")
+        val stinger = ScorpionStingerPath
         drawPath(stinger, Color(0xFF020303))
         drawPath(stinger, Brush.linearGradient(
             0f to Color(0xFFB83A2D), .35f to Color(0xFF171012), 1f to Color(0xFF050505),
@@ -353,8 +356,8 @@ private fun DrawScope.drawScorpion(t: Float) {
             drawPath(arm, armor, style = Stroke(9f, cap = StrokeCap.Round))
             drawPath(arm, redEdge, style = Stroke(1.4f, cap = StrokeCap.Round))
         }
-        val clawUpper = path("M91 -38Q111 -57 133 -46Q143 -40 145 -28Q131 -36 119 -33Q108 -29 100 -20Z")
-        val clawLower = path("M94 -25Q113 -8 137 -15Q146 -18 151 -29Q136 -25 123 -29Q109 -34 99 -39Z")
+        val clawUpper = ScorpionClawUpperPath
+        val clawLower = ScorpionClawLowerPath
         for (claw in listOf(clawUpper, clawLower)) {
             drawPath(claw, Color(0xFF020303))
             drawPath(claw, armor)
