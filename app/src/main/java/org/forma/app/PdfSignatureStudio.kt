@@ -97,7 +97,7 @@ private const val SIGNATURE_MAX_POINTS_PER_STROKE = 10_000
 private enum class SignatureStage { DOCUMENT, CREATE, PLACE }
 private enum class SignatureMode { DRAW, TYPE, IMPORT }
 
-private data class SignatureStroke(
+internal data class SignatureStroke(
     val points: List<Offset>,
     val color: Int,
     val width: Float
