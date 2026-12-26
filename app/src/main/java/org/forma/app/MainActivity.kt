@@ -1146,8 +1146,10 @@ private fun FormaWorkspace(
                     else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
                 },
                 onSetCollectionDocuments = { id, documents ->
-                    if (documents.size > 500 || documents.keys.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
-                        Toast.makeText(context, "One or more selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                    val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
+                    val newlyAddedUris = documents.keys - existingUris
+                    if (documents.size > 500 || newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                        Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
                     } else {
                         val updated = FormaCollectionStore.setDocuments(context, id, documents)
                         if (updated != formaCollections) formaCollections = updated
