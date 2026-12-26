@@ -858,7 +858,7 @@ private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
 
 private fun renderSignaturePage(context: Context, bytes: ByteArray, pageIndex: Int): SignaturePagePreview {
     val file = File.createTempFile("forma-signature-", ".pdf", context.cacheDir)
-    try {
+    return try {
         file.writeBytes(bytes)
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
