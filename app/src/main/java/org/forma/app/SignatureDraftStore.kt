@@ -91,11 +91,14 @@ internal object SignatureDraftStore {
             require(Uri.parse(uri).scheme.equals("content", ignoreCase = true))
             val strokesJson = json.optJSONArray("strokes") ?: JSONArray()
             require(strokesJson.length() <= 100)
+            var totalPoints = 0
             val strokes = buildList {
                 for (strokeIndex in 0 until strokesJson.length()) {
                     val strokeJson = strokesJson.getJSONObject(strokeIndex)
                     val pointsJson = strokeJson.getJSONArray("points")
                     require(pointsJson.length() <= 5_000)
+                    totalPoints = Math.addExact(totalPoints, pointsJson.length())
+                    require(totalPoints <= 25_000)
                     val points = buildList {
                         for (pointIndex in 0 until pointsJson.length()) {
                             val point = pointsJson.getJSONArray(pointIndex)
