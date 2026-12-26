@@ -60,7 +60,7 @@ import java.util.zip.ZipOutputStream
 
 internal enum class FormaDocumentTool(val title: String, val description: String) {
     EDIT_PDF("Edit PDF", "Add a text annotation to the first page of a PDF."),
-    PDF_SIGNATURE("PDF Signature", "Draw your signature, position it on the PDF, and optionally save it for reuse."),
+    PDF_SIGNATURE("PDF Signature", "Create a signature, position it on a PDF page, and save a separate copy."),
     CONVERT("Convert", "Convert a text-based PDF into an editable Word document or plain text."),
     IMAGE_TO_PDF("Image to PDF", "Create a PDF from one image."),
     PDF_TO_WORD("PDF to Word", "Extract selectable PDF text into a simple Word document."),
@@ -72,6 +72,11 @@ private data class ToolOutput(val bytes: ByteArray, val mimeType: String, val fi
 
 @Composable
 internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Unit, onSaved: () -> Unit) {
+    if (tool == FormaDocumentTool.PDF_SIGNATURE) {
+        PdfSignatureStudio(onClose = onClose, onSaved = onSaved)
+        return
+    }
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var annotation by rememberSaveable(tool) { mutableStateOf("") }
