@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,7 +85,7 @@ internal fun BackupRestorePanel(
                         Toast.LENGTH_LONG
                     ).show()
                 } catch (failure: Exception) {
-                    secret.fill('\u0000')
+                    secret?.fill('\u0000')
                     Toast.makeText(
                         context,
                         failure.message ?: "FORMA could not create the backup.",
