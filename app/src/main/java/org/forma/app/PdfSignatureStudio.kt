@@ -9,7 +9,6 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.Color as AndroidColor
-import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +50,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -128,6 +125,7 @@ internal fun PdfSignatureStudio(
     var pdfName by remember { mutableStateOf("PDF document") }
     var pageCount by remember { mutableStateOf(0) }
     var pageIndex by rememberSaveable { mutableStateOf(0) }
+    var pageRotation by remember { mutableStateOf(0) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     var strokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
@@ -137,7 +135,6 @@ internal fun PdfSignatureStudio(
     var typedSignature by rememberSaveable { mutableStateOf("") }
     var importedSignature by remember { mutableStateOf<ByteArray?>(null) }
     var signaturePng by remember { mutableStateOf<ByteArray?>(null) }
-    var signatureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var signatureWidth by rememberSaveable { mutableStateOf(0.34f) }
     var signatureX by rememberSaveable { mutableStateOf(0.33f) }
     var signatureY by rememberSaveable { mutableStateOf(0.70f) }
@@ -148,12 +145,23 @@ internal fun PdfSignatureStudio(
     var showApplyConfirmation by remember { mutableStateOf(false) }
     var outputBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val hostActivity = remember(context) { findHostActivity(context) }
+    val originalOrientation = remember(hostActivity) { hostActivity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+
+    fun resetSignature() {
+        strokes = emptyList()
+        redoStrokes = emptyList()
+        typedSignature = ""
+        importedSignature = null
+        signaturePng = null
+        mode = SignatureMode.DRAW.name
+        signatureX = 0.33f
+        signatureY = 0.70f
+        signatureWidth = 0.34f
+    }
     DisposableEffect(activity) {
         onDispose {
-            if (activity != null) activity.requestedOrientation = originalOrientation
-            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
-            signatureBitmap?.takeIf { !it.isRecycled }?.recycle()
+            if (hostActivity != null) hostActivity.requestedOrientation = originalOrientation
             strokes = emptyList()
             redoStrokes = emptyList()
             signaturePng = null
@@ -161,6 +169,10 @@ internal fun PdfSignatureStudio(
             pdfBytes = null
             outputBytes = null
         }
+    }
+
+    DisposableEffect(previewBitmap) {
+        onDispose { previewBitmap?.takeIf { !it.isRecycled }?.recycle() }
     }
 
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -264,6 +276,7 @@ internal fun PdfSignatureStudio(
             }
             previewBitmap?.takeIf { !it.isRecycled }?.recycle()
             previewBitmap = rendered.bitmap
+            pageRotation = rendered.rotation
             if (rendered.rotation != 0) {
                 status = "This page is rotated. FORMA currently supports signature placement on pages with 0° rotation."
             }
@@ -332,7 +345,7 @@ internal fun PdfSignatureStudio(
                             Text("Create your signature", style = MaterialTheme.typography.titleLarge)
                             Text("Use your finger or stylus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; clearSignatureState() }, enabled = !busy) {
+                        TextButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; resetSignature() }, enabled = !busy) {
                             Text("Change PDF")
                         }
                     }
@@ -373,7 +386,7 @@ internal fun PdfSignatureStudio(
                             },
                             onLandscapeToggle = {
                                 landscapeMode = !landscapeMode
-                                activity?.requestedOrientation = if (landscapeMode) {
+                                hostActivity?.requestedOrientation = if (landscapeMode) {
                                     ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                                 } else {
                                     originalOrientation
@@ -556,7 +569,7 @@ internal fun PdfSignatureStudio(
                         OutlinedButton(onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Back") }
                         Button(
                             onClick = { showApplyConfirmation = true },
-                            enabled = !busy && !previewLoading && previewBitmap != null && signaturePng != null,
+                            enabled = !busy && !previewLoading && previewBitmap != null && signaturePng != null && pageRotation == 0,
                             modifier = Modifier.weight(1f)
                         ) { Text("Apply signature") }
                     }
@@ -689,14 +702,17 @@ private fun SignatureDrawingSurface(
     onStrokeAdded: (SignatureStroke) -> Unit,
     onStrokeUpdated: (SignatureStroke) -> Unit
 ) {
+    val latestStroke by androidx.compose.runtime.rememberUpdatedState(strokes.lastOrNull())
+    val latestOnStrokeAdded by androidx.compose.runtime.rememberUpdatedState(onStrokeAdded)
+    val latestOnStrokeUpdated by androidx.compose.runtime.rememberUpdatedState(onStrokeUpdated)
     Canvas(
         modifier.clip(RoundedCornerShape(12.dp))
             .background(Color.White)
             .border(1.dp, Color(0xFFB8BEC7), RoundedCornerShape(12.dp))
-            .pointerInput(activeColor, strokeWidth, strokes.size) {
+            .pointerInput(activeColor, strokeWidth) {
                 detectDragGestures(
                     onDragStart = { point ->
-                        onStrokeAdded(
+                        latestOnStrokeAdded(
                             SignatureStroke(
                                 points = listOf(Offset((point.x / size.width).coerceIn(0f, 1f), (point.y / size.height).coerceIn(0f, 1f))),
                                 color = activeColor,
@@ -706,13 +722,13 @@ private fun SignatureDrawingSurface(
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        val current = strokes.lastOrNull() ?: return@detectDragGestures
+                        val current = latestStroke ?: return@detectDragGestures
                         if (current.points.size < SIGNATURE_MAX_POINTS_PER_STROKE) {
                             val point = Offset(
                                 (change.position.x / size.width).coerceIn(0f, 1f),
                                 (change.position.y / size.height).coerceIn(0f, 1f)
                             )
-                            onStrokeUpdated(current.copy(points = current.points + point))
+                            latestOnStrokeUpdated(current.copy(points = current.points + point))
                         }
                     }
                 )
@@ -746,8 +762,13 @@ private fun SignatureDrawingSurface(
     }
 }
 
-private fun clearSignatureState() {
-    // Kept as a standalone call target so stage-reset behavior remains explicit at call sites.
+private fun findHostActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current is android.content.ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
 
 private fun readSignatureInput(context: Context, uri: Uri, maximumBytes: Int): ByteArray {
@@ -784,7 +805,6 @@ private fun validatePdf(bytes: ByteArray) {
     require(bytes.copyOfRange(0, minOf(bytes.size, 5)).toString(Charsets.US_ASCII) == "%PDF-") {
         "The selected file does not appear to be a valid PDF."
     }
-    PDFBoxResourceLoader.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
 }
 
 private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
