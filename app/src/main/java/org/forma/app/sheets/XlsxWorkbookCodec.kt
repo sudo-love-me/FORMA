@@ -58,6 +58,12 @@ internal object XlsxWorkbookCodec {
         val sharedStringsPath = workbookRelationships.firstOrNull { it.type.endsWith("/sharedStrings") }
             ?.let { normalizeTarget("xl/workbook.xml", it.target) }
         val sharedStrings = sharedStringsPath?.let { parseSharedStrings(requiredPart(parts, it)) } ?: emptyList()
+        val stylesPath = workbookRelationships.firstOrNull { it.type.endsWith("/styles") }
+            ?.let { normalizeTarget("xl/workbook.xml", it.target) }
+        stylesPath?.let { validateDefaultStyles(requiredPart(parts, it)) }
+        require(!parts.containsKey("xl/styles.xml") || stylesPath == "xl/styles.xml") {
+            "The workbook styles relationship is invalid."
+        }
         val sheetInfos = parseSheetInfos(workbookDocument)
         require(sheetInfos.isNotEmpty() && sheetInfos.size <= WorkbookLimits.MAX_SHEETS) {
             "The workbook has an unsupported worksheet count."
@@ -103,6 +109,18 @@ internal object XlsxWorkbookCodec {
         require(workbook.sheets.size <= WorkbookLimits.MAX_SHEETS)
         val totalCells = workbook.sheets.sumOf { it.cells.size }
         require(totalCells <= MAX_TOTAL_CELLS) { "Workbook contains too many stored cells for XLSX export." }
+        var textBytes = 0L
+        workbook.sheets.forEach { sheet ->
+            sheet.cells.values.forEach { cell ->
+                val text = when (val value = cell.value) {
+                    is CellValue.Text -> value.value
+                    is CellValue.Formula -> value.expression
+                    else -> ""
+                }
+                textBytes += text.toByteArray(Charsets.UTF_8).size
+            }
+        }
+        require(textBytes <= 8L * 1024 * 1024) { "Workbook text content exceeds the XLSX export limit." }
         workbook.sheets.forEach { sheet ->
             require(sheet.cells.values.all { it.style == CellStyle() }) {
                 "XLSX export of formatted cells is not enabled yet. No file was written."
@@ -260,6 +278,42 @@ internal object XlsxWorkbookCodec {
         }
     }
 
+    private fun validateDefaultStyles(bytes: ByteArray) {
+        val document = parseXml(bytes)
+        val fonts = document.getElementsByTagNameNS(MAIN_NS, "font")
+        val fills = document.getElementsByTagNameNS(MAIN_NS, "fill")
+        val borders = document.getElementsByTagNameNS(MAIN_NS, "border")
+        val formats = document.getElementsByTagNameNS(MAIN_NS, "xf")
+        require(fonts.length > 0 && fills.length > 0 && borders.length > 0 && formats.length > 0) {
+            "The workbook style table is incomplete."
+        }
+        val font = fonts.item(0) as Element
+        val fontName = font.getElementsByTagNameNS(MAIN_NS, "name")
+        val fontSize = font.getElementsByTagNameNS(MAIN_NS, "sz")
+        require(fontName.length > 0 && (fontName.item(0) as Element).getAttribute("val") == "Calibri" &&
+            fontSize.length > 0 && (fontSize.item(0) as Element).getAttribute("val") == "11" &&
+            listOf("b", "i", "u", "strike", "color").all { font.getElementsByTagNameNS(MAIN_NS, it).length == 0 }) {
+            "The workbook's default font formatting cannot be preserved."
+        }
+        val fill = fills.item(0) as Element
+        val pattern = fill.getElementsByTagNameNS(MAIN_NS, "patternFill")
+        require(pattern.length > 0 && (pattern.item(0) as Element).getAttribute("patternType") == "none") {
+            "The workbook's default cell fill cannot be preserved."
+        }
+        val border = borders.item(0) as Element
+        require(listOf("left", "right", "top", "bottom", "diagonal").all {
+            border.getElementsByTagNameNS(MAIN_NS, it).length == 0 ||
+                (border.getElementsByTagNameNS(MAIN_NS, it).item(0) as Element).getAttribute("style").isBlank()
+        }) { "The workbook's default cell borders cannot be preserved." }
+        val firstFormat = formats.item(0) as Element
+        require(firstFormat.getAttribute("fontId").ifBlank { "0" } == "0" &&
+            firstFormat.getAttribute("fillId").ifBlank { "0" } == "0" &&
+            firstFormat.getAttribute("borderId").ifBlank { "0" } == "0" &&
+            firstFormat.getAttribute("numFmtId").ifBlank { "0" } == "0" &&
+            firstFormat.getElementsByTagNameNS(MAIN_NS, "alignment").length == 0) {
+            "The workbook's default cell style cannot be preserved."
+        }
+    }
     private fun parseSharedStrings(bytes: ByteArray): List<String> {
         val document = parseXml(bytes)
         rejectElements(document, setOf("rPh", "phoneticPr", "extLst"))
@@ -345,7 +399,7 @@ internal object XlsxWorkbookCodec {
             val inlineElement = firstChild(cell, "is")
             val value = when {
                 formulaElement != null -> {
-                    require(formulaElement.getAttribute("t").isBlank()) {
+                    require(formulaElement.getAttribute("t").isBlank() || formulaElement.getAttribute("t") == "normal") {
                         "Shared and array formulas are not supported yet."
                     }
                     val formula = formulaElement.textContent
@@ -366,7 +420,11 @@ internal object XlsxWorkbookCodec {
                         for (textIndex in 0 until textNodes.length) append(textNodes.item(textIndex).textContent)
                     }.let(::CellValue.Text)
                 }
-                type == "b" -> CellValue.BooleanValue(valueElement?.textContent == "1")
+                type == "b" -> {
+                    val booleanValue = valueElement?.textContent
+                    require(booleanValue == "0" || booleanValue == "1") { "A Boolean cell contains an invalid value." }
+                    CellValue.BooleanValue(booleanValue == "1")
+                }
                 type == "e" -> CellValue.Error(errorCode(valueElement?.textContent.orEmpty()))
                 type == "str" -> CellValue.Text(valueElement?.textContent.orEmpty())
                 valueElement == null || valueElement.textContent.isBlank() -> CellValue.Blank
@@ -491,9 +549,10 @@ internal object XlsxWorkbookCodec {
         append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="$MAIN_NS" xmlns:r="$REL_NS">""")
         append("""<bookViews><workbookView activeTab="$activeIndex"/></bookViews><sheets>""")
         workbook.sheets.forEachIndexed { index, sheet ->
-            append("""<sheet name="${xml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>""")
+            val state = if (sheet.hidden) " state=\\"hidden\\"" else ""
+            append("<sheet name=\\"${xml(sheet.name)}\\" sheetId=\\"${index + 1}\\" r:id=\\"rId${index + 1}\\"$state/>")
         }
-        append("</sheets></workbook>")
+        append("<calcPr calcMode=\\"auto\\" fullCalcOnLoad=\\"1\\" forceFullCalc=\\"1\\"/></sheets></workbook>")
     }
 
     private fun worksheetXml(sheet: Worksheet): String = buildString {
