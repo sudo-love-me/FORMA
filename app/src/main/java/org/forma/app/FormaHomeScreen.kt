@@ -1,6 +1,5 @@
 package org.forma.app
 
-import android.widget.Toast
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +67,6 @@ internal fun FormaHomeContent(
     onOpenDiscover: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
-    val context = LocalContext.current
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
@@ -166,9 +163,8 @@ internal fun FormaHomeContent(
                                     "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
                                     "Templates" -> onOpenDiscover
                                     "Slides" -> onCreatePresentation
-                                    else -> ({
-                                        Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
-                                    })
+                                    "Export as PDF" -> ({ onToolSelected(FormaDocumentTool.EXPORT_AS_PDF) })
+                                    else -> onCreateNote
                                 }
                                 HomeQuickToolCard(
                                     title = title,

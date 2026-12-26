@@ -63,7 +63,8 @@ internal enum class FormaDocumentTool(val title: String, val description: String
     PDF_SIGNATURE("PDF Signature", "Draw your signature, position it on the PDF, and optionally save it for reuse."),
     CONVERT("Convert", "Convert a text-based PDF into an editable Word document or plain text."),
     IMAGE_TO_PDF("Image to PDF", "Create a PDF from one image."),
-    PDF_TO_WORD("PDF to Word", "Extract selectable PDF text into a simple Word document.")
+    PDF_TO_WORD("PDF to Word", "Extract selectable PDF text into a simple Word document."),
+    EXPORT_AS_PDF("Export as PDF", "Create a paginated PDF from a text, Markdown or CSV document.")
 }
 
 private enum class ConversionTarget { WORD, TEXT }
@@ -160,6 +161,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
 
     val needsText = tool == FormaDocumentTool.EDIT_PDF
     val isImageInput = tool == FormaDocumentTool.IMAGE_TO_PDF
+    val isTextInput = tool == FormaDocumentTool.EXPORT_AS_PDF
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -321,10 +323,27 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     }
                 }
                 Button(
-                    onClick = { status = null; openInput.launch(if (isImageInput) arrayOf("image/*") else arrayOf("application/pdf")) },
+                    onClick = {
+                        status = null
+                        openInput.launch(
+                            when {
+                                isImageInput -> arrayOf("image/*")
+                                isTextInput -> arrayOf("text/plain", "text/markdown", "text/csv")
+                                else -> arrayOf("application/pdf")
+                            }
+                        )
+                    },
                     enabled = !busy && (!needsText || annotation.isNotBlank()),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (isImageInput) "Choose image" else "Choose PDF") }
+                ) {
+                    Text(
+                        when {
+                            isImageInput -> "Choose image"
+                            isTextInput -> "Choose text, Markdown or CSV"
+                            else -> "Choose PDF"
+                        }
+                    )
+                }
             }
             if (busy) Text("Working…", color = MaterialTheme.colorScheme.primary)
             status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -459,6 +478,7 @@ private fun createToolOutput(context: Context, uri: Uri, tool: FormaDocumentTool
 
     return when (tool) {
         FormaDocumentTool.IMAGE_TO_PDF -> ToolOutput(imageToPdf(bytes), "application/pdf", "FORMA-image.pdf")
+        FormaDocumentTool.EXPORT_AS_PDF -> ToolOutput(textDocumentToPdf(bytes), "application/pdf", "FORMA-export.pdf")
         FormaDocumentTool.EDIT_PDF -> ToolOutput(addPdfText(context, bytes, annotation, false), "application/pdf", "FORMA-edited.pdf")
         FormaDocumentTool.PDF_SIGNATURE -> error("Draw and position your signature in the signature workspace.")
         FormaDocumentTool.PDF_TO_WORD -> ToolOutput(createDocx(extractPdfText(context, bytes)), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "FORMA-converted.docx")
@@ -530,6 +550,98 @@ private fun imageToPdf(bytes: ByteArray): ByteArray {
     } finally { bitmap.recycle() }
 }
 
+
+/**
+ * Converts a bounded UTF-8 text document into a locally generated, paginated PDF.
+ * Input is treated as untrusted data; malformed UTF-8 and oversized documents fail closed.
+ */
+private fun textDocumentToPdf(bytes: ByteArray): ByteArray {
+    require(bytes.isNotEmpty()) { "The selected document is empty." }
+    require(bytes.size <= 2 * 1024 * 1024) { "Text export is limited to 2 MB to protect device memory." }
+
+    val decoder = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+    val content = try {
+        decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        error("This file is not valid UTF-8 text and cannot be exported.")
+    }
+    require(content.isNotBlank()) { "The selected document contains no text." }
+    require(content.length <= 100_000) { "Text export is limited to 100,000 characters." }
+
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 42f
+    val lineHeight = 16f
+    val bottom = pageHeight - margin
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        textSize = 11f
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.NORMAL)
+    }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.BLACK
+        textSize = 15f
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+    }
+    val document = PdfDocument()
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var y = 0f
+
+    fun startPage() {
+        require(pageNumber < 100) { "This document would exceed the 100-page export limit." }
+        pageNumber += 1
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        y = margin
+        if (pageNumber == 1) {
+            page!!.canvas.drawText("FORMA document export", margin, y + titlePaint.textSize, titlePaint)
+            y += 34f
+        }
+    }
+
+    fun finishPage() {
+        page?.let { document.finishPage(it) }
+        page = null
+    }
+
+    try {
+        startPage()
+        val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
+        normalized.split('\n').forEach { originalLine ->
+            var remaining = originalLine
+            if (remaining.isEmpty()) {
+                y += lineHeight
+                if (y + lineHeight > bottom) {
+                    finishPage()
+                    startPage()
+                }
+            } else {
+                while (remaining.isNotEmpty()) {
+                    if (y + lineHeight > bottom) {
+                        finishPage()
+                        startPage()
+                    }
+                    val count = bodyPaint.breakText(remaining, true, pageWidth - margin * 2, null)
+                        .coerceAtLeast(1)
+                    val line = remaining.substring(0, count)
+                    page!!.canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
+                    remaining = remaining.substring(count)
+                    y += lineHeight
+                }
+            }
+        }
+        finishPage()
+        return ByteArrayOutputStream().use { output ->
+            document.writeTo(output)
+            output.toByteArray()
+        }
+    } finally {
+        page?.let { runCatching { document.finishPage(it) } }
+        document.close()
+    }
+}
 private fun createDocx(text: String): ByteArray {
     val body = buildString {
         text.split(Regex("\\r?\\n")).forEach { line ->
