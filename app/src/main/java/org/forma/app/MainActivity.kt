@@ -1003,6 +1003,32 @@ private fun FormaWorkspace(
         )
     }
 
+    val openSheets: () -> Unit = {
+        workspaceScope.launch {
+            val draft = withContext(Dispatchers.IO) {
+                EditorDraftStore.loadLatestWorkbookDraft(context)
+            }
+            if (draft == null) {
+                sheetsWorkbook = Workbook.blank()
+                isCreatingSheets = true
+            } else {
+                try {
+                    val recovered = withContext(Dispatchers.IO) {
+                        XlsxCodec.import(draft, "Recovered workbook")
+                    }
+                    sheetsWorkbook = recovered
+                    isCreatingSheets = true
+                    Toast.makeText(context, "Recovered your encrypted workbook draft.", Toast.LENGTH_LONG).show()
+                } catch (failure: Exception) {
+                    Toast.makeText(context, "Saved workbook draft could not be opened: " +
+                        (failure.message ?: "Unsupported workbook data."), Toast.LENGTH_LONG).show()
+                    sheetsWorkbook = Workbook.blank()
+                    isCreatingSheets = true
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
@@ -1249,7 +1275,7 @@ private fun FormaWorkspace(
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onCreateSheets = { sheetsWorkbook = Workbook.blank(); isCreatingSheets = true }
+                onCreateSheets = openSheets
             )
             WorkspaceTab.FILES -> FormaFilesScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
