@@ -16,6 +16,7 @@ object EditorDraftStore {
     private const val LAST_CSV_URI_KEY = "last_csv_uri_encrypted_v1"
     private const val LEGACY_LAST_CSV_URI_KEY = "last_csv_uri"
     private const val MAX_DRAFT_BYTES = 10 * 1024 * 1024
+    private const val MAX_WORKBOOK_DRAFT_BYTES = 5 * 1024 * 1024
     private const val MAX_URI_LENGTH = 8192
 
     private fun preferences(context: Context) =
@@ -194,11 +195,51 @@ object EditorDraftStore {
         }
     }
 
-    fun clearPresentation(context: Context) {
-        preferences(context).edit()
-            .remove(PRESENTATION_KEY)
-            .remove(LEGACY_PRESENTATION_KEY)
-            .commit()
+    fun saveWorkbookDraft(context: Context, workbookId: String, bytes: ByteArray): Boolean {
+        if (!isValidWorkbookId(workbookId) || bytes.isEmpty() || bytes.size > MAX_WORKBOOK_DRAFT_BYTES) return false
+        return try {
+            val encoded = Base64.getEncoder().encodeToString(bytes)
+            val encryptedDraft = RecentDocumentCrypto.encrypt(encoded, workbookPurpose(workbookId))
+            val encryptedId = RecentDocumentCrypto.encrypt(workbookId, LAST_WORKBOOK_PURPOSE)
+            preferences(context).edit()
+                .putString(workbookEncryptedKey(workbookId), encryptedDraft)
+                .putString(LAST_WORKBOOK_KEY, encryptedId)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun loadLatestWorkbookDraft(context: Context): ByteArray? {
+        val prefs = preferences(context)
+        val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null) ?: return null
+        return try {
+            val workbookId = RecentDocumentCrypto.decrypt(encryptedId, LAST_WORKBOOK_PURPOSE)
+            if (!isValidWorkbookId(workbookId)) return null
+            val encryptedDraft = prefs.getString(workbookEncryptedKey(workbookId), null) ?: return null
+            val encoded = RecentDocumentCrypto.decrypt(encryptedDraft, workbookPurpose(workbookId))
+            val bytes = Base64.getDecoder().decode(encoded)
+            bytes.takeIf { it.isNotEmpty() && it.size <= MAX_WORKBOOK_DRAFT_BYTES }
+        } catch (_: Exception) {
+            // Preserve encrypted data when the Keystore is temporarily unavailable.
+            null
+        }
+    }
+
+    fun clearWorkbookDraft(context: Context, workbookId: String) {
+        if (!isValidWorkbookId(workbookId)) return
+        val prefs = preferences(context)
+        val editor = prefs.edit().remove(workbookEncryptedKey(workbookId))
+        val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null)
+        if (encryptedId != null) {
+            val isLatest = try {
+                RecentDocumentCrypto.decrypt(encryptedId, LAST_WORKBOOK_PURPOSE) == workbookId
+            } catch (_: Exception) {
+                false
+            }
+            if (isLatest) editor.remove(LAST_WORKBOOK_KEY)
+        }
+        editor.commit()
     }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
@@ -228,6 +269,10 @@ object EditorDraftStore {
 
     private fun csvEncryptedKey(uri: String): String = "csv_encrypted_" + uriHash(uri)
     private fun csvPurpose(uri: String): String = "csv_draft_${uriHash(uri)}"
+    private fun workbookEncryptedKey(id: String): String = "workbook_encrypted_" + uriHash(id)
+    private fun workbookPurpose(id: String): String = "workbook_draft_${uriHash(id)}"
+    private fun isValidWorkbookId(id: String): Boolean =
+        id.isNotBlank() && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "-_" }"
 
     private fun uriHash(uri: String): String =
         MessageDigest.getInstance("SHA-256").digest(uri.toByteArray(Charsets.UTF_8))
@@ -244,6 +289,8 @@ object EditorDraftStore {
     }
 
     private const val LAST_CSV_URI_PURPOSE = "last_csv_document_uri"
+    private const val LAST_WORKBOOK_KEY = "last_workbook_draft_encrypted_v1"
+    private const val LAST_WORKBOOK_PURPOSE = "last_workbook_draft_id"
     private const val PRESENTATION_PURPOSE = "presentation_draft"
 }
 
