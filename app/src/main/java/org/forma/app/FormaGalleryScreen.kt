@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -98,6 +99,34 @@ internal fun formaCanReadMediaUri(context: Context, uri: Uri): Boolean {
             context,
             android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+}
+
+internal fun formaHasVideoAccess(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < 33) {
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val videoGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+        context,
+        android.Manifest.permission.READ_MEDIA_VIDEO
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val selectedMediaGranted = Build.VERSION.SDK_INT >= 34 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    return videoGranted || selectedMediaGranted
+}
+
+internal fun formaVideoPermissionNames(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 34 -> arrayOf(
+        android.Manifest.permission.READ_MEDIA_VIDEO,
+        android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+    )
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(android.Manifest.permission.READ_MEDIA_VIDEO)
+    else -> arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
 }
 
 internal fun formaMediaPermissionNames(): Array<String> = when {
@@ -202,7 +231,9 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
 @Composable
 internal fun FormaGalleryScreen(
     access: FormaMediaAccess,
+    hasVideoAccess: Boolean,
     onRequestAccess: () -> Unit,
+    onRequestVideoAccess: () -> Unit,
     onOpen: (FormaMediaItem) -> Unit,
     onImport: (List<FormaMediaItem>) -> Unit,
     onClose: () -> Unit,
@@ -225,7 +256,7 @@ internal fun FormaGalleryScreen(
         if (access == FormaMediaAccess.NONE) onRequestAccess()
     }
 
-    LaunchedEffect(access) {
+    LaunchedEffect(access, hasVideoAccess) {
         media = emptyList()
         selectedUris = emptySet()
         error = null
@@ -244,7 +275,8 @@ internal fun FormaGalleryScreen(
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)
+            .navigationBarsPadding().padding(bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -280,8 +312,21 @@ internal fun FormaGalleryScreen(
         }
         if (loading) Text("Loading gallery…", style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (!loading && error == null && visibleMedia.isEmpty()) {
-            Text("No ${mediaFilter.lowercase()} available in the current permission scope.", style = MaterialTheme.typography.bodyMedium)
+        if (mediaFilter == "Videos" && !hasVideoAccess) {
+            Text(
+                "Video access has not been granted. Photo access alone does not always include videos.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onRequestVideoAccess, enabled = !loading) {
+                Text("Allow video access")
+            }
+        } else if (!loading && error == null && visibleMedia.isEmpty()) {
+            Text(
+                if (mediaFilter == "Videos") "No videos are available in the video access scope you granted."
+                else "No ${mediaFilter.lowercase()} are available in the current permission scope.",
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 112.dp),
