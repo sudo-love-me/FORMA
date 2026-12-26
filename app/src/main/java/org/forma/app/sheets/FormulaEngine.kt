@@ -371,7 +371,9 @@ class FormulaEngine(
                 val endIndex = (startIndex + count).coerceAtMost(points.size)
                 val safeStart = startIndex.coerceAtMost(points.size)
                 val result = points.copyOfRange(safeStart, endIndex)
-                return CellValue.Text(String(result, 0, result.size))
+                val output = StringBuilder()
+                result.forEach { output.appendCodePoint(it) }
+                return CellValue.Text(output.toString())
             }
             if (node.name == "CONCAT" || node.name == "CONCATENATE") {
                 val values = node.arguments.flatMap { collectArgumentValues(it) ?: return CellValue.Error(ErrorCode.VALUE) }
