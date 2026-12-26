@@ -72,6 +72,7 @@ internal fun FormaFilesScreen(
     onAddDocumentToCollection: (String, String) -> Unit,
     onRemoveDocumentFromCollection: (String, String) -> Unit,
     searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     recentFilesGrid: Boolean,
     recentFilesExpanded: Boolean,
     onRecentFilesGridChange: (Boolean) -> Unit,
@@ -185,6 +186,12 @@ internal fun FormaFilesScreen(
             }
         }
 
+    LaunchedEffect(collections, selectedCollectionId) {
+        if (selectedCollectionId != null && collections.none { it.id == selectedCollectionId }) {
+            selectedCollectionId = null
+        }
+    }
+
     val activeCollection = collections.firstOrNull { it.id == selectedCollectionId }
     val collectionDocuments = activeCollection?.let { collection ->
         recentDocuments.filter { it.uri in collection.documentUris }
@@ -202,6 +209,18 @@ internal fun FormaFilesScreen(
                 Text("FORMA Files", style = MaterialTheme.typography.headlineLarge)
                 Text("Your files, documents and collections in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search files, folders and documents") },
+                leadingIcon = { FormaSvgIcon("search", null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp)
+            )
         }
 
         item {
@@ -274,7 +293,7 @@ internal fun FormaFilesScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { selectedCollectionId = null }) {
-                            FormaSvgIcon("arrow_back", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            FormaSvgIcon("arrow_upward", "Back to collections", Modifier.size(18.dp).rotate(270f), tint = MaterialTheme.colorScheme.primary)
                             Text("Collections")
                         }
                         Spacer(Modifier.weight(1f))
