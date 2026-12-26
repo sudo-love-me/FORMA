@@ -35,6 +35,7 @@ object XlsxCodec {
         val relationshipsXml = entries["xl/_rels/workbook.xml.rels"] ?: throw IOException("Workbook relationships are missing.")
         val relationships = parseRelationships(relationshipsXml)
         val sharedStrings = entries["xl/sharedStrings.xml"]?.let(::parseSharedStrings).orEmpty()
+        val styles = entries["xl/styles.xml"]?.let(XlsxStyleCodec::fromXml) ?: listOf(CellStyle())
         val sheets = parseWorkbookSheets(workbookXml)
         require(sheets.isNotEmpty() && sheets.size <= WorkbookLimits.MAX_SHEETS) { "Workbook worksheet count is unsupported." }
 
@@ -43,7 +44,7 @@ object XlsxCodec {
                 ?: throw IOException("A worksheet relationship is missing.")
             val path = resolveWorksheetPath(target)
             val sheetBytes = entries[path] ?: throw IOException("A worksheet part is missing.")
-            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden)
+            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden, styles)
         }
         val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
         return Workbook(
@@ -58,15 +59,17 @@ object XlsxCodec {
         require(workbook.sheets.sumOf { it.cells.size.toLong() } <= 250_000L) {
             "Workbook exceeds the safe XLSX export cell limit."
         }
+        val styles = collectStyles(workbook)
+        val styleIds = styles.withIndex().associate { it.value to it.index }
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             put(zip, "[Content_Types].xml", contentTypes(workbook.sheets.size))
             put(zip, "_rels/.rels", rootRelationships())
             put(zip, "xl/workbook.xml", workbookXml(workbook))
             put(zip, "xl/_rels/workbook.xml.rels", workbookRelationships(workbook.sheets.size))
-            put(zip, "xl/styles.xml", stylesXml())
+            put(zip, "xl/styles.xml", XlsxStyleCodec.toXml(styles))
             workbook.sheets.forEachIndexed { index, sheet ->
-                put(zip, "xl/worksheets/sheet${index + 1}.xml", worksheetXml(sheet))
+                put(zip, "xl/worksheets/sheet${index + 1}.xml", worksheetXml(sheet, styleIds))
             }
         }
         val result = output.toByteArray()
@@ -204,7 +207,7 @@ object XlsxCodec {
         return result
     }
 
-    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean): Worksheet {
+    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean, styles: List<CellStyle>): Worksheet {
         val parser = secureParser(bytes)
         val cells = LinkedHashMap<CellAddress, CellRecord>()
         var address: CellAddress? = null
