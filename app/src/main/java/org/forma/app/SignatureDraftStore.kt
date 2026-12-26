@@ -32,7 +32,7 @@ internal object SignatureDraftStore {
     private const val PREFERENCES = "forma_signature_draft"
     private const val DRAFT_KEY = "active_encrypted_v1"
     private const val PURPOSE = "pdf_signature_draft_v1"
-    private const val MAX_ENCODED_DRAFT_CHARS = 8 * 1024 * 1024
+    private const val MAX_ENCODED_DRAFT_CHARS = 12 * 1024 * 1024
 
     fun save(context: Context, draft: SignatureDraft): Boolean {
         return try {
@@ -115,7 +115,7 @@ internal object SignatureDraftStore {
             }
             val imported = if (json.isNull("importedPng")) null else
                 Base64.decode(json.getString("importedPng"), Base64.NO_WRAP).also {
-                    require(it.size in 8..(3 * 1024 * 1024))
+                    require(it.size in 8..(8 * 1024 * 1024))
                 }
             SignatureDraft(
                 documentUri = uri,
