@@ -278,7 +278,7 @@ object XlsxCodec {
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-${(1..sheetCount).joinToString("") { "<Override PartName=\"/xl/worksheets/sheet$it.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" }}
+${(1..sheetCount).joinToString("") { "<Override PartName="/xl/worksheets/sheet$it.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>" }}
 </Types>"""
 
     private fun rootRelationships() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -288,13 +288,13 @@ ${(1..sheetCount).joinToString("") { "<Override PartName=\"/xl/worksheets/sheet$
 
     private fun workbookXml(workbook: Workbook) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<bookViews><workbookView activeTab=\"${workbook.sheets.indexOfFirst { it.id == workbook.activeSheetId }}\"/></bookViews>
-<sheets>${workbook.sheets.mapIndexed { index, sheet -> "<sheet name=\"${escapeXml(sheet.name)}\" sheetId=\"${index + 1}\" r:id=\"rId${index + 1}\"/>" }.joinToString("")}</sheets>
+<bookViews><workbookView activeTab="${workbook.sheets.indexOfFirst { it.id == workbook.activeSheetId }}"/></bookViews>
+<sheets>${workbook.sheets.mapIndexed { index, sheet -> "<sheet name="${escapeXml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>" }.joinToString("")}</sheets>
 </workbook>"""
 
     private fun workbookRelationships(count: Int) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet$it.xml\"/>" }}
+${(1..count).joinToString("") { "<Relationship Id="rId$it" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$it.xml"/>" }}
 <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>"""
 
