@@ -154,9 +154,8 @@ internal fun FormaHomeContent(
                                     "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
                                     "Templates" -> onOpenDiscover
                                     "Slides" -> onCreatePresentation
-                                    else -> ({
-                                        Toast.makeText(context, "Export as PDF is coming soon.", Toast.LENGTH_SHORT).show()
-                                    })
+                                    "Export as PDF" -> ({ onToolSelected(FormaDocumentTool.EXPORT_AS_PDF) })
+                                    else -> onCreateNote
                                 }
                                 HomeQuickToolCard(
                                     title = title,
