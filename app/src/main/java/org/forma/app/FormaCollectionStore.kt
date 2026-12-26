@@ -86,7 +86,7 @@ internal object FormaCollectionStore {
     fun rename(context: Context, id: String, name: String): List<FormaCollection> =
         synchronized(lock) {
             if (!isValidId(id)) return read(context) ?: emptyList()
-            val current = load(context)
+            val current = read(context) ?: return emptyList()
             val safeName = sanitizeName(name)
             if (safeName.isBlank() || current.any { it.id != id && it.name.equals(safeName, true) }) {
                 return current
@@ -96,8 +96,8 @@ internal object FormaCollectionStore {
         }
 
     fun delete(context: Context, id: String): List<FormaCollection> = synchronized(lock) {
-        if (!isValidId(id)) return load(context)
-        val current = load(context)
+        if (!isValidId(id)) return read(context) ?: emptyList()
+        val current = read(context) ?: return emptyList()
         val updated = current.filterNot { it.id == id }
         if (updated.size == current.size) return current
         if (save(context, updated)) updated else current
@@ -116,7 +116,7 @@ internal object FormaCollectionStore {
         add: Boolean
     ): List<FormaCollection> = synchronized(lock) {
         if (!isValidId(id) || !isValidUri(uri)) return read(context) ?: emptyList()
-        val current = load(context)
+        val current = read(context) ?: return emptyList()
         val target = current.firstOrNull { it.id == id } ?: return current
         val updatedUris = target.documentUris.toMutableSet()
         if (add) {
