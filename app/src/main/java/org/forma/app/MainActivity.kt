@@ -1136,7 +1136,8 @@ private fun FormaWorkspace(
                 recentDocuments = recentDocuments,
                 starredDocumentUris = starredDocumentUris,
                 mediaPermissionRefresh = mediaPermissionRefresh,
-                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) }
+                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES }
             )
         }
             }
@@ -1669,7 +1670,8 @@ private fun SettingsContent(
     recentDocuments: List<RecentDocument>,
     starredDocumentUris: Set<String>,
     mediaPermissionRefresh: Int,
-    onRequestGalleryAccess: () -> Unit
+    onRequestGalleryAccess: () -> Unit,
+    onOpenFiles: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1712,7 +1714,7 @@ private fun SettingsContent(
         ),
         SettingsCategory(
             "Backup & Restore",
-            "Create encrypted backups and restore document contents",
+            "Create encrypted or unencrypted backups and restore document contents",
             "description",
             "backup restore archive encrypted password export import recover files documents"
         ),
@@ -2013,7 +2015,7 @@ private fun SettingsContent(
                             BackupRestorePanel(
                                 documents = recentDocuments,
                                 starredUris = starredDocumentUris,
-                                onOpenFiles = { selectedTab = WorkspaceTab.FILES }
+                                onOpenFiles = onOpenFiles
                             )
                         }
                     }
