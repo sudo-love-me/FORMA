@@ -69,10 +69,9 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
             val word = "FORMA"
             val textSize = (w * 0.105f).coerceIn(38f, 100f)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Silver.value.toLong().toInt()
+                color = android.graphics.Color.rgb(221, 226, 232)
                 this.textSize = textSize
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                letterSpacing = 0.12f
             }
             val widths = word.map { paint.measureText(it.toString()) }
             val gap = textSize * 0.11f
