@@ -46,6 +46,19 @@ class FormulaEngineTest {
         )
     }
 
+    @Test fun aggregatesBoundedCellRanges() {
+        assertEquals(
+            CellValue.Number(9.0),
+            result(
+                "A1" to CellValue.Number(2.0),
+                "A2" to CellValue.Number(3.0),
+                "A3" to CellValue.Number(4.0),
+                "B1" to CellValue.Formula("=SUM(A1:A3)"),
+                target = "B1"
+            )
+        )
+    }
+
     @Test fun returnsDeterministicErrorsForUnsupportedAndInvalidExpressions() {
         assertEquals(CellValue.Error(ErrorCode.NAME), result("A1" to CellValue.Formula("=UNKNOWN(1)"), target = "A1"))
         assertEquals(CellValue.Error(ErrorCode.DIV_ZERO), result("A1" to CellValue.Formula("=1/0"), target = "A1"))
