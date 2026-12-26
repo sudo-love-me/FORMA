@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
