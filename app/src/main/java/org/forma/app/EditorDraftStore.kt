@@ -134,7 +134,9 @@ object EditorDraftStore {
             val shouldClear = try {
                 RecentDocumentCrypto.decrypt(lastUri, LAST_CSV_URI_PURPOSE) == documentUri
             } catch (_: Exception) {
-                true
+                // Do not discard the encrypted recovery pointer when the Keystore is
+                // temporarily unavailable; the URI may still be recoverable on retry.
+                false
             }
             if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
         }
