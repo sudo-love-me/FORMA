@@ -37,7 +37,7 @@ data class BackupDocument(
 data class BackupResult(val backedUp: Int, val bytes: Long)
 data class RestoredDocument(val uri: String, val displayName: String)
 data class BackupCollection(val name: String, val icon: String, val documentUris: Set<String>)
-data class RestoredCollection(val name: String, val icon: String, val documentUris: Set<String>)
+data class RestoredCollection(val name: String, val icon: String, val documents: Map<String, String>)
 data class RestoreResult(
     val restored: Int,
     val failedNames: List<String>,
@@ -226,6 +226,7 @@ object FormaBackupRestore {
             val validatedArchive = extractAndValidate(decryptedZip, stagingDirectory)
             val stagedFiles = validatedArchive.files
             val restoredUriByEntry = linkedMapOf<String, String>()
+            val restoredNameByEntry = linkedMapOf<String, String>()
             val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
                 destinationTree,
                 DocumentsContract.getTreeDocumentId(destinationTree)
@@ -250,6 +251,7 @@ object FormaBackupRestore {
                     val treeScopedUri = DocumentsContract.buildDocumentUriUsingTree(destinationTree, documentId)
                     restoredDocuments += RestoredDocument(treeScopedUri.toString(), entry.displayName)
                     restoredUriByEntry[entry.entryName] = treeScopedUri.toString()
+                    restoredNameByEntry[entry.entryName] = entry.displayName
                     restored++
                 } catch (_: Exception) {
                     createdUri?.let { partialUri ->
@@ -262,7 +264,11 @@ object FormaBackupRestore {
                 RestoredCollection(
                     name = collection.name,
                     icon = collection.icon,
-                    documentUris = collection.entries.mapNotNull { restoredUriByEntry[it] }.toSet()
+                    documents = collection.entries.mapNotNull { entryName ->
+                        val uri = restoredUriByEntry[entryName] ?: return@mapNotNull null
+                        val displayName = restoredNameByEntry[entryName] ?: return@mapNotNull null
+                        uri to displayName
+                    }.toMap()
                 )
             }
             return RestoreResult(restored, failures, restoredDocuments, restoredCollections)
