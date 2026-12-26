@@ -320,31 +320,32 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
 <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>"""
 
-    private fun stylesXml() = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="1"><font><sz val="11"/><name val="Aptos"/></font></fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>
-</styleSheet>"""
+    private fun collectStyles(workbook: Workbook): List<CellStyle> {
+        val styles = LinkedHashSet<CellStyle>()
+        styles += CellStyle()
+        workbook.sheets.forEach { sheet -> sheet.cells.values.forEach { styles += it.style } }
+        require(styles.size <= 1_000) { "Workbook has too many unique cell styles." }
+        return styles.toList()
+    }
 
-    private fun worksheetXml(sheet: Worksheet): String {
+    private fun worksheetXml(sheet: Worksheet, styleIds: Map<CellStyle, Int>): String {
         val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
         val paneXml = if (sheet.frozenRows > 0 || sheet.frozenColumns > 0) {
             val topLeft = CellAddress(sheet.frozenRows + 1, sheet.frozenColumns + 1)
-            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"$topLeft\" activePane=\"bottomRight\" state=\"frozen\"/>"
+            "<pane xSplit=\\"${sheet.frozenColumns}\\" ySplit=\\"${sheet.frozenRows}\\" topLeftCell=\\"$topLeft\\" activePane=\\"bottomRight\\" state=\\"frozen\\"/>"
         } else ""
         val rows = grouped.entries.joinToString("") { (row, cells) ->
-            "<row r=\"$row\">" + cells.joinToString("") { (address, record) ->
+            "<row r=\\"$row\\">" + cells.joinToString("") { (address, record) ->
                 val ref = address.toString()
+                val styleId = styleIds[record.style] ?: 0
+                val styleAttribute = if (styleId == 0) "" else " s=\\"$styleId\\""
                 when (val value = record.value) {
-                    CellValue.Blank -> ""
-                    is CellValue.Text -> "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escapeXml(value.value)}</t></is></c>"
-                    is CellValue.Number -> "<c r=\"$ref\"><v>${value.value}</v></c>"
-                    is CellValue.BooleanValue -> "<c r=\"$ref\" t=\"b\"><v>${if (value.value) 1 else 0}</v></c>"
-                    is CellValue.Formula -> "<c r=\"$ref\"><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
-                    is CellValue.Error -> "<c r=\"$ref\" t=\"e\"><v>#VALUE!</v></c>"
+                    CellValue.Blank -> if (styleId == 0) "" else "<c r=\\"$ref\\"$styleAttribute/>"
+                    is CellValue.Text -> "<c r=\\"$ref\\"$styleAttribute t=\\"inlineStr\\"><is><t xml:space=\\"preserve\\">${escapeXml(value.value)}</t></is></c>"
+                    is CellValue.Number -> "<c r=\\"$ref\\"$styleAttribute><v>${value.value}</v></c>"
+                    is CellValue.BooleanValue -> "<c r=\\"$ref\\"$styleAttribute t=\\"b\\"><v>${if (value.value) 1 else 0}</v></c>"
+                    is CellValue.Formula -> "<c r=\\"$ref\\"$styleAttribute><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
+                    is CellValue.Error -> "<c r=\\"$ref\\"$styleAttribute t=\\"e\\"><v>#VALUE!</v></c>"
                 }
             } + "</row>"
         }
