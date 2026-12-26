@@ -1,5 +1,7 @@
 package org.forma.app
 
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.animation.core.Animatable
@@ -12,7 +14,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -116,21 +117,28 @@ internal fun FormaLaunchExperience(isFirstLaunch: Boolean, onFinished: () -> Uni
         } else {
             Log.i(TRACE, "Native launch animation started; firstLaunch=$isFirstLaunch")
             val durationMs = if (isFirstLaunch) FULL_MS else RETURN_MS
-            // Keep the visual timeline as the source of animation progress, but
-            // bound completion so a stalled frame clock cannot strand the user
-            // on the launch screen indefinitely.
-            val completedVisually = withTimeoutOrNull(durationMs + 2_000L) {
+            // Use the Android main looper for the safety deadline. Compose's
+            // animation frame clock can stall independently of Handler scheduling,
+            // so a coroutine timeout tied to the animation context is not sufficient.
+            val mainHandler = Handler(Looper.getMainLooper())
+            val watchdog = Runnable {
+                Log.w(TRACE, "Launch animation exceeded its completion deadline; opening workspace")
+                finish()
+            }
+            if (!mainHandler.postDelayed(watchdog, durationMs + 2_000L)) {
+                Log.e(TRACE, "Unable to schedule launch completion watchdog; opening workspace")
+                finish()
+                return@LaunchedEffect
+            }
+            try {
                 timeline.animateTo(
                     1f,
                     tween(durationMillis = durationMs, easing = LinearEasing)
                 )
-                true
-            } ?: false
-            if (!completedVisually) {
-                Log.w(TRACE, "Launch animation frame clock exceeded its completion deadline")
-                timeline.snapTo(1f)
+                finish()
+            } finally {
+                mainHandler.removeCallbacks(watchdog)
             }
-            finish()
         }
     }
     Canvas(
