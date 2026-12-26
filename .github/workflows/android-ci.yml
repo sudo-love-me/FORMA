@@ -129,9 +129,8 @@ jobs:
             exit 1
           fi
 
-          # WebView initialization is asynchronous after the Activity becomes
-          # foreground. Wait for the actual animation readiness signal instead
-          # of racing the renderer startup.
+          # Native Compose drawing starts after the Activity becomes foreground. Wait
+          # for its explicit start signal before capturing a launch frame.
           wait_for_log() {
             local expected="$1"
             local attempts="$2"
@@ -145,8 +144,8 @@ jobs:
             return 1
           }
 
-          if ! wait_for_log "Launch animation JS ready; playback rate applied" 15; then
-            echo "FORMA launch animation JavaScript did not initialize within 15 seconds."
+          if ! wait_for_log "Native launch animation started" 15; then
+            echo "FORMA native launch animation did not start within 15 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             exit 1
           fi
@@ -157,14 +156,14 @@ jobs:
           adb shell screencap -p /sdcard/forma-launch-smoke.png
           adb pull /sdcard/forma-launch-smoke.png app/build/reports/forma-launch-smoke.png
 
-          if ! wait_for_log "Launch animation completion signal received" 8; then
-            echo "FORMA launch animation did not report completion within 8 seconds."
+          if ! wait_for_log "Native launch animation completed" 8; then
+            echo "FORMA native launch animation did not complete within 8 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             exit 1
           fi
 
           # The first-launch animation is 5.6 seconds; verify the workspace
-          # remains foreground after the launch transition has completed.
+          # remains foreground after the native launch transition has completed.
           sleep 1
           if ! adb shell dumpsys activity activities \
               | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
