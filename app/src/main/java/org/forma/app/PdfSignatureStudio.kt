@@ -327,7 +327,7 @@ internal fun PdfSignatureStudio(
         return when (SignatureMode.valueOf(mode)) {
             SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
             SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let(::renderTypedSignature)
-            SignatureMode.IMPORT -> importedSignature
+            SignatureMode.IMPORT -> importedSignature?.copyOf()
         }
     }
 
