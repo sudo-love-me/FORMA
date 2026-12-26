@@ -197,7 +197,7 @@ data class Workbook(
     companion object {
         fun blank(name: String = "Book1"): Workbook {
             val first = Worksheet(id = "sheet-1", name = "Sheet1")
-            return Workbook(id = "workbook-1", name = name, sheets = listOf(first), activeSheetId = first.id)
+            return Workbook(id = "workbook-" + UUID.randomUUID().toString(), name = name, sheets = listOf(first), activeSheetId = first.id)
         }
     }
 }
