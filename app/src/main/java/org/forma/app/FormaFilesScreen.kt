@@ -234,7 +234,7 @@ internal fun FormaFilesScreen(
                                     },
                                     enabled = currentStorageDirectory != storageRoot
                                 ) {
-                                    FormaSvgIcon("arrow_upward", null, Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                                    FormaSvgIcon("arrow_upward", "Go to parent folder", Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                                 }
                             }
                             when {
