@@ -185,13 +185,21 @@ private fun DrawScope.drawSilver(p: Path) {
     val b = p.getBounds()
     drawPath(p, Brush.linearGradient(*SilverStops, start = b.topLeft,
         end = Offset(b.left + b.width * .2f, b.bottom)))
+    // Use one clipped gradient instead of hundreds of scanline draw calls.
+    // The previous per-frame loop made the intro expensive on software-backed
+    // and emulator renderers, delaying the first useful frame.
     clipPath(p) {
-        var y = b.top
-        while (y < b.bottom) {
-            drawLine(Color.White.copy(alpha = .3f), Offset(b.left, y), Offset(b.right, y), .6f)
-            drawLine(Color.Black.copy(alpha = .3f), Offset(b.left, y + 2.8f), Offset(b.right, y + 2.8f), .7f)
-            y += 4f
-        }
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = .16f),
+                .48f to Color.Transparent,
+                1f to Color.Black.copy(alpha = .12f),
+                startY = b.top,
+                endY = b.bottom
+            ),
+            topLeft = b.topLeft,
+            size = androidx.compose.ui.geometry.Size(b.width, b.height)
+        )
     }
     drawPath(p, Color.White.copy(alpha = .6f), style = Stroke(1f))
 }
