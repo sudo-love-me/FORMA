@@ -835,9 +835,6 @@ private fun FormaWorkspace(
                     ) { Text("Don't allow") }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showFileAccessDialog = false }) { Text("Not now") }
-            }
         )
     }
 
@@ -1080,7 +1077,6 @@ private fun FormaWorkspace(
                 onFontScaleChange = onFontScaleChange,
                 onThemeModeChange = onThemeModeChange,
                 onOpenHelp = { showDocsTutorial = true },
-                onChooseFiles = { openDocument.launch(arrayOf("*/*")) },
                 fileAccessChoice = fileAccessChoice,
                 fileAccessRefresh = fileAccessRefresh,
                 onRequestAllFilesAccess = {
@@ -1625,7 +1621,6 @@ private fun SettingsContent(
     onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit,
     onOpenHelp: () -> Unit,
-    onChooseFiles: () -> Unit,
     fileAccessChoice: String,
     fileAccessRefresh: Int,
     onRequestAllFilesAccess: () -> Unit,
@@ -1957,7 +1952,7 @@ private fun SettingsContent(
                     item {
                         SettingsDetailCard(title = "Privacy") {
                             Text(
-                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. Documents are opened and saved through Android's system document picker. Gallery access is separately requested only when you open Gallery and is limited to photos and videos; Android may grant full or selected-media access. FORMA does not request unrestricted all-files access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file names and document identifiers are encrypted at rest with a hardware-backed Android Keystore key. If secure hardware is unavailable, FORMA does not expose or persist recent-file metadata. Camera access is requested only when you open Scan; gallery access is requested only when you open Gallery. Captured pages are used to create the PDF you choose to save.",
+                                "This development build does not require an account and does not integrate cloud AI or automatic document uploads. Supported document operations run locally. By default, documents are opened and saved through Android's system document picker, and FORMA receives access only to files you select. An optional All files access mode can be enabled in Android Settings for broader shared-storage file management; it is never enabled silently and can be revoked in system Settings. Gallery access is separately requested only when you open Gallery and is limited to photos and videos; Android may grant full or selected-media access. Temporary scan images are held in app cache while a scan is in progress and are removed after a successful save or when the scan is discarded. Recent-file names and document identifiers are encrypted at rest with a hardware-backed Android Keystore key. If secure hardware is unavailable, FORMA does not expose or persist recent-file metadata. Camera access is requested only when you open Scan; gallery access is requested only when you open Gallery. Captured pages are used to create the PDF you choose to save.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
