@@ -302,7 +302,10 @@ ${(1..sheetCount).joinToString("") { "<Override PartName=\"/xl/worksheets/sheet$
     private fun workbookXml(workbook: Workbook) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <bookViews><workbookView activeTab="${workbook.sheets.indexOfFirst { it.id == workbook.activeSheetId }}"/></bookViews>
-<sheets>${workbook.sheets.mapIndexed { index, sheet -> "<sheet name=\"${escapeXml(sheet.name)}\" sheetId=\"${index + 1}\" r:id=\"rId${index + 1}\"/>" }.joinToString("")}</sheets>
+<sheets>${workbook.sheets.mapIndexed { index, sheet ->
+    val state = if (sheet.hidden) " state=\"hidden\"" else ""
+    "<sheet name=\"${escapeXml(sheet.name)}\" sheetId=\"${index + 1}\" r:id=\"rId${index + 1}\"$state/>"
+}.joinToString("")}</sheets>
 </workbook>"""
 
     private fun workbookRelationships(count: Int) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
