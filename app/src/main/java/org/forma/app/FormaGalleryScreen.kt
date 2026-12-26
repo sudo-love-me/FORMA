@@ -50,7 +50,7 @@ internal fun formaMediaAccess(context: Context): FormaMediaAccess {
         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VIDEO) == android.content.pm.PackageManager.PERMISSION_GRANTED
     } else images
     if (images && videos) return FormaMediaAccess.FULL
-    if (Build.VERSION.SDK_INT == 33 && (images || videos)) return FormaMediaAccess.LIMITED
+    if (Build.VERSION.SDK_INT >= 33 && (images || videos)) return FormaMediaAccess.LIMITED
     if (Build.VERSION.SDK_INT >= 34 &&
         androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == android.content.pm.PackageManager.PERMISSION_GRANTED
     ) return FormaMediaAccess.LIMITED
