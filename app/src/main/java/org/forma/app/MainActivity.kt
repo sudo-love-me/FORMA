@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
             var fontScale by remember {
                 mutableStateOf(preferences.getFloat("font_scale", 1f))
             }
+            var showLaunchExperience by rememberSaveable { mutableStateOf(true) }
             val darkTheme = when (themeMode) {
                 "dark" -> true
                 "light" -> false
@@ -109,7 +110,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    FormaWorkspace(
+                    if (showLaunchExperience) {
+                        FormaLaunchExperience(onFinished = { showLaunchExperience = false })
+                    } else {
+                        FormaWorkspace(
                         themeMode = themeMode,
                         fontScale = fontScale,
                         onFontScaleChange = { selected ->
@@ -120,7 +124,8 @@ class MainActivity : ComponentActivity() {
                             themeMode = selected
                             preferences.edit().putString("theme_mode", selected).apply()
                         }
-                    )
+                        )
+                    }
                 }
             }
         }
