@@ -171,9 +171,14 @@ $numFmts
 
         return xfs.map { xf ->
             val font = fonts.getOrNull(xf.fontId) ?: throw IOException("Cell style references a missing font.")
-            val fill = if (xf.fillId < 2) null else fills.getOrNull(xf.fillId - 2)?.takeIf { it.solid }?.color
-                ?: throw IOException("Cell style references an unsupported fill.")
-            if (xf.fillId >= fills.size + 2) throw IOException("Cell style fill index is out of range.")
+            val fill = when (xf.fillId) {
+                0, 1 -> null
+                else -> {
+                    val fillSpec = fills.getOrNull(xf.fillId) ?: throw IOException("Cell style fill index is out of range.")
+                    if (!fillSpec.solid) null else fillSpec.color
+                        ?: throw IOException("Cell style fill color is invalid.")
+                }
+            }
             val numberFormat = customFormats[xf.numberFormatId] ?: builtInFormat(xf.numberFormatId)
             try {
                 CellStyle(
@@ -216,7 +221,7 @@ $numFmts
         9 -> "0%"
         10 -> "0.00%"
         14 -> "mm-dd-yy"
-        else -> "General"
+        else -> throw IOException("Workbook uses an unsupported built-in number format.")
     }
 
     private fun parseArgb(value: String?): Long? {
