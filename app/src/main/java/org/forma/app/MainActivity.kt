@@ -1224,7 +1224,7 @@ private fun FormaWorkspace(
                     recentDocuments = RecentDocumentStore.load(context)
                     restoredCollections.forEach { restoredCollection ->
                         val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
-                        val baseName = restoredCollection.name.take(38).trim().ifBlank { "Restored collection" }
+                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
                         var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
                             "${baseName.take(37)} (Restored)"
                         } else {
