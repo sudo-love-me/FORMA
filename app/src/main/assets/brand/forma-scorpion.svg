@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="310" viewBox="50 150 440 310">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#e8604c"/>
+      <stop offset=".2" stop-color="#9e1515"/>
+      <stop offset=".43" stop-color="#5a1c0b"/>
+      <stop offset=".66" stop-color="#180807"/>
+      <stop offset="1" stop-color="#050303"/>
+    </linearGradient>
+    <pattern id="rust" width="31" height="27" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="6" r="3" fill="#9a3b12" opacity=".55"/>
+      <circle cx="21" cy="4" r="1.4" fill="#d06a24" opacity=".6"/>
+      <circle cx="14" cy="17" r="3.6" fill="#6e1f0c" opacity=".6"/>
+      <circle cx="27" cy="21" r="2" fill="#b0481a" opacity=".55"/>
+      <circle cx="4" cy="23" r="1" fill="#e0863a" opacity=".7"/>
+      <path d="M8 13l10-4" stroke="#eadbd5" stroke-opacity=".25" stroke-width=".6"/>
+    </pattern>
+    <path id="seg" d="M-15 -8Q-5 -14 9 -11L15 -6V6L9 11Q-5 14 -15 8Q-10 0 -15 -8Z"/>
+    <path id="plate" d="M-9 -18Q7 -16 11 0Q9 13 -4 14L-13 8Q-6 -4 -9 -18Z"/>
+    <g id="claw">
+      <path d="M22 -28L46 -20L51 -8L42 -7L20 -18Z"/>
+      <path d="M42 -17Q53 -34 71 -31L73 -20Q58 -19 50 -7Z"/>
+      <path d="M68 -33Q83 -47 98 -37Q106 -30 103 -22Q95 -11 81 -14Q69 -19 68 -33Z"/>
+      <path d="M95 -22Q110 -17 121 -1Q103 -3 87 -14Z"/>
+      <path d="M96 -39Q120 -34 123 -5L115 -17L116 -19Q109 -28 96 -27Z"/>
+    </g>
+  </defs>
+  <g transform="translate(194 412) scale(1.8)">
+    <path d="M-22 -34L-42 -58L-60 -13L-64 0" fill="none" stroke="#5a1a0c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-22 -34L-42 -58L-60 -13L-64 0" fill="none" stroke="#120605" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-6 -34L-20 -60L-31 -13L-34 0" fill="none" stroke="#5a1a0c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-6 -34L-20 -60L-31 -13L-34 0" fill="none" stroke="#120605" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 -34L18 -58L10 -13L8 0" fill="none" stroke="#5a1a0c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 -34L18 -58L10 -13L8 0" fill="none" stroke="#120605" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 -34L42 -56L45 -13L46 0" fill="none" stroke="#5a1a0c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 -34L42 -56L45 -13L46 0" fill="none" stroke="#120605" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <use href="#claw" transform="translate(-4 -24) scale(.92)" fill="#33100b" stroke="#7a2410"/>
+    <g fill="url(#shell)" stroke="#b8261f" stroke-width=".9">
+      <g id="armor">
+        <use href="#seg" transform="translate(-54 -44) rotate(40) scale(1.05)"/>
+        <use href="#seg" transform="translate(-70 -63) rotate(62) scale(1)"/>
+        <use href="#seg" transform="translate(-75 -86) rotate(96) scale(.95)"/>
+        <use href="#seg" transform="translate(-65 -107) rotate(136) scale(.9)"/>
+        <use href="#seg" transform="translate(-45 -119) rotate(170) scale(.95)"/>
+        <path d="M-35 -121Q-20 -132 -7 -119Q-5 -108 -18 -106Q-31 -108 -35 -121Z"/>
+        <path d="M-11 -119Q13 -114 8 -86Q3 -106 -14 -108Z"/>
+        <use href="#plate" transform="translate(-39 -33) scale(.85)"/>
+        <use href="#plate" transform="translate(-26 -33) scale(.95)"/>
+        <use href="#plate" transform="translate(-13 -33) scale(1.05)"/>
+        <use href="#plate" transform="translate(0 -33) scale(1.12)"/>
+        <use href="#plate" transform="translate(13 -33) scale(1.05)"/>
+        <path d="M18 -50Q42 -52 56 -36Q58 -27 47 -22Q32 -14 16 -18Q26 -34 18 -50Z"/>
+        <path d="M50 -27L64 -20L54 -18L60 -13L46 -19Z"/>
+      </g>
+    </g>
+    <use href="#armor" fill="url(#rust)"/>
+    <path d="M24 -47Q40 -46 50 -37" fill="none" stroke="#ffb8a8" stroke-opacity=".6"/>
+    <circle cx="40" cy="-41" r="2.3" fill="#ff3a2a"/>
+    <circle cx="47" cy="-36" r="1.8" fill="#ff3a2a"/>
+    <path d="M-26 -24L-52 -40L-66 -13L-70 0" fill="none" stroke="#a83216" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-26 -24L-52 -40L-66 -13L-70 0" fill="none" stroke="#1c0806" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-10 -21L-26 -38L-34 -13L-36 0" fill="none" stroke="#a83216" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-10 -21L-26 -38L-34 -13L-36 0" fill="none" stroke="#1c0806" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 -21L12 -36L6 -13L4 0" fill="none" stroke="#a83216" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 -21L12 -36L6 -13L4 0" fill="none" stroke="#1c0806" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 -23L40 -33L37 -13L36 0" fill="none" stroke="#a83216" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 -23L40 -33L37 -13L36 0" fill="none" stroke="#1c0806" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="url(#shell)" stroke="#d2362a"><use href="#claw"/></g>
+    <use href="#claw" fill="url(#rust)"/>
+  </g>
+</svg>
