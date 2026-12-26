@@ -5,23 +5,33 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path android:fillColor="#DDE2E8"
-        android:pathData="M18,57 L33,31 L82,31 L76,41 L42,41 L36,51 L70,51 L64,61 L30,61 L18,81 L8,75 Z" />
-    <path android:fillColor="#8B949E"
-        android:pathData="M29,53 L67,53 L61,63 L23,63 Z" />
-    <path android:fillColor="#101318"
-        android:pathData="M45,27 C38,22 38,15 44,11 C48,8 54,9 57,12 L53,15 C50,13 47,14 46,17 C45,20 48,23 52,24 Z" />
-    <path android:fillColor="#B5162D"
-        android:pathData="M56,12 L61,8 L60,15 Z" />
-    <path android:fillColor="#161A20"
-        android:pathData="M43,25 C47,21 55,21 59,25 L57,32 C53,35 47,35 43,31 Z" />
-    <path android:fillColor="#B5162D"
-        android:pathData="M46,26 L49,23 L53,24 L56,27 L55,31 L50,33 L46,30 Z" />
-    <path android:strokeColor="#B5162D" android:strokeWidth="2.6"
+        android:pathData="M15,22 L91,22 L86,34 L34,34 L29,45 L78,45 L73,57 L24,57 L14,75 L3,70 Z" />
+    <!-- Eight legs arranged as four paired walking legs beneath the body. -->
+    <path android:fillColor="#202630" android:strokeColor="#89939F" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:fillType="nonZero"
+        android:pathData="M43,58 L34,68 L25,82 L20,88 M48,61 L42,74 L39,88 L37,96 M54,61 L53,76 L56,89 L59,96 M60,58 L66,70 L74,82 L79,88 M42,56 L33,49 L25,47 M48,54 L44,43 L41,37 M58,54 L65,45 L73,41 M63,56 L74,51 L84,51" />
+    <!-- Segmented abdomen and head. -->
+    <path android:fillColor="#11151B" android:strokeColor="#89939F" android:strokeWidth="1.5"
+        android:pathData="M35,53 C40,45 58,43 68,51 C74,57 70,66 61,69 C50,73 37,66 35,53 Z" />
+    <path android:strokeColor="#B5162D" android:strokeWidth="2.2"
         android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M45,28 L38,26 L34,30 M45,31 L38,33 L35,38 M57,28 L64,26 L68,30 M57,31 L64,33 L67,38 M46,32 L42,37 L41,40 M55,32 L59,37 L60,40" />
-    <path android:strokeColor="#161A20" android:strokeWidth="3"
+        android:pathData="M39,53 Q53,59 69,54 M38,59 Q52,65 67,61 M43,65 Q54,69 62,66" />
+    <path android:fillColor="#252C35" android:strokeColor="#DDE2E8" android:strokeWidth="1"
+        android:pathData="M65,49 C73,43 83,48 84,56 C84,64 75,67 68,62 Z" />
+    <!-- Two open pincers. -->
+    <path android:strokeColor="#B5162D" android:strokeWidth="3"
         android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M44,26 L38,22 L33,24 M58,26 L64,22 L69,24" />
+        android:pathData="M79,53 L88,49 L96,42 M80,59 L89,65 L97,72" />
+    <path android:strokeColor="#DDE2E8" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M96,42 L101,37 M96,42 L102,46 M97,72 L102,67 M97,72 L103,77" />
+    <!-- Raised articulated tail, unmistakably curled over the back. -->
+    <path android:strokeColor="#11151B" android:strokeWidth="8"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M40,54 C27,48 21,39 24,28 C26,18 37,14 46,19 C53,23 54,30 51,36" />
+    <path android:strokeColor="#B5162D" android:strokeWidth="2.2"
+        android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M28,38 L35,40 M30,29 L38,31 M36,21 L43,25 M47,19 L51,26" />
     <path android:fillColor="#B5162D"
-        android:pathData="M33,24 L29,19 L35,21 Z M69,24 L73,19 L67,21 Z" />
+        android:pathData="M51,36 C58,29 65,31 68,38 C62,36 57,39 54,44 Z" />
 </vector>
