@@ -55,6 +55,9 @@ object XlsxCodec {
     }
 
     fun export(workbook: Workbook): ByteArray {
+        require(workbook.sheets.sumOf { it.cells.size.toLong() } <= 250_000L) {
+            "Workbook exceeds the safe XLSX export cell limit."
+        }
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             put(zip, "[Content_Types].xml", contentTypes(workbook.sheets.size))
@@ -203,7 +206,7 @@ object XlsxCodec {
 
     private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean): Worksheet {
         val parser = secureParser(bytes)
-        var cells = emptyMap<CellAddress, CellRecord>()
+        val cells = LinkedHashMap<CellAddress, CellRecord>()
         var address: CellAddress? = null
         var type: String? = null
         var formula: String? = null
@@ -256,14 +259,14 @@ object XlsxCodec {
                     }
                     if (cellValue != CellValue.Blank) {
                         if (cells.size >= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet cell limit exceeded.")
-                        cells = cells + (cellAddress to CellRecord(cellValue))
+                        cells[cellAddress] = CellRecord(cellValue)
                     }
                     address = null
                 }
             }
             parser.next()
         }
-        return Worksheet(id = id, name = name, cells = cells, hidden = hidden)
+        return Worksheet(id = id, name = name, cells = cells.toMap(), hidden = hidden)
     }
 
     private fun secureParser(bytes: ByteArray): XmlPullParser {
