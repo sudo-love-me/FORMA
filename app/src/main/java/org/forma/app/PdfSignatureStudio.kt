@@ -221,11 +221,25 @@ internal fun PdfSignatureStudio(
                         require(aspectRatio in 1.2f..8f) {
                             "Use a horizontal signature image with an aspect ratio between 1.2:1 and 8:1."
                         }
-                        val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
-                            ?: error("FORMA could not decode this signature image.")
+                        val pixelCount = options.outWidth.toLong() * options.outHeight.toLong()
+                        var sampleSize = 1
+                        while (pixelCount / (sampleSize.toLong() * sampleSize.toLong()) > 1_000_000L) {
+                            sampleSize *= 2
+                        }
+                        val decoded = BitmapFactory.decodeByteArray(
+                            imageBytes,
+                            0,
+                            imageBytes.size,
+                            BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                        ) ?: error("FORMA could not decode this signature image.")
                         try {
                             require(decoded.hasAlpha()) {
                                 "Choose a PNG image with transparency so the document remains visible behind the signature."
+                            }
+                            val pixels = IntArray(Math.multiplyExact(decoded.width, decoded.height))
+                            decoded.getPixels(pixels, 0, decoded.width, 0, 0, decoded.width, decoded.height)
+                            require(pixels.any { (it ushr 24) == 0 }) {
+                                "The imported PNG has no transparent area. Use a signature image with a transparent background."
                             }
                         } finally {
                             decoded.recycle()
