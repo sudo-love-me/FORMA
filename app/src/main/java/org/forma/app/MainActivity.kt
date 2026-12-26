@@ -744,30 +744,32 @@ private fun FormaWorkspace(
             } else if (mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
                 uri.lastPathSegment.orEmpty().endsWith(".xlsx", true)
             ) {
-                try {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Could not read this workbook.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
-                            output.write(buffer, 0, count)
+                workspaceScope.launch {
+                    try {
+                        val imported = withContext(Dispatchers.IO) {
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: throw IllegalStateException("Could not read this workbook.")
+                            val bytes = input.use { stream ->
+                                val output = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val count = stream.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toByteArray()
+                            }
+                            XlsxCodec.import(bytes, "Imported workbook")
                         }
-                        output.toByteArray()
+                        sheetsWorkbook = imported
+                        isCreatingSheets = true
+                    } catch (failure: Exception) {
+                        Toast.makeText(context, "Workbook could not be safely opened: " +
+                            (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
                     }
-                    val imported = withContext(Dispatchers.IO) {
-                        XlsxCodec.import(bytes, uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported workbook")
-                    }
-                    sheetsWorkbook = imported
-                    isCreatingSheets = true
-                } catch (failure: Exception) {
-                    Toast.makeText(context, "Workbook could not be safely opened: " +
-                        (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
                 }
             } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
                 csvUri = uri.toString()
