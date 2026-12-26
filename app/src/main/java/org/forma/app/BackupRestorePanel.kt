@@ -39,6 +39,7 @@ internal fun BackupRestorePanel(
     documents: List<RecentDocument>,
     starredUris: Set<String>,
     onOpenFiles: () -> Unit,
+    onRestoreCompleted: (List<RestoredDocument>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -113,8 +114,16 @@ internal fun BackupRestorePanel(
             busy = true
             scope.launch {
                 try {
+                    context.contentResolver.takePersistableUriPermission(
+                        destination,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
                     val result = withContext(Dispatchers.IO) {
                         FormaBackupRestore.restoreBackup(context, source, destination, secret)
+                    }
+                    if (result.restoredDocuments.isNotEmpty()) {
+                        onRestoreCompleted(result.restoredDocuments)
                     }
                     val message = if (result.failedNames.isEmpty()) {
                         "Restored ${result.restored} files."
