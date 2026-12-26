@@ -141,7 +141,7 @@ internal object ScopedFolderScanner {
             }
         }
 
-        return ScopedFolderScanResult(
+        ScopedFolderScanResult(
             files = discovered.sortedBy { it.name.lowercase(java.util.Locale.ROOT) },
             directoriesVisited = directoriesVisited,
             filesDiscovered = discovered.size,
