@@ -56,6 +56,7 @@ internal fun BackupRestorePanel(
     var unencryptedAcknowledged by remember { mutableStateOf(false) }
     var restoreSource by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val uniqueFileReferenceCount = (documents.map { it.uri } + collections.flatMap { it.documentUris }).distinct().size
 
     val createBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.forma.backup")
@@ -207,7 +208,7 @@ internal fun BackupRestorePanel(
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
-            "${documents.size} accessible library files and ${collections.size} collections are currently available to back up. Files outside this library are not scanned. Keep the password somewhere safe; FORMA cannot recover it.",
+            "${uniqueFileReferenceCount} unique file references and ${collections.size} collections are available for backup. Files outside Your Document Library and Collections are not scanned. Keep the password somewhere safe; FORMA cannot recover it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -222,7 +223,7 @@ internal fun BackupRestorePanel(
             }
         } else if (documents.isEmpty()) {
             Text(
-                "No accessible file contents are available. Your empty Collections can still be backed up.",
+                "No files are in the recent list. Accessible files referenced by Collections will also be included; empty Collections are preserved.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
