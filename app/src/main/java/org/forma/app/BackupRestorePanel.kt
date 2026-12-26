@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 internal fun BackupRestorePanel(
     documents: List<RecentDocument>,
     starredUris: Set<String>,
+    onOpenFiles: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -152,6 +153,16 @@ internal fun BackupRestorePanel(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (documents.isEmpty()) {
+            Text(
+                "The backup button is unavailable because your FORMA library is empty. Import at least one file into Files first. Items merely viewed in Device storage are not included until imported.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            TextButton(onClick = onOpenFiles, modifier = Modifier.fillMaxWidth()) {
+                Text("Open Files to import documents")
+            }
+        }
         Button(
             onClick = {
                 dialogAction = "backup"
