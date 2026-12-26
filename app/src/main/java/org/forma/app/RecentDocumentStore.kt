@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -215,7 +216,7 @@ object RecentDocumentStore {
                     val uri = item.optString("uri")
                     val name = sanitizeDisplayName(item.optString("name"))
                     val document = RecentDocument(uri, name)
-                    if (isValidDocumentUri(uri) && (document.hasPersistedReadAccess(persistedUris) || (Uri.parse(uri).authority == "media" && formaCanReadMediaUri(context, Uri.parse(uri))))) {
+                    if (isValidDocumentUri(uri) && (document.hasPersistedReadAccess(persistedUris) || hasPersistedTreeAccess(uri, persistedUris) || (Uri.parse(uri).authority == "media" && formaCanReadMediaUri(context, Uri.parse(uri))))) {
                         add(document)
                     }
                 }
@@ -244,6 +245,40 @@ object RecentDocumentStore {
             .take(maximumRecentDocuments)
         return if (save(context, updated)) updated else load(context)
     }
+
+    /**
+     * Registers a file created beneath a user-selected SAF tree. The persisted tree grant,
+     * not a fabricated per-file grant, authorizes later access to this child document URI.
+     */
+    fun rememberRestored(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        destinationTree: Uri
+    ): List<RecentDocument> {
+        if (!DocumentsContract.isTreeUri(destinationTree) ||
+            uri.scheme != "content" ||
+            uri.authority != destinationTree.authority ||
+            !uri.toString().startsWith(destinationTree.toString().trimEnd('/') + "/document/")
+        ) return load(context)
+
+        val safeName = sanitizeDisplayName(displayName)
+        if (safeName.isBlank()) return load(context)
+        val persistedTree = context.contentResolver.persistedUriPermissions.any { permission ->
+            permission.isReadPermission && permission.uri == destinationTree
+        }
+        if (!persistedTree) return load(context)
+
+        val document = RecentDocument(uri.toString(), safeName)
+        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
+            .take(maximumRecentDocuments)
+        return if (save(context, updated)) updated else load(context)
+    }
+
+    private fun hasPersistedTreeAccess(uri: String, persistedUris: Set<String>): Boolean =
+        persistedUris.any { treeUri ->
+            uri.startsWith(treeUri.trimEnd('/') + "/document/")
+        }
 
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
         val uriValue = uri.toString()
