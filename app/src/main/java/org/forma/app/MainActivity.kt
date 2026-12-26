@@ -992,6 +992,10 @@ private fun FormaWorkspace(
             )
         } else if (galleryOpen) {
             FormaGalleryScreen(
+                modifier = Modifier.padding(
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding()
+                ),
                 access = formaMediaAccess(context),
                 onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
                 onOpen = { item ->
