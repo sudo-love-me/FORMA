@@ -35,7 +35,8 @@ data class BackupDocument(
 )
 
 data class BackupResult(val backedUp: Int, val bytes: Long)
-data class RestoreResult(val restored: Int, val failedNames: List<String>)
+data class RestoredDocument(val uri: String, val displayName: String)
+data class RestoreResult(val restored: Int, val failedNames: List<String>, val restoredDocuments: List<RestoredDocument>)
 
 enum class BackupEncryptionMode { ENCRYPTED, UNENCRYPTED }
 
@@ -186,6 +187,7 @@ object FormaBackupRestore {
             )
             val failures = mutableListOf<String>()
             var restored = 0
+            val restoredDocuments = mutableListOf<RestoredDocument>()
             stagedFiles.forEach { (entry, stagedFile) ->
                 var createdUri: Uri? = null
                 try {
@@ -199,6 +201,9 @@ object FormaBackupRestore {
                     context.contentResolver.openOutputStream(created, "w")?.use { output ->
                         FileInputStream(stagedFile).use { input -> input.copyTo(output, 32 * 1024) }
                     } ?: throw IOException("The restored file could not be written.")
+                    val documentId = DocumentsContract.getDocumentId(created)
+                    val treeScopedUri = DocumentsContract.buildDocumentUriUsingTree(destinationTree, documentId)
+                    restoredDocuments += RestoredDocument(treeScopedUri.toString(), entry.displayName)
                     restored++
                 } catch (_: Exception) {
                     createdUri?.let { partialUri ->
@@ -207,7 +212,7 @@ object FormaBackupRestore {
                     failures += entry.displayName
                 }
             }
-            return RestoreResult(restored, failures)
+            return RestoreResult(restored, failures, restoredDocuments)
         } finally {
             password?.fill('\u0000')
             decryptedZip.delete()
