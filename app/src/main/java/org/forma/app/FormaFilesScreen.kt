@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.os.Environment
+import android.os.StatFs
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,6 +11,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,6 +81,24 @@ internal fun FormaFilesScreen(
     var storageLoading by remember { mutableStateOf(false) }
     var storageTruncated by remember { mutableStateOf(false) }
     var storageExpanded by rememberSaveable { mutableStateOf(true) }
+    var storageCategory by rememberSaveable { mutableStateOf("All") }
+    var storageSort by rememberSaveable { mutableStateOf("Name") }
+    val storageStats = remember(hasAllFilesAccess) {
+        if (hasAllFilesAccess) runCatching {
+            val stats = StatFs(storageRoot.path)
+            stats.totalBytes to stats.availableBytes
+        }.getOrNull() else null
+    }
+    val visibleStorageEntries = storageEntries
+        .filter { entry -> entry.isDirectory || matchesStorageCategory(entry, storageCategory) }
+        .filter { entry -> searchQuery.isBlank() || entry.name.contains(searchQuery.trim(), ignoreCase = true) }
+        .let { entries ->
+            when (storageSort) {
+                "Size" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.length() }))
+                "Modified" -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { -it.lastModified() }))
+                else -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+            }
+        }
 
     LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
         if (!hasAllFilesAccess) {
@@ -220,6 +242,41 @@ internal fun FormaFilesScreen(
                             Text(if (storageExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
                         }
                         if (storageExpanded) {
+                            storageStats?.let { (totalBytes, availableBytes) ->
+                                val usedBytes = (totalBytes - availableBytes).coerceAtLeast(0L)
+                                val usedFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Internal storage", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${formatStorageFileSize(usedBytes)} used of ${formatStorageFileSize(totalBytes)}", style = MaterialTheme.typography.titleMedium)
+                                    Box(
+                                        Modifier.fillMaxWidth().height(8.dp)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxWidth(usedFraction).height(8.dp)
+                                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                                        )
+                                    }
+                                    Text("${formatStorageFileSize(availableBytes)} available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text("Browse by type", style = MaterialTheme.typography.titleSmall)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("All", "Images", "Videos", "Audio", "Documents", "Archives", "Other").forEach { category ->
+                                    FilterChip(
+                                        selected = storageCategory == category,
+                                        onClick = { storageCategory = category },
+                                        label = { Text(category) }
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Name", "Size", "Modified").forEach { sort ->
+                                    TextButton(onClick = { storageSort = sort }) {
+                                        Text(if (storageSort == sort) "$sort ✓" else sort)
+                                    }
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
@@ -240,9 +297,9 @@ internal fun FormaFilesScreen(
                             when {
                                 storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
                                 storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                storageEntries.isEmpty() -> Text("This folder is empty or contains no accessible items.", style = MaterialTheme.typography.bodySmall)
+                                visibleStorageEntries.isEmpty() -> Text(if (storageEntries.isEmpty()) "This folder is empty or contains no accessible items." else "No items match this category or search.", style = MaterialTheme.typography.bodySmall)
                             }
-                            storageEntries.forEach { entry ->
+                            visibleStorageEntries.forEach { entry ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable {
                                         if (entry.isDirectory) currentStorageDirectory = entry
@@ -431,6 +488,26 @@ private fun FormaFilesDocumentCard(
                 TextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             }
         }
+    }
+}
+
+private fun matchesStorageCategory(file: File, category: String): Boolean {
+    if (file.isDirectory) return true
+    val extension = file.extension.lowercase()
+    return when (category) {
+        "Images" -> extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp")
+        "Videos" -> extension in setOf("mp4", "mkv", "mov", "3gp", "webm", "avi", "m4v")
+        "Audio" -> extension in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
+        "Documents" -> extension in setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md")
+        "Archives" -> extension in setOf("zip", "rar", "7z", "tar", "gz", "bz2")
+        "Other" -> extension !in setOf(
+            "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp",
+            "mp4", "mkv", "mov", "3gp", "webm", "avi", "m4v",
+            "mp3", "m4a", "aac", "wav", "ogg", "flac", "opus",
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md",
+            "zip", "rar", "7z", "tar", "gz", "bz2"
+        )
+        else -> true
     }
 }
 
