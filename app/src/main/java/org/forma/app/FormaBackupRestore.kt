@@ -140,6 +140,13 @@ object FormaBackupRestore {
                         starred = document.starred
                     )
                 }
+                val totalCollectionReferences = collections.sumOf { it.documentUris.size }
+                require(totalCollectionReferences <= 20_000) {
+                    "The backup contains too many collection file references."
+                }
+                require(collections.all { collection -> collection.documentUris.all { it in entryNameByUri } }) {
+                    "Some collection items are no longer in your accessible library. Re-select or remove those files before backing up."
+                }
                 val manifest = JSONObject()
                     .put("format", "FORMA_BACKUP")
                     .put("version", formatVersion)
