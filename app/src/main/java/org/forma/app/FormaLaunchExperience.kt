@@ -78,7 +78,7 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
             val textSize = (w * 0.115f).coerceIn(42f, 112f)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.rgb(220, 225, 232)
-                textSize = textSize
+                this.textSize = textSize
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
             }
             val widths = word.map { paint.measureText(it.toString()) }
