@@ -24,9 +24,9 @@ internal fun FormaBrandLogo(modifier: Modifier = Modifier.height(104.dp)) {
     val bitmap = remember(context) {
         runCatching {
             val svg = SVG.getFromAsset(context.assets, "brand/forma-logo.svg")
-            svg.setDocumentWidth("1600px")
-            svg.setDocumentHeight("500px")
-            Bitmap.createBitmap(1600, 500, Bitmap.Config.ARGB_8888).also { target ->
+            svg.setDocumentWidth("512px")
+            svg.setDocumentHeight("512px")
+            Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).also { target ->
                 val canvas = AndroidCanvas(target)
                 canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
                 svg.renderToCanvas(canvas)
@@ -36,7 +36,7 @@ internal fun FormaBrandLogo(modifier: Modifier = Modifier.height(104.dp)) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "FORMA Office — King Scorpion logo",
+            contentDescription = "FORMA silver F monogram",
             modifier = modifier.fillMaxWidth(),
             contentScale = ContentScale.Fit
         )
