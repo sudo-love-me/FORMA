@@ -227,7 +227,7 @@ private fun DrawScope.drawScorpion(t: Float) {
     // The scorpion travels back toward the silver F during its leap.
     // Face left while airborne, then turn back toward the F as it lands.
     // This keeps the claws leading the movement instead of the tail.
-    val facingX = if (settle < .92f) -bodyScale else bodyScale
+    val facingX = if (t >= 5f && settle < .92f) -bodyScale else bodyScale
 
     withTransform({
         translate(x, y)
