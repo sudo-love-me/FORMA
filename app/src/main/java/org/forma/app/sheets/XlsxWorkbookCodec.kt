@@ -552,7 +552,7 @@ internal object XlsxWorkbookCodec {
             val state = if (sheet.hidden) " state=\\"hidden\\"" else ""
             append("<sheet name=\\"${xml(sheet.name)}\\" sheetId=\\"${index + 1}\\" r:id=\\"rId${index + 1}\\"$state/>")
         }
-        append("<calcPr calcMode=\\"auto\\" fullCalcOnLoad=\\"1\\" forceFullCalc=\\"1\\"/></sheets></workbook>")
+        append("</sheets><calcPr calcMode=\\"auto\\" fullCalcOnLoad=\\"1\\" forceFullCalc=\\"1\\"/></workbook>")
     }
 
     private fun worksheetXml(sheet: Worksheet): String = buildString {
