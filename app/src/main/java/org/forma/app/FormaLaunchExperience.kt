@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.sin
 
 private const val TRACE = "FORMA_LAUNCH_TRACE"
