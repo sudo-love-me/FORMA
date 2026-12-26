@@ -105,7 +105,7 @@ fun FormaSheetsEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = {
-                withContext(Dispatchers.IO) { WorkbookDraftStore.save(context, workbook) }
+                WorkbookDraftStore.save(context, workbook)
                 onClose()
             }) { Text("Close") }
             Column(Modifier.weight(1f)) {
