@@ -46,6 +46,9 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 ?.takeIf { it.isNotEmpty() }
         }.getOrNull()
     }
+    val storedPresentationDraftExists = remember {
+        EditorDraftStore.hasPresentationDraft(context)
+    }
     var slides by remember {
         mutableStateOf(
             recoveredSlides
@@ -54,6 +57,9 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     }
     var selectedIndex by remember { mutableStateOf(0) }
     var hasStartedPresentation by remember { mutableStateOf(recoveredSlides != null) }
+    var recoveryUnavailable by remember {
+        mutableStateOf(storedPresentationDraftExists && recoveredSlides == null)
+    }
     var shouldPersistDraft by remember { mutableStateOf(true) }
     var previewTemplate by remember { mutableStateOf<PresentationTemplate?>(null) }
     val current = slides[selectedIndex]
@@ -93,7 +99,41 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
         slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
     }
 
-    if (!hasStartedPresentation) {
+    if (recoveryUnavailable) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Saved presentation needs recovery", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "FORMA found an encrypted presentation draft but could not open it. The saved data has not been replaced. Close and retry after unlocking the device or resolving its secure-storage issue.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    val retry = runCatching {
+                        EditorDraftStore.loadPresentation(context)
+                            ?.let(PresentationDraftCodec::decode)
+                            ?.map { FormaSlide(it.first, it.second) }
+                            ?.takeIf { it.isNotEmpty() }
+                    }.getOrNull()
+                    if (retry != null) {
+                        slides = retry
+                        selectedIndex = 0
+                        hasStartedPresentation = true
+                        recoveryUnavailable = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Retry recovery")
+            }
+            TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                Text("Close without changing the draft")
+            }
+        }
+    } else if (!hasStartedPresentation) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
