@@ -20,7 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,6 +89,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -228,7 +228,7 @@ internal fun PdfSignatureStudio(
             if (event == Lifecycle.Event.ON_STOP) {
                 val snapshot = latestDraftFactory.value()
                 if (snapshot != null) {
-                    lifecycleOwner?.lifecycleScope?.launch(Dispatchers.IO) {
+                    CoroutineScope(Dispatchers.IO).launch {
                         SignatureDraftStore.save(context, snapshot)
                         snapshot.importedPng?.fill(0)
                     }
