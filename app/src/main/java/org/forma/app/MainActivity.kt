@@ -105,13 +105,26 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
+                val isFirstLaunch = remember {
+                    !preferences.getBoolean("has_seen_launch_experience", false)
+                }
                 var showLaunchExperience by rememberSaveable { mutableStateOf(true) }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     if (showLaunchExperience) {
-                        FormaLaunchExperience(onFinished = { showLaunchExperience = false })
+                        FormaLaunchExperience(
+                            isFirstLaunch = isFirstLaunch,
+                            onFinished = {
+                                if (isFirstLaunch) {
+                                    preferences.edit()
+                                        .putBoolean("has_seen_launch_experience", true)
+                                        .apply()
+                                }
+                                showLaunchExperience = false
+                            }
+                        )
                     } else {
                         FormaWorkspace(
                             themeMode = themeMode,

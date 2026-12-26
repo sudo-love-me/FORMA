@@ -9,7 +9,7 @@
 ## Launch animation
 - Use the supplied FORMA Launch Animation choreography: silver F drops into place; the black-red metallic scorpion walks left-to-right and reveals FORMA behind it; the red underline/glow completes the lockup.
 - Keep the animation bundled and offline. No video download or remote requests.
-- Keep the authored 5.6-second sequence, with tap-to-skip and a bounded fallback timeout.
+- First launch: play the complete 5.6-second sequence. Persist completion so later launches use a 1.5-second accelerated version. The entire launch screen is tappable to open FORMA immediately; do not display a Skip button. Guard completion so repeated taps and animation callbacks transition only once. Keep a bounded fallback timeout.
 - Respect system reduced motion / disabled animations by skipping directly to the workspace.
 
 ## Android integration

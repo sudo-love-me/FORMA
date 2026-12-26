@@ -19,19 +19,40 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 
-/** Plays the bundled FORMA sequence locally, with no network access. */
+private const val FIRST_LAUNCH_DURATION_MS = 5_600L
+private const val RETURNING_LAUNCH_DURATION_MS = 1_500L
+private const val FIRST_LAUNCH_FALLBACK_MS = 6_400L
+private const val RETURNING_LAUNCH_FALLBACK_MS = 1_700L
+
+/** Plays the bundled FORMA sequence locally. The entire screen is a tap-to-open surface. */
 @Composable
-internal fun FormaLaunchExperience(onFinished: () -> Unit) {
+internal fun FormaLaunchExperience(
+    isFirstLaunch: Boolean,
+    onFinished: () -> Unit
+) {
     val context = LocalContext.current
     val finishState = rememberUpdatedState(onFinished)
-    val finish = remember { { finishState.value.invoke() } }
+    val finished = remember { AtomicBoolean(false) }
+    val finish = remember {
+        {
+            if (finished.compareAndSet(false, true)) {
+                finishState.value.invoke()
+            }
+        }
+    }
     val animationsEnabled = remember {
         runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) > 0f
         }.getOrDefault(true)
     }
 
@@ -41,7 +62,7 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
         return
     }
 
-    val webView = remember {
+    val webView = remember(isFirstLaunch) {
         WebView(context).apply {
             setBackgroundColor(AndroidColor.BLACK)
             settings.javaScriptEnabled = true
@@ -55,12 +76,31 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
-                    if (request.url.scheme == "forma" && request.url.host == "animation-finished") {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): Boolean {
+                    if (request.url.scheme == "forma" &&
+                        request.url.host == "animation-finished"
+                    ) {
                         finish()
-                        return true
                     }
                     return true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (!isFirstLaunch && view != null) {
+                        val playbackRate =
+                            FIRST_LAUNCH_DURATION_MS.toFloat() /
+                                RETURNING_LAUNCH_DURATION_MS.toFloat()
+                        view.evaluateJavascript(
+                            "document.getAnimations().forEach(function(animation) {" +
+                                "animation.playbackRate = $playbackRate;" +
+                                "});",
+                            null
+                        )
+                    }
                 }
             }
             val html = context.assets.open("brand/forma-launch-animation.html.gz").use { input ->
@@ -70,8 +110,13 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
         }
     }
 
-    LaunchedEffect(webView) {
-        delay(6_400)
+    val fallbackDuration = if (isFirstLaunch) {
+        FIRST_LAUNCH_FALLBACK_MS
+    } else {
+        RETURNING_LAUNCH_FALLBACK_MS
+    }
+    LaunchedEffect(webView, fallbackDuration) {
+        delay(fallbackDuration)
         finish()
     }
     DisposableEffect(webView) {
@@ -85,9 +130,13 @@ internal fun FormaLaunchExperience(onFinished: () -> Unit) {
         AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().clickable(
+                enabled = true,
+                onClickLabel = "Open FORMA now",
+                role = Role.Button,
                 indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) { finish() }
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = finish
+            )
         )
     }
 }
