@@ -78,7 +78,7 @@ jobs:
             sudo chmod 666 /dev/kvm
             ls -l /dev/kvm
           fi
-          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 3072 -cores 2 -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
           if ! timeout 120 adb wait-for-device; then
             echo "Android emulator did not connect to ADB within 120 seconds."
             cat /tmp/forma-emulator.log
@@ -100,33 +100,50 @@ jobs:
         run: |
           set -euo pipefail
           adb logcat -c
+          # Capture every Android log buffer from before launch; the previous
+          # 2,500-line tail could discard the app's actual startup/crash evidence.
+          adb logcat -b all -v threadtime > /tmp/forma-logcat.txt &
+          LOGCAT_PID=$!
+          trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
+
           adb install app/build/outputs/apk/debug/app-debug.apk
           adb shell am start -W -n org.forma.app/.MainActivity
-          # Allow the first-launch animation to finish and the workspace to settle.
-          sleep 8
 
-          # A resumed Activity is a stronger smoke-test signal than a process-name
-          # match, which can vary across Android images and process configurations.
-          resumed=false
-          for attempt in $(seq 1 20); do
-            if adb shell dumpsys activity activities \
-                | grep -E "mResumedActivity|topResumedActivity" \
-                | grep -F "org.forma.app" >/dev/null; then
-              resumed=true
-              break
-            fi
-            sleep 1
-          done
+          # Verify the Activity reaches the foreground before the intro completes.
+          wait_for_forma() {
+            for attempt in $(seq 1 30); do
+              if adb shell dumpsys activity activities \
+                  | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                  | grep -F "org.forma.app" >/dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
 
-          if [ "$resumed" != "true" ]; then
-            echo "FORMA is not the resumed activity after launch."
+          if ! wait_for_forma; then
+            echo "FORMA never became the resumed activity."
             adb shell dumpsys activity activities
-            adb logcat -d -t 2500
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr" /tmp/forma-logcat.txt || true
             exit 1
           fi
 
-          if adb logcat -d -t 2500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
-            echo "FORMA crashed during emulator launch."
+          # The first-launch animation is 5.6 seconds; verify the workspace
+          # remains foreground after the launch transition has completed.
+          sleep 8
+          if ! adb shell dumpsys activity activities \
+              | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+              | grep -F "org.forma.app" >/dev/null; then
+            echo "FORMA left the foreground during or after the launch transition."
+            adb shell dumpsys activity activities
+            adb shell pidof org.forma.app || true
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+
+          if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL|Fatal signal" /tmp/forma-logcat.txt; then
+            echo "A fatal application or native crash occurred during emulator launch."
             exit 1
           fi
 
