@@ -151,12 +151,14 @@ internal fun PdfSignatureStudio(
         onClose()
     }
 
-    BackHandler(enabled = true) { closeStudio() }
+    BackHandler(enabled = !busy) { closeStudio() }
 
     fun resetSignature() {
         strokes = emptyList()
         redoStrokes = emptyList()
         typedSignature = ""
+        importedSignature?.fill(0)
+        signaturePng?.fill(0)
         importedSignature = null
         signaturePng = null
         mode = SignatureMode.DRAW.name
@@ -168,6 +170,10 @@ internal fun PdfSignatureStudio(
         onDispose {
             strokes = emptyList()
             redoStrokes = emptyList()
+            signaturePng?.fill(0)
+            importedSignature?.fill(0)
+            pdfBytes?.fill(0)
+            outputBytes?.fill(0)
             signaturePng = null
             importedSignature = null
             pdfBytes = null
@@ -191,6 +197,7 @@ internal fun PdfSignatureStudio(
                         bytes
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
+                    pdfBytes?.fill(0)
                     pdfBytes = loaded
                     pdfName = displayName
                     pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, loaded) }
@@ -247,6 +254,8 @@ internal fun PdfSignatureStudio(
                         }
                         imageBytes
                     }
+                    importedSignature?.fill(0)
+                    signaturePng?.fill(0)
                     importedSignature = bytes
                     signaturePng = null
                     status = "Signature image imported. Preview it before placing it."
@@ -279,6 +288,7 @@ internal fun PdfSignatureStudio(
                     }
                     RecentDocumentStore.remember(context, uri)
                     status = "Signed PDF saved and verified. Your original document was not changed."
+                    bytes.fill(0)
                     outputBytes = null
                     hostActivity?.requestedOrientation = originalOrientation
                     onSaved()
@@ -500,6 +510,7 @@ internal fun PdfSignatureStudio(
                                 if (image == null) {
                                     status = "Create or import a signature before continuing."
                                 } else {
+                                    signaturePng?.fill(0)
                                     signaturePng = image
                                     stage = SignatureStage.PLACE.name
                                     status = "Review the signature placement before applying it."
