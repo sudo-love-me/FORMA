@@ -1102,6 +1102,21 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
+                onCreateTemplate = { templateName ->
+                    val template = FormaDocumentTemplates.find(templateName)
+                    if (template == null) {
+                        Toast.makeText(context, "This template is not available.", Toast.LENGTH_SHORT).show()
+                    } else if (template.opensPresentation) {
+                        isCreatingPresentation = true
+                    } else {
+                        noteTitle = template.title
+                        noteBody = template.body
+                        noteUri = null
+                        editorHeading = template.heading
+                        saveButtonLabel = "Save document"
+                        isCreatingNote = true
+                    }
+                },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onOpenDocsTutorial = { showDocsTutorial = true },
@@ -1428,6 +1443,7 @@ private fun FilesContent(
 private fun CreateContent(
     modifier: Modifier = Modifier,
     onCreateNote: () -> Unit,
+    onCreateTemplate: (String) -> Unit,
     onCreatePresentation: () -> Unit,
     onOpenDocument: () -> Unit,
     onOpenDocsTutorial: () -> Unit,
@@ -1435,7 +1451,6 @@ private fun CreateContent(
     onScan: () -> Unit,
     onShareDocument: () -> Unit
 ) {
-    val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
@@ -1524,9 +1539,7 @@ private fun CreateContent(
                             category = category,
                             accent = accent,
                             modifier = Modifier.weight(1f),
-                            onClick = {
-                                Toast.makeText(context, "$title template is coming soon.", Toast.LENGTH_SHORT).show()
-                            }
+                            onClick = { onCreateTemplate(title) }
                         )
                     }
                     if (rowCards.size == 1) Spacer(Modifier.weight(1f))
