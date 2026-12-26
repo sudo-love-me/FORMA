@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -43,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -578,71 +580,120 @@ internal fun PdfSignatureStudio(
         }
     }
 
+    val darkTheme = isSystemInDarkTheme()
+    val premiumNavy = if (darkTheme) Color(0xFFD6C29E) else Color(0xFF172B43)
+    val premiumHeader = Color(0xFF172B43)
+    val premiumGold = Color(0xFFB99A68)
+    val premiumSurface = if (darkTheme) Color(0xFF20252D) else Color(0xFFFFFEFC)
+    val premiumMuted = if (darkTheme) Color(0xFFB4BAC4) else Color(0xFF747C87)
+    val premiumBorder = if (darkTheme) Color(0xFF3A424D) else Color(0xFFE7E1D8)
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("PDF Signature", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        when (SignatureStage.valueOf(stage)) {
-                            SignatureStage.DOCUMENT -> "Choose the document you want to sign."
-                            SignatureStage.CREATE -> "Create a signature with room to write naturally."
-                            SignatureStage.PLACE -> "Position your signature on the document."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Surface(Modifier.fillMaxWidth(), color = premiumHeader, shape = RoundedCornerShape(22.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 17.dp, bottom = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(13.dp), color = Color(0xFF2B4058), modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text("✎", color = Color(0xFFE1C99F), fontSize = 25.sp) }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("FORMA  /  DOCUMENT TOOLS", color = Color(0xFFCFB78F), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
+                        Text("Signature Studio", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when (SignatureStage.valueOf(stage)) {
+                                SignatureStage.DOCUMENT -> "Prepare a document for signing"
+                                SignatureStage.CREATE -> "Create your signature"
+                                SignatureStage.PLACE -> "Position your signature"
+                            },
+                            color = Color(0xFFD5DCE5), style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    TextButton(onClick = { closeStudio() }, enabled = !busy, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+                        Text("Close")
+                    }
                 }
-                TextButton(onClick = { closeStudio() }, enabled = !busy) { Text("Close") }
             }
 
-            SignatureProgress(stage = SignatureStage.valueOf(stage))
+            SignatureProgress(
+                stage = SignatureStage.valueOf(stage),
+                accent = premiumNavy,
+                gold = premiumGold,
+                muted = premiumMuted,
+                border = premiumBorder
+            )
 
             when (SignatureStage.valueOf(stage)) {
                 SignatureStage.DOCUMENT -> {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Start with a PDF", style = MaterialTheme.typography.titleLarge)
+                    Card(colors = CardDefaults.cardColors(containerColor = premiumSurface), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("BEGIN WITH YOUR DOCUMENT", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                            Text("A better way to sign.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Select a document from your device. FORMA processes it locally and will create a separate signed copy.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                "Choose a PDF and create a separate signed copy. Your original document remains unchanged.",
+                                color = premiumMuted, style = MaterialTheme.typography.bodyMedium
                             )
+                            Surface(color = if (darkTheme) Color(0xFF29313B) else Color(0xFFF4F1EB), shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("▤", color = premiumNavy, fontSize = 25.sp)
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text("Local document processing", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                        Text("No automatic upload", color = premiumMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("✓", color = premiumGold, fontSize = 18.sp)
+                                }
+                            }
                             Button(
                                 onClick = { openPdf.launch(arrayOf("application/pdf")) },
                                 enabled = !busy,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Choose PDF") }
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
+                            ) { Text("Choose PDF  →", fontWeight = FontWeight.SemiBold) }
                         }
                     }
                     PrivacyNote("Your PDF stays on this device. It is not uploaded by this workflow.")
                 }
 
                 SignatureStage.CREATE -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Create your signature", style = MaterialTheme.typography.titleLarge)
-                            Text("Use your finger or stylus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton(onClick = { discardCurrentDocument() }, enabled = !busy) {
-                            Text("Change PDF")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = premiumSurface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("▤", color = premiumNavy, fontSize = 22.sp)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(pdfName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(pageCount.toString() + " pages · PDF document", style = MaterialTheme.typography.bodySmall, color = premiumMuted)
+                            }
+                            TextButton(onClick = { discardCurrentDocument() }, enabled = !busy) { Text("Change") }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("CREATE YOUR SIGNATURE", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                        Text("Make it yours.", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Draw, type, or import a signature.", color = premiumMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         SignatureMode.values().forEach { option ->
                             FilterChip(
                                 selected = mode == option.name,
-                                onClick = {
-                                    mode = option.name
-                                    status = null
-                                },
+                                onClick = { mode = option.name; status = null },
                                 label = { Text(option.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                enabled = !busy
+                                enabled = !busy,
+                                shape = RoundedCornerShape(12.dp)
                             )
                         }
                     }
+
                     if (SignatureMode.valueOf(mode) == SignatureMode.DRAW) {
                         SignatureCanvas(
                             strokes = strokes,
@@ -660,10 +711,7 @@ internal fun PdfSignatureStudio(
                             onEraseModeChange = { isErasing = it },
                             onEraseAt = { point -> eraseAt(point) },
                             onStrokeAdded = { stroke ->
-                                if (
-                                    strokes.size < SIGNATURE_MAX_CANVAS_STROKES &&
-                                    strokes.sumOf { it.points.size } < SIGNATURE_MAX_TOTAL_POINTS
-                                ) {
+                                if (strokes.size < SIGNATURE_MAX_CANVAS_STROKES && strokes.sumOf { it.points.size } < SIGNATURE_MAX_TOTAL_POINTS) {
                                     recordStrokeChange(strokes + stroke)
                                 } else {
                                     status = "The signature has reached the stroke limit. Clear or undo strokes to continue."
@@ -683,88 +731,98 @@ internal fun PdfSignatureStudio(
                             },
                             onLandscapeToggle = {
                                 landscapeMode = !landscapeMode
-                                hostActivity?.requestedOrientation = if (landscapeMode) {
-                                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                } else {
-                                    originalOrientation
-                                }
+                                hostActivity?.requestedOrientation = if (landscapeMode) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else originalOrientation
                             }
                         )
-                        Text("Ink color", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            listOf(AndroidColor.BLACK, AndroidColor.rgb(25, 73, 145), AndroidColor.rgb(164, 42, 38)).forEach { color ->
-                                val selected = activeColor == color
-                                Surface(
-                                    modifier = Modifier.size(34.dp).clip(CircleShape).border(
-                                        if (selected) 3.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                        CircleShape
-                                    ).semantics { contentDescription = if (selected) "Selected ink color" else "Select ink color" },
-                                    shape = CircleShape,
-                                    color = Color(color),
-                                    onClick = { activeColor = color }
-                                ) {}
+                        Surface(
+                            color = premiumSurface,
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Ink color", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                                        Text("Choose your preferred tone", color = premiumMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    listOf(
+                                        AndroidColor.rgb(23, 43, 67),
+                                        AndroidColor.BLACK,
+                                        AndroidColor.rgb(49, 92, 141),
+                                        AndroidColor.rgb(82, 108, 96)
+                                    ).forEach { color ->
+                                        val selected = activeColor == color
+                                        Surface(
+                                            modifier = Modifier.padding(start = 9.dp).size(29.dp).clip(CircleShape).border(
+                                                if (selected) 2.dp else 1.dp,
+                                                if (selected) premiumGold else premiumBorder,
+                                                CircleShape
+                                            ).semantics { contentDescription = if (selected) "Selected ink color" else "Select ink color" },
+                                            shape = CircleShape,
+                                            color = Color(color),
+                                            onClick = { activeColor = color }
+                                        ) {}
+                                    }
+                                }
+                                Text("Stroke weight", style = MaterialTheme.typography.labelLarge)
+                                Slider(value = strokeWidth, onValueChange = { strokeWidth = it }, valueRange = 1.5f..6.5f)
                             }
                         }
-                        Text("Stroke thickness", style = MaterialTheme.typography.labelLarge)
-                        Slider(value = strokeWidth, onValueChange = { strokeWidth = it }, valueRange = 1.5f..6.5f)
                     } else if (SignatureMode.valueOf(mode) == SignatureMode.TYPE) {
-                        OutlinedTextField(
-                            value = typedSignature,
-                            onValueChange = { typedSignature = it.take(80) },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Type your signature") },
-                            supportingText = { Text("Use your name or the text you normally sign with.") },
-                            singleLine = true
-                        )
-                        Text(
-                            typedSignature.ifBlank { "Signature preview" },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 32.sp,
-                            fontStyle = FontStyle.Italic,
-                            fontFamily = when (selectedFontFamily) {
-                                "casual" -> FontFamily.Cursive
-                                "serif" -> FontFamily.Serif
-                                "sans-serif" -> FontFamily.SansSerif
-                                else -> FontFamily.Cursive
-                            }
-                        )
-                        Text("Font style", style = MaterialTheme.typography.labelLarge)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("cursive" to "Cursive", "casual" to "Handwritten", "serif" to "Serif", "sans-serif" to "Simple").forEach { (family, label) ->
-                                FilterChip(
-                                    selected = selectedFontFamily == family,
-                                    onClick = { selectedFontFamily = family },
-                                    label = { Text(label) },
-                                    enabled = !busy
+                        Surface(color = premiumSurface, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedTextField(
+                                    value = typedSignature,
+                                    onValueChange = { typedSignature = it.take(80) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Type your signature") },
+                                    supportingText = { Text("Use the name or text you normally sign with.") },
+                                    singleLine = true
                                 )
+                                Text(
+                                    typedSignature.ifBlank { "Signature preview" },
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                                    color = premiumNavy, fontSize = 32.sp, fontStyle = FontStyle.Italic,
+                                    fontFamily = when (selectedFontFamily) {
+                                        "casual" -> FontFamily.Cursive
+                                        "serif" -> FontFamily.Serif
+                                        "sans-serif" -> FontFamily.SansSerif
+                                        else -> FontFamily.Cursive
+                                    }
+                                )
+                                Text("FONT STYLE", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    listOf("cursive" to "Cursive", "casual" to "Handwritten", "serif" to "Serif", "sans-serif" to "Simple").forEach { (family, label) ->
+                                        FilterChip(selected = selectedFontFamily == family, onClick = { selectedFontFamily = family }, label = { Text(label) }, enabled = !busy)
+                                    }
+                                }
                             }
                         }
                     } else {
-                        Card {
+                        Card(colors = CardDefaults.cardColors(containerColor = premiumSurface), shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Import a transparent PNG", style = MaterialTheme.typography.titleMedium)
-                                Text("The image must have a transparent background and be no larger than 4096 × 4096 pixels.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Use a horizontal image with a transparent background, up to 4096 × 4096 pixels.", color = premiumMuted)
                                 OutlinedButton(onClick = { importSignature.launch(arrayOf("image/png")) }, enabled = !busy) {
                                     Text(if (importedSignature == null) "Choose signature image" else "Choose another image")
                                 }
-                                if (importedSignature != null) Text("Signature image ready for preview.", color = MaterialTheme.colorScheme.primary)
+                                if (importedSignature != null) Text("Signature image ready.", color = premiumNavy)
                             }
                         }
                     }
+
                     PrivacyNote("Your signature is used for this document only. FORMA does not save it as a reusable signature.")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { discardCurrentDocument() }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                            Text("Back")
-                        }
+                        OutlinedButton(
+                            onClick = { discardCurrentDocument() }, enabled = !busy,
+                            modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(13.dp)
+                        ) { Text("Cancel") }
                         Button(
                             onClick = {
                                 try {
                                     val image = createCurrentSignature()
-                                    if (image == null) {
-                                        status = "Create or import a signature before continuing."
-                                    } else {
+                                    if (image == null) status = "Create or import a signature before continuing."
+                                    else {
                                         signaturePng?.fill(0)
                                         signaturePng = image
                                         stage = SignatureStage.PLACE.name
@@ -779,105 +837,106 @@ internal fun PdfSignatureStudio(
                                 SignatureMode.TYPE -> typedSignature.isNotBlank()
                                 SignatureMode.IMPORT -> importedSignature != null
                             },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Preview and place") }
+                            modifier = Modifier.weight(1.4f).height(50.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
+                        ) { Text("Preview & place  →", fontWeight = FontWeight.SemiBold) }
                     }
                 }
 
                 SignatureStage.PLACE -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Place your signature", style = MaterialTheme.typography.titleLarge)
-                            Text(pdfName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Surface(color = premiumSurface, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("DOCUMENT", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                            Text(pdfName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !busy) { Text("‹ Previous") }
+                                Text("Page " + (pageIndex + 1) + " of " + pageCount, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                OutlinedButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1 && !busy) { Text("Next ›") }
+                            }
                         }
-                        TextButton(onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy) { Text("Edit signature") }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !busy) { Text("Previous") }
-                        Text("Page ${pageIndex + 1} of $pageCount", style = MaterialTheme.typography.labelLarge)
-                        OutlinedButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1 && !busy) { Text("Next") }
                     }
                     if (previewLoading) {
                         Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else {
                         val pagePreview = previewBitmap
                         val signature = signaturePng
-                        val overlay = remember(signature) {
-                            signature?.let(::decodeSignatureOverlay)
-                        }
+                        val overlay = remember(signature) { signature?.let(::decodeSignatureOverlay) }
                         val latestSignatureX by androidx.compose.runtime.rememberUpdatedState(signatureX)
                         val latestSignatureY by androidx.compose.runtime.rememberUpdatedState(signatureY)
-                        // Compose may retain this ImageBitmap through a draw pass.
-                        // Let the decoded overlay become collectible after it leaves composition.
                         if (pagePreview != null && overlay != null) {
-                            BoxWithConstraints(
-                                Modifier.fillMaxWidth().aspectRatio(pagePreview.width.toFloat() / pagePreview.height.toFloat())
-                                    .clip(RoundedCornerShape(12.dp)).background(Color.White)
-                            ) {
-                                androidx.compose.foundation.Image(
-                                    pagePreview.asImageBitmap(),
-                                    contentDescription = "PDF page ${pageIndex + 1} preview",
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                val overlayWidth = maxWidth * signatureWidth
-                                val overlayHeight = overlayWidth * overlay.height.toFloat() / overlay.width.toFloat()
-                                androidx.compose.foundation.Image(
-                                    overlay.asImageBitmap(),
-                                    contentDescription = "Signature preview. Drag to reposition.",
-                                    modifier = Modifier
-                                        .absoluteOffset(x = maxWidth * signatureX, y = maxHeight * signatureY)
-                                        .width(overlayWidth)
-                                        .height(overlayHeight)
-                                        .pointerInput(pagePreview, overlay, signatureWidth) {
-                                            detectDragGestures { change, drag ->
-                                                change.consume()
-                                                val widthFraction = drag.x / size.width * signatureWidth
-                                                val heightFraction = drag.y / size.height * (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
-                                                signatureX = (latestSignatureX + widthFraction).coerceIn(0f, 1f - signatureWidth)
-                                                signatureY = (latestSignatureY + heightFraction).coerceIn(
-                                                    0f,
-                                                    1f - (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
-                                                )
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = premiumSurface), shape = RoundedCornerShape(18.dp)) {
+                                BoxWithConstraints(
+                                    Modifier.fillMaxWidth().padding(10.dp).aspectRatio(pagePreview.width.toFloat() / pagePreview.height.toFloat())
+                                        .clip(RoundedCornerShape(8.dp)).background(Color.White)
+                                ) {
+                                    androidx.compose.foundation.Image(pagePreview.asImageBitmap(), contentDescription = "PDF page " + (pageIndex + 1) + " preview", modifier = Modifier.fillMaxSize())
+                                    val overlayWidth = maxWidth * signatureWidth
+                                    val overlayHeight = overlayWidth * overlay.height.toFloat() / overlay.width.toFloat()
+                                    androidx.compose.foundation.Image(
+                                        overlay.asImageBitmap(),
+                                        contentDescription = "Signature preview. Drag to reposition.",
+                                        modifier = Modifier.absoluteOffset(x = maxWidth * signatureX, y = maxHeight * signatureY)
+                                            .width(overlayWidth).height(overlayHeight)
+                                            .pointerInput(pagePreview, overlay, signatureWidth) {
+                                                detectDragGestures { change, drag ->
+                                                    change.consume()
+                                                    val widthFraction = drag.x / size.width * signatureWidth
+                                                    val heightFraction = drag.y / size.height * (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
+                                                    signatureX = (latestSignatureX + widthFraction).coerceIn(0f, 1f - signatureWidth)
+                                                    signatureY = (latestSignatureY + heightFraction).coerceIn(0f, 1f - (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat()))
+                                                }
                                             }
-                                        }
-                                )
+                                    )
+                                }
                             }
-                            Text("Drag the signature on the page to position it.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            Text("Signature size", style = MaterialTheme.typography.labelLarge)
-                            Slider(
-                                value = signatureWidth,
-                                onValueChange = {
-                                    signatureWidth = it
-                                    val image = overlay
-                                    val heightFraction = it * image.height.toFloat() / image.width.toFloat()
-                                    signatureX = signatureX.coerceIn(0f, 1f - it)
-                                    signatureY = signatureY.coerceIn(0f, 1f - heightFraction)
-                                },
-                                valueRange = 0.12f..0.62f
-                            )
+                            Text("Drag the signature on the page to position it.", color = premiumMuted, style = MaterialTheme.typography.bodySmall)
+                            Surface(color = premiumSurface, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, premiumBorder)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Signature size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Slider(
+                                        value = signatureWidth,
+                                        onValueChange = {
+                                            signatureWidth = it
+                                            val image = overlay
+                                            val heightFraction = it * image.height.toFloat() / image.width.toFloat()
+                                            signatureX = signatureX.coerceIn(0f, 1f - it)
+                                            signatureY = signatureY.coerceIn(0f, 1f - heightFraction)
+                                        },
+                                        valueRange = 0.12f..0.62f
+                                    )
+                                }
+                            }
                         } else if (!previewLoading) {
                             Text("The selected page could not be previewed. Choose another page or document.", color = MaterialTheme.colorScheme.error)
                         }
                     }
                     PrivacyNote("This adds a visible signature image. It does not create a certificate-backed cryptographic digital signature.")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Back") }
+                        OutlinedButton(
+                            onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy,
+                            modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(13.dp)
+                        ) { Text("Edit signature") }
                         Button(
                             onClick = { showApplyConfirmation = true },
                             enabled = !busy && !previewLoading && previewBitmap != null && signaturePng != null && pageRotation == 0,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Apply signature") }
+                            modifier = Modifier.weight(1.2f).height(50.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
+                        ) { Text("Confirm placement  →", fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
 
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Working locally…", color = MaterialTheme.colorScheme.primary)
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = premiumNavy)
+                    Text("Working locally…", color = premiumMuted)
                 }
             }
-            status?.let { Text(it, color = if (it.contains("could not", true) || it.contains("failed", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+            status?.let {
+                Text(it, color = if (it.contains("could not", true) || it.contains("failed", true)) MaterialTheme.colorScheme.error else premiumMuted, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 
@@ -920,22 +979,37 @@ internal fun PdfSignatureStudio(
 }
 
 @Composable
-private fun SignatureProgress(stage: SignatureStage) {
-    val labels = listOf("Document", "Signature", "Placement")
+private fun SignatureProgress(
+    stage: SignatureStage,
+    accent: Color,
+    gold: Color,
+    muted: Color,
+    border: Color
+) {
+    val labels = listOf("Document", "Create", "Position")
     val current = when (stage) {
         SignatureStage.DOCUMENT -> 0
         SignatureStage.CREATE -> 1
         SignatureStage.PLACE -> 2
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         labels.forEachIndexed { index, label ->
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Surface(
                     Modifier.fillMaxWidth().height(4.dp),
-                    color = if (index <= current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    color = when {
+                        index < current -> gold
+                        index == current -> accent
+                        else -> border
+                    },
                     shape = RoundedCornerShape(4.dp)
                 ) {}
-                Text(label, style = MaterialTheme.typography.labelSmall, color = if (index == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (index == current) accent else muted,
+                    fontWeight = if (index == current) FontWeight.SemiBold else FontWeight.Normal
+                )
             }
         }
     }
@@ -973,49 +1047,72 @@ private fun SignatureCanvas(
     onStrokeUpdated: (SignatureStroke) -> Unit,
     onLandscapeToggle: () -> Unit
 ) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val darkTheme = isSystemInDarkTheme()
+    val surfaceColor = if (darkTheme) Color(0xFF20252D) else Color(0xFFFFFEFC)
+    val mutedColor = if (darkTheme) Color(0xFFB4BAC4) else Color(0xFF747C87)
+    val borderColor = if (darkTheme) Color(0xFF3A424D) else Color(0xFFE7E1D8)
+    val gold = Color(0xFFB99A68)
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(19.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Signature canvas", style = MaterialTheme.typography.titleMedium)
-                    Text("Write naturally with your finger or stylus.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("SIGNATURE CANVAS", color = gold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
+                    Text("Write naturally", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Use your finger or stylus.", style = MaterialTheme.typography.bodySmall, color = mutedColor)
                 }
-                TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "Collapse" else "Expand") }
-                TextButton(onClick = onLandscapeToggle) { Text(if (landscapeMode) "Portrait" else "Landscape") }
+                TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "↙ Collapse" else "↗ Expand") }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onUndo, enabled = undoEnabled, modifier = Modifier.weight(1f)) { Text("Undo") }
-                OutlinedButton(onClick = onRedo, enabled = redoEnabled, modifier = Modifier.weight(1f)) { Text("Redo") }
-                FilterChip(
-                    selected = isErasing,
-                    onClick = { onEraseModeChange(!isErasing) },
-                    label = { Text(if (isErasing) "Eraser on" else "Erase") }
-                )
+            Surface(
+                Modifier.fillMaxWidth(),
+                color = Color.White,
+                shape = RoundedCornerShape(13.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE7E1D8))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("SIGN HERE", color = Color(0xFF89909A), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (isErasing) "ERASER ACTIVE" else "DRAW MODE", color = if (isErasing) Color(0xFF9B7040) else Color(0xFF89909A), style = MaterialTheme.typography.labelSmall)
+                    }
+                    SignatureDrawingSurface(
+                        strokes = strokes,
+                        activeColor = activeColor,
+                        strokeWidth = strokeWidth,
+                        isErasing = isErasing,
+                        onEraseAt = onEraseAt,
+                        modifier = Modifier.fillMaxWidth().height(when {
+                            landscapeMode -> if (expanded) 220.dp else 170.dp
+                            expanded -> 520.dp
+                            else -> 360.dp
+                        }),
+                        onStrokeAdded = onStrokeAdded,
+                        onStrokeUpdated = onStrokeUpdated
+                    )
+                    Surface(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp), color = Color(0xFFE7E1D8)) {}
+                    Text(
+                        "Your signature",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        color = Color(0xFF96918A),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onUndo, enabled = undoEnabled, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp)) { Text("↶ Undo") }
+                OutlinedButton(onClick = onRedo, enabled = redoEnabled, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp)) { Text("↷ Redo") }
+                FilterChip(selected = isErasing, onClick = { onEraseModeChange(!isErasing) }, label = { Text(if (isErasing) "Erase on" else "Erase") }, shape = RoundedCornerShape(11.dp))
                 TextButton(onClick = onClear, enabled = strokes.isNotEmpty()) { Text("Clear") }
             }
-            SignatureDrawingSurface(
-                strokes = strokes,
-                activeColor = activeColor,
-                strokeWidth = strokeWidth,
-                isErasing = isErasing,
-                onEraseAt = onEraseAt,
-                modifier = Modifier.fillMaxWidth().height(when {
-                    landscapeMode -> if (expanded) 220.dp else 170.dp
-                    expanded -> 520.dp
-                    else -> 360.dp
-                }),
-                onStrokeAdded = onStrokeAdded,
-                onStrokeUpdated = onStrokeUpdated
-            )
-            Text(
-                if (isErasing) "Eraser active — drag across a stroke to remove it. Undo restores erased strokes."
-                else "Your signature is encrypted for recovery while you work.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (isErasing) "Drag across a stroke to remove it." else "Your draft is encrypted while you work.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = mutedColor,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onLandscapeToggle) { Text(if (landscapeMode) "Portrait" else "Landscape") }
+            }
         }
     }
 }
@@ -1085,7 +1182,7 @@ private fun SignatureDrawingSurface(
     ) {
         val guideY = size.height * 0.76f
         drawLine(
-            color = Color(0xFFE9EDF3),
+            color = Color(0xFFE5DED2),
             start = Offset(24.dp.toPx(), guideY),
             end = Offset(size.width - 24.dp.toPx(), guideY),
             strokeWidth = 1.dp.toPx()
