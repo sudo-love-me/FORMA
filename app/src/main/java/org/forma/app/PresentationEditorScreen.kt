@@ -1,6 +1,5 @@
 package org.forma.app
 
-import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,14 +61,10 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     LaunchedEffect(slides, shouldPersistDraft, hasStartedPresentation) {
         if (shouldPersistDraft && hasStartedPresentation) {
             delay(400)
-            runCatching {
-                EditorDraftStore.savePresentation(
-                    context,
-                    PresentationDraftCodec.encode(slides.map { it.title to it.body })
-                )
-            }.onFailure {
-                android.util.Log.w("FORMA_PRESENTATION", "Presentation draft autosave failed")
-            }
+            EditorDraftStore.savePresentation(
+                context,
+                PresentationDraftCodec.encode(slides.map { it.title to it.body })
+            )
         }
     }
 
@@ -84,14 +79,10 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 latestShouldPersist &&
                 latestHasStartedPresentation
             ) {
-                runCatching {
-                    EditorDraftStore.savePresentation(
-                        context,
-                        PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
-                    )
-                }.onFailure {
-                    android.util.Log.w("FORMA_PRESENTATION", "Presentation background save failed")
-                }
+                EditorDraftStore.savePresentation(
+                    context,
+                    PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
+                )
             }
         }
         lifecycle?.addObserver(observer)
@@ -127,7 +118,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
                     Column(
@@ -241,10 +232,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 }) { Text("Export Markdown") }
                 Button(onClick = {
                     shouldPersistDraft = false
-                    runCatching { EditorDraftStore.clearPresentation(context) }
-                        .onFailure {
-                            android.util.Log.w("FORMA_PRESENTATION", "Presentation draft discard failed")
-                        }
+                    EditorDraftStore.clearPresentation(context)
                     onClose()
                 }) { Text("Discard draft") }
             }
@@ -262,10 +250,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        template.description,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text(template.description, style = MaterialTheme.typography.bodyMedium)
                     template.slides.forEachIndexed { index, slide ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
