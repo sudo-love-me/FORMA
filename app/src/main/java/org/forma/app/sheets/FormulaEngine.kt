@@ -1,0 +1,396 @@
+package org.forma.app.sheets
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.round
+
+/**
+ * Small, deterministic formula evaluator. It parses formulas into a bounded AST;
+ * it never evaluates generated source code or invokes reflection.
+ *
+ * Initial supported syntax: arithmetic, concatenation, comparisons, cell/range
+ * references on the active worksheet, and a documented subset of common functions.
+ */
+class FormulaEngine(
+    private val worksheet: Worksheet,
+    private val maxOperations: Int = 20_000,
+    private val maxRangeCells: Int = 10_000
+) {
+    init {
+        require(maxOperations in 1..1_000_000)
+        require(maxRangeCells in 1..100_000)
+    }
+
+    fun evaluate(address: CellAddress): CellValue = evaluateCell(address, linkedSetOf(), OperationBudget(maxOperations))
+
+    private fun evaluateCell(
+        address: CellAddress,
+        visiting: MutableSet<CellAddress>,
+        budget: OperationBudget
+    ): CellValue {
+        budget.consume()
+        if (!visiting.add(address)) return CellValue.Error(ErrorCode.CIRCULAR)
+        return try {
+            when (val value = worksheet.cell(address).value) {
+                is CellValue.Formula -> {
+                    val expression = try {
+                        Parser(value.expression, worksheet, visiting, budget, maxRangeCells, ::evaluateCell).parse()
+                    } catch (_: FormulaSyntaxException) {
+                        CellValue.Error(ErrorCode.VALUE)
+                    } catch (_: FormulaLimitException) {
+                        CellValue.Error(ErrorCode.NUM)
+                    }
+                    expression
+                }
+                else -> value
+            }
+        } finally {
+            visiting.remove(address)
+        }
+    }
+
+    private class OperationBudget(private val limit: Int) {
+        private var used = 0
+        fun consume() {
+            used += 1
+            if (used > limit) throw FormulaLimitException()
+        }
+    }
+
+    private class FormulaLimitException : RuntimeException()
+    private class FormulaSyntaxException : RuntimeException()
+
+    private sealed interface Node {
+        data class Literal(val value: CellValue) : Node
+        data class Reference(val address: CellAddress) : Node
+        data class Range(val start: CellAddress, val end: CellAddress) : Node
+        data class Unary(val operator: String, val operand: Node) : Node
+        data class Binary(val operator: String, val left: Node, val right: Node) : Node
+        data class Function(val name: String, val arguments: List<Node>) : Node
+    }
+
+    private enum class TokenType { NUMBER, STRING, IDENTIFIER, OPERATOR, LEFT_PAREN, RIGHT_PAREN, COMMA, COLON, END }
+    private data class Token(val type: TokenType, val text: String)
+
+    private class Lexer(private val source: String) {
+        private var index = 0
+
+        fun tokenize(): List<Token> {
+            val tokens = ArrayList<Token>()
+            while (index < source.length) {
+                val char = source[index]
+                if (char.isWhitespace()) {
+                    index++
+                    continue
+                }
+                when {
+                    char.isDigit() || (char == '.' && peek(1)?.isDigit() == true) -> tokens += number()
+                    char == '"' -> tokens += string()
+                    char.isLetter() || char == '_' || char == '$' -> tokens += identifier()
+                    char == '(' -> { tokens += Token(TokenType.LEFT_PAREN, "("); index++ }
+                    char == ')' -> { tokens += Token(TokenType.RIGHT_PAREN, ")"); index++ }
+                    char == ',' -> { tokens += Token(TokenType.COMMA, ","); index++ }
+                    char == ':' -> { tokens += Token(TokenType.COLON, ":"); index++ }
+                    char in "+-*/^&=<>%" -> tokens += operator()
+                    else -> throw FormulaSyntaxException()
+                }
+                if (tokens.size > 2_000) throw FormulaLimitException()
+            }
+            tokens += Token(TokenType.END, "")
+            return tokens
+        }
+
+        private fun number(): Token {
+            val start = index
+            var decimalSeen = false
+            while (index < source.length) {
+                val c = source[index]
+                if (c.isDigit()) index++
+                else if (c == '.' && !decimalSeen) { decimalSeen = true; index++ }
+                else break
+            }
+            if (index < source.length && source[index] in "eE") {
+                index++
+                if (index < source.length && source[index] in "+-") index++
+                val exponentStart = index
+                while (index < source.length && source[index].isDigit()) index++
+                if (index == exponentStart) throw FormulaSyntaxException()
+            }
+            return Token(TokenType.NUMBER, source.substring(start, index))
+        }
+
+        private fun string(): Token {
+            index++
+            val result = StringBuilder()
+            while (index < source.length) {
+                val char = source[index++]
+                if (char == '"') {
+                    if (index < source.length && source[index] == '"') {
+                        result.append('"')
+                        index++
+                    } else {
+                        return Token(TokenType.STRING, result.toString())
+                    }
+                } else {
+                    result.append(char)
+                }
+                if (result.length > WorkbookLimits.MAX_CELL_TEXT_LENGTH) throw FormulaLimitException()
+            }
+            throw FormulaSyntaxException()
+        }
+
+        private fun identifier(): Token {
+            val start = index
+            while (index < source.length && (source[index].isLetterOrDigit() || source[index] in "_.$")) index++
+            return Token(TokenType.IDENTIFIER, source.substring(start, index))
+        }
+
+        private fun operator(): Token {
+            val first = source[index++]
+            val second = if (index < source.length && source[index] == '=' && first in "<>=") {
+                index++
+                "="
+            } else ""
+            return Token(TokenType.OPERATOR, "$first$second")
+        }
+
+        private fun peek(offset: Int): Char? = source.getOrNull(index + offset)
+    }
+
+    private class Parser(
+        formula: String,
+        private val worksheet: Worksheet,
+        private val visiting: MutableSet<CellAddress>,
+        private val budget: OperationBudget,
+        private val maxRangeCells: Int,
+        private val resolveCell: (CellAddress, MutableSet<CellAddress>, OperationBudget) -> CellValue
+    ) {
+        private val tokens: List<Token>
+        private var position = 0
+
+        init {
+            require(formula.length <= WorkbookLimits.MAX_FORMULA_LENGTH)
+            tokens = Lexer(formula.removePrefix("=")).tokenize()
+        }
+
+        fun parse(): CellValue {
+            val node = expression(0)
+            if (current().type != TokenType.END) throw FormulaSyntaxException()
+            return evaluateNode(node)
+        }
+
+        private fun expression(minPrecedence: Int): Node {
+            budget.consume()
+            var left = prefix()
+            while (current().type == TokenType.OPERATOR) {
+                val operator = current().text
+                val precedence = precedence(operator)
+                if (precedence < minPrecedence) break
+                advance()
+                val right = expression(precedence + if (operator == "^") 0 else 1)
+                left = Node.Binary(operator, left, right)
+            }
+            return left
+        }
+
+        private fun prefix(): Node {
+            val token = current()
+            return when (token.type) {
+                TokenType.NUMBER -> {
+                    advance()
+                    val value = token.text.toDoubleOrNull() ?: throw FormulaSyntaxException()
+                    if (!value.isFinite()) throw FormulaSyntaxException()
+                    Node.Literal(CellValue.Number(value))
+                }
+                TokenType.STRING -> { advance(); Node.Literal(CellValue.Text(token.text)) }
+                TokenType.OPERATOR -> {
+                    if (token.text != "+" && token.text != "-") throw FormulaSyntaxException()
+                    advance()
+                    Node.Unary(token.text, expression(6))
+                }
+                TokenType.LEFT_PAREN -> {
+                    advance()
+                    val value = expression(0)
+                    expect(TokenType.RIGHT_PAREN)
+                    value
+                }
+                TokenType.IDENTIFIER -> identifierNode()
+                else -> throw FormulaSyntaxException()
+            }
+        }
+
+        private fun identifierNode(): Node {
+            val identifier = current().text
+            advance()
+            if (current().type == TokenType.LEFT_PAREN) {
+                advance()
+                val arguments = ArrayList<Node>()
+                if (current().type != TokenType.RIGHT_PAREN) {
+                    do {
+                        arguments += expression(0)
+                        if (current().type != TokenType.COMMA) break
+                        advance()
+                    } while (true)
+                }
+                expect(TokenType.RIGHT_PAREN)
+                if (arguments.size > 255) throw FormulaLimitException()
+                return Node.Function(identifier.uppercase(), arguments)
+            }
+            if (identifier.equals("TRUE", true)) return Node.Literal(CellValue.BooleanValue(true))
+            if (identifier.equals("FALSE", true)) return Node.Literal(CellValue.BooleanValue(false))
+            val start = CellAddress.parse(identifier)
+            if (current().type == TokenType.COLON) {
+                advance()
+                val endToken = current()
+                if (endToken.type != TokenType.IDENTIFIER) throw FormulaSyntaxException()
+                advance()
+                val end = CellAddress.parse(endToken.text)
+                val rowCount = kotlin.math.abs(end.row - start.row) + 1
+                val columnCount = kotlin.math.abs(end.column - start.column) + 1
+                if (rowCount.toLong() * columnCount.toLong() > maxRangeCells) throw FormulaLimitException()
+                return Node.Range(start, end)
+            }
+            return Node.Reference(start)
+        }
+
+        private fun evaluateNode(node: Node): CellValue {
+            budget.consume()
+            return when (node) {
+                is Node.Literal -> node.value
+                is Node.Reference -> resolveCell(node.address, visiting, budget)
+                is Node.Range -> CellValue.Error(ErrorCode.VALUE)
+                is Node.Unary -> {
+                    val value = numeric(evaluateNode(node.operand)) ?: return CellValue.Error(ErrorCode.VALUE)
+                    number(if (node.operator == "-") -value else value)
+                }
+                is Node.Binary -> evaluateBinary(node)
+                is Node.Function -> evaluateFunction(node)
+            }
+        }
+
+        private fun evaluateBinary(node: Node.Binary): CellValue {
+            val left = evaluateNode(node.left)
+            val right = evaluateNode(node.right)
+            if (left is CellValue.Error) return left
+            if (right is CellValue.Error) return right
+            return when (node.operator) {
+                "&" -> CellValue.Text(asText(left) + asText(right))
+                "=" -> CellValue.BooleanValue(compareValues(left, right) == 0)
+                "<>" -> CellValue.BooleanValue(compareValues(left, right) != 0)
+                "<" -> CellValue.BooleanValue(compareValues(left, right) < 0)
+                ">" -> CellValue.BooleanValue(compareValues(left, right) > 0)
+                "<=" -> CellValue.BooleanValue(compareValues(left, right) <= 0)
+                ">=" -> CellValue.BooleanValue(compareValues(left, right) >= 0)
+                else -> {
+                    val a = numeric(left) ?: return CellValue.Error(ErrorCode.VALUE)
+                    val b = numeric(right) ?: return CellValue.Error(ErrorCode.VALUE)
+                    when (node.operator) {
+                        "+" -> number(a + b)
+                        "-" -> number(a - b)
+                        "*" -> number(a * b)
+                        "/" -> if (b == 0.0) CellValue.Error(ErrorCode.DIV_ZERO) else number(a / b)
+                        "^" -> number(a.pow(b))
+                        "%" -> if (b == 0.0) CellValue.Error(ErrorCode.DIV_ZERO) else number(a % b)
+                        else -> CellValue.Error(ErrorCode.VALUE)
+                    }
+                }
+            }
+        }
+
+        private fun evaluateFunction(node: Node.Function): CellValue {
+            // IF is deliberately lazy so an error in an unused branch is not evaluated.
+            if (node.name == "IF") {
+                if (node.arguments.size !in 2..3) return CellValue.Error(ErrorCode.VALUE)
+                val condition = truthy(evaluateNode(node.arguments[0]))
+                    ?: return CellValue.Error(ErrorCode.VALUE)
+                return if (condition) evaluateNode(node.arguments[1])
+                else node.arguments.getOrNull(2)?.let(::evaluateNode) ?: CellValue.BooleanValue(false)
+            }
+            val values = node.arguments.map(::evaluateNode)
+            values.firstOrNull { it is CellValue.Error }?.let { return it }
+            val flattened = values.flatMap { value ->
+                when (value) {
+                    is CellValue.Number, is CellValue.Text, is CellValue.BooleanValue -> listOf(value)
+                    CellValue.Blank -> emptyList()
+                    else -> listOf(value)
+                }
+            }
+            val numbers = flattened.mapNotNull(::numeric)
+            return when (node.name) {
+                "SUM" -> number(numbers.sum())
+                "AVERAGE" -> if (numbers.isEmpty()) CellValue.Error(ErrorCode.DIV_ZERO) else number(numbers.average())
+                "MIN" -> number(numbers.minOrNull() ?: 0.0)
+                "MAX" -> number(numbers.maxOrNull() ?: 0.0)
+                "COUNT" -> number(flattened.count { it is CellValue.Number }.toDouble())
+                "COUNTA" -> number(flattened.count { it != CellValue.Blank }.toDouble())
+                "ABS" -> oneNumber(numbers) { abs(it) }
+                "ROUND" -> {
+                    if (numbers.isEmpty() || numbers.size > 2) CellValue.Error(ErrorCode.VALUE)
+                    else {
+                        val digits = (numbers.getOrNull(1) ?: 0.0).toInt()
+                        if (digits !in -15..15) CellValue.Error(ErrorCode.NUM)
+                        else {
+                            val factor = 10.0.pow(digits.toDouble())
+                            number(round(numbers[0] * factor) / factor)
+                        }
+                    }
+                }
+                else -> CellValue.Error(ErrorCode.NAME)
+            }
+        }
+
+        private fun oneNumber(values: List<Double>, transform: (Double) -> Double): CellValue =
+            if (values.size != 1) CellValue.Error(ErrorCode.VALUE) else number(transform(values[0]))
+
+        private fun number(value: Double): CellValue =
+            if (value.isFinite()) CellValue.Number(value) else CellValue.Error(ErrorCode.NUM)
+
+        private fun numeric(value: CellValue): Double? = when (value) {
+            is CellValue.Number -> value.value
+            is CellValue.BooleanValue -> if (value.value) 1.0 else 0.0
+            CellValue.Blank -> 0.0
+            else -> null
+        }
+
+        private fun truthy(value: CellValue): Boolean? = when (value) {
+            is CellValue.BooleanValue -> value.value
+            is CellValue.Number -> value.value != 0.0
+            is CellValue.Text -> when (value.value.uppercase()) { "TRUE" -> true; "FALSE" -> false; else -> null }
+            else -> null
+        }
+
+        private fun asText(value: CellValue): String = when (value) {
+            is CellValue.Text -> value.value
+            is CellValue.Number -> value.value.toString()
+            is CellValue.BooleanValue -> if (value.value) "TRUE" else "FALSE"
+            CellValue.Blank -> ""
+            is CellValue.Error -> "#${value.code.name}!"
+            is CellValue.Formula -> value.expression
+        }
+
+        private fun compareValues(left: CellValue, right: CellValue): Int {
+            val a = numeric(left)
+            val b = numeric(right)
+            if (a != null && b != null) return a.compareTo(b)
+            return asText(left).compareTo(asText(right), ignoreCase = true)
+        }
+
+        private fun precedence(operator: String): Int = when (operator) {
+            "=", "<>", "<", ">", "<=", ">=" -> 1
+            "&" -> 2
+            "+", "-" -> 3
+            "*", "/", "%" -> 4
+            "^" -> 5
+            else -> -1
+        }
+
+        private fun current(): Token = tokens[position]
+        private fun advance() { if (position < tokens.lastIndex) position++ }
+        private fun expect(type: TokenType) {
+            if (current().type != type) throw FormulaSyntaxException()
+            advance()
+        }
+    }
+}
