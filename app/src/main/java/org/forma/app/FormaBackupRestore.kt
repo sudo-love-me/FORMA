@@ -233,16 +233,42 @@ object FormaBackupRestore {
                 digest.update(buffer, 0, count)
             }
         }
-        FileOutputStream(encryptedFile).use { fileOutput ->
-            val output = DataOutputStream(BufferedOutputStream(fileOutput))
-            output.write(magic)
-            output.writeByte(2)
-            output.writeByte(0) // Explicit unencrypted archive mode.
-            output.writeLong(plainFile.length())
-            output.write(digest.digest())
-            FileInputStream(plainFile).use { input -> input.copyTo(output, 32 * 1024) }
-            output.flush()
+        FileInputStream(plainFile).use { input ->
+            FileOutputStream(encryptedFile).use { output ->
+                writeUnencryptedArchiveStreams(input, output, plainFile.length(), digest.digest())
+            }
         }
+    }
+
+    internal fun writeUnencryptedArchiveStreams(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        payloadLength: Long,
+        payloadSha256: ByteArray
+    ) {
+        require(payloadLength in 1..maximumArchiveBytes) { "The unencrypted backup has an invalid size." }
+        require(payloadSha256.size == 32) { "The unencrypted backup checksum is invalid." }
+        val raw = DataOutputStream(BufferedOutputStream(output))
+        raw.write(magic)
+        raw.writeByte(2)
+        raw.writeByte(0)
+        raw.writeLong(payloadLength)
+        raw.write(payloadSha256)
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(32 * 1024)
+        var remaining = payloadLength
+        while (remaining > 0) {
+            val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (count < 0) throw IOException("The unencrypted backup source ended unexpectedly.")
+            digest.update(buffer, 0, count)
+            raw.write(buffer, 0, count)
+            remaining -= count
+        }
+        require(input.read() == -1) { "The unencrypted backup source changed while it was being written." }
+        require(MessageDigest.isEqual(payloadSha256, digest.digest())) {
+            "The unencrypted backup source changed while it was being written."
+        }
+        raw.flush()
     }
 
     internal fun encryptArchiveStreams(
