@@ -112,6 +112,11 @@ internal fun FormaFilesScreen(
     var storageError by remember { mutableStateOf<String?>(null) }
     var storageLoading by remember { mutableStateOf(false) }
     var storageTruncated by remember { mutableStateOf(false) }
+    var showScanConfirmation by rememberSaveable { mutableStateOf(false) }
+    var scanGeneration by remember { mutableStateOf(0) }
+    var scanLoading by remember { mutableStateOf(false) }
+    var scanResults by remember { mutableStateOf<List<File>>(emptyList()) }
+    var scanSummary by remember { mutableStateOf<ScopedFolderScanResult?>(null) }
     var storageExpanded by rememberSaveable { mutableStateOf(false) }
     var storageCategory by rememberSaveable { mutableStateOf("All") }
     var storageSort by rememberSaveable { mutableStateOf("Name") }
@@ -123,6 +128,8 @@ internal fun FormaFilesScreen(
     }
 
     LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
+        scanResults = emptyList()
+        scanSummary = null
         if (!hasAllFilesAccess) {
             storageEntries = emptyList()
             storageError = null
@@ -172,6 +179,27 @@ internal fun FormaFilesScreen(
             storageError = failure.message ?: "FORMA could not read this folder."
         } finally {
             storageLoading = false
+        }
+    }
+
+    LaunchedEffect(scanGeneration) {
+        if (scanGeneration <= 0 || !hasAllFilesAccess) return@LaunchedEffect
+        scanLoading = true
+        scanResults = emptyList()
+        scanSummary = null
+        try {
+            val result = ScopedFolderScanner.scan(
+                storageRoot = storageRoot,
+                selectedDirectory = currentStorageDirectory
+            )
+            scanResults = result.files
+            scanSummary = result
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            scanSummary = ScopedFolderScanResult(emptyList(), 0, 0, true, "The selected folder could not be scanned.")
+        } finally {
+            scanLoading = false
         }
     }
 
@@ -477,6 +505,21 @@ internal fun FormaFilesScreen(
                                             }
                                         }
                                     }
+                                    if (currentStorageDirectory.canonicalFile != storageRoot.canonicalFile) {
+                                        Button(
+                                            onClick = { showScanConfirmation = true },
+                                            enabled = !scanLoading && !storageLoading,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(if (scanLoading) "Scanning selected folder…" else "Scan this folder and subfolders")
+                                        }
+                                    } else {
+                                        Text(
+                                            "To scan, open a specific folder first. FORMA will only scan that folder and its subfolders.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Text("Browse by type", style = MaterialTheme.typography.titleSmall)
                                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("All", "Images", "Videos", "Audio", "Documents", "Archives", "Other").forEach { category ->
@@ -565,8 +608,45 @@ internal fun FormaFilesScreen(
                                             }
                                         }
                                     }
+                                    if (scanLoading) {
+                                        Text("Scanning only the selected folder and its subfolders…", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    scanSummary?.let { summary ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("Scan results · ${summary.files.size} files", style = MaterialTheme.typography.titleSmall)
+                                            Text(
+                                                summary.message ?: "Visited ${summary.directoriesVisited} folders. File contents were not opened.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            val matchingScanFiles = scanResults.filter { searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true) }
+                                            matchingScanFiles.take(100).forEach { file ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().clickable { onOpenStorageFile(file) }.padding(vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    FormaSvgIcon("description", null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                                    Spacer(Modifier.width(9.dp))
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(
+                                                            file.relativeToOrSelf(currentStorageDirectory).path,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    Text(formatStorageFileSize(file.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                            if (matchingScanFiles.size > 100) {
+                                                Text("Showing the first 100 of ${matchingScanFiles.size} matching results.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
                                     if (storageTruncated) Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("FORMA browses one folder at a time. It does not recursively scan your device. Android-protected app folders are not shown.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("FORMA lists the current folder without scanning its descendants. Recursive scanning happens only after you explicitly select and confirm a specific folder. Android-protected app folders are excluded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -639,6 +719,28 @@ internal fun FormaFilesScreen(
                 item { TextButton(onClick = { onRecentFilesExpandedChange(true) }) { Text("Show ${filteredDocuments.size} files") } }
             }
         }
+    }
+
+    if (showScanConfirmation) {
+        val selectedPath = runCatching { currentStorageDirectory.canonicalFile.relativeTo(storageRoot.canonicalFile).path }.getOrDefault("Selected folder")
+        AlertDialog(
+            onDismissRequest = { showScanConfirmation = false },
+            title = { Text("Scan this folder?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("FORMA will scan only this folder and its permitted subfolders:")
+                    Text(selectedPath, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Limits: 6 folder levels, 300 directories, 3,000 files and 8 seconds. Hidden and Android-protected folders are skipped. File contents are not opened, and nothing is uploaded or changed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showScanConfirmation = false
+                    scanGeneration += 1
+                }) { Text("Start scan") }
+            },
+            dismissButton = { TextButton(onClick = { showScanConfirmation = false }) { Text("Cancel") } }
+        )
     }
 
     if (showCreateCollection) {
