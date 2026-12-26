@@ -356,10 +356,15 @@ internal fun PdfSignatureStudio(
                             require(pixels.any { (it ushr 24) == 0 }) {
                                 "The imported PNG has no transparent area. Use a signature image with a transparent background."
                             }
+                            ByteArrayOutputStream().use { normalized ->
+                                check(decoded.compress(Bitmap.CompressFormat.PNG, 100, normalized)) {
+                                    "FORMA could not normalize the imported signature image."
+                                }
+                                normalized.toByteArray()
+                            }
                         } finally {
                             decoded.recycle()
                         }
-                        imageBytes
                     }
                     importedSignature?.fill(0)
                     signaturePng?.fill(0)
