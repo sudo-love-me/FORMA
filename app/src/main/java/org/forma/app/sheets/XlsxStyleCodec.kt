@@ -121,10 +121,28 @@ $numFmts
                     "sz" -> currentFont?.size = parser.getAttributeValue(null, "val")?.toDoubleOrNull()?.toInt()
                         ?: throw IOException("Invalid font size in styles.")
                     "name" -> currentFont?.family = parser.getAttributeValue(null, "val")?.take(64)
-                    "color" -> currentFont?.color = parseArgb(parser.getAttributeValue(null, "rgb"))
+                    "color" -> {
+                        val rgb = parser.getAttributeValue(null, "rgb")
+                        if (rgb == null && (parser.getAttributeValue(null, "theme") != null ||
+                                parser.getAttributeValue(null, "indexed") != null)
+                        ) throw IOException("Theme and indexed font colors are not supported yet.")
+                        currentFont?.color = parseArgb(rgb)
+                    }
                     "fill" -> currentFill = FillSpec()
-                    "patternFill" -> currentFill?.solid = parser.getAttributeValue(null, "patternType") == "solid"
-                    "fgColor" -> currentFill?.color = parseArgb(parser.getAttributeValue(null, "rgb"))
+                    "patternFill" -> {
+                        val pattern = parser.getAttributeValue(null, "patternType")
+                        if (pattern != null && pattern !in setOf("none", "gray125", "solid")) {
+                            throw IOException("Workbook uses an unsupported fill pattern.")
+                        }
+                        currentFill?.solid = pattern == "solid"
+                    }
+                    "fgColor" -> {
+                        val rgb = parser.getAttributeValue(null, "rgb")
+                        if (currentFill?.solid == true && rgb == null) {
+                            throw IOException("Theme and indexed fill colors are not supported yet.")
+                        }
+                        currentFill?.color = parseArgb(rgb)
+                    }
                     "numFmt" -> {
                         val id = parser.getAttributeValue(null, "numFmtId")?.toIntOrNull()
                             ?: throw IOException("Invalid custom number format identifier.")
@@ -135,6 +153,8 @@ $numFmts
                     }
                     "cellXfs" -> inCellXfs = true
                     "xf" -> if (inCellXfs) {
+                        val borderId = parser.getAttributeValue(null, "borderId")?.toIntOrNull() ?: 0
+                        if (borderId != 0) throw IOException("Cell borders are not supported yet.")
                         currentXf = XfSpec(
                             fontId = parser.getAttributeValue(null, "fontId")?.toIntOrNull() ?: 0,
                             fillId = parser.getAttributeValue(null, "fillId")?.toIntOrNull() ?: 0,
@@ -153,7 +173,8 @@ $numFmts
                             "center" -> VerticalAlignment.CENTER
                             else -> VerticalAlignment.BOTTOM
                         }
-                        xf.wrap = parser.getAttributeValue(null, "wrapText") in setOf("1", "true")
+                        val wrapText = parser.getAttributeValue(null, "wrapText")
+                        xf.wrap = wrapText == "1" || wrapText == "true"
                     }
                 }
             } else if (parser.eventType == XmlPullParser.END_TAG) {
