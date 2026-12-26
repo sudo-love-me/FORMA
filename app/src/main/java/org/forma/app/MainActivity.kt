@@ -1126,7 +1126,7 @@ private fun FormaWorkspace(
                     if (updated != formaCollections) formaCollections = updated
                     else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
                 },
-                onAddDocumentToCollection = { id, uri ->
+                onAddDocumentToCollection = { id, uri, displayName ->
                     if (!RecentDocumentStore.hasReadAccess(context, uri)) {
                         Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
                     } else {
@@ -1134,7 +1134,7 @@ private fun FormaWorkspace(
                         if (existingCollection != null && uri in existingCollection.documentUris) {
                             Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
                         } else {
-                            val updated = FormaCollectionStore.addDocument(context, id, uri)
+                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
                             if (updated != formaCollections) formaCollections = updated
                             else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
                         }
@@ -1145,11 +1145,11 @@ private fun FormaWorkspace(
                     if (updated != formaCollections) formaCollections = updated
                     else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
                 },
-                onSetCollectionDocuments = { id, uris ->
-                    if (uris.size > 500 || uris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                onSetCollectionDocuments = { id, documents ->
+                    if (documents.size > 500 || documents.keys.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
                         Toast.makeText(context, "One or more selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
                     } else {
-                        val updated = FormaCollectionStore.setDocuments(context, id, uris)
+                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
                         if (updated != formaCollections) formaCollections = updated
                         else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
                     }
@@ -1241,13 +1241,12 @@ private fun FormaWorkspace(
                             Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
                         } else {
                             formaCollections = created
-                            val accessibleUris = restoredCollection.documentUris
-                                .filter { RecentDocumentStore.hasReadAccess(context, it) }
-                                .toSet()
-                            if (accessibleUris.isNotEmpty()) {
-                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleUris)
-                                val savedUris = updated.firstOrNull { it.id == newCollection.id }?.documentUris
-                                if (savedUris == accessibleUris) {
+                            val accessibleDocuments = restoredCollection.documents
+                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                            if (accessibleDocuments.isNotEmpty()) {
+                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
+                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
+                                if (savedDocuments == accessibleDocuments) {
                                     formaCollections = updated
                                 } else {
                                     Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
