@@ -68,6 +68,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +94,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             val preferences = getSharedPreferences("forma_preferences", Context.MODE_PRIVATE)
             var themeMode by remember {
@@ -106,6 +109,23 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
+                SideEffect {
+                    val systemBarColor = if (darkTheme) {
+                        android.graphics.Color.rgb(23, 17, 15)
+                    } else {
+                        android.graphics.Color.rgb(250, 248, 246)
+                    }
+                    window.statusBarColor = systemBarColor
+                    window.navigationBarColor = systemBarColor
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        window.isStatusBarContrastEnforced = true
+                        window.isNavigationBarContrastEnforced = true
+                    }
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !darkTheme
+                        isAppearanceLightNavigationBars = !darkTheme
+                    }
+                }
                 val isFirstLaunch = remember {
                     !preferences.getBoolean("has_seen_launch_experience", false)
                 }
