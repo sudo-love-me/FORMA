@@ -40,12 +40,13 @@ data class RestoreResult(val restored: Int, val failedNames: List<String>)
 enum class BackupEncryptionMode { ENCRYPTED, UNENCRYPTED }
 
 /**
- * Password-protected, authenticated archive of document CONTENTS.
+ * Optional password-protected, authenticated archive of document CONTENTS. Unencrypted archives
+ * use an explicit mode header and an unkeyed SHA-256 checksum for accidental-corruption detection.
  * Archive plaintext exists only in private app cache and is deleted in finally blocks.
  * Restores are staged and fully authenticated/validated before any destination write.
  */
 object FormaBackupRestore {
-    private val magic = byteArrayOf(0x46, 0x4f, 0x52, 0x4d, 0x41, 0x42, 0x4b, 0x31) // FORMABK1
+    private val magic = byteArrayOf(0x46, 0x4f, 0x52, 0x4d, 0x41, 0x42, 0x4b, 0x31) // Stable FORMA archive identifier; the following version byte selects the format.
     private const val formatVersion = 1
     private const val kdfIterations = 310_000
     private const val saltBytes = 16
