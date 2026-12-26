@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 private const val TRACE = "FORMA_LAUNCH_TRACE"
@@ -247,27 +248,93 @@ private fun DrawScope.drawUnderline(t: Float) {
 private fun DrawScope.drawScorpion(t: Float, artwork: androidx.compose.ui.graphics.ImageBitmap?) {
     if (t < .8f || artwork == null) return
 
-    val settle = smooth(phase(t, 5f, .45f))
+    val jumpProgress = phase(t, 5f, .45f)
+    val settle = smooth(jumpProgress)
     val x = mix(walkX(minOf(t, 4.6f)), 200f, settle)
-    val y = mix(415f, 278f, settle) - 150f * sin(PI.toFloat() * phase(t, 5f, .45f))
+    val y = mix(415f, 278f, settle) - 150f * sin(PI.toFloat() * jumpProgress)
     val bodyScale = mix(.94f, .88f, settle)
     val gaitTime = minOf(t, 4.7f)
     // The original banner scorpion faces right. Mirror it only during the
-    // existing return leap so its pincers lead toward the silver F.
+    // return leap so its pincers lead toward the silver F.
     val facingX = if (t >= 5f && settle < .92f) -bodyScale else bodyScale
+    val walking = t < 4.7f
 
     withTransform({
         translate(x, y)
         scale(facingX, bodyScale, Offset.Zero)
-        rotate(-3.5f * sin(gaitTime * 2.2f) * (1f - settle), Offset.Zero)
+        rotate(
+            (-3.5f * sin(gaitTime * 2.2f) * (1f - settle)) +
+                (-7f * sin(PI.toFloat() * jumpProgress)),
+            Offset.Zero
+        )
     }) {
-        // This is the exact scorpion group extracted from forma-banner.svg.
-        // The transparent margins in its source viewBox preserve its original
-        // proportions while keeping the same walking path and landing point.
+        // Legs are drawn from the same path coordinates and finish used by
+        // the banner artwork, but remain independent articulated limbs.
+        drawScorpionLegs(gaitTime, jumpProgress, foreground = false, walking = walking)
+
+        // Exact banner body, armor, tail and pincers; the leg paths are
+        // intentionally separated so their joints can animate independently.
         drawImage(
             image = artwork,
             dstOffset = IntOffset(-153, -215),
             dstSize = IntSize(360, 254)
         )
+
+        drawScorpionLegs(gaitTime, jumpProgress, foreground = true, walking = walking)
+    }
+}
+
+private fun DrawScope.drawScorpionLegs(
+    gaitTime: Float,
+    jumpProgress: Float,
+    foreground: Boolean,
+    walking: Boolean
+) {
+    // Convert the banner SVG's inner scorpion-group coordinates into the
+    // bitmap's destination coordinates. The scale preserves its original
+    // 1.8x SVG group transform and exact limb proportions.
+    withTransform({
+        translate(-35.18f, -0.5f)
+        scale(1.473f, 1.473f, Offset.Zero)
+    }) {
+        val roots = if (foreground) {
+            arrayOf(
+                floatArrayOf(-26f, -24f, -52f, -40f, -66f, -13f, -70f, 0f),
+                floatArrayOf(-10f, -21f, -26f, -38f, -34f, -13f, -36f, 0f),
+                floatArrayOf(8f, -21f, 12f, -36f, 6f, -13f, 4f, 0f),
+                floatArrayOf(22f, -23f, 40f, -33f, 37f, -13f, 36f, 0f)
+            )
+        } else {
+            arrayOf(
+                floatArrayOf(-22f, -34f, -42f, -58f, -60f, -13f, -64f, 0f),
+                floatArrayOf(-6f, -34f, -20f, -60f, -31f, -13f, -34f, 0f),
+                floatArrayOf(10f, -34f, 18f, -58f, 10f, -13f, 8f, 0f),
+                floatArrayOf(24f, -34f, 42f, -56f, 45f, -13f, 46f, 0f)
+            )
+        }
+        val rust = if (foreground) Color(0xFFA83216) else Color(0xFF5A1A0C)
+        val shadow = if (foreground) Color(0xFF1C0806) else Color(0xFF120605)
+        val jump = smooth(jumpProgress)
+        roots.forEachIndexed { index, leg ->
+            val stagger = index * PI.toFloat() + if (foreground) PI.toFloat() * .55f else 0f
+            val stride = if (walking) sin(gaitTime * 2f * PI.toFloat() * 1.65f + stagger) else 0f
+            val lift = if (walking) maxOf(0f, cos(gaitTime * 2f * PI.toFloat() * 1.65f + stagger)) * 5f else 0f
+
+            val rootX = leg[0]
+            val rootY = leg[1]
+            val kneeX = leg[2] - stride * 2.2f
+            val kneeY = leg[3] + lift * .25f + jump * 7f
+            val ankleX = leg[4] + stride * 5.5f * (1f - jump) - jump * 3f
+            val ankleY = leg[5] - lift - jump * 8f
+            val footX = leg[6] + stride * 6.5f * (1f - jump) - jump * 5f
+            val footY = leg[7] - lift - jump * 6f
+
+            drawLine(rust, Offset(rootX, rootY), Offset(kneeX, kneeY), 6f, cap = StrokeCap.Round)
+            drawLine(rust, Offset(kneeX, kneeY), Offset(ankleX, ankleY), 6f, cap = StrokeCap.Round)
+            drawLine(rust, Offset(ankleX, ankleY), Offset(footX, footY), 6f, cap = StrokeCap.Round)
+            drawLine(shadow, Offset(rootX, rootY), Offset(kneeX, kneeY), 3f, cap = StrokeCap.Round)
+            drawLine(shadow, Offset(kneeX, kneeY), Offset(ankleX, ankleY), 3f, cap = StrokeCap.Round)
+            drawLine(shadow, Offset(ankleX, ankleY), Offset(footX, footY), 3f, cap = StrokeCap.Round)
+        }
     }
 }
