@@ -1091,6 +1091,7 @@ private fun FormaWorkspace(
                 onAddDocumentToCollection = { id, uri -> formaCollections = FormaCollectionStore.addDocument(context, id, uri) },
                 onRemoveDocumentFromCollection = { id, uri -> formaCollections = FormaCollectionStore.removeDocument(context, id, uri) },
                 searchQuery = fileSearchQuery,
+                onSearchQueryChange = { fileSearchQuery = it },
                 recentFilesGrid = recentFilesGrid,
                 recentFilesExpanded = recentFilesExpanded,
                 onRecentFilesGridChange = { selected ->
@@ -1114,7 +1115,12 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onOpenRecent = openRecentDocument,
-                onRemoveRecent = { recentDocuments = RecentDocumentStore.remove(context, it) }
+                onRemoveRecent = { document ->
+                    recentDocuments = RecentDocumentStore.remove(context, document)
+                    formaCollections.forEach { collection ->
+                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    }
+                }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
