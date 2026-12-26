@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -298,7 +299,7 @@ internal fun FormaFilesScreen(
                                     },
                                     enabled = currentStorageDirectory != storageRoot
                                 ) {
-                                    FormaSvgIcon("arrow_back", "Go back to parent folder", Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                                    FormaSvgIcon("arrow_upward", "Go back to parent folder", Modifier.size(22.dp).rotate(270f), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                                 }
                             }
                             when {
