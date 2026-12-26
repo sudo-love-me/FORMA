@@ -1,5 +1,14 @@
 package org.forma.app
 
+import android.os.Environment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +60,8 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onImportDocuments: () -> Unit,
+    hasAllFilesAccess: Boolean,
+    onOpenStorageFile: (File) -> Unit,
     onOpenGallery: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
@@ -58,6 +69,60 @@ internal fun FormaFilesScreen(
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(FormaFileFilter.ALL.name) }
     var sortByName by rememberSaveable { mutableStateOf(false) }
+    val storageRoot = remember { Environment.getExternalStorageDirectory().canonicalFile }
+    var currentStorageDirectory by remember(hasAllFilesAccess) { mutableStateOf(storageRoot) }
+    var storageEntries by remember { mutableStateOf<List<File>>(emptyList()) }
+    var storageError by remember { mutableStateOf<String?>(null) }
+    var storageLoading by remember { mutableStateOf(false) }
+    var storageTruncated by remember { mutableStateOf(false) }
+
+    LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
+        if (!hasAllFilesAccess) {
+            storageEntries = emptyList()
+            storageError = null
+            return@LaunchedEffect
+        }
+        storageLoading = true
+        storageError = null
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val root = storageRoot.canonicalFile
+                val directory = currentStorageDirectory.canonicalFile
+                val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+                require(directory.path == root.path || directory.path.startsWith(rootPrefix)) {
+                    "This folder is outside shared storage."
+                }
+                require(directory.isDirectory && directory.canRead()) {
+                    "This folder cannot be read. Choose another folder."
+                }
+                val children = directory.listFiles()
+                    ?: throw SecurityException("Android did not allow this folder to be listed.")
+                val safeChildren = children.filter { child ->
+                    try {
+                        val canonical = child.canonicalFile
+                        val contained = canonical.path == root.path || canonical.path.startsWith(rootPrefix)
+                        val directChild = canonical.parentFile == directory
+                        val protectedAndroidFolder = directory == root &&
+                            child.name.equals("Android", ignoreCase = true)
+                        contained && directChild && !protectedAndroidFolder && !child.name.startsWith(".")
+                    } catch (_: java.io.IOException) {
+                        false
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                }.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+                safeChildren.take(250) to (safeChildren.size > 250)
+            }
+            storageEntries = result.first
+            storageTruncated = result.second
+        } catch (failure: Exception) {
+            storageEntries = emptyList()
+            storageError = failure.message ?: "FORMA could not read this folder."
+        } finally {
+            storageLoading = false
+        }
+    }
+
     val filter = FormaFileFilter.entries.firstOrNull { it.name == selectedFilter } ?: FormaFileFilter.ALL
     val filteredDocuments = recentDocuments
         .asSequence()
@@ -113,6 +178,82 @@ internal fun FormaFilesScreen(
                         FormaSvgIcon("description", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(7.dp))
                         Text("Browse Gallery · Photos & videos")
+                    }
+                }
+            }
+        }
+        if (hasAllFilesAccess) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Device storage", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    currentStorageDirectory.relativeToOrSelf(storageRoot).path
+                                        .takeIf { it != "." } ?: "Shared storage",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val parent = currentStorageDirectory.parentFile?.canonicalFile
+                                    if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
+                                        currentStorageDirectory = parent
+                                    }
+                                },
+                                enabled = currentStorageDirectory != storageRoot
+                            ) { Text("Up") }
+                        }
+                        when {
+                            storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
+                            storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            storageEntries.isEmpty() -> Text("This folder is empty or contains no accessible items.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        storageEntries.forEach { entry ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    if (entry.isDirectory) currentStorageDirectory = entry
+                                    else onOpenStorageFile(entry)
+                                }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FormaSvgIcon(
+                                    if (entry.isDirectory) "folder_open" else "description",
+                                    null,
+                                    Modifier.size(22.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
+                        if (storageTruncated) {
+                            Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(
+                            "FORMA lists one folder at a time. It does not recursively scan or index your device. Android-protected app folders are not shown.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -206,7 +347,7 @@ internal fun FormaFilesScreen(
         }
         item {
             Text(
-                "Documents are added through Android's document picker. Gallery separately displays photos and videos only after you grant media access. FORMA does not request unrestricted all-files access.",
+                "Use the document picker for selected-file access, or browse shared storage above when All files access is enabled. Gallery separately displays photos and videos after you grant media access.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -268,6 +409,18 @@ private fun FormaFilesDocumentCard(
             }
         }
     }
+}
+
+private fun formatStorageFileSize(bytes: Long): String {
+    if (bytes < 0L) return "File"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var size = bytes.toDouble()
+    var unitIndex = 0
+    while (size >= 1024.0 && unitIndex < units.lastIndex) {
+        size /= 1024.0
+        unitIndex++
+    }
+    return if (unitIndex == 0) "${bytes} B" else String.format(java.util.Locale.ROOT, "%.1f %s", size, units[unitIndex])
 }
 
 private fun matchesFormaFileFilter(document: RecentDocument, filter: FormaFileFilter): Boolean {
