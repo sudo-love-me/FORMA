@@ -71,6 +71,7 @@ internal fun FormaFilesScreen(
     onDeleteCollection: (String) -> Unit,
     onAddDocumentToCollection: (String, String) -> Unit,
     onRemoveDocumentFromCollection: (String, String) -> Unit,
+    onSetCollectionDocuments: (String, Set<String>) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     recentFilesGrid: Boolean,
@@ -705,13 +706,8 @@ internal fun FormaFilesScreen(
                 TextButton(
                     enabled = targetCollection != null,
                     onClick = {
-                        targetCollection?.let { collection ->
-                            (collection.documentUris - pendingCollectionUris).forEach { uri ->
-                                onRemoveDocumentFromCollection(id, uri)
-                            }
-                            (pendingCollectionUris - collection.documentUris).forEach { uri ->
-                                onAddDocumentToCollection(id, uri)
-                            }
+                        if (targetCollection != null) {
+                            onSetCollectionDocuments(id, pendingCollectionUris)
                         }
                         addToCollectionId = null
                     }
