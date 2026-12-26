@@ -604,18 +604,16 @@ internal fun PdfSignatureStudio(
                     Surface(shape = RoundedCornerShape(13.dp), color = Color(0xFF2B4058), modifier = Modifier.size(36.dp)) {
                         Box(contentAlignment = Alignment.Center) { Text("✎", color = Color(0xFFE1C99F), fontSize = 25.sp) }
                     }
-                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("FORMA  /  DOCUMENT TOOLS", color = Color(0xFFCFB78F), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                        Text("Signature Studio", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(
-                            when (SignatureStage.valueOf(stage)) {
-                                SignatureStage.DOCUMENT -> "Prepare and sign a PDF"
-                                SignatureStage.CREATE -> "Create your signature"
-                                SignatureStage.PLACE -> "Position your signature"
-                            },
-                            color = Color(0xFFD5DCE5), style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    Text(
+                        "Signature Studio",
+                        modifier = Modifier.weight(1f).padding(start = 12.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     TextButton(onClick = { closeStudio() }, enabled = !busy, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
                         Text("Close")
                     }
@@ -815,7 +813,7 @@ internal fun PdfSignatureStudio(
                                 Text("Import a transparent PNG", style = MaterialTheme.typography.titleMedium)
                                 Text("Use a horizontal image with a transparent background, up to 4096 × 4096 pixels.", color = premiumMuted)
                                 OutlinedButton(onClick = { importSignature.launch(arrayOf("image/png")) }, enabled = !busy) {
-                                    Text(if (importedSignature == null) "Choose signature image" else "Choose another image")
+                                    Text(if (importedSignature == null) "Choose image" else "Change image")
                                 }
                                 if (importedSignature != null) Text("Signature image ready.", color = premiumNavy)
                             }
@@ -851,7 +849,7 @@ internal fun PdfSignatureStudio(
                             modifier = Modifier.weight(1.4f).height(50.dp),
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
-                        ) { Text("Preview & place  →", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        ) { Text("Preview  →", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
                     }
                 }
 
@@ -861,7 +859,7 @@ internal fun PdfSignatureStudio(
                             Text("DOCUMENT", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
                             Text(pdfName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !busy) { Text("‹ Previous") }
+                                OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !busy) { Text("‹ Prev") }
                                 Text("Page " + (pageIndex + 1) + " of " + pageCount, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                                 OutlinedButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1 && !busy) { Text("Next ›") }
                             }
@@ -927,14 +925,14 @@ internal fun PdfSignatureStudio(
                         OutlinedButton(
                             onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy,
                             modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(13.dp)
-                        ) { Text("Edit signature") }
+                        ) { Text("Edit") }
                         Button(
                             onClick = { showApplyConfirmation = true },
                             enabled = !busy && !previewLoading && previewBitmap != null && signaturePng != null && pageRotation == 0,
                             modifier = Modifier.weight(1.2f).height(50.dp),
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
-                        ) { Text("Confirm placement  →", fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Place  →", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                     }
                 }
             }
@@ -1133,7 +1131,7 @@ private fun SignatureCanvas(
                 FilterChip(
                     selected = isErasing,
                     onClick = { onEraseModeChange(!isErasing) },
-                    label = { Text(if (isErasing) "Erase mode on" else "Erase") },
+                    label = { Text(if (isErasing) "Erasing" else "Erase", maxLines = 1, softWrap = false) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(11.dp)
                 )
@@ -1143,7 +1141,7 @@ private fun SignatureCanvas(
                     modifier = Modifier.weight(1f).height(40.dp),
                     shape = RoundedCornerShape(11.dp)
                 ) {
-                    Text("Clear signature", maxLines = 1, softWrap = false)
+                    Text("Clear", maxLines = 1, softWrap = false)
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
