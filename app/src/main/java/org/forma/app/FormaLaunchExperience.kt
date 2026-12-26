@@ -4,6 +4,8 @@ import android.graphics.Color as AndroidColor
 import android.provider.Settings
 import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -76,6 +78,17 @@ internal fun FormaLaunchExperience(
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        Log.e(
+                            "FORMA_LAUNCH_TRACE",
+                            "Launch JavaScript error at line=${message.lineNumber()} source=${message.sourceId()}"
+                        )
+                    }
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
@@ -84,24 +97,69 @@ internal fun FormaLaunchExperience(
                     if (request.url.scheme == "forma" &&
                         request.url.host == "animation-finished"
                     ) {
+                        Log.i("FORMA_LAUNCH_TRACE", "Launch animation completion signal received")
                         finish()
                     }
+                    // The launch document is bundled locally. Block every other navigation.
+                    return true
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest,
+                    error: android.webkit.WebResourceError
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        Log.e(
+                            "FORMA_LAUNCH_TRACE",
+                            "Launch document load failed; errorCode=${error.errorCode}"
+                        )
+                        finish()
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: android.webkit.RenderProcessGoneDetail
+                ): Boolean {
+                    Log.e(
+                        "FORMA_LAUNCH_TRACE",
+                        "Launch WebView renderer exited; crashed=${detail.didCrash()}"
+                    )
+                    finish()
                     return true
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    Log.i("FORMA_LAUNCH_TRACE", "Launch HTML page finished loading")
-                    if (!isFirstLaunch && view != null) {
-                        val playbackRate =
-                            FIRST_LAUNCH_DURATION_MS.toFloat() /
-                                RETURNING_LAUNCH_DURATION_MS.toFloat()
-                        view.evaluateJavascript(
-                            "document.getAnimations().forEach(function(animation) {" +
-                                "animation.playbackRate = $playbackRate;" +
-                                "});",
-                            null
-                        )
+                    if (view == null) {
+                        Log.e("FORMA_LAUNCH_TRACE", "Launch WebView finished without a view")
+                        finish()
+                        return
+                    }
+                    val playbackRate = if (isFirstLaunch) {
+                        1f
+                    } else {
+                        FIRST_LAUNCH_DURATION_MS.toFloat() /
+                            RETURNING_LAUNCH_DURATION_MS.toFloat()
+                    }
+                    view.evaluateJavascript(
+                        "(function(){return typeof window.formaSetPlaybackRate === 'function' " +
+                            "&& window.formaSetPlaybackRate($playbackRate);})()"
+                    ) { result ->
+                        if (result == "true") {
+                            Log.i(
+                                "FORMA_LAUNCH_TRACE",
+                                "Launch animation JS ready; playback rate applied"
+                            )
+                        } else {
+                            Log.e(
+                                "FORMA_LAUNCH_TRACE",
+                                "Launch animation script did not initialize"
+                            )
+                            finish()
+                        }
                     }
                 }
             }

@@ -129,9 +129,22 @@ jobs:
             exit 1
           fi
 
+          # Confirm the embedded animation JavaScript initialized and emitted
+          # its completion signal; foreground-only checks cannot detect a blank splash.
+          if ! grep -F "Launch animation JS ready; playback rate applied" /tmp/forma-logcat.txt; then
+            echo "FORMA launch animation JavaScript did not initialize."
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+          if ! grep -F "Launch animation completion signal received" /tmp/forma-logcat.txt; then
+            echo "FORMA launch animation did not report completion."
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+
           # The first-launch animation is 5.6 seconds; verify the workspace
           # remains foreground after the launch transition has completed.
-          sleep 8
+          sleep 2
           if ! adb shell dumpsys activity activities \
               | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
               | grep -F "org.forma.app" >/dev/null; then
