@@ -212,6 +212,7 @@ object XlsxCodec {
         val cells = LinkedHashMap<CellAddress, CellRecord>()
         var address: CellAddress? = null
         var type: String? = null
+        var style = CellStyle()
         var formula: String? = null
         var value: String? = null
         var inlineText: String? = null
@@ -224,8 +225,10 @@ object XlsxCodec {
                     val ref = parser.getAttributeValue(null, "r") ?: throw IOException("Cell reference is missing.")
                     address = try { CellAddress.parse(ref) } catch (_: IllegalArgumentException) { throw IOException("Invalid worksheet cell reference.") }
                     type = parser.getAttributeValue(null, "t")
-                    val styleIndex = parser.getAttributeValue(null, "s")?.toIntOrNull() ?: 0
-                    if (styleIndex != 0) throw IOException("This workbook uses cell formatting that this version cannot safely preserve.")
+                    val rawStyleIndex = parser.getAttributeValue(null, "s")
+                    val styleIndex = rawStyleIndex?.toIntOrNull()
+                        ?: if (rawStyleIndex == null) 0 else throw IOException("Invalid cell style index.")
+                    style = styles.getOrNull(styleIndex) ?: throw IOException("Cell references a missing style.")
                     formula = null
                     value = null
                     inlineText = null
@@ -262,7 +265,7 @@ object XlsxCodec {
                     }
                     if (cellValue != CellValue.Blank) {
                         if (cells.size >= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet cell limit exceeded.")
-                        cells[cellAddress] = CellRecord(cellValue)
+                        cells[cellAddress] = CellRecord(cellValue, style)
                     }
                     address = null
                 }
