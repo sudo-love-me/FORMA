@@ -140,8 +140,11 @@ object FormaBackupRestore {
                         starred = document.starred
                     )
                 }
-                val totalCollectionReferences = collections.sumOf { it.documentUris.size }
-                require(totalCollectionReferences <= 20_000) {
+                require(collections.all { it.documentUris.size <= 500 }) {
+                    "A backup collection contains too many files."
+                }
+                val totalCollectionReferences = collections.sumOf { it.documentUris.size.toLong() }
+                require(totalCollectionReferences <= 20_000L) {
                     "The backup contains too many collection file references."
                 }
                 require(collections.all { collection -> collection.documentUris.all { it in entryNameByUri } }) {
@@ -167,7 +170,6 @@ object FormaBackupRestore {
                         collections.forEach { collection ->
                             val entries = JSONArray()
                             collection.documentUris.mapNotNull { entryNameByUri[it] }
-                                .take(500)
                                 .forEach(entries::put)
                             put(
                                 JSONObject()
