@@ -22,6 +22,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -82,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -596,18 +598,18 @@ internal fun PdfSignatureStudio(
         ) {
             Surface(Modifier.fillMaxWidth(), color = premiumHeader, shape = RoundedCornerShape(22.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 17.dp, bottom = 17.dp),
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(shape = RoundedCornerShape(13.dp), color = Color(0xFF2B4058), modifier = Modifier.size(44.dp)) {
+                    Surface(shape = RoundedCornerShape(13.dp), color = Color(0xFF2B4058), modifier = Modifier.size(36.dp)) {
                         Box(contentAlignment = Alignment.Center) { Text("✎", color = Color(0xFFE1C99F), fontSize = 25.sp) }
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("FORMA  /  DOCUMENT TOOLS", color = Color(0xFFCFB78F), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
-                        Text("Signature Studio", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Signature Studio", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
                             when (SignatureStage.valueOf(stage)) {
-                                SignatureStage.DOCUMENT -> "Prepare a document for signing"
+                                SignatureStage.DOCUMENT -> "Prepare and sign a PDF"
                                 SignatureStage.CREATE -> "Create your signature"
                                 SignatureStage.PLACE -> "Position your signature"
                             },
@@ -792,9 +794,17 @@ internal fun PdfSignatureStudio(
                                     }
                                 )
                                 Text("FONT STYLE", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     listOf("cursive" to "Cursive", "casual" to "Handwritten", "serif" to "Serif", "sans-serif" to "Simple").forEach { (family, label) ->
-                                        FilterChip(selected = selectedFontFamily == family, onClick = { selectedFontFamily = family }, label = { Text(label) }, enabled = !busy)
+                                        FilterChip(
+                                            selected = selectedFontFamily == family,
+                                            onClick = { selectedFontFamily = family },
+                                            label = { Text(label, maxLines = 1, softWrap = false) },
+                                            enabled = !busy
+                                        )
                                     }
                                 }
                             }
@@ -841,7 +851,7 @@ internal fun PdfSignatureStudio(
                             modifier = Modifier.weight(1.4f).height(50.dp),
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = premiumHeader, contentColor = Color.White)
-                        ) { Text("Preview & place  →", fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Preview & place  →", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     }
                 }
 
@@ -1099,11 +1109,42 @@ private fun SignatureCanvas(
                     )
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onUndo, enabled = undoEnabled, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp)) { Text("↶ Undo") }
-                OutlinedButton(onClick = onRedo, enabled = redoEnabled, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp)) { Text("↷ Redo") }
-                FilterChip(selected = isErasing, onClick = { onEraseModeChange(!isErasing) }, label = { Text(if (isErasing) "Erase on" else "Erase") }, shape = RoundedCornerShape(11.dp))
-                TextButton(onClick = onClear, enabled = strokes.isNotEmpty()) { Text("Clear") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onUndo,
+                    enabled = undoEnabled,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text("↶  Undo", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(
+                    onClick = onRedo,
+                    enabled = redoEnabled,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text("↷  Redo", maxLines = 1, softWrap = false)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(
+                    selected = isErasing,
+                    onClick = { onEraseModeChange(!isErasing) },
+                    label = { Text(if (isErasing) "Erase mode on" else "Erase") },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(11.dp)
+                )
+                OutlinedButton(
+                    onClick = onClear,
+                    enabled = strokes.isNotEmpty(),
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Text("Clear signature", maxLines = 1, softWrap = false)
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
