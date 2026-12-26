@@ -1524,7 +1524,7 @@ private fun CreateContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormaToolActionCard("Edit PDF", "Add a text annotation to page one") { onToolSelected(FormaDocumentTool.EDIT_PDF) }
-                FormaToolActionCard("PDF Signature", "Draw, position and save a signature image") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                FormaToolActionCard("PDF Signature", "Create and place a signature on a PDF") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
                 FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
                 FormaToolActionCard("PDF to Word", "Create a basic DOCX from selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
                 FormaToolActionCard("Export as PDF", "Create a paginated PDF from a text, Markdown or CSV document") {
