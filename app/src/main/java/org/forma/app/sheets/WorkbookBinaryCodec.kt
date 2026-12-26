@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
 
 /**
  * Versioned, bounded binary representation used only for encrypted local recovery.
@@ -51,6 +50,7 @@ internal object WorkbookBinaryCodec {
                     data.writeInt(address.column)
                     writeValue(data, cell.value)
                     writeStyle(data, cell.style)
+                    require(output.size() <= MAX_ENCODED_BYTES) { "Workbook recovery data exceeds the supported size." }
                 }
             }
         }
@@ -127,23 +127,44 @@ internal object WorkbookBinaryCodec {
         }
     }
 
+    private fun writeBoundedString(data: DataOutputStream, value: String, maximumBytes: Int) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= maximumBytes) { "Workbook text field exceeds its byte limit." }
+        data.writeInt(bytes.size)
+        data.write(bytes)
+    }
+
+    private fun readBoundedString(data: DataInputStream, maximumBytes: Int): String {
+        val length = data.readInt()
+        require(length in 0..maximumBytes) { "Workbook text field length is invalid." }
+        val bytes = ByteArray(length)
+        data.readFully(bytes)
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        return try {
+            decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        } catch (failure: java.nio.charset.CharacterCodingException) {
+            throw IllegalArgumentException("Workbook text field is not valid UTF-8.", failure)
+        }
+    }
     private fun writeValue(data: DataOutputStream, value: CellValue) {
         when (value) {
             CellValue.Blank -> data.writeByte(0)
-            is CellValue.Text -> { data.writeByte(1); data.writeUTF(value.value) }
+            is CellValue.Text -> { data.writeByte(1); writeBoundedString(data, value.value, WorkbookLimits.MAX_CELL_TEXT_LENGTH * 4) }
             is CellValue.Number -> { data.writeByte(2); data.writeDouble(value.value) }
             is CellValue.BooleanValue -> { data.writeByte(3); data.writeBoolean(value.value) }
-            is CellValue.Formula -> { data.writeByte(4); data.writeUTF(value.expression) }
+            is CellValue.Formula -> { data.writeByte(4); writeBoundedString(data, value.expression, WorkbookLimits.MAX_FORMULA_LENGTH * 4) }
             is CellValue.Error -> { data.writeByte(5); data.writeUTF(value.code.name) }
         }
     }
 
     private fun readValue(data: DataInputStream): CellValue = when (data.readUnsignedByte()) {
         0 -> CellValue.Blank
-        1 -> CellValue.Text(data.readUTF())
+        1 -> CellValue.Text(readBoundedString(data, WorkbookLimits.MAX_CELL_TEXT_LENGTH * 4))
         2 -> CellValue.Number(data.readDouble())
         3 -> CellValue.BooleanValue(data.readBoolean())
-        4 -> CellValue.Formula(data.readUTF())
+        4 -> CellValue.Formula(readBoundedString(data, WorkbookLimits.MAX_FORMULA_LENGTH * 4))
         5 -> CellValue.Error(ErrorCode.valueOf(data.readUTF()))
         else -> throw IllegalArgumentException("Workbook cell value type is invalid.")
     }
