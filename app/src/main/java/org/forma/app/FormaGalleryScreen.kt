@@ -71,6 +71,33 @@ internal fun formaMediaAccess(context: Context): FormaMediaAccess {
     return FormaMediaAccess.NONE
 }
 
+internal fun formaCanReadMediaUri(context: Context, uri: Uri): Boolean {
+    if (uri.authority != "media") return false
+    if (Build.VERSION.SDK_INT < 33) {
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    val permission = when {
+        uri.path?.contains("/images/media/") == true ->
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        uri.path?.contains("/video/media/") == true ->
+            android.Manifest.permission.READ_MEDIA_VIDEO
+        else -> return false
+    }
+    if (androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            permission
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) return true
+    return Build.VERSION.SDK_INT >= 34 &&
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+}
+
 internal fun formaMediaPermissionNames(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         android.Manifest.permission.READ_MEDIA_IMAGES,
