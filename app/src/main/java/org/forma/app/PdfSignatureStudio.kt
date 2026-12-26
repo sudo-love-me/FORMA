@@ -520,12 +520,13 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    LaunchedEffect(pdfBytes, pageIndex) {
+    LaunchedEffect(pdfBytes, pageIndex, documentUri) {
         val source = pdfBytes ?: return@LaunchedEffect
+        val sourceUri = documentUri?.let(Uri::parse) ?: return@LaunchedEffect
         previewLoading = true
         try {
             val rendered = withContext(Dispatchers.IO) {
-                renderSignaturePage(context, source, pageIndex)
+                renderSignaturePage(context, sourceUri, source, pageIndex)
             }
             previewBitmap?.takeIf { !it.isRecycled }?.recycle()
             previewBitmap = rendered.bitmap
@@ -1135,37 +1136,38 @@ private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
     }
 }
 
-private fun renderSignaturePage(context: Context, bytes: ByteArray, pageIndex: Int): SignaturePagePreview {
-    val file = File.createTempFile("forma-signature-", ".pdf", context.cacheDir)
-    return try {
-        file.writeBytes(bytes)
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
-                renderer.openPage(pageIndex).use { page ->
-                    require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
-                        "This page has dimensions FORMA cannot safely preview."
-                    }
-                    val targetWidth = minOf(900, page.width)
-                    val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
-                    require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
-                        "This page exceeds FORMA's preview memory limit."
-                    }
-                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-                    try {
-                        bitmap.eraseColor(AndroidColor.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        val rotation = inspectPageRotation(context, bytes, pageIndex)
-                        SignaturePagePreview(bitmap, renderer.pageCount, rotation)
-                    } catch (failure: Exception) {
-                        bitmap.recycle()
-                        throw failure
-                    }
+private fun renderSignaturePage(
+    context: Context,
+    sourceUri: Uri,
+    bytes: ByteArray,
+    pageIndex: Int
+): SignaturePagePreview {
+    val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
+        ?: error("The selected PDF provider cannot open a seekable document for preview.")
+    descriptor.use { fileDescriptor ->
+        PdfRenderer(fileDescriptor).use { renderer ->
+            require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
+            renderer.openPage(pageIndex).use { page ->
+                require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
+                    "This page has dimensions FORMA cannot safely preview."
+                }
+                val targetWidth = minOf(900, page.width)
+                val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
+                require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
+                    "This page exceeds FORMA's preview memory limit."
+                }
+                val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(AndroidColor.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val rotation = inspectPageRotation(context, bytes, pageIndex)
+                    SignaturePagePreview(bitmap, renderer.pageCount, rotation)
+                } catch (failure: Exception) {
+                    bitmap.recycle()
+                    throw failure
                 }
             }
         }
-    } finally {
-        file.delete()
     }
 }
 
