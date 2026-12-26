@@ -1566,16 +1566,16 @@ private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
 private fun cropTransparentBitmap(source: Bitmap): Bitmap {
     val width = source.width
     val height = source.height
-    val pixels = IntArray(Math.multiplyExact(width, height))
-    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    // Scan one row at a time to avoid allocating a second full-size pixel buffer.
+    val rowPixels = IntArray(width)
     var minX = width
     var minY = height
     var maxX = -1
     var maxY = -1
     for (y in 0 until height) {
-        val row = y * width
+        source.getPixels(rowPixels, 0, width, 0, y, width, 1)
         for (x in 0 until width) {
-            if (pixels[row + x] ushr 24 != 0) {
+            if (rowPixels[x] ushr 24 != 0) {
                 if (x < minX) minX = x
                 if (x > maxX) maxX = x
                 if (y < minY) minY = y
