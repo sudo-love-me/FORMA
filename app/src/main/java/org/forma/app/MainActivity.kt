@@ -733,11 +733,7 @@ private fun FormaWorkspace(
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
         try {
             val uri = Uri.parse(document.uri)
-            val persistedReadAccess = context.contentResolver.persistedUriPermissions.any {
-                it.isReadPermission && it.uri == uri
-            }
-            val mediaReadAccess = uri.authority == "media" && formaCanReadMediaUri(context, uri)
-            if (!persistedReadAccess && !mediaReadAccess) {
+            if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
                 throw SecurityException("FORMA no longer has permission to open this file.")
             }
             val type = context.contentResolver.getType(uri).orEmpty()
