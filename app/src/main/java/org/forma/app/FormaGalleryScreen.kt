@@ -152,7 +152,7 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 @Composable
 private fun FormaMediaThumbnail(item: FormaMediaItem) {
     val context = LocalContext.current
-    val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = item.uri) {
+    val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
         value = withContext(Dispatchers.IO) {
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
