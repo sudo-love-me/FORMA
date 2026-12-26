@@ -2,6 +2,12 @@ package org.forma.app
 
 import android.os.Environment
 import android.os.StatFs
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +55,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -496,23 +503,66 @@ internal fun FormaFilesScreen(
                                                 else -> entries.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
                                             }
                                         }
-                                    if (visibleStorageEntries.isEmpty() && storageEntries.isNotEmpty()) {
-                                        Text("No items match this category or search.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    visibleStorageEntries.forEach { entry ->
-                                        Row(
-                                            Modifier.fillMaxWidth().clickable {
-                                                if (entry.isDirectory) currentStorageDirectory = entry else onOpenStorageFile(entry)
-                                            }.padding(vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            FormaSvgIcon(if (entry.isDirectory) "folder_open" else "description", null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    AnimatedContent(
+                                        targetState = visibleStorageEntries,
+                                        transitionSpec = {
+                                            (fadeIn(animationSpec = tween(180)) +
+                                                slideInHorizontally(
+                                                    animationSpec = tween(220),
+                                                    initialOffsetX = { fullWidth -> fullWidth / 8 }
+                                                )) togetherWith
+                                                (fadeOut(animationSpec = tween(120)) +
+                                                    slideOutHorizontally(
+                                                        animationSpec = tween(180),
+                                                        targetOffsetX = { fullWidth -> -fullWidth / 8 }
+                                                    ))
+                                        },
+                                        label = "device-storage-content-transition"
+                                    ) { animatedEntries ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            if (animatedEntries.isEmpty() && storageEntries.isNotEmpty()) {
+                                                Text(
+                                                    "No items match this category or search.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
-                                            if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
+                                            animatedEntries.forEach { entry ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().clickable {
+                                                        if (entry.isDirectory) {
+                                                            if (entry.canonicalFile != currentStorageDirectory.canonicalFile) {
+                                                                currentStorageDirectory = entry
+                                                            }
+                                                        } else {
+                                                            onOpenStorageFile(entry)
+                                                        }
+                                                    }.padding(vertical = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    FormaSvgIcon(
+                                                        if (entry.isDirectory) "folder_open" else "description",
+                                                        null,
+                                                        Modifier.size(22.dp),
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(
+                                                            entry.name,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
+                                                }
+                                            }
                                         }
                                     }
                                     if (storageTruncated) Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
