@@ -129,7 +129,7 @@ internal fun PdfSignatureStudio(
     var redoStrokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
     var activeColor by rememberSaveable { mutableStateOf(AndroidColor.BLACK) }
     var strokeWidth by rememberSaveable { mutableStateOf(3.2f) }
-    var typedSignature by rememberSaveable { mutableStateOf("") }
+    var typedSignature by remember { mutableStateOf("") }
     var importedSignature by remember { mutableStateOf<ByteArray?>(null) }
     var signaturePng by remember { mutableStateOf<ByteArray?>(null) }
     var signatureWidth by rememberSaveable { mutableStateOf(0.34f) }
@@ -690,7 +690,7 @@ private fun SignatureCanvas(
                     Text("Draw naturally inside the space below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "Collapse" else "Expand") }
-                TextButton(onClick = onLandscapeToggle) { Text("Rotate") }
+                TextButton(onClick = onLandscapeToggle) { Text("Landscape") }
             }
             SignatureDrawingSurface(
                 strokes = strokes,
@@ -719,6 +719,7 @@ private fun SignatureDrawingSurface(
         modifier.clip(RoundedCornerShape(12.dp))
             .background(Color.White)
             .border(1.dp, Color(0xFFB8BEC7), RoundedCornerShape(12.dp))
+            .semantics { contentDescription = "Signature drawing area. Draw with your finger or stylus." }
             .pointerInput(activeColor, strokeWidth) {
                 detectDragGestures(
                     onDragStart = { point ->
