@@ -215,6 +215,9 @@ internal fun PdfSignatureStudio(
         signatureX = 0.33f
         signatureY = 0.70f
         signatureWidth = 0.34f
+        expandedCanvas = false
+        landscapeMode = false
+        hostActivity?.requestedOrientation = originalOrientation
     }
 
     fun discardCurrentDocument() {
@@ -474,6 +477,8 @@ internal fun PdfSignatureStudio(
                             }
                         }
                     }
+                    landscapeMode = false
+                    hostActivity?.requestedOrientation = originalOrientation
                     status = "Your encrypted signing draft has been restored."
                 }
             }
