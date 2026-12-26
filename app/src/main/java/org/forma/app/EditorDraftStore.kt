@@ -195,6 +195,13 @@ object EditorDraftStore {
         }
     }
 
+    fun clearPresentation(context: Context) {
+        preferences(context).edit()
+            .remove(PRESENTATION_KEY)
+            .remove(LEGACY_PRESENTATION_KEY)
+            .commit()
+    }
+
     fun saveWorkbookDraft(context: Context, workbookId: String, bytes: ByteArray): Boolean {
         if (!isValidWorkbookId(workbookId) || bytes.isEmpty() || bytes.size > MAX_WORKBOOK_DRAFT_BYTES) return false
         return try {
