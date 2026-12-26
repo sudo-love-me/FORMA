@@ -409,13 +409,16 @@ private fun FormaWorkspace(
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
+    var galleryOpen by rememberSaveable { mutableStateOf(false) }
+    var mediaPermissionRefresh by remember { mutableStateOf(0) }
 
     val hasOpenWorkspace = activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || showDocsTutorial || selectedTab != WorkspaceTab.HOME
+        isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
             activeToolName != null -> activeToolName = null
             showDocsTutorial -> showDocsTutorial = false
+            galleryOpen -> galleryOpen = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
             csvUri != null -> csvUri = null
@@ -637,6 +640,12 @@ private fun FormaWorkspace(
         }
     }
 
+    val galleryPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        mediaPermissionRefresh++
+    }
+
     val shareDocument = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -848,6 +857,38 @@ private fun FormaWorkspace(
                     isCreatingNote = false
                 }
             )
+        } else if (galleryOpen) {
+            FormaGalleryScreen(
+                access = formaMediaAccess(context),
+                onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onOpen = { item ->
+                    if (item.mimeType.startsWith("image/")) {
+                        imageUri = item.uri.toString()
+                        galleryOpen = false
+                    } else {
+                        try {
+                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(item.uri, item.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(viewIntent, "Open video with"))
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "No installed app can play this video.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onImport = { selected ->
+                    try {
+                        selected.forEach { item -> recentDocuments = RecentDocumentStore.rememberMedia(context, item.uri, item.displayName) }
+                        recentDocuments = RecentDocumentStore.load(context)
+                        galleryOpen = false
+                        Toast.makeText(context, "Selected media added to Files. Access remains controlled by Android gallery permission.", Toast.LENGTH_LONG).show()
+                    } catch (failure: Exception) {
+                        Toast.makeText(context, "Could not add selected media. Check gallery permission and try again.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onClose = { galleryOpen = false }
+            )
         } else when (selectedTab) {
             WorkspaceTab.HOME -> FormaHomeContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -910,6 +951,7 @@ private fun FormaWorkspace(
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
                 onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
+                onOpenGallery = { galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -930,7 +972,9 @@ private fun FormaWorkspace(
                 onOpenHelp = { showDocsTutorial = true },
                 onChooseFiles = { openDocument.launch(arrayOf("*/*")) },
                 recentDocuments = recentDocuments,
-                starredDocumentUris = starredDocumentUris
+                starredDocumentUris = starredDocumentUris,
+                mediaPermissionRefresh = mediaPermissionRefresh,
+                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) }
             )
         }
             }
@@ -1458,7 +1502,9 @@ private fun SettingsContent(
     onOpenHelp: () -> Unit,
     onChooseFiles: () -> Unit,
     recentDocuments: List<RecentDocument>,
-    starredDocumentUris: Set<String>
+    starredDocumentUris: Set<String>,
+    mediaPermissionRefresh: Int,
+    onRequestGalleryAccess: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1470,6 +1516,7 @@ private fun SettingsContent(
             }
         }.getOrDefault("Unknown")
     }
+    val galleryAccess = remember(mediaPermissionRefresh) { formaMediaAccess(context) }
     val cameraGranted = androidx.core.content.ContextCompat.checkSelfPermission(
         context, android.Manifest.permission.CAMERA
     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -1700,6 +1747,24 @@ private fun SettingsContent(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Choose files")
+                            }
+                        }
+                    }
+                    item {
+                        SettingsDetailCard(title = "Gallery access") {
+                            val accessLabel = when (galleryAccess) {
+                                FormaMediaAccess.FULL -> "Full access"
+                                FormaMediaAccess.LIMITED -> "Selected photos and videos"
+                                FormaMediaAccess.NONE -> "Not allowed"
+                            }
+                            Text(accessLabel, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "Used only when you open Gallery in Files. FORMA requests access to photos and videos, not unrestricted access to documents or the entire filesystem.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onRequestGalleryAccess, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (galleryAccess == FormaMediaAccess.NONE) "Request gallery access" else "Review gallery access")
                             }
                         }
                     }
