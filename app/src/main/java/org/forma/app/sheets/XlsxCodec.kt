@@ -88,7 +88,10 @@ object XlsxCodec {
                 ) throw IOException("Workbook contains an unsafe package path.")
                 if (name.startsWith("xl/externalLinks/") || name.startsWith("xl/embeddings/") ||
                     name.startsWith("xl/activeX/") || name.endsWith("vbaProject.bin", true) ||
-                    name.startsWith("customXml/")
+                    name.startsWith("customXml/") || name.startsWith("xl/charts/") ||
+                    name.startsWith("xl/drawings/") || name.startsWith("xl/tables/") ||
+                    name.startsWith("xl/pivotTables/") || name.startsWith("xl/pivotCache/") ||
+                    name.startsWith("xl/slicer") || name.contains("comments", true)
                 ) throw IOException("This workbook contains active or unsupported embedded content.")
                 val part = ByteArrayOutputStream()
                 val buffer = ByteArray(8_192)
@@ -215,16 +218,29 @@ object XlsxCodec {
                     val ref = parser.getAttributeValue(null, "r") ?: throw IOException("Cell reference is missing.")
                     address = try { CellAddress.parse(ref) } catch (_: IllegalArgumentException) { throw IOException("Invalid worksheet cell reference.") }
                     type = parser.getAttributeValue(null, "t")
+                    val styleIndex = parser.getAttributeValue(null, "s")?.toIntOrNull() ?: 0
+                    if (styleIndex != 0) throw IOException("This workbook uses cell formatting that this version cannot safely preserve.")
                     formula = null
                     value = null
                     inlineText = null
                 }
-                parser.eventType == XmlPullParser.START_TAG && parser.name == "f" -> formula = parser.nextText()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "f" -> {
+                    val formulaType = parser.getAttributeValue(null, "t")
+                    if (formulaType != null && formulaType != "normal") {
+                        throw IOException("Shared, array, and special formulas are not supported yet.")
+                    }
+                    formula = parser.nextText()
+                }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "v" -> value = parser.nextText()
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "t" && address != null -> inlineText = (inlineText.orEmpty() + parser.nextText()).take(WorkbookLimits.MAX_CELL_TEXT_LENGTH + 1)
                 parser.eventType == XmlPullParser.END_TAG && parser.name == "c" -> {
                     val cellAddress = address ?: throw IOException("Invalid cell record.")
-                    val cellValue = when (type) {
+                    val cellValue = if (formula != null) {
+                        val expression = "=$formula"
+                        try { CellValue.Formula(expression) } catch (_: IllegalArgumentException) {
+                            throw IOException("Formula exceeds supported limits.")
+                        }
+                    } else when (type) {
                         "s" -> {
                             val index = value?.toIntOrNull() ?: throw IOException("Invalid shared string index.")
                             CellValue.Text(shared.getOrNull(index) ?: throw IOException("Shared string index is out of range."))
@@ -232,17 +248,11 @@ object XlsxCodec {
                         "inlineStr", "str" -> CellValue.Text(inlineText ?: value.orEmpty())
                         "b" -> CellValue.BooleanValue(value == "1")
                         "e" -> CellValue.Error(ErrorCode.UNSUPPORTED)
-                        else -> if (formula != null) {
-                            val expression = "=$formula"
-                            try { CellValue.Formula(expression) } catch (_: IllegalArgumentException) { throw IOException("Formula exceeds supported limits.") }
-                        } else if (value.isNullOrEmpty()) CellValue.Blank else {
+                        else -> if (value.isNullOrEmpty()) CellValue.Blank else {
                             val number = value!!.toDoubleOrNull()
                             if (number == null || !number.isFinite()) throw IOException("Invalid numeric cell value.")
                             CellValue.Number(number)
                         }
-                    }
-                    if (formula != null && value != null && type != "str" && type != "e") {
-                        // Formula source is authoritative; cached results are intentionally recalculated locally.
                     }
                     if (cellValue != CellValue.Blank) {
                         if (cells.size >= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet cell limit exceeded.")
