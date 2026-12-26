@@ -505,14 +505,28 @@ internal fun FormaFilesScreen(
                 }
             } else {
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Device Storage", style = MaterialTheme.typography.titleMedium)
-                            Text("Grant All files access in Android settings to browse shared storage here. You can still import selected files without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable { storageExpanded = !storageExpanded },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
+                                Text("Device Storage", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            }
+                        }
+                        if (storageExpanded) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text("Storage access is not enabled", style = MaterialTheme.typography.titleSmall)
+                                    Text("Grant All files access in Android settings to browse shared storage here. You can still import selected files without it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }
@@ -526,6 +540,9 @@ internal fun FormaFilesScreen(
                     }
                     TextButton(onClick = { sortByName = !sortByName }) { Text(if (sortByName) "Name ↑" else "Recent ↓") }
                     TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) { Text(if (recentFilesGrid) "List" else "Grid") }
+                    if (recentFilesExpanded) {
+                        TextButton(onClick = { onRecentFilesExpandedChange(false) }) { Text("Hide") }
+                    }
                 }
             }
 
