@@ -657,19 +657,23 @@ private fun FormaWorkspace(
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your workbook remains open.", Toast.LENGTH_LONG).show()
         } else if (bytes != null) {
-            try {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("The selected location could not be opened.")
-                output.use { it.write(bytes) }
-                recentDocuments = RecentDocumentStore.remember(context, uri)
-                pendingWorkbookId?.let { EditorDraftStore.clearWorkbookDraft(context, it) }
-                pendingWorkbookId = null
-                Toast.makeText(context, "XLSX workbook exported.", Toast.LENGTH_SHORT).show()
-            } catch (failure: Exception) {
-                Toast.makeText(context, "Workbook wasn't saved. Your work remains open. " +
-                    (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
-            } finally {
-                pendingXlsxBytes = null
+            workspaceScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.use { it.write(bytes) }
+                    }
+                    recentDocuments = RecentDocumentStore.remember(context, uri)
+                    pendingWorkbookId?.let { EditorDraftStore.clearWorkbookDraft(context, it) }
+                    pendingWorkbookId = null
+                    Toast.makeText(context, "XLSX workbook exported.", Toast.LENGTH_SHORT).show()
+                } catch (failure: Exception) {
+                    Toast.makeText(context, "Workbook export failed. Your work remains open. " +
+                        (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
+                } finally {
+                    pendingXlsxBytes = null
+                }
             }
         }
     }
@@ -1033,7 +1037,7 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isCreatingSheets && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 TopAppBar(
                     title = {
                         if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
