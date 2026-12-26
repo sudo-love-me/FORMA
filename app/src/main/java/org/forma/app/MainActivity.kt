@@ -105,12 +105,16 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
+                var showLaunchExperience by rememberSaveable { mutableStateOf(true) }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    FormaWorkspace(
-                        themeMode = themeMode,
+                    if (showLaunchExperience) {
+                        FormaLaunchExperience(onFinished = { showLaunchExperience = false })
+                    } else {
+                        FormaWorkspace(
+                            themeMode = themeMode,
                         fontScale = fontScale,
                         onFontScaleChange = { selected ->
                             fontScale = selected
@@ -120,7 +124,8 @@ class MainActivity : ComponentActivity() {
                             themeMode = selected
                             preferences.edit().putString("theme_mode", selected).apply()
                         }
-                    )
+                        )
+                    }
                 }
             }
         }
