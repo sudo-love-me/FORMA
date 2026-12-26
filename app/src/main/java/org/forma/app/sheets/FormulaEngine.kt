@@ -308,7 +308,6 @@ class FormulaEngine(
         }
 
         private fun evaluateFunction(node: Node.Function): CellValue {
-            // IF is deliberately lazy so an error in an unused branch is not evaluated.
             if (node.name == "IF") {
                 if (node.arguments.size !in 2..3) return CellValue.Error(ErrorCode.VALUE)
                 val conditionValue = evaluateNode(node.arguments[0])
@@ -316,6 +315,70 @@ class FormulaEngine(
                 val condition = truthy(conditionValue) ?: return CellValue.Error(ErrorCode.VALUE)
                 return if (condition) evaluateNode(node.arguments[1])
                 else node.arguments.getOrNull(2)?.let(::evaluateNode) ?: CellValue.BooleanValue(false)
+            }
+            if (node.name == "IFERROR") {
+                if (node.arguments.size != 2) return CellValue.Error(ErrorCode.VALUE)
+                val value = evaluateNode(node.arguments[0])
+                return if (value is CellValue.Error) evaluateNode(node.arguments[1]) else value
+            }
+            if (node.name == "AND" || node.name == "OR") {
+                if (node.arguments.isEmpty()) return CellValue.Error(ErrorCode.VALUE)
+                for (argument in node.arguments) {
+                    val values = collectArgumentValues(argument) ?: return CellValue.Error(ErrorCode.VALUE)
+                    for (value in values) {
+                        if (value is CellValue.Error) return value
+                        val boolean = truthy(value) ?: return CellValue.Error(ErrorCode.VALUE)
+                        if (node.name == "AND" && !boolean) return CellValue.BooleanValue(false)
+                        if (node.name == "OR" && boolean) return CellValue.BooleanValue(true)
+                    }
+                }
+                return CellValue.BooleanValue(node.name == "AND")
+            }
+            if (node.name == "NOT") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val value = evaluateNode(node.arguments[0])
+                if (value is CellValue.Error) return value
+                return truthy(value)?.let { CellValue.BooleanValue(!it) } ?: CellValue.Error(ErrorCode.VALUE)
+            }
+            if (node.name == "LEN") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val value = evaluateNode(node.arguments[0])
+                if (value is CellValue.Error) return value
+                val text = asText(value)
+                return number(text.codePointCount(0, text.length).toDouble())
+            }
+            if (node.name == "LEFT" || node.name == "RIGHT" || node.name == "MID") {
+                val validCount = if (node.name == "MID") node.arguments.size == 3 else node.arguments.size in 1..2
+                if (!validCount) return CellValue.Error(ErrorCode.VALUE)
+                val rawText = evaluateNode(node.arguments[0])
+                if (rawText is CellValue.Error) return rawText
+                val points = asText(rawText).codePoints().toArray()
+                val countNode = if (node.name == "MID") node.arguments[2] else node.arguments.getOrNull(1)
+                val count = if (countNode == null) 1 else {
+                    val raw = evaluateNode(countNode)
+                    if (raw is CellValue.Error) return raw
+                    val number = numeric(raw) ?: return CellValue.Error(ErrorCode.VALUE)
+                    if (number % 1.0 != 0.0 || number !in 0.0..32767.0) return CellValue.Error(ErrorCode.VALUE)
+                    number.toInt()
+                }
+                val startIndex = if (node.name == "MID") {
+                    val raw = evaluateNode(node.arguments[1])
+                    if (raw is CellValue.Error) return raw
+                    val number = numeric(raw) ?: return CellValue.Error(ErrorCode.VALUE)
+                    if (number % 1.0 != 0.0 || number !in 1.0..32768.0) return CellValue.Error(ErrorCode.VALUE)
+                    number.toInt() - 1
+                } else if (node.name == "LEFT") 0 else (points.size - count).coerceAtLeast(0)
+                val endIndex = (startIndex + count).coerceAtMost(points.size)
+                val safeStart = startIndex.coerceAtMost(points.size)
+                val result = points.copyOfRange(safeStart, endIndex)
+                return CellValue.Text(String(result, 0, result.size))
+            }
+            if (node.name == "CONCAT" || node.name == "CONCATENATE") {
+                val values = node.arguments.flatMap { collectArgumentValues(it) ?: return CellValue.Error(ErrorCode.VALUE) }
+                values.firstOrNull { it is CellValue.Error }?.let { return it }
+                val result = values.joinToString("") { asText(it) }
+                return if (result.length <= WorkbookLimits.MAX_CELL_TEXT_LENGTH) CellValue.Text(result)
+                else CellValue.Error(ErrorCode.VALUE)
             }
             if (node.name == "ABS") {
                 if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
@@ -334,9 +397,7 @@ class FormulaEngine(
                     if (rawDigits is CellValue.Error) return rawDigits
                     numeric(rawDigits) ?: return CellValue.Error(ErrorCode.VALUE)
                 }
-                if (digitsValue % 1.0 != 0.0 || digitsValue !in -15.0..15.0) {
-                    return CellValue.Error(ErrorCode.NUM)
-                }
+                if (digitsValue % 1.0 != 0.0 || digitsValue !in -15.0..15.0) return CellValue.Error(ErrorCode.NUM)
                 val factor = 10.0.pow(digitsValue)
                 val rounded = floor(abs(operand) * factor + 0.5) / factor
                 return number(if (operand < 0.0) -rounded else rounded)
