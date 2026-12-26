@@ -519,6 +519,8 @@ internal fun PdfSignatureStudio(
                         val overlay = remember(signature) {
                             signature?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                         }
+                        val latestSignatureX by androidx.compose.runtime.rememberUpdatedState(signatureX)
+                        val latestSignatureY by androidx.compose.runtime.rememberUpdatedState(signatureY)
                         DisposableEffect(overlay) {
                             onDispose { overlay?.takeIf { !it.isRecycled }?.recycle() }
                         }
@@ -546,8 +548,8 @@ internal fun PdfSignatureStudio(
                                                 change.consume()
                                                 val widthFraction = drag.x / size.width * signatureWidth
                                                 val heightFraction = drag.y / size.height * (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
-                                                signatureX = (signatureX + widthFraction).coerceIn(0f, 1f - signatureWidth)
-                                                signatureY = (signatureY + heightFraction).coerceIn(
+                                                signatureX = (latestSignatureX + widthFraction).coerceIn(0f, 1f - signatureWidth)
+                                                signatureY = (latestSignatureY + heightFraction).coerceIn(
                                                     0f,
                                                     1f - (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
                                                 )
