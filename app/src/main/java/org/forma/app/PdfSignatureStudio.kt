@@ -783,7 +783,8 @@ internal fun PdfSignatureStudio(
                                 Text(
                                     typedSignature.ifBlank { "Signature preview" },
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                                    color = premiumNavy, fontSize = 32.sp, fontStyle = FontStyle.Italic,
+                                    color = premiumNavy,
+                                    fontSize = 32.sp,
                                     fontFamily = FontFamily(signatureTypeface(selectedFontFamily)),
                                     fontStyle = FontStyle.Normal
                                 )
@@ -1455,7 +1456,7 @@ private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
 private fun signatureTypeface(fontFamily: String): android.graphics.Typeface {
     return when (fontFamily) {
         "cursive" -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
-        "handwritten" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
+        "handwritten", "casual" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
         "serif" -> android.graphics.Typeface.SERIF
         "simple" -> android.graphics.Typeface.SANS_SERIF
         "mono" -> android.graphics.Typeface.MONOSPACE
