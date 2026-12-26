@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,7 +51,7 @@ fun FormaSheetsScreen(
     onSave: (Workbook) -> Unit,
     onOpen: () -> Unit
 ) {
-    var workbook by remember { mutableStateOf(initialWorkbook) }
+    var workbook by remember(initialWorkbook) { mutableStateOf(initialWorkbook) }
     var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
@@ -281,9 +279,10 @@ fun FormaSheetsScreen(
         }
 
         val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
-        val displayRows = 60
-        val displayColumns = 12
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
+        val displayRows = 500
+        val displayColumns = 20
+        val gridHorizontalScroll = rememberScrollState()
+        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(MaterialTheme.colorScheme.surfaceVariant)) {
             GridHeaderCell("#", 48.dp)
             repeat(displayColumns) { column ->
                 GridHeaderCell(columnLabel(column + 1), 88.dp)
@@ -291,7 +290,7 @@ fun FormaSheetsScreen(
         }
         LazyColumn(Modifier.weight(1f)) {
             items((1..displayRows).toList(), key = { it }) { row ->
-                Row(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
                     GridHeaderCell(row.toString(), 48.dp)
                     repeat(displayColumns) { column ->
                         val address = CellAddress(row, column + 1)
