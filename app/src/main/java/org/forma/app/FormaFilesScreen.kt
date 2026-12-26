@@ -595,7 +595,7 @@ internal fun FormaFilesScreen(
                             onShare = { onShareDocument(document) },
                             onToggleStar = { onToggleStar(document) },
                             onRemove = { onRemoveRecent(document) },
-                            onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri) },
+                            onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri, document.displayName) },
                             collections = collections
                         )
                     }
