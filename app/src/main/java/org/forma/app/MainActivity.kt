@@ -1776,6 +1776,18 @@ private fun SettingsContent(
                             Button(onClick = onRequestGalleryAccess, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (galleryAccess == FormaMediaAccess.NONE) "Request gallery access" else "Review gallery access")
                             }
+                            TextButton(
+                                onClick = {
+                                    val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.parse("package:" + context.packageName)
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                        .onFailure {
+                                            Toast.makeText(context, "App settings could not be opened.", Toast.LENGTH_SHORT).show()
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Manage permissions in Android settings") }
                         }
                     }
                     item {
