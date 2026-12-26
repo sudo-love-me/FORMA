@@ -1007,7 +1007,10 @@ private fun FormaWorkspace(
                 onDiscard = {
                     csvUri?.let { EditorDraftStore.clearCsv(context, it) }
                     csvUri = null
-                }
+                },
+                initialRows = if (csvUri?.startsWith("forma://new-sheet/") == true) {
+                    List(12) { List(8) { "" } }
+                } else null
             )
         } else if (isCreatingPresentation) {
             PresentationEditorScreen(
@@ -1123,6 +1126,9 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
+                onCreateSheet = {
+                    csvUri = "forma://new-sheet/" + java.util.UUID.randomUUID().toString()
+                },
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
