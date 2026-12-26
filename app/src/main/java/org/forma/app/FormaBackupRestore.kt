@@ -97,7 +97,7 @@ object FormaBackupRestore {
         val encryptedFile = File(context.cacheDir, "forma-backup-${UUID.randomUUID()}.forma")
         try {
             password?.let(::validatePassword)
-            require(documents.isNotEmpty()) { "There are no accessible documents to back up." }
+            require(documents.isNotEmpty() || collections.isNotEmpty()) { "There are no accessible documents or collections to back up." }
             require(documents.size <= maximumFiles) { "The backup contains too many files." }
             require(collections.size <= 100) { "The backup contains too many collections." }
             val manifestEntries = mutableListOf<ManifestEntry>()
@@ -519,7 +519,7 @@ object FormaBackupRestore {
             "The backup manifest is invalid or unsupported."
         }
         val array = root.optJSONArray("files") ?: throw IOException("The backup file list is missing.")
-        require(array.length() > 0 && array.length() == stagedByEntry.size && array.length() <= maximumFiles) {
+        require(array.length() == stagedByEntry.size && array.length() <= maximumFiles) {
             "The backup file list does not match its contents."
         }
         val validated = mutableListOf<Pair<ManifestEntry, File>>()
