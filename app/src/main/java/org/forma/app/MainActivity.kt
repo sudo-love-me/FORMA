@@ -424,7 +424,13 @@ private fun openSharedStorageFile(context: Context, file: java.io.File) {
             setDataAndType(uri, mimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Open " + candidate.name + " with"))
+        val chooser = Intent.createChooser(intent, "Open " + candidate.name + " with")
+        val transition = android.app.ActivityOptions.makeCustomAnimation(
+            context,
+            android.R.anim.fade_in,
+            android.R.anim.fade_out
+        )
+        context.startActivity(chooser, transition.toBundle())
     } catch (_: android.content.ActivityNotFoundException) {
         Toast.makeText(context, "No installed app can open this file type.", Toast.LENGTH_LONG).show()
     } catch (_: SecurityException) {
