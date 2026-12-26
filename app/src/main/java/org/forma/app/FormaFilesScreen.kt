@@ -706,7 +706,7 @@ internal fun FormaFilesScreen(
                 TextButton(
                     enabled = targetCollection != null,
                     onClick = {
-                        if (targetCollection != null) {
+                        if (targetCollection != null && pendingCollectionUris != targetCollection.documentUris) {
                             onSetCollectionDocuments(id, pendingCollectionUris)
                         }
                         addToCollectionId = null
