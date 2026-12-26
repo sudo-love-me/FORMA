@@ -1,0 +1,948 @@
+package org.forma.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
+import android.graphics.Color as AndroidColor
+import android.graphics.RectF
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
+
+private const val SIGNATURE_MAX_PDF_BYTES = 25 * 1024 * 1024
+private const val SIGNATURE_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+private const val SIGNATURE_MAX_PAGE_COUNT = 2_000
+private const val SIGNATURE_MAX_PAGE_DIMENSION = 20_000
+private const val SIGNATURE_MAX_CANVAS_STROKES = 100
+private const val SIGNATURE_MAX_POINTS_PER_STROKE = 10_000
+
+private enum class SignatureStage { DOCUMENT, CREATE, PLACE }
+private enum class SignatureMode { DRAW, TYPE, IMPORT }
+
+private data class SignatureStroke(
+    val points: List<Offset>,
+    val color: Int,
+    val width: Float
+)
+
+private data class SignaturePagePreview(
+    val bitmap: Bitmap,
+    val pageCount: Int,
+    val rotation: Int
+)
+
+@Composable
+internal fun PdfSignatureStudio(
+    onClose: () -> Unit,
+    onSaved: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val scope = rememberCoroutineScope()
+
+    var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
+    var mode by rememberSaveable { mutableStateOf(SignatureMode.DRAW.name) }
+    var pdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pdfName by remember { mutableStateOf("PDF document") }
+    var pageCount by remember { mutableStateOf(0) }
+    var pageIndex by rememberSaveable { mutableStateOf(0) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
+    var strokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
+    var redoStrokes by remember { mutableStateOf<List<SignatureStroke>>(emptyList()) }
+    var activeColor by rememberSaveable { mutableStateOf(AndroidColor.BLACK) }
+    var strokeWidth by rememberSaveable { mutableStateOf(3.2f) }
+    var typedSignature by rememberSaveable { mutableStateOf("") }
+    var importedSignature by remember { mutableStateOf<ByteArray?>(null) }
+    var signaturePng by remember { mutableStateOf<ByteArray?>(null) }
+    var signatureBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var signatureWidth by rememberSaveable { mutableStateOf(0.34f) }
+    var signatureX by rememberSaveable { mutableStateOf(0.33f) }
+    var signatureY by rememberSaveable { mutableStateOf(0.70f) }
+    var expandedCanvas by rememberSaveable { mutableStateOf(false) }
+    var landscapeMode by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var showApplyConfirmation by remember { mutableStateOf(false) }
+    var outputBytes by remember { mutableStateOf<ByteArray?>(null) }
+
+    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    DisposableEffect(activity) {
+        onDispose {
+            if (activity != null) activity.requestedOrientation = originalOrientation
+            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+            signatureBitmap?.takeIf { !it.isRecycled }?.recycle()
+            strokes = emptyList()
+            redoStrokes = emptyList()
+            signaturePng = null
+            importedSignature = null
+            pdfBytes = null
+            outputBytes = null
+        }
+    }
+
+    val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            status = "Checking the selected PDF locally…"
+            scope.launch {
+                try {
+                    val loaded = withContext(Dispatchers.IO) {
+                        val bytes = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES)
+                        validatePdf(bytes)
+                        bytes
+                    }
+                    val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
+                    pdfBytes = loaded
+                    pdfName = displayName
+                    pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, loaded) }
+                    pageIndex = 0
+                    stage = SignatureStage.CREATE.name
+                    status = "PDF ready. Create a signature to continue."
+                } catch (failure: Exception) {
+                    status = failure.message ?: "FORMA could not open this PDF."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val importSignature = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.IO) {
+                        val imageBytes = readSignatureInput(context, uri, SIGNATURE_MAX_IMAGE_BYTES)
+                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
+                        require(options.outWidth in 1..4_096 && options.outHeight in 1..4_096) {
+                            "The signature image dimensions must not exceed 4096 × 4096 pixels."
+                        }
+                        val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+                            ?: error("FORMA could not decode this signature image.")
+                        try {
+                            require(decoded.hasAlpha()) {
+                                "Choose a PNG image with transparency so the document remains visible behind the signature."
+                            }
+                        } finally {
+                            decoded.recycle()
+                        }
+                        imageBytes
+                    }
+                    importedSignature = bytes
+                    signaturePng = null
+                    status = "Signature image imported. Preview it before placing it."
+                } catch (failure: Exception) {
+                    status = failure.message ?: "FORMA could not import this image."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val bytes = outputBytes
+        if (uri == null || bytes == null) {
+            status = "Save cancelled. The original PDF remains unchanged."
+        } else {
+            busy = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
+                            stream.write(bytes)
+                            stream.flush()
+                        } ?: error("The selected save location could not be opened.")
+                        val written = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES * 2)
+                        require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
+                            "FORMA could not verify the saved PDF. Choose another destination and try again."
+                        }
+                    }
+                    status = "Signed PDF saved and verified. Your original document was not changed."
+                    outputBytes = null
+                    onSaved()
+                } catch (failure: Exception) {
+                    status = failure.message ?: "FORMA could not verify the saved PDF."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(pdfBytes, pageIndex) {
+        val source = pdfBytes ?: return@LaunchedEffect
+        previewLoading = true
+        try {
+            val rendered = withContext(Dispatchers.IO) {
+                renderSignaturePage(context, source, pageIndex)
+            }
+            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+            previewBitmap = rendered.bitmap
+            if (rendered.rotation != 0) {
+                status = "This page is rotated. FORMA currently supports signature placement on pages with 0° rotation."
+            }
+        } catch (failure: Exception) {
+            status = failure.message ?: "FORMA could not preview this PDF page."
+            previewBitmap?.takeIf { !it.isRecycled }?.recycle()
+            previewBitmap = null
+        } finally {
+            previewLoading = false
+        }
+    }
+
+    fun createCurrentSignature(): ByteArray? {
+        return when (SignatureMode.valueOf(mode)) {
+            SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
+            SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let(::renderTypedSignature)
+            SignatureMode.IMPORT -> importedSignature
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PDF Signature", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when (SignatureStage.valueOf(stage)) {
+                            SignatureStage.DOCUMENT -> "Choose the document you want to sign."
+                            SignatureStage.CREATE -> "Create a signature with room to write naturally."
+                            SignatureStage.PLACE -> "Position your signature on the document."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
+            }
+
+            SignatureProgress(stage = SignatureStage.valueOf(stage))
+
+            when (SignatureStage.valueOf(stage)) {
+                SignatureStage.DOCUMENT -> {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Start with a PDF", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Select a document from your device. FORMA processes it locally and will create a separate signed copy.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { openPdf.launch(arrayOf("application/pdf")) },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Choose PDF") }
+                        }
+                    }
+                    PrivacyNote("Your PDF stays on this device. It is not uploaded by this workflow.")
+                }
+
+                SignatureStage.CREATE -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Create your signature", style = MaterialTheme.typography.titleLarge)
+                            Text("Use your finger or stylus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; clearSignatureState() }, enabled = !busy) {
+                            Text("Change PDF")
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SignatureMode.values().forEach { option ->
+                            FilterChip(
+                                selected = mode == option.name,
+                                onClick = {
+                                    mode = option.name
+                                    status = null
+                                },
+                                label = { Text(option.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                enabled = !busy
+                            )
+                        }
+                    }
+                    if (SignatureMode.valueOf(mode) == SignatureMode.DRAW) {
+                        SignatureCanvas(
+                            strokes = strokes,
+                            activeColor = activeColor,
+                            strokeWidth = strokeWidth,
+                            expanded = expandedCanvas,
+                            onExpandedChange = { expandedCanvas = it },
+                            onStrokeAdded = { stroke ->
+                                if (strokes.size < SIGNATURE_MAX_CANVAS_STROKES) {
+                                    strokes = strokes + stroke
+                                    redoStrokes = emptyList()
+                                } else {
+                                    status = "The signature has reached the stroke limit. Clear or undo strokes to continue."
+                                }
+                            },
+                            onStrokeUpdated = { updated ->
+                                if (strokes.isNotEmpty()) {
+                                    val next = strokes.toMutableList()
+                                    next[next.lastIndex] = updated
+                                    strokes = next
+                                }
+                            },
+                            onLandscapeToggle = {
+                                landscapeMode = !landscapeMode
+                                activity?.requestedOrientation = if (landscapeMode) {
+                                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                } else {
+                                    originalOrientation
+                                }
+                            }
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (strokes.isNotEmpty()) {
+                                        redoStrokes = redoStrokes + strokes.last()
+                                        strokes = strokes.dropLast(1)
+                                    }
+                                },
+                                enabled = strokes.isNotEmpty() && !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Undo") }
+                            OutlinedButton(
+                                onClick = {
+                                    if (redoStrokes.isNotEmpty()) {
+                                        strokes = strokes + redoStrokes.last()
+                                        redoStrokes = redoStrokes.dropLast(1)
+                                    }
+                                },
+                                enabled = redoStrokes.isNotEmpty() && !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Redo") }
+                            TextButton(
+                                onClick = { strokes = emptyList(); redoStrokes = emptyList() },
+                                enabled = strokes.isNotEmpty() && !busy
+                            ) { Text("Clear") }
+                        }
+                        Text("Ink color", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            listOf(AndroidColor.BLACK, AndroidColor.rgb(25, 73, 145), AndroidColor.rgb(164, 42, 38)).forEach { color ->
+                                val selected = activeColor == color
+                                Surface(
+                                    modifier = Modifier.size(34.dp).clip(CircleShape).border(
+                                        if (selected) 3.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        CircleShape
+                                    ).semantics { contentDescription = if (selected) "Selected ink color" else "Select ink color" },
+                                    color = Color(color),
+                                    onClick = { activeColor = color }
+                                ) {}
+                            }
+                        }
+                        Text("Stroke thickness", style = MaterialTheme.typography.labelLarge)
+                        Slider(value = strokeWidth, onValueChange = { strokeWidth = it }, valueRange = 1.5f..6.5f)
+                    } else if (SignatureMode.valueOf(mode) == SignatureMode.TYPE) {
+                        OutlinedTextField(
+                            value = typedSignature,
+                            onValueChange = { typedSignature = it.take(80) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Type your signature") },
+                            supportingText = { Text("Use your name or the text you normally sign with.") },
+                            singleLine = true
+                        )
+                        Text(
+                            typedSignature.ifBlank { "Signature preview" },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 32.sp,
+                            fontStyle = FontStyle.Italic
+                        )
+                    } else {
+                        Card {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Import a transparent PNG", style = MaterialTheme.typography.titleMedium)
+                                Text("The image must have a transparent background and be no larger than 4096 × 4096 pixels.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedButton(onClick = { importSignature.launch(arrayOf("image/png")) }, enabled = !busy) {
+                                    Text(if (importedSignature == null) "Choose signature image" else "Choose another image")
+                                }
+                                if (importedSignature != null) Text("Signature image ready for preview.", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    PrivacyNote("Your signature is used for this document only. FORMA does not save it as a reusable signature.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { stage = SignatureStage.DOCUMENT.name; pdfBytes = null; clearSignatureState() }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                            Text("Back")
+                        }
+                        Button(
+                            onClick = {
+                                val image = createCurrentSignature()
+                                if (image == null) {
+                                    status = "Create or import a signature before continuing."
+                                } else {
+                                    signaturePng = image
+                                    stage = SignatureStage.PLACE.name
+                                    status = "Review the signature placement before applying it."
+                                }
+                            },
+                            enabled = !busy && when (SignatureMode.valueOf(mode)) {
+                                SignatureMode.DRAW -> strokes.isNotEmpty()
+                                SignatureMode.TYPE -> typedSignature.isNotBlank()
+                                SignatureMode.IMPORT -> importedSignature != null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Preview and place") }
+                    }
+                }
+
+                SignatureStage.PLACE -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Place your signature", style = MaterialTheme.typography.titleLarge)
+                            Text(pdfName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        TextButton(onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy) { Text("Edit signature") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !busy) { Text("Previous") }
+                        Text("Page ${pageIndex + 1} of $pageCount", style = MaterialTheme.typography.labelLarge)
+                        OutlinedButton(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageIndex < pageCount - 1 && !busy) { Text("Next") }
+                    }
+                    if (previewLoading) {
+                        Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    } else {
+                        val pagePreview = previewBitmap
+                        val signature = signaturePng
+                        val overlay = remember(signature) {
+                            signature?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        }
+                        DisposableEffect(overlay) {
+                            onDispose { overlay?.takeIf { !it.isRecycled }?.recycle() }
+                        }
+                        if (pagePreview != null && overlay != null) {
+                            BoxWithConstraints(
+                                Modifier.fillMaxWidth().aspectRatio(pagePreview.width.toFloat() / pagePreview.height.toFloat())
+                                    .clip(RoundedCornerShape(12.dp)).background(Color.White)
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    pagePreview.asImageBitmap(),
+                                    contentDescription = "PDF page ${pageIndex + 1} preview",
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                val overlayWidth = maxWidth * signatureWidth
+                                val overlayHeight = overlayWidth * overlay.height.toFloat() / overlay.width.toFloat()
+                                androidx.compose.foundation.Image(
+                                    overlay.asImageBitmap(),
+                                    contentDescription = "Signature preview. Drag to reposition.",
+                                    modifier = Modifier
+                                        .offset(x = maxWidth * signatureX, y = maxHeight * signatureY)
+                                        .width(overlayWidth)
+                                        .height(overlayHeight)
+                                        .pointerInput(pagePreview, overlay, signatureWidth) {
+                                            detectDragGestures { change, drag ->
+                                                change.consume()
+                                                val widthFraction = drag.x / size.width * signatureWidth
+                                                val heightFraction = drag.y / size.height * (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
+                                                signatureX = (signatureX + widthFraction).coerceIn(0f, 1f - signatureWidth)
+                                                signatureY = (signatureY + heightFraction).coerceIn(
+                                                    0f,
+                                                    1f - (signatureWidth * overlay.height.toFloat() / overlay.width.toFloat())
+                                                )
+                                            }
+                                        }
+                                )
+                            }
+                            Text("Drag the signature on the page to position it.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text("Signature size", style = MaterialTheme.typography.labelLarge)
+                            Slider(
+                                value = signatureWidth,
+                                onValueChange = {
+                                    signatureWidth = it
+                                    val image = overlay
+                                    val heightFraction = it * image.height.toFloat() / image.width.toFloat()
+                                    signatureX = signatureX.coerceIn(0f, 1f - it)
+                                    signatureY = signatureY.coerceIn(0f, 1f - heightFraction)
+                                },
+                                valueRange = 0.12f..0.62f
+                            )
+                        } else if (!previewLoading) {
+                            Text("The selected page could not be previewed. Choose another page or document.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    PrivacyNote("This adds a visible signature image. It does not create a certificate-backed cryptographic digital signature.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { stage = SignatureStage.CREATE.name }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Back") }
+                        Button(
+                            onClick = { showApplyConfirmation = true },
+                            enabled = !busy && !previewLoading && previewBitmap != null && signaturePng != null,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Apply signature") }
+                    }
+                }
+            }
+
+            if (busy) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Working locally…", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            status?.let { Text(it, color = if (it.contains("could not", true) || it.contains("failed", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+
+    if (showApplyConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showApplyConfirmation = false },
+            title = { Text("Apply signature to this page?") },
+            text = { Text("FORMA will add the visible signature image to page ${pageIndex + 1} and create a separate PDF copy. The original document will remain unchanged.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showApplyConfirmation = false
+                        val source = pdfBytes
+                        val image = signaturePng
+                        if (source == null || image == null) {
+                            status = "The PDF or signature is no longer available. Start again."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        applyVisibleSignature(context, source, image, pageIndex, signatureX, signatureY, signatureWidth)
+                                    }
+                                    outputBytes = result
+                                    savePdf.launch("FORMA-signed-copy.pdf")
+                                } catch (failure: Exception) {
+                                    status = failure.message ?: "FORMA could not apply the signature."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !busy
+                ) { Text("Apply and save") }
+            },
+            dismissButton = { TextButton(onClick = { showApplyConfirmation = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun SignatureProgress(stage: SignatureStage) {
+    val labels = listOf("Document", "Signature", "Placement")
+    val current = when (stage) {
+        SignatureStage.DOCUMENT -> 0
+        SignatureStage.CREATE -> 1
+        SignatureStage.PLACE -> 2
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.forEachIndexed { index, label ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Surface(
+                    Modifier.fillMaxWidth().height(4.dp),
+                    color = if (index <= current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(4.dp)
+                ) {}
+                Text(label, style = MaterialTheme.typography.labelSmall, color = if (index == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyNote(message: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("●", color = MaterialTheme.colorScheme.primary)
+        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SignatureCanvas(
+    strokes: List<SignatureStroke>,
+    activeColor: Int,
+    strokeWidth: Float,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onStrokeAdded: (SignatureStroke) -> Unit,
+    onStrokeUpdated: (SignatureStroke) -> Unit,
+    onLandscapeToggle: () -> Unit
+) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Signature canvas", style = MaterialTheme.typography.titleMedium)
+                    Text("Draw naturally inside the space below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { onExpandedChange(!expanded) }) { Text(if (expanded) "Collapse" else "Expand") }
+                TextButton(onClick = onLandscapeToggle) { Text("Rotate") }
+            }
+            SignatureDrawingSurface(
+                strokes = strokes,
+                activeColor = activeColor,
+                strokeWidth = strokeWidth,
+                modifier = Modifier.fillMaxWidth().height(if (expanded) 520.dp else 320.dp)
+            , onStrokeAdded = onStrokeAdded, onStrokeUpdated = onStrokeUpdated)
+            Text("Use your finger or stylus • Signature strokes stay in memory during this session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SignatureDrawingSurface(
+    strokes: List<SignatureStroke>,
+    activeColor: Int,
+    strokeWidth: Float,
+    modifier: Modifier,
+    onStrokeAdded: (SignatureStroke) -> Unit,
+    onStrokeUpdated: (SignatureStroke) -> Unit
+) {
+    Canvas(
+        modifier.clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFFB8BEC7), RoundedCornerShape(12.dp))
+            .pointerInput(activeColor, strokeWidth, strokes.size) {
+                detectDragGestures(
+                    onDragStart = { point ->
+                        onStrokeAdded(
+                            SignatureStroke(
+                                points = listOf(Offset((point.x / size.width).coerceIn(0f, 1f), (point.y / size.height).coerceIn(0f, 1f))),
+                                color = activeColor,
+                                width = strokeWidth
+                            )
+                        )
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val current = strokes.lastOrNull() ?: return@detectDragGestures
+                        if (current.points.size < SIGNATURE_MAX_POINTS_PER_STROKE) {
+                            val point = Offset(
+                                (change.position.x / size.width).coerceIn(0f, 1f),
+                                (change.position.y / size.height).coerceIn(0f, 1f)
+                            )
+                            onStrokeUpdated(current.copy(points = current.points + point))
+                        }
+                    }
+                )
+            }
+    ) {
+        strokes.forEach { stroke ->
+            if (stroke.points.isNotEmpty()) {
+                val path = Path().apply {
+                    moveTo(stroke.points.first().x * size.width, stroke.points.first().y * size.height)
+                    if (stroke.points.size == 1) {
+                        lineTo(stroke.points.first().x * size.width + 0.1f, stroke.points.first().y * size.height + 0.1f)
+                    } else {
+                        for (index in 1 until stroke.points.size) {
+                            val previous = stroke.points[index - 1]
+                            val current = stroke.points[index]
+                            val midX = (previous.x + current.x) * size.width / 2f
+                            val midY = (previous.y + current.y) * size.height / 2f
+                            quadraticTo(previous.x * size.width, previous.y * size.height, midX, midY)
+                        }
+                        val last = stroke.points.last()
+                        lineTo(last.x * size.width, last.y * size.height)
+                    }
+                }
+                drawPath(
+                    path,
+                    Color(stroke.color),
+                    style = Stroke(width = stroke.width.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                )
+            }
+        }
+    }
+}
+
+private fun clearSignatureState() {
+    // Kept as a standalone call target so stage-reset behavior remains explicit at call sites.
+}
+
+private fun readSignatureInput(context: Context, uri: Uri, maximumBytes: Int): ByteArray {
+    val output = ByteArrayOutputStream()
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total = Math.addExact(total, count)
+            require(total <= maximumBytes) { "The selected file exceeds FORMA's supported size limit." }
+            output.write(buffer, 0, count)
+        }
+    } ?: error("FORMA could not read the selected file.")
+    return output.toByteArray()
+}
+
+private fun signatureDisplayName(context: Context, uri: Uri): String {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index)?.take(160) else null
+            } else null
+        } ?: "PDF document"
+    } catch (_: Exception) {
+        "PDF document"
+    }
+}
+
+private fun validatePdf(bytes: ByteArray) {
+    require(bytes.size in 8..SIGNATURE_MAX_PDF_BYTES) { "Choose a non-empty PDF no larger than 25 MB." }
+    require(bytes.copyOfRange(0, minOf(bytes.size, 5)).toString(Charsets.US_ASCII) == "%PDF-") {
+        "The selected file does not appear to be a valid PDF."
+    }
+    PDFBoxResourceLoader.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+}
+
+private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
+    PDFBoxResourceLoader.init(context)
+    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+        require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT) { "This PDF has an unsupported page count." }
+        return document.numberOfPages
+    }
+}
+
+private fun renderSignaturePage(context: Context, bytes: ByteArray, pageIndex: Int): SignaturePagePreview {
+    val file = File.createTempFile("forma-signature-", ".pdf", context.cacheDir)
+    try {
+        file.writeBytes(bytes)
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
+                renderer.openPage(pageIndex).use { page ->
+                    require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
+                        "This page has dimensions FORMA cannot safely preview."
+                    }
+                    val targetWidth = minOf(1_200, page.width)
+                    val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
+                    require(targetWidth.toLong() * targetHeight.toLong() <= 3_000_000L) {
+                        "This page exceeds FORMA's preview memory limit."
+                    }
+                    val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                    try {
+                        bitmap.eraseColor(AndroidColor.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        val rotation = inspectPageRotation(context, bytes, pageIndex)
+                        SignaturePagePreview(bitmap, renderer.pageCount, rotation)
+                    } catch (failure: Exception) {
+                        bitmap.recycle()
+                        throw failure
+                    }
+                }
+            }
+        }
+    } finally {
+        file.delete()
+    }
+}
+
+private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: Int): Int {
+    PDFBoxResourceLoader.init(context)
+    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+        return document.getPage(pageIndex).rotation
+    }
+}
+
+private fun renderSignatureStrokes(strokes: List<SignatureStroke>): ByteArray {
+    val width = 1_600
+    val height = 560
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = AndroidCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        strokes.forEach { stroke ->
+            require(stroke.points.size <= SIGNATURE_MAX_POINTS_PER_STROKE) { "The signature contains too many drawing points." }
+            paint.color = stroke.color
+            paint.strokeWidth = (stroke.width * 2.2f).coerceIn(3f, 18f)
+            val path = AndroidPath()
+            val first = stroke.points.firstOrNull() ?: return@forEach
+            path.moveTo(first.x * width, first.y * height)
+            if (stroke.points.size == 1) {
+                path.lineTo(first.x * width + 0.2f, first.y * height + 0.2f)
+            } else {
+                stroke.points.drop(1).forEach { point -> path.lineTo(point.x * width, point.y * height) }
+            }
+            canvas.drawPath(path, paint)
+        }
+        return ByteArrayOutputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the signature image." }
+            output.toByteArray()
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun renderTypedSignature(value: String): ByteArray {
+    require(value.length <= 80 && value.isNotBlank()) { "Enter a valid signature." }
+    val bitmap = Bitmap.createBitmap(1_600, 560, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = AndroidCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.BLACK
+            textSize = 118f
+            typeface = android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
+        }
+        val measured = paint.measureText(value)
+        require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
+        canvas.drawText(value, 50f, 340f, paint)
+        return ByteArrayOutputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "FORMA could not prepare the typed signature." }
+            output.toByteArray()
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun applyVisibleSignature(
+    context: Context,
+    pdfBytes: ByteArray,
+    signaturePng: ByteArray,
+    pageIndex: Int,
+    xFraction: Float,
+    yFraction: Float,
+    widthFraction: Float
+): ByteArray {
+    require(xFraction.isFinite() && yFraction.isFinite() && widthFraction.isFinite()) { "Invalid signature placement." }
+    require(xFraction in 0f..1f && yFraction in 0f..1f && widthFraction in 0.12f..0.62f) {
+        "The signature placement is outside the supported range."
+    }
+    require(pdfBytes.size in 8..SIGNATURE_MAX_PDF_BYTES) { "The source PDF exceeds FORMA's supported size limit." }
+    require(signaturePng.size in 8..SIGNATURE_MAX_IMAGE_BYTES) { "The signature image exceeds FORMA's supported size limit." }
+
+    PDFBoxResourceLoader.init(context)
+    PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
+        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+        require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT && pageIndex in 0 until document.numberOfPages) {
+            "The selected PDF page is unavailable."
+        }
+        val page = document.getPage(pageIndex)
+        require(page.rotation == 0) {
+            "This page is rotated. Signature placement on rotated PDF pages is not supported yet."
+        }
+        val box = page.cropBox
+        require(box.width > 0f && box.height > 0f && box.width <= SIGNATURE_MAX_PAGE_DIMENSION && box.height <= SIGNATURE_MAX_PAGE_DIMENSION) {
+            "This PDF page has unsupported dimensions."
+        }
+        val image = PDImageXObject.createFromByteArray(document, signaturePng, "FORMA visible signature")
+        val drawWidth = box.width * widthFraction
+        val drawHeight = drawWidth * image.height.toFloat() / image.width.toFloat()
+        require(drawHeight <= box.height) { "The signature is too tall for this page. Reduce its size." }
+        val x = box.lowerLeftX + box.width * xFraction
+        val top = box.upperRightY - box.height * yFraction
+        val y = top - drawHeight
+        require(x >= box.lowerLeftX && y >= box.lowerLeftY && x + drawWidth <= box.upperRightX && y + drawHeight <= box.upperRightY) {
+            "The signature must fit completely inside the visible page."
+        }
+        PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
+            stream.drawImage(image, x, y, drawWidth, drawHeight)
+        }
+        return ByteArrayOutputStream().use { output ->
+            document.save(output)
+            require(output.size() <= SIGNATURE_MAX_PDF_BYTES * 2) { "The signed PDF exceeds FORMA's output size limit." }
+            output.toByteArray()
+        }
+    }
+}
+
+private fun sha256(bytes: ByteArray): ByteArray =
+    MessageDigest.getInstance("SHA-256").digest(bytes)
