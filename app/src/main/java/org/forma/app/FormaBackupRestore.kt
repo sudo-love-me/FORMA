@@ -495,8 +495,17 @@ object FormaBackupRestore {
                 if (name == manifestName) {
                     require(manifestBytes == null) { "The backup contains duplicate manifests." }
                     val output = java.io.ByteArrayOutputStream()
-                    zip.copyTo(output, 8 * 1024)
-                    require(output.size() <= 1_048_576) { "The backup manifest is too large." }
+                    val manifestBuffer = ByteArray(8 * 1024)
+                    var manifestSize = 0L
+                    while (true) {
+                        val count = zip.read(manifestBuffer)
+                        if (count < 0) break
+                        manifestSize += count.toLong()
+                        require(manifestSize <= 1_048_576L) {
+                            "The backup manifest is too large."
+                        }
+                        output.write(manifestBuffer, 0, count)
+                    }
                     manifestBytes = output.toByteArray()
                 } else {
                     require(name.matches(Regex("payload/[0-9]{6}"))) { "The backup contains an unexpected file entry." }
