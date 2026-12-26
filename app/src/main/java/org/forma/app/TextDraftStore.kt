@@ -40,7 +40,7 @@ object TextDraftStore {
         if (encrypted != null) {
             return try {
                 val draft = decode(RecentDocumentCrypto.decrypt(encrypted, PURPOSE))
-                val legacyRemoved = prefs.edit()
+                prefs.edit()
                     .remove(LEGACY_TITLE)
                     .remove(LEGACY_BODY)
                     .remove(LEGACY_HEADING)
