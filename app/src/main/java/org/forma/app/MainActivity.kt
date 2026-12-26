@@ -525,6 +525,7 @@ private fun FormaWorkspace(
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
     var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingWorkbookId by remember { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
@@ -661,6 +662,8 @@ private fun FormaWorkspace(
                     ?: throw IllegalStateException("The selected location could not be opened.")
                 output.use { it.write(bytes) }
                 recentDocuments = RecentDocumentStore.remember(context, uri)
+                pendingWorkbookId?.let { EditorDraftStore.clearWorkbookDraft(context, it) }
+                pendingWorkbookId = null
                 Toast.makeText(context, "XLSX workbook exported.", Toast.LENGTH_SHORT).show()
             } catch (failure: Exception) {
                 Toast.makeText(context, "Workbook wasn't saved. Your work remains open. " +
@@ -1047,6 +1050,7 @@ private fun FormaWorkspace(
                         try {
                             val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
                             pendingXlsxBytes = bytes
+                            pendingWorkbookId = workbook.id
                             saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
