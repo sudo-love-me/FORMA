@@ -41,6 +41,8 @@ class FormulaEngine(
                         CellValue.Error(ErrorCode.VALUE)
                     } catch (_: FormulaLimitException) {
                         CellValue.Error(ErrorCode.NUM)
+                    } catch (_: IllegalArgumentException) {
+                        CellValue.Error(ErrorCode.VALUE)
                     }
                     expression
                 }
