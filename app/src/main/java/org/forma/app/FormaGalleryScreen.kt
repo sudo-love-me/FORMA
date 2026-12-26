@@ -323,5 +323,4 @@ internal fun FormaGalleryScreen(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Add selected (${selectedUris.size}) to Files") }
     }
-    }
 }
