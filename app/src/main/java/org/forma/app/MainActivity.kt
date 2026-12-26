@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -68,6 +71,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +97,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             val preferences = getSharedPreferences("forma_preferences", Context.MODE_PRIVATE)
             var themeMode by remember {
@@ -106,12 +112,29 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
+                SideEffect {
+                    val systemBarColor = if (darkTheme) {
+                        android.graphics.Color.rgb(23, 17, 15)
+                    } else {
+                        android.graphics.Color.rgb(250, 248, 246)
+                    }
+                    window.statusBarColor = systemBarColor
+                    window.navigationBarColor = systemBarColor
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        window.isStatusBarContrastEnforced = true
+                        window.isNavigationBarContrastEnforced = true
+                    }
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !darkTheme
+                        isAppearanceLightNavigationBars = !darkTheme
+                    }
+                }
                 val isFirstLaunch = remember {
                     !preferences.getBoolean("has_seen_launch_experience", false)
                 }
                 var showLaunchExperience by rememberSaveable { mutableStateOf(true) }
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     if (showLaunchExperience) {
@@ -1524,7 +1547,7 @@ private fun CreateContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormaToolActionCard("Edit PDF", "Add a text annotation to page one") { onToolSelected(FormaDocumentTool.EDIT_PDF) }
-                FormaToolActionCard("PDF Signature", "Draw, position and save a signature image") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
+                FormaToolActionCard("PDF Signature", "Create and place a signature on a PDF") { onToolSelected(FormaDocumentTool.PDF_SIGNATURE) }
                 FormaToolActionCard("Convert PDF", "Extract selectable text to Word or plain text") { onToolSelected(FormaDocumentTool.CONVERT) }
                 FormaToolActionCard("PDF to Word", "Create a basic DOCX from selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) }
                 FormaToolActionCard("Export as PDF", "Create a paginated PDF from a text, Markdown or CSV document") {
