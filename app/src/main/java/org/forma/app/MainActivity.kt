@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import java.io.ByteArrayOutputStream
 import android.widget.Toast
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -105,22 +106,40 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
+                val isFirstLaunch = remember {
+                    !preferences.getBoolean("has_seen_launch_experience", false)
+                }
+                var showLaunchExperience by rememberSaveable { mutableStateOf(true) }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    FormaWorkspace(
-                        themeMode = themeMode,
-                        fontScale = fontScale,
-                        onFontScaleChange = { selected ->
-                            fontScale = selected
-                            preferences.edit().putFloat("font_scale", selected).apply()
-                        },
-                        onThemeModeChange = { selected ->
-                            themeMode = selected
-                            preferences.edit().putString("theme_mode", selected).apply()
-                        }
-                    )
+                    if (showLaunchExperience) {
+                        FormaLaunchExperience(
+                            isFirstLaunch = isFirstLaunch,
+                            onFinished = {
+                                if (isFirstLaunch) {
+                                    preferences.edit()
+                                        .putBoolean("has_seen_launch_experience", true)
+                                        .apply()
+                                }
+                                showLaunchExperience = false
+                            }
+                        )
+                    } else {
+                        FormaWorkspace(
+                            themeMode = themeMode,
+                            fontScale = fontScale,
+                            onFontScaleChange = { selected ->
+                                fontScale = selected
+                                preferences.edit().putFloat("font_scale", selected).apply()
+                            },
+                            onThemeModeChange = { selected ->
+                                themeMode = selected
+                                preferences.edit().putString("theme_mode", selected).apply()
+                            }
+                        )
+                    }
                 }
             }
         }

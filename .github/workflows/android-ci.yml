@@ -78,7 +78,7 @@ jobs:
             sudo chmod 666 /dev/kvm
             ls -l /dev/kvm
           fi
-          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 3072 -cores 2 -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
           if ! timeout 120 adb wait-for-device; then
             echo "Android emulator did not connect to ADB within 120 seconds."
             cat /tmp/forma-emulator.log
@@ -99,27 +99,151 @@ jobs:
       - name: Install and launch FORMA on emulator
         run: |
           set -euo pipefail
+          # The hosted x86_64 emulator uses a software-backed display renderer.
+          # Run this lifecycle smoke test with Android's reduced-motion setting so
+          # it validates install, Activity startup, launch-screen handoff, and
+          # workspace foreground without making CI success depend on emulator
+          # frame-rendering throughput. The full animation remains enabled on
+          # normal devices and is covered by the user's physical-device check.
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          # Capture every Android log buffer from before launch; the previous
+          # 2,500-line tail could discard the app's actual startup/crash evidence.
+          adb logcat -b all -v threadtime > /tmp/forma-logcat.txt &
+          LOGCAT_PID=$!
+          trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
+
           adb install app/build/outputs/apk/debug/app-debug.apk
           adb shell am start -W -n org.forma.app/.MainActivity
-          sleep 8
 
-          if ! adb shell ps -A | grep -F "org.forma.app" >/dev/null; then
-            echo "FORMA process is not running after launch."
-            adb logcat -d -t 2500
-            exit 1
-          fi
+          # Verify the Activity reaches the foreground before the intro completes.
+          wait_for_forma() {
+            for attempt in $(seq 1 30); do
+              if adb shell dumpsys activity activities \
+                  | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                  | grep -F "org.forma.app" >/dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
 
-          if ! adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -F "org.forma.app" >/dev/null; then
-            echo "FORMA is not the resumed activity after launch."
+          if ! wait_for_forma; then
+            echo "FORMA never became the resumed activity."
             adb shell dumpsys activity activities
-            adb logcat -d -t 2500
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr" /tmp/forma-logcat.txt || true
             exit 1
           fi
 
-          if adb logcat -d -t 2500 | grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL"; then
-            echo "FORMA crashed during emulator launch."
+          # Native Compose drawing starts after the Activity becomes foreground. Wait
+          # for its explicit start signal before capturing a launch frame.
+          wait_for_log() {
+            local expected="$1"
+            local attempts="$2"
+            for attempt in $(seq 1 "$attempts"); do
+              if grep -F "$expected" /tmp/forma-logcat.txt >/dev/null; then
+                grep -F "$expected" /tmp/forma-logcat.txt
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+
+          # Reduced-motion CI should skip the animation and complete immediately;
+          # normal-motion runs should emit the started signal. Accept either explicit
+          # path, then require the shared completion signal below.
+          wait_for_launch_path() {
+            for attempt in $(seq 1 15); do
+              if grep -F "Native launch animation started" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation started."
+                return 0
+              fi
+              if grep -F "Native launch animation skipped for reduced motion" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation correctly skipped for reduced motion."
+                return 0
+              fi
+              sleep 1
+            done
+            echo "FORMA did not report either launch-animation path within 15 seconds."
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            return 1
+          }
+
+          if ! wait_for_launch_path; then
             exit 1
           fi
+
+          # Screenshot collection is diagnostic, not a reason to abort the
+          # functional launch test. ADB screencap can fail independently of the app.
+          sleep 1
+          mkdir -p app/build/reports
+          if timeout 15s adb exec-out screencap -p > app/build/reports/forma-launch-smoke.png; then
+            if [ -s app/build/reports/forma-launch-smoke.png ]; then
+              file app/build/reports/forma-launch-smoke.png
+            else
+              echo "Emulator returned an empty launch screenshot."
+              rm -f app/build/reports/forma-launch-smoke.png
+            fi
+          else
+            echo "Launch screenshot capture failed; continuing functional checks."
+            adb devices -l || true
+            adb shell pidof org.forma.app || true
+            adb logcat -d -b all -v threadtime | grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" | tail -n 120 || true
+            rm -f app/build/reports/forma-launch-smoke.png
+          fi
+
+          if ! wait_for_log "Native launch animation completed" 12; then
+            echo "FORMA native launch animation did not complete within 12 seconds."
+            # Capture the app's thread stacks before failing. SIGQUIT is Android's
+            # supported diagnostic trigger for a Java thread dump; it does not
+            # terminate the process. This distinguishes a blocked main thread
+            # from a Compose animation/frame-clock stall.
+            APP_PID="$(adb shell pidof org.forma.app | tr -d '\r' | awk '{print $1}')"
+            if [ -n "$APP_PID" ]; then
+              adb shell kill -3 "$APP_PID" || true
+              sleep 2
+            else
+              echo "FORMA process was no longer running when the timeout fired."
+            fi
+            echo "---- FORMA launch trace and main-thread diagnostics ----"
+            grep -E -A 45 -B 8 "FORMA_LAUNCH_TRACE|DALVIK THREADS|"main"|ANR in org.forma.app|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            echo "---- Emulator process state ----"
+            adb shell pidof org.forma.app || true
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:|org.forma.app" || true
+            exit 1
+          fi
+
+          # The first-launch animation is 5.6 seconds; verify the workspace
+          # remains foreground after the native launch transition has completed.
+          sleep 1
+          if ! adb shell dumpsys activity activities \
+              | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+              | grep -F "org.forma.app" >/dev/null; then
+            echo "FORMA left the foreground during or after the launch transition."
+            adb shell dumpsys activity activities
+            adb shell pidof org.forma.app || true
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+
+          if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL|Fatal signal" /tmp/forma-logcat.txt; then
+            echo "A fatal application or native crash occurred during emulator launch."
+            exit 1
+          fi
+
+      - name: Upload launch animation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-launch-diagnostics
+          path: |
+            app/build/reports/forma-launch-smoke.png
+            /tmp/forma-logcat.txt
+            /tmp/forma-emulator.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   update-dependency-metadata:
     name: Update dependency locks on main
