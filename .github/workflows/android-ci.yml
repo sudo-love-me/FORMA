@@ -171,7 +171,22 @@ jobs:
 
           if ! wait_for_log "Native launch animation completed" 12; then
             echo "FORMA native launch animation did not complete within 12 seconds."
-            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            # Capture the app's thread stacks before failing. SIGQUIT is Android's
+            # supported diagnostic trigger for a Java thread dump; it does not
+            # terminate the process. This distinguishes a blocked main thread
+            # from a Compose animation/frame-clock stall.
+            APP_PID="$(adb shell pidof org.forma.app | tr -d '\r' | awk '{print $1}')"
+            if [ -n "$APP_PID" ]; then
+              adb shell kill -3 "$APP_PID" || true
+              sleep 2
+            else
+              echo "FORMA process was no longer running when the timeout fired."
+            fi
+            echo "---- FORMA launch trace and main-thread diagnostics ----"
+            grep -E -A 45 -B 8 "FORMA_LAUNCH_TRACE|DALVIK THREADS|"main"|ANR in org.forma.app|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            echo "---- Emulator process state ----"
+            adb shell pidof org.forma.app || true
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:|org.forma.app" || true
             exit 1
           fi
 
@@ -193,12 +208,15 @@ jobs:
             exit 1
           fi
 
-      - name: Upload launch animation screenshot
+      - name: Upload launch animation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: forma-launch-smoke-screenshot
-          path: app/build/reports/forma-launch-smoke.png
+          name: forma-launch-diagnostics
+          path: |
+            app/build/reports/forma-launch-smoke.png
+            /tmp/forma-logcat.txt
+            /tmp/forma-emulator.log
           if-no-files-found: ignore
           retention-days: 7
 
