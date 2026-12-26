@@ -258,6 +258,8 @@ fun FormaSheetsScreen(
                     TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.LEFT) } }) { Text("Left") }
                     TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.CENTER) } }) { Text("Center") }
                     TextButton(onClick = { updateStyle { it.copy(horizontalAlignment = HorizontalAlignment.RIGHT) } }) { Text("Right") }
+                    TextButton(onClick = { updateStyle { it.copy(fillColorArgb = 0xFFFFE699L) } }) { Text("Fill") }
+                    TextButton(onClick = { updateStyle { it.copy(textColorArgb = 0xFF1F4E78L) } }) { Text("Font color") }
                 }
                 RibbonTab.INSERT -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
                     TextButton(onClick = { showNewSheet = true }) { Text("New sheet") }
