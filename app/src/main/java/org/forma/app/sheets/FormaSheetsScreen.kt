@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.forma.app.EditorDraftStore
+import org.forma.app.sheets.XlsxCodec
 
 private enum class RibbonTab(val label: String) {
     HOME("Home"), INSERT("Insert"), FORMULAS("Formulas"),
@@ -52,6 +59,7 @@ fun FormaSheetsScreen(
     onOpen: () -> Unit
 ) {
     var workbook by remember(initialWorkbook) { mutableStateOf(initialWorkbook) }
+    val context = LocalContext.current
     var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
@@ -64,6 +72,19 @@ fun FormaSheetsScreen(
     val redoStack = remember { mutableStateListOf<Workbook>() }
     val activeSheet = workbook.activeSheet()
     val selectedRecord = activeSheet.cell(selectedAddress)
+
+    LaunchedEffect(workbook) {
+        delay(650)
+        val recovered = withContext(Dispatchers.IO) {
+            try {
+                val bytes = XlsxCodec.export(workbook)
+                EditorDraftStore.saveWorkbookDraft(context, workbook.id, bytes)
+            } catch (_: Exception) {
+                false
+            }
+        }
+        status = if (recovered) "Encrypted recovery saved" else "Encrypted recovery unavailable; export your workbook"
+    }
 
     fun commit(next: Workbook) {
         if (next == workbook) return
@@ -187,6 +208,12 @@ fun FormaSheetsScreen(
                 Text(workbook.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("FORMA Sheets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            TextButton(onClick = {
+                commit(Workbook.blank())
+                selectedAddress = CellAddress(1, 1)
+                formulaInput = ""
+                status = "New workbook"
+            }) { Text("New") }
             TextButton(onClick = onOpen) { Text("Open") }
             Button(onClick = { onSave(workbook) }) { Text("Save") }
         }
