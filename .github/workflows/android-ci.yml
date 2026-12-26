@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: forma-android-ci-${{ github.ref }}
@@ -53,37 +53,6 @@ jobs:
 
       - name: Verify locked dependencies, build, tests, and Android lint
         run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
-
-      - name: Commit generated dependency locks and checksums
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Lock files are generated per Gradle project and may not exist when no
-          # external modules were resolved. Stage only files that actually exist.
-          find . -type f \( -name 'gradle.lockfile' -o -path '*/gradle/dependency-locks/*' \) -exec git add -- {} +
-          if [ -f gradle/verification-metadata.xml ]; then
-            git add -- gradle/verification-metadata.xml
-          fi
-          if git diff --cached --quiet; then
-            echo "Dependency locks and verification metadata are already current."
-          else
-            git commit -m "build: record dependency locks and checksums [skip ci]"
-            # Another CI run or maintainer may have updated main while this job
-            # was building. Rebase the generated metadata commit before pushing.
-            git fetch origin main
-            git rebase origin/main
-            for attempt in 1 2 3; do
-              if git push origin HEAD:main; then
-                exit 0
-              fi
-              echo "Push raced with another main update; rebasing and retrying ($attempt/3)."
-              git fetch origin main
-              git rebase origin/main
-            done
-            echo "Could not publish dependency metadata after three attempts."
-            exit 1
-          fi
 
       - name: Upload debug APK
         if: success()
@@ -137,3 +106,65 @@ jobs:
             echo "FORMA crashed during emulator launch."
             exit 1
           fi
+
+  update-dependency-metadata:
+    name: Update dependency locks on main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate dependency locks and SHA-256 verification metadata
+        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest
+
+      - name: Commit generated dependency locks and checksums
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          find . -type f \( -name 'gradle.lockfile' -o -path '*/gradle/dependency-locks/*' \) -exec git add -- {} +
+          if [ -f gradle/verification-metadata.xml ]; then
+            git add -- gradle/verification-metadata.xml
+          fi
+          if git diff --cached --quiet; then
+            echo "Dependency locks and verification metadata are already current."
+            exit 0
+          fi
+          git commit -m "build: record dependency locks and checksums [skip ci]"
+          git fetch origin main
+          git rebase origin/main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push raced with another main update; rebasing and retrying ($attempt/3)."
+            git fetch origin main
+            git rebase origin/main
+          done
+          echo "Could not publish dependency metadata after three attempts."
+          exit 1
