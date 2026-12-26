@@ -51,6 +51,7 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onImportDocuments: () -> Unit,
+    onOpenGallery: () -> Unit,
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit
@@ -107,6 +108,11 @@ internal fun FormaFilesScreen(
                             Spacer(Modifier.width(5.dp))
                             Text("New document")
                         }
+                    }
+                    TextButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth()) {
+                        FormaSvgIcon("description", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(7.dp))
+                        Text("Browse Gallery · Photos & videos")
                     }
                 }
             }
