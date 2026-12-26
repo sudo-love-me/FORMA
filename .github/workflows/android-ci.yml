@@ -151,9 +151,27 @@ jobs:
             return 1
           }
 
-          if ! wait_for_log "Native launch animation started" 15; then
-            echo "FORMA native launch animation did not start within 15 seconds."
+          # Reduced-motion CI should skip the animation and complete immediately;
+          # normal-motion runs should emit the started signal. Accept either explicit
+          # path, then require the shared completion signal below.
+          wait_for_launch_path() {
+            for attempt in $(seq 1 15); do
+              if grep -F "Native launch animation started" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation started."
+                return 0
+              fi
+              if grep -F "Native launch animation skipped for reduced motion" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation correctly skipped for reduced motion."
+                return 0
+              fi
+              sleep 1
+            done
+            echo "FORMA did not report either launch-animation path within 15 seconds."
             grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            return 1
+          }
+
+          if ! wait_for_launch_path; then
             exit 1
           fi
 
