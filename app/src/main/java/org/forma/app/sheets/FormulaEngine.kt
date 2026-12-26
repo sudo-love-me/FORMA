@@ -151,10 +151,17 @@ class FormulaEngine(
 
         private fun operator(): Token {
             val first = source[index++]
-            val second = if (index < source.length && source[index] == '=' && first in "<>=") {
-                index++
-                "="
-            } else ""
+            val second = when {
+                index < source.length && source[index] == '=' && first in "<>=" -> {
+                    index++
+                    "="
+                }
+                first == '<' && index < source.length && source[index] == '>' -> {
+                    index++
+                    ">"
+                }
+                else -> ""
+            }
             return Token(TokenType.OPERATOR, "$first$second")
         }
 
