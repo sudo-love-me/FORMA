@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +76,7 @@ internal fun FormaFilesScreen(
     var storageError by remember { mutableStateOf<String?>(null) }
     var storageLoading by remember { mutableStateOf(false) }
     var storageTruncated by remember { mutableStateOf(false) }
+    var storageExpanded by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(hasAllFilesAccess, currentStorageDirectory) {
         if (!hasAllFilesAccess) {
@@ -200,7 +202,10 @@ internal fun FormaFilesScreen(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { storageExpanded = !storageExpanded },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Device storage", style = MaterialTheme.typography.titleMedium)
                                 Text(
@@ -212,55 +217,66 @@ internal fun FormaFilesScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            TextButton(
-                                onClick = {
-                                    val parent = currentStorageDirectory.parentFile?.canonicalFile
-                                    if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
-                                        currentStorageDirectory = parent
-                                    }
-                                },
-                                enabled = currentStorageDirectory != storageRoot
-                            ) { Text("Up") }
+                            Text(if (storageExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
                         }
-                        when {
-                            storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
-                            storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            storageEntries.isEmpty() -> Text("This folder is empty or contains no accessible items.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        storageEntries.forEach { entry ->
+                        if (storageExpanded) {
                             Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    if (entry.isDirectory) currentStorageDirectory = entry
-                                    else onOpenStorageFile(entry)
-                                }.padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FormaSvgIcon(
-                                    if (entry.isDirectory) "folder_open" else "description",
-                                    null,
-                                    Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                IconButton(
+                                    onClick = {
+                                        val parent = currentStorageDirectory.parentFile?.canonicalFile
+                                        if (parent != null && (parent == storageRoot || parent.toPath().startsWith(storageRoot.toPath()))) {
+                                            currentStorageDirectory = parent
+                                        }
+                                    },
+                                    enabled = currentStorageDirectory != storageRoot
+                                ) {
+                                    FormaSvgIcon("arrow_upward", null, Modifier.size(22.dp), tint = if (currentStorageDirectory == storageRoot) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                                 }
-                                if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
                             }
+                            when {
+                                storageLoading -> Text("Reading this folder…", style = MaterialTheme.typography.bodySmall)
+                                storageError != null -> Text(storageError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                storageEntries.isEmpty() -> Text("This folder is empty or contains no accessible items.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            storageEntries.forEach { entry ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        if (entry.isDirectory) currentStorageDirectory = entry
+                                        else onOpenStorageFile(entry)
+                                    }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FormaSvgIcon(
+                                        if (entry.isDirectory) "folder_open" else "description",
+                                        null,
+                                        Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (entry.isDirectory) "Folder" else formatStorageFileSize(entry.length()),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (entry.isDirectory) Text("›", style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                            if (storageTruncated) {
+                                Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                "FORMA lists one folder at a time. It does not recursively scan or index your device. Android-protected app folders are not shown.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        if (storageTruncated) {
-                            Text("Showing the first 250 items. Open a subfolder to narrow the list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(
-                            "FORMA lists one folder at a time. It does not recursively scan or index your device. Android-protected app folders are not shown.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
