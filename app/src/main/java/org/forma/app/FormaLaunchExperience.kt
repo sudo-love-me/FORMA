@@ -192,59 +192,177 @@ private fun DrawScope.drawUnderline(t: Float) {
 }
 private fun DrawScope.drawScorpion(t: Float) {
     if (t < .8f) return
-    val jump = phase(t, 5f, .45f)
-    val face = cos(PI.toFloat() * phase(t, 4.6f, .25f))
-    val x = mix(walkX(minOf(t, 4.6f)), 200f, smooth(jump))
-    val y = mix(415f, 278f, jump) - 150f * sin(PI.toFloat() * jump)
-    val scale = mix(.72f, .64f, jump)
+
+    // Keep the original choreography and endpoint, but give the animal a
+    // substantially larger silhouette and a more articulated, armored form.
+    val settle = smooth(phase(t, 5f, .45f))
+    val x = mix(walkX(minOf(t, 4.6f)), 200f, settle)
+    val y = mix(415f, 278f, settle) - 150f * sin(PI.toFloat() * phase(t, 5f, .45f))
+    val bodyScale = mix(.94f, .88f, settle)
+    val gaitTime = minOf(t, 4.7f)
+
     withTransform({
         translate(x, y)
-        scale(scale * face, scale, Offset.Zero)
-        rotate(-24f * sin(2f * PI.toFloat() * jump), Offset.Zero)
+        scale(bodyScale, bodyScale, Offset.Zero)
+        rotate(-3.5f * sin(gaitTime * 2.2f) * (1f - settle), Offset.Zero)
     }) {
-        val body = Path().apply { addOval(Rect(-42f, -57f, 58f, -13f)) }
-        val shell = Brush.verticalGradient(*ShellStops, startY = -60f, endY = 0f)
-        drawPath(body, shell)
-        drawPath(body, Color(0xFFB8261F), style = Stroke(1.4f))
-        for (i in 0..4) {
-            val p = Path().apply {
-                moveTo(-35f + i * 17f, -48f)
-                quadraticTo(-30f + i * 17f, -64f, -20f + i * 17f, -48f)
-                lineTo(-22f + i * 17f, -22f)
+        val armor = Brush.linearGradient(
+            0f to Color(0xFF7D201A),
+            .16f to Color(0xFF34100E),
+            .38f to Color(0xFF080909),
+            .58f to Color(0xFF242326),
+            .76f to Color(0xFF090707),
+            1f to Color(0xFF7B211B),
+            start = Offset(-80f, -150f),
+            end = Offset(100f, 10f)
+        )
+        val redEdge = Color(0xFFB52B22)
+        val hotEdge = Color(0xFFE45A43)
+        val darkMetal = Color(0xFF08090B)
+        val jointMetal = Color(0xFF282326)
+
+        // Rear abdomen: overlapping armored tergites with dark seams and
+        // narrow crimson reflections rather than a single smooth oval.
+        val abdomen = Path().apply {
+            moveTo(-52f, -49f)
+            cubicTo(-83f, -58f, -111f, -45f, -117f, -25f)
+            cubicTo(-123f, -6f, -105f, 8f, -76f, 7f)
+            cubicTo(-52f, 6f, -34f, -8f, -27f, -27f)
+            cubicTo(-22f, -39f, -34f, -48f, -52f, -49f)
+            close()
+        }
+        drawPath(abdomen, darkMetal)
+        for (segment in 0..4) {
+            val sx = -111f + segment * 17f
+            val sy = -25f + 3f * sin(segment * .7f)
+            val plate = Path().apply {
+                moveTo(sx, sy - 17f)
+                cubicTo(sx + 9f, sy - 23f, sx + 20f, sy - 18f, sx + 23f, sy - 7f)
+                cubicTo(sx + 25f, sy + 3f, sx + 16f, sy + 12f, sx + 5f, sy + 11f)
+                cubicTo(sx - 3f, sy + 8f, sx - 5f, sy - 7f, sx, sy - 17f)
+                close()
             }
-            drawPath(p, Color(0xFF8F2417), style = Stroke(2f, cap = StrokeCap.Round))
+            drawPath(plate, armor)
+            drawPath(plate, redEdge.copy(alpha = .75f), style = Stroke(1.6f))
+            drawLine(
+                Color(0xFFFF8264).copy(alpha = .42f),
+                Offset(sx + 3f, sy - 13f),
+                Offset(sx + 13f, sy - 15f),
+                1.1f
+            )
         }
-        // Curved segmented tail and raised sting.
-        val tail = Path().apply {
-            moveTo(-33f, -40f); cubicTo(-92f, -62f, -100f, -112f, -68f, -132f)
-            cubicTo(-43f, -151f, -18f, -137f, -12f, -118f)
-        }
-        drawPath(tail, Color(0xFF7D2117), style = Stroke(13f, cap = StrokeCap.Round))
-        drawPath(tail, Color(0xFFE04A32), style = Stroke(2f, cap = StrokeCap.Round))
-        drawPath(path("M-15 -124Q-2 -145 5 -165Q10 -149 1 -127Z"), shell)
-        // Eight articulated legs with alternating gait.
+
+        // Eight jointed walking legs. Each has a shadow, an armored upper
+        // segment, a bright rim, visible joints and a tapered lower segment.
         for (i in 0..7) {
             val side = if (i < 4) -1f else 1f
             val n = i % 4
-            val phase = sin(t * 20f + i * PI.toFloat())
-            val hx = -28f + n * 17f
-            val hy = if (side < 0f) -39f else -24f
-            val kneeX = hx + (n - 1.5f) * 13f + phase * 4f
-            val kneeY = hy - if (side < 0f) 22f else 17f
-            val footX = kneeX + (n - 1.5f) * 8f + phase * 7f
-            val leg = Path().apply {
-                moveTo(hx, hy); lineTo(kneeX, kneeY); lineTo(footX, -5f)
+            val stride = sin(gaitTime * 12f + n * PI.toFloat() + if (side < 0f) 0f else PI.toFloat())
+            val lift = maxOf(0f, stride) * 8f * (1f - settle)
+            val hipX = -43f + n * 16f
+            val hipY = if (side < 0f) -38f else -19f
+            val kneeX = hipX + (n - 1.35f) * 17f + stride * 8f
+            val kneeY = hipY + side * 27f - lift
+            val footX = kneeX + (n - 1.3f) * 13f + stride * 12f
+            val footY = 8f - lift * .45f
+            val upper = Path().apply {
+                moveTo(hipX, hipY)
+                quadraticTo(hipX + 7f, hipY + side * 10f, kneeX, kneeY)
             }
-            drawPath(leg, Color(0xFF8D2A1B), style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(leg, Color(0xFF160706), style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val lower = Path().apply {
+                moveTo(kneeX, kneeY)
+                quadraticTo(kneeX + 4f, kneeY + side * 12f, footX, footY)
+            }
+            drawPath(upper, Color(0xFF020303), style = Stroke(10f, cap = StrokeCap.Round))
+            drawPath(lower, Color(0xFF020303), style = Stroke(7f, cap = StrokeCap.Round))
+            drawPath(upper, armor, style = Stroke(6f, cap = StrokeCap.Round))
+            drawPath(lower, Color(0xFF292326), style = Stroke(3.6f, cap = StrokeCap.Round))
+            drawPath(upper, redEdge.copy(alpha = .8f), style = Stroke(1.1f, cap = StrokeCap.Round))
+            drawCircle(jointMetal, 4.8f, Offset(kneeX, kneeY))
+            drawCircle(hotEdge.copy(alpha = .75f), 1.35f, Offset(kneeX - 1f, kneeY - 1f))
+            drawCircle(darkMetal, 3.2f, Offset(hipX, hipY))
+            drawLine(Color(0xFF8D3028), Offset(footX - 3f, footY), Offset(footX + 3f, footY + 1f), 1.5f)
         }
-        // Forward claws.
-        val claw = path("M25 -37Q47 -54 66 -42L80 -26L67 -24L54 -35Q42 -23 31 -19Z")
-        drawPath(claw, shell)
-        drawPath(claw, Color(0xFFD2362A), style = Stroke(1.5f))
-        val pincer = path("M67 -27Q88 -38 103 -20Q91 -23 82 -12L68 -17Z")
-        drawPath(pincer, shell)
-        drawPath(pincer, Color(0xFFD2362A), style = Stroke(1.5f))
-        drawCircle(Red, 2.2f, Offset(37f, -42f))
+
+        // Main carapace, with a raised central ridge, segmented side plates,
+        // subtle pitting and a specular highlight along the upper shell.
+        val carapace = Path().apply {
+            moveTo(-58f, -45f)
+            cubicTo(-48f, -67f, -17f, -76f, 13f, -65f)
+            cubicTo(35f, -58f, 49f, -43f, 51f, -25f)
+            cubicTo(53f, -9f, 38f, 1f, 13f, 1f)
+            lineTo(-39f, -4f)
+            cubicTo(-63f, -10f, -73f, -27f, -58f, -45f)
+            close()
+        }
+        drawPath(carapace, Color(0xFF020303))
+        drawPath(carapace, armor)
+        drawPath(carapace, redEdge, style = Stroke(2f))
+        val ridge = Path().apply {
+            moveTo(-47f, -48f)
+            cubicTo(-22f, -72f, 13f, -68f, 37f, -45f)
+        }
+        drawPath(ridge, Color(0xFFFF8062).copy(alpha = .58f), style = Stroke(2f, cap = StrokeCap.Round))
+        drawPath(ridge, Color.White.copy(alpha = .18f), style = Stroke(1f, cap = StrokeCap.Round))
+        for (i in 0..5) {
+            val px = -42f + i * 14f
+            drawCircle(Color(0xFFB63A2D).copy(alpha = .42f), 1.15f, Offset(px, -40f + (i % 2) * 5f))
+        }
+
+        // Tail is built from individually articulated armored rings. The
+        // segments follow a controlled curve and lead to a distinct stinger.
+        val tailPoints = listOf(
+            Offset(-88f, -30f), Offset(-120f, -49f), Offset(-139f, -78f),
+            Offset(-133f, -108f), Offset(-108f, -128f), Offset(-79f, -126f)
+        )
+        for (i in 0 until tailPoints.lastIndex) {
+            val a = tailPoints[i]
+            val b = tailPoints[i + 1]
+            val control = Offset((a.x + b.x) * .5f - 5f, (a.y + b.y) * .5f - 5f)
+            val segment = Path().apply {
+                moveTo(a.x, a.y)
+                quadraticTo(control.x, control.y, b.x, b.y)
+            }
+            drawPath(segment, Color(0xFF020303), style = Stroke(20f - i * 1.4f, cap = StrokeCap.Round))
+            drawPath(segment, armor, style = Stroke(15f - i * 1.1f, cap = StrokeCap.Round))
+            drawPath(segment, redEdge.copy(alpha = .9f), style = Stroke(1.5f, cap = StrokeCap.Round))
+            drawCircle(jointMetal, 3.2f - i * .15f, b)
+            drawCircle(hotEdge.copy(alpha = .7f), 1.1f, Offset(b.x - 1f, b.y - 1f))
+        }
+        val stinger = path("M-83 -128Q-70 -149 -66 -174Q-54 -156 -66 -130L-75 -117Z")
+        drawPath(stinger, Color(0xFF020303))
+        drawPath(stinger, Brush.linearGradient(
+            0f to Color(0xFFB83A2D), .35f to Color(0xFF171012), 1f to Color(0xFF050505),
+            start = Offset(-84f, -170f), end = Offset(-62f, -120f)
+        ))
+        drawPath(stinger, hotEdge.copy(alpha = .85f), style = Stroke(1.2f))
+        drawLine(Color.White.copy(alpha = .45f), Offset(-73f, -159f), Offset(-70f, -143f), 1f)
+
+        // Two powerful forward pedipalps with separate pincers and hooked
+        // fingers. They are intentionally distinct from the walking legs.
+        val armLeft = Path().apply {
+            moveTo(35f, -43f); cubicTo(52f, -59f, 72f, -60f, 86f, -46f)
+            cubicTo(95f, -37f, 99f, -26f, 105f, -23f)
+        }
+        val armRight = Path().apply {
+            moveTo(29f, -20f); cubicTo(48f, -6f, 70f, -8f, 86f, -20f)
+            cubicTo(96f, -27f, 102f, -30f, 109f, -28f)
+        }
+        for (arm in listOf(armLeft, armRight)) {
+            drawPath(arm, Color(0xFF020303), style = Stroke(13f, cap = StrokeCap.Round))
+            drawPath(arm, armor, style = Stroke(9f, cap = StrokeCap.Round))
+            drawPath(arm, redEdge, style = Stroke(1.4f, cap = StrokeCap.Round))
+        }
+        val clawUpper = path("M91 -38Q111 -57 133 -46Q143 -40 145 -28Q131 -36 119 -33Q108 -29 100 -20Z")
+        val clawLower = path("M94 -25Q113 -8 137 -15Q146 -18 151 -29Q136 -25 123 -29Q109 -34 99 -39Z")
+        for (claw in listOf(clawUpper, clawLower)) {
+            drawPath(claw, Color(0xFF020303))
+            drawPath(claw, armor)
+            drawPath(claw, hotEdge.copy(alpha = .9f), style = Stroke(1.5f))
+        }
+        drawCircle(Color(0xFFFF6B51), 2.2f, Offset(28f, -49f))
+        drawCircle(Color(0xFF350C0B), 4.5f, Offset(28f, -49f), style = Stroke(1.2f))
+        drawLine(Color.White.copy(alpha = .3f), Offset(-26f, -61f), Offset(3f, -65f), 1.1f)
     }
 }
+
