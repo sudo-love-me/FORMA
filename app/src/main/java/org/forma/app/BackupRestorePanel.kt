@@ -38,8 +38,9 @@ import kotlinx.coroutines.withContext
 internal fun BackupRestorePanel(
     documents: List<RecentDocument>,
     starredUris: Set<String>,
+    collections: List<FormaCollection>,
     onOpenFiles: () -> Unit,
-    onRestoreCompleted: (List<RestoredDocument>) -> Unit,
+    onRestoreCompleted: (List<RestoredDocument>, List<RestoredCollection>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -78,7 +79,19 @@ internal fun BackupRestorePanel(
                         )
                     }
                     val result = withContext(Dispatchers.IO) {
-                        FormaBackupRestore.createBackup(context, items, destination, secret)
+                        FormaBackupRestore.createBackup(
+                            context,
+                            items,
+                            destination,
+                            secret,
+                            collections.map { collection ->
+                                BackupCollection(
+                                    name = collection.name,
+                                    icon = collection.icon,
+                                    documentUris = collection.documentUris
+                                )
+                            }
+                        )
                     }
                     Toast.makeText(
                         context,
@@ -122,8 +135,8 @@ internal fun BackupRestorePanel(
                     val result = withContext(Dispatchers.IO) {
                         FormaBackupRestore.restoreBackup(context, source, destination, secret)
                     }
-                    if (result.restoredDocuments.isNotEmpty()) {
-                        onRestoreCompleted(result.restoredDocuments)
+                    if (result.restoredDocuments.isNotEmpty() || result.restoredCollections.isNotEmpty()) {
+                        onRestoreCompleted(result.restoredDocuments, result.restoredCollections)
                     }
                     val message = if (result.failedNames.isEmpty()) {
                         "Restored ${result.restored} files."
@@ -179,23 +192,29 @@ internal fun BackupRestorePanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "Back up the actual contents of files in your FORMA library. Choose whether to protect the backup with a password. Both formats can be restored on another device.",
+            "Back up the actual contents of files in Your Document Library together with your Collections and their organization. Choose whether to protect the backup with a password. Both formats can be restored on another device.",
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
-            "${documents.size} accessible library files are currently available to back up. Files outside this library are not scanned. Keep the password somewhere safe; FORMA cannot recover it.",
+            "${documents.size} accessible library files and ${collections.size} collections are currently available to back up. Files outside this library are not scanned. Keep the password somewhere safe; FORMA cannot recover it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (documents.isEmpty()) {
+        if (documents.isEmpty() && collections.isEmpty()) {
             Text(
-                "The backup button is unavailable because your FORMA library is empty. Import at least one file into Files first. Items merely viewed in Device storage are not included until imported.",
+                "Your Document Library and Collections are empty. Add a file or create a collection before making a backup.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             TextButton(onClick = onOpenFiles, modifier = Modifier.fillMaxWidth()) {
-                Text("Open Files to import documents")
+                Text("Open FORMA Files")
             }
+        } else if (documents.isEmpty()) {
+            Text(
+                "No accessible file contents are available. Your empty Collections can still be backed up.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Button(
             onClick = {
@@ -205,7 +224,7 @@ internal fun BackupRestorePanel(
                 passwordVisible = false
                 confirmationVisible = false
             },
-            enabled = !busy && documents.isNotEmpty(),
+            enabled = !busy && (documents.isNotEmpty() || collections.isNotEmpty()),
             modifier = Modifier.fillMaxWidth()
         ) { Text("Create backup") }
         TextButton(
