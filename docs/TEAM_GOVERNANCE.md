@@ -130,6 +130,7 @@ Maintain, as applicable:
 - `docs/PROJECT_LEGAL_STATUS.md` — organizational and financial status.
 - `docs/AI_DEVELOPMENT_RULES.md` — AI assistant constraints.
 - `docs/decisions/` — architecture and governance decisions.
+- `docs/MASTER_DESIGN_ENGINEERING_STANDARD_SOLO_MAINTAINER_ADDENDUM.md` — proposed amendments to MDES v1.0 for the solo-maintainer model.
 - `docs/RELEASE_SECURITY_POLICY.md` — signing and release controls.
 
 ## 11. Final principles
