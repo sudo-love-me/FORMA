@@ -40,12 +40,13 @@ Any change to these authority boundaries must be documented and explicitly appro
 
 - Fork pull requests and other untrusted changes MUST run without production signing secrets.
 - Any future release jobs MUST run only from reviewed protected revisions and protected environments.
-- Workflow changes, third-party actions, build plugins and dependencies are part of the trusted computing base and require documented solo-maintainer diff review plus automated checks. High-impact changes require additional independent assurance before production.
+- Workflow changes, third-party actions, build plugins and dependencies are part of the trusted computing base and require documented solo-maintainer diff review plus automated checks. High-impact changes require additional independent assurance where feasible (for example reproducible builds, static/dynamic analysis or an external audit); this is not a mandatory second-human-approval gate and must not be represented as one.
 - Pin CI actions to immutable commit SHAs and review version changes.
 - Use least-privilege GitHub permissions; read-only permissions are the default for validation jobs.
 - Do not execute untrusted pull-request artifacts in a privileged release job. A green validation workflow is not a substitute for explicit maintainer authorization.
 - Do not publish a release merely because a CI workflow is green; release approval and artifact verification are separate gates.
 - The former dependency-metadata job that wrote directly to `main` must remain removed. CI validation must use read-only permissions and must not push generated dependency metadata.
+- Strict Gradle dependency verification is required for the Android build. A read-only GitHub Dependency Review job is available but is intentionally skipped until the repository owner enables Dependency Graph under Settings → Code security and analysis → Dependency graph and sets repository variable `FORMA_DEPENDENCY_GRAPH_ENABLED=true`. Do not claim vulnerability-review coverage or require that status check before the prerequisite is enabled.
 
 ## 6. Development-preview evidence
 
