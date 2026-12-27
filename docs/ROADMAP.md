@@ -105,6 +105,6 @@ No stage is complete solely because tasks are checked off. Each release must inc
 - [x] Add a collapsible Recent Files section on Home so users can show or hide the recent-items area (implementation merged; physical-device verification pending).
 - [x] Add List and Grid display modes for Recent Files, with a remembered user preference and accessible controls (implementation merged; physical-device verification pending).
 - [ ] Add in-app, module-specific tutorials/help entry points (starting with FORMA Docs); explain core workflows in short, contextual steps and allow users to revisit or dismiss guidance.
-- [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests added in PR #46; physical-device verification pending).
+- [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests are present on `main`; physical-device verification pending).
 
 These are planned onboarding and usability capabilities. They are not implemented merely by appearing in this roadmap; each requires design, implementation, accessibility checks, and physical-device verification.
