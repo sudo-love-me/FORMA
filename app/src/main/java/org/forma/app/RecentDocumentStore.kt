@@ -31,6 +31,8 @@ data class RecentDocument(
 
 object RecentDocumentStore {
     private const val preferencesName = "forma_recent_documents"
+    private const val documentsPurpose = "recent_documents_v1"
+    private const val starredPurpose = "starred_documents_v1"
     private const val legacyDocumentsKey = "documents"
     private const val encryptedDocumentsKey = "documents_encrypted_v1"
     private const val legacyStarredKey = "starred_documents"
@@ -47,7 +49,7 @@ object RecentDocumentStore {
         if (encrypted != null) {
             // Keep ciphertext if the keystore is temporarily unavailable. Never replace it
             // with plaintext or destroy it merely because decryption could not run now.
-            val plaintext = FormaSecureStorage.decrypt(encrypted) ?: return emptySet()
+            val plaintext = FormaSecureStorage.decrypt(encrypted, starredPurpose) ?: return emptySet()
             if (plaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
             return decodeStringSet(plaintext)
         }
@@ -82,7 +84,7 @@ object RecentDocumentStore {
         val serialized = if (encrypted != null) {
             // Preserve ciphertext if the keystore is temporarily unavailable or the key is
             // locked. A failed decrypt must not destroy the only recoverable copy.
-            FormaSecureStorage.decrypt(encrypted) ?: return emptyList()
+            FormaSecureStorage.decrypt(encrypted, documentsPurpose) ?: return emptyList()
         } else {
             // Migrate legacy plaintext only when the encrypted replacement is committed.
             val legacy = preferences.getString(legacyDocumentsKey, null) ?: return emptyList()
@@ -232,7 +234,7 @@ object RecentDocumentStore {
             return false
         }
         val encrypted = try {
-            FormaSecureStorage.encrypt(serialized)
+            FormaSecureStorage.encrypt(serialized, documentsPurpose)
         } catch (_: Exception) {
             // Never fall back to plaintext when Android Keystore is unavailable.
             preferences.edit().remove(legacyDocumentsKey).commit()
@@ -259,7 +261,7 @@ object RecentDocumentStore {
             return false
         }
         val encrypted = try {
-            FormaSecureStorage.encrypt(serialized)
+            FormaSecureStorage.encrypt(serialized, starredPurpose)
         } catch (_: Exception) {
             // Starred metadata is optional; fail closed rather than writing plaintext identifiers.
             preferences.edit().remove(legacyStarredKey).commit()
