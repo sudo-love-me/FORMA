@@ -234,6 +234,7 @@ object XlsxCodec {
     private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean, styles: List<CellStyle>, budget: XlsxImportBudget): Worksheet {
         val parser = secureParser(bytes)
         val cells = LinkedHashMap<CellAddress, CellRecord>()
+        val seenCellAddresses = HashSet<CellAddress>()
         val columnWidths = LinkedHashMap<Int, Double>()
         val rowHeights = LinkedHashMap<Int, Double>()
         var address: CellAddress? = null
@@ -330,6 +331,7 @@ object XlsxCodec {
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "t" && address != null -> inlineText = (inlineText.orEmpty() + parser.nextText()).take(WorkbookLimits.MAX_CELL_TEXT_LENGTH + 1)
                 parser.eventType == XmlPullParser.END_TAG && parser.name == "c" -> {
                     val cellAddress = address ?: throw IOException("Invalid cell record.")
+                    if (!seenCellAddresses.add(cellAddress)) throw IOException("Worksheet contains a duplicate cell reference.")
                     val cellValue = if (formula != null) {
                         val expression = "=$formula"
                         try { CellValue.Formula(expression) } catch (_: IllegalArgumentException) {
