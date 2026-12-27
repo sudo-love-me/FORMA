@@ -16,8 +16,14 @@
 | FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
 | Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
 | Strict recent-document URI validation | PR #72; exact-head run #1190 passed, including unit tests, lint, emulator instrumentation and OSV | Merged |
-| Post-PR70 main verification | Commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 attempt 2 passed | Verified |
-| Current-main verification after PR #72 | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 passed | Verified |
+| Solo-maintainer governance and project baseline | PR #71; exact-head run #1201 passed | Merged |
+| Licensed Signature Studio script fonts | PR #73; exact-head run #1202 passed, including OSV and instrumentation | Merged |
+| Password-protected PDF signing | PR #75; exact-head run #1211 passed | Merged |
+| PDF password show/hide control | PR #76; exact-head run #1216 passed | Merged |
+| Distinct bundled Cursive font and password auto-hide hardening | PR #77; exact-head run #1225 passed, including font instrumentation and OSV | Merged |
+| Isolated GridCraft Android build workflow | PR #56; POC run #10 and Android CI run #803 passed | Merged — evaluation only |
+| Post-PR56 main verification | Merge commit `f99e520322168e0ddb3d37c89d64d981664b4380`; run #1222 passed build, tests, lint, emulator and launch; OSV/Dependency Review skipped on push | Verified |
+| Current-main verification after PR #77 | Merge commit `1f74ee1804e106596c65169dae230da3e737bc25`; run #1226 passed build, tests, lint, emulator instrumentation and launch. OSV/Dependency Review skipped on push; exact-head PR #77 OSV passed | Verified |
 
 ## P0 — repository security and governance
 
@@ -27,7 +33,9 @@
 - [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
 - [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
 - [x] Strict recent-document URI authority/path/control-character validation and display-name sanitization merged in PR #72.
-- [ ] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main`.
+- [x] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main` (PR #60 and subsequent CI).
+- [x] Include Satisfy Apache-2.0 licence and copyright attribution in source and packaged app licence notices (PR #77).
+- [ ] Configure required CI status checks in the ruleset; no required status contexts are currently enforced.
 - [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
 The ruleset already has zero required approvals, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. Only the required CI contexts remain unconfigured. The connected GitHub integration can read rulesets but does not expose a ruleset-write operation.
@@ -72,8 +80,12 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 ## P1 — PDF and Signature Studio
 
 - [x] PDF preview input-size, page-count and bitmap-memory bounds.
+- [x] Password-protected PDF opening/signing support with local password handling and encryption-preserving export (PR #75).
+- [x] Password input masked by default with accessible reveal/hide control (PR #76); revealed value is automatically remasked when FORMA leaves the foreground (PR #77).
+- [x] Add licensed, distinct bundled Cursive typeface; preview/export share the same font mapping (PRs #73 and #77).
+- [ ] Physically test protected PDF selection, wrong-password retry, user/owner password permissions, reveal/hide, background auto-mask and encrypted signed-output reopening.
 - [ ] Physically test PDF opening, large files, page navigation, rotation, memory pressure and process recreation.
-- [ ] Complete Signature Studio end-to-end acceptance: draw, erase, font selection, preview, place, undo/redo, save, reopen and permission recovery.
+- [ ] Complete Signature Studio end-to-end acceptance: draw, erase, distinguish Cursive from Dancing Script, preview, place, undo/redo, save, reopen and permission recovery.
 - [ ] Verify exported PDF integrity using real documents.
 - [ ] Keep private signing material and user documents out of logs and unencrypted storage.
 
@@ -88,7 +100,7 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 ## P2 — GridCraft evaluation
 
 - [x] PR #55 evaluation documentation and ADR consolidated in PR #71.
-- [x] PR #56 isolated upstream Android build P.O.C. completed; build success is not integration or device acceptance.
+- [x] PR #56 isolated upstream Android build workflow merged; POC run #10 and Android CI run #803 passed. This remains a reproducible evaluation harness, not app integration or production adoption.
 - [ ] Inspect the P.O.C. artifact on physical devices and complete the licence/SBOM, maintenance, performance, binary-size, Android-compatibility, security and migration assessment.
 - [ ] Do not add GridCraft as a production dependency until a written decision and compatibility evidence exist.
 
@@ -101,7 +113,7 @@ Target devices: Samsung Galaxy A33 and Samsung Galaxy A07.
 - [ ] Test SAF folder selection/restoration, nested browsing, revoked permission and recent-file reopening.
 - [ ] Test Sheets workbook creation, formulas, XLSX import/export, recovery and unsupported-feature rejection.
 - [ ] Test CSV import/export, formula-injection-safe export, clipboard, undo/redo and recovery.
-- [ ] Test PDF preview and Signature Studio end to end.
+- [ ] Test PDF preview and Signature Studio end to end, including protected PDFs, password reveal/auto-mask, distinct fonts and encryption-preserving export.
 - [ ] Record device model, Android version/build, app commit, exact steps/results and defects. Remove PII from logs.
 
 Emulator results are not physical-device evidence.

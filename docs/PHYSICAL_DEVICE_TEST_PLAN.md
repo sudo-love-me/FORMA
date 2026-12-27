@@ -56,7 +56,7 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Current debug APK and ADB installation
 
-The current post-SAF-merge debug APK is available as the `forma-debug-apk` artifact from [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826). It was built from main commit `04cd27204171b345f3191d5664eeca65855d1905`, application ID `org.forma.app`, version `0.1.0`, version code `1`.
+The post-PR77 debug APK is available as the `forma-debug-apk` artifact from [successful Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794). It was built from main commit `1f74ee1804e106596c65169dae230da3e737bc25`, application ID `org.forma.app`, version `0.1.0`, version code `1`.
 
 1. Open the workflow run and download the `forma-debug-apk` artifact.
 2. Extract the ZIP and locate `app-debug.apk`.
@@ -391,13 +391,29 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 1. Open a disposable multi-page PDF.
 2. Draw a signature, type a signature, and import a signature image where supported.
 3. Test undo, redo, erase and clear.
-4. Change available fonts and confirm cursive/handwritten styles are visually distinguishable.
-5. Place and resize the signature on a page.
-6. Export to a new destination and reopen the PDF.
-7. Cancel export or simulate provider write failure.
+4. Compare Cursive (bundled Satisfy), Dancing Script, Casual and other available fonts; confirm Cursive and Dancing Script are visibly distinct.
+5. Confirm the preview and placed/exported signature use the same typeface and appearance.
+6. Place and resize the signature on a page.
+7. Export to a new destination and reopen the PDF.
+8. Cancel export or simulate provider write failure.
 
-**Expected:** Signature editing is predictable; preview and final placement match; source PDF remains unchanged; export is verified; failure/cancellation does not destroy the working signature or source.
+**Expected:** Signature editing is predictable; preview and final placement match; Cursive is visually distinct from Dancing Script; source PDF remains unchanged; export is verified; failure/cancellation does not destroy the working signature or source.
 
+### ATP-020 — Password-protected PDF signing and password visibility
+
+**Traceability:** FRM-066, FRM-067
+
+1. Select a supported password-protected PDF through the normal file picker.
+2. Confirm FORMA keeps the selected document and presents a password prompt rather than returning to the picker.
+3. Confirm the password field is masked by default. Enter an incorrect password and verify a clear error appears while the same PDF remains selected for retry.
+4. Toggle password visibility on and off. Confirm the entered value does not change and the accessibility action name changes between Show password and Hide password.
+5. With the correct user password, verify the document opens with its user-level restrictions; verify signing requires the owner password where the PDF permissions require it.
+6. With the correct owner password, sign a disposable document and export to a new destination.
+7. Reopen the signed output with the expected password and verify that encryption and applicable permissions remain intact.
+8. While the password is revealed, send FORMA to the background and resume it. Confirm the field is masked again.
+9. Cancel the password prompt and force-stop/relaunch before retrying. Confirm the password is not restored from a draft, recent-file metadata or logs.
+
+**Expected:** Password processing stays local; the selected PDF is not silently discarded after an incorrect password; reveal/hide does not mutate the value; backgrounding remasks the field; passwords are not persisted or logged; signed output retains the supported PDF encryption/permission state. Record unsupported encryption modes as Not Applicable/Unsupported, not Pass.
 ## 10. Result status for current devices
 
 No physical-device execution is claimed by this plan. All cases remain Not Run until completed on the actual Galaxy A33 and Galaxy A07. Record emulator/CI results separately.

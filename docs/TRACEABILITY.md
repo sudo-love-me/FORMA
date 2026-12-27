@@ -44,6 +44,9 @@ States distinguish implementation from verification:
 | FRM-062 | PDF plan; ADR-0009 | PDF file-size, page-count and render-pixel bounds are implemented in main. | Malformed/encrypted corpus and physical-device resource tests pending. | Implemented |
 | FRM-063 | Security/privacy; ADR-0009 | PDF reader uses local Android rendering; no cloud path is approved. | Offline/network inspection required before release. | Partial |
 | FRM-064 | PDF Document Studio plan | No complete PDF export commit/validation pipeline is claimed. | Temporary output, provider failure, cancellation and post-write validation tests required. | Not started |
+| FRM-065 | Signature Studio; PRs #73 and #77 | Distinct bundled Satisfy Cursive and Dancing Script typefaces are mapped separately; preview/export share the same typeface mapping; source and packaged app licence notices include attribution. | Exact-head run #1225 passed unit and Android instrumentation checks. Physical-device visual comparison and PDF placement acceptance remain pending. | Implemented |
+| FRM-066 | PDF password support; PR #75 | Supported password-protected PDFs can be unlocked locally for signing; PDF permission handling and encryption-preserving output are implemented. | Exact-head run #1211 passed. Physical tests for wrong-password retry, user/owner permissions and encrypted output reopening remain pending. | Implemented |
+| FRM-067 | Password visibility; PRs #76 and #77 | Password input is masked by default, has accessible show/hide semantics, and is remasked on `ON_STOP`; password is not written to signing drafts. | PR #76 run #1216 and PR #77 run #1225 passed CI. Physical-device keyboard, screen-reader, background/resume and cancellation checks remain pending. | Implemented |
 
 ## Verification evidence
 

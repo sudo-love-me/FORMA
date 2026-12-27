@@ -1,7 +1,7 @@
 # Master Design & Engineering Standard — Solo-Maintainer Governance Addendum
 
 **Applies to:** FORMA Master Design & Engineering Standard v1.0 (FORMA-MDES-001)  
-**Status:** Accepted controlled amendment by founder decision on 27 December 2026; repository implementation is pending PR #58 merge  
+**Status:** Accepted controlled amendment by founder decision on 27 December 2026; repository implementation merged in PR #71 (exact-head run #1201 passed)  
 **Effective date:** 27 December 2026  
 **Supersedes:** Conflicting team-composition, product-decision, review and approval wording in MDES v1.0, effective by founder decision on 27 December 2026. The original MDES v1.0 remains preserved as the historical technical baseline.
 
@@ -9,7 +9,7 @@
 
 This addendum updates the governance assumptions in MDES v1.0 to reflect FORMA's current operating model: one founder and sole maintainer. All technical, design, privacy, security, accessibility, traceability, testing and release-quality requirements in MDES v1.0 remain in force unless expressly amended below.
 
-If governance wording in the original MDES v1.0 conflicts with this addendum, this addendum governs from the founder's adoption date. The repository copy on `main` is not updated until PR #58 is merged.
+If governance wording in the original MDES v1.0 conflicts with this addendum, this addendum governs from the founder's adoption date. The repository copy is present on `main` through merged PR #71.
 
 ## 2. Project roles and decision authority
 
@@ -50,7 +50,7 @@ Automated emulator testing does not replace physical-device or user-acceptance t
 
 ## 6. Change control
 
-The founder adopted this addendum by explicit project direction on 27 December 2026. PR #58 records the repository implementation; it remains unmerged. Keep the original MDES v1.0 as a historical technical baseline and do not silently rewrite the source document.
+The founder adopted this addendum by explicit project direction on 27 December 2026. PR #71 merged the solo-maintainer governance record and this addendum; earlier PR #58 was superseded and closed. Keep the original MDES v1.0 as a historical technical baseline and do not silently rewrite the source document.
 
 ## 7. Current limitations
 

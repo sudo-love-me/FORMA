@@ -1,8 +1,8 @@
 # FORMA — Current Project Status
 
 **Status date:** 27 December 2026  
-**Current main commit:** `698ef0b9e808715442c87196963cad96e55ae178`  
-**Latest post-merge main run:** #1196 — passed after PR #72  
+**Current main commit:** `1f74ee1804e106596c65169dae230da3e737bc25`  
+**Latest post-merge main run:** #1226 — passed after PR #77  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only  
@@ -20,14 +20,21 @@
 | #69 | FORMA Sheets foundation and XLSX import/export | #1148 | Passed, including Android instrumentation tests |
 | #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
 | #72 | Strict recent-document URI validation and display-name sanitization | #1190 | Passed, including unit tests, lint, emulator instrumentation and OSV |
+| #73 | Licensed Signature Studio script fonts | #1202 | Passed, including OSV and instrumentation |
+| #75 | Password-protected PDF signing | #1211 | Passed |
+| #76 | PDF password visibility toggle | #1216 | Passed |
+| #77 | Distinct bundled Cursive font, font instrumentation, packaged licence notice and background auto-mask | #1225 | Passed, including OSV and instrumentation |
+| #56 | Isolated GridCraft Android build workflow | POC #10; Android CI #803 | Passed; evaluation only |
 
-PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #56 merge commit is `f99e520322168e0ddb3d37c89d64d981664b4380`; post-merge main run #1222 passed build, tests, lint, emulator and app launch. OSV and Dependency Review were skipped on that push. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. PR #73 exact-head run #1202 passed; PR #75 run #1211 passed; PR #76 run #1216 passed. PR #77 merge commit is `1f74ee1804e106596c65169dae230da3e737bc25`; exact-head run #1225 passed dependency verification, build, unit tests, lint, instrumentation tests, emulator boot and app launch, plus OSV. Post-merge main run #1226 passed build, unit tests, lint, emulator boot, instrumentation and app launch. OSV and Dependency Review were skipped on this push; the exact-head PR #77 OSV scan passed.
 
 ## Active work and repository reconciliation
 
-- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. Its base is the earlier main commit; its docs-only changes remain mergeable. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
-- PR #55 — closed; its GridCraft evaluation and ADR are consolidated here in PR #71.
-- PR #56 — isolated GridCraft Android build P.O.C. remains open/draft; its build artifact is not physical-device validation or production integration. No production adoption decision.
+- PR #71 — merged documentation reconciliation. Exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation, app launch and OSV.
+- PR #55 — closed; its GridCraft evaluation and ADR are consolidated in PR #71.
+- PR #56 — merged as an isolated, read-only GridCraft Android build workflow. POC run #10 and Android CI #803 passed. It does not integrate GridCraft into FORMA or approve production adoption.
+- PR #77 — merged; it adds Satisfy for distinct Cursive rendering, packaged font attribution, actual typeface instrumentation coverage and password auto-hide on background.
+- PR #74 — closed as superseded by PR #78. Its six-file snapshot predates PRs #75–#77 and the PR #56 merge; none of that stale snapshot was merged.
 - PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
 - PR #11 — closed as stale. Its reusable editor-header component may be reconsidered on a fresh current-main branch, but its older CSV/presentation screen changes were not merged.
 - PR #10 — closed; its creation-centre proposal is superseded by the current Discover destination and its supported Create workflows.
@@ -54,6 +61,7 @@ The optional GitHub Dependency Review job is skipped because the repository depe
 - Sheets is **not** full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and several advanced OOXML features remain unimplemented; unsupported content is rejected rather than silently discarded.
 - CSV uses strict UTF-8 decoding, bounded processing and spreadsheet formula-injection mitigation.
 - PDF preview applies input-size, page-count and bitmap-memory bounds.
+- Signature Studio supports password-protected PDF signing, masked/revealable password entry with background auto-mask, and distinct locally bundled Cursive and Dancing Script typefaces. Preview and export use the same typeface mapping; passwords are not persisted in signing drafts or logs.
 - SAF folder browsing is read-only, uses persisted read grants and exact tree/document URI validation, and is merged. Real provider and permission-revocation behavior still requires physical-device testing.
 
 ## Physical-device validation
