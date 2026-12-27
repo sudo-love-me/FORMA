@@ -1315,16 +1315,38 @@ private fun FormaWorkspace(
                     }
                 },
                 onAddDocumentToCollection = { id, uri, displayName ->
-                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
-                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
-                    } else {
-                        val existingCollection = formaCollections.firstOrNull { it.id == id }
-                        if (existingCollection != null && uri in existingCollection.documentUris) {
-                            Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
-                            if (updated != formaCollections) formaCollections = updated
-                            else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val result = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                if (!RecentDocumentStore.hasReadAccess(context, uri)) {
+                                    null
+                                } else {
+                                    val existingCollection = formaCollections.firstOrNull { it.id == id }
+                                    if (existingCollection != null && uri in existingCollection.documentUris) {
+                                        emptyList()
+                                    } else {
+                                        FormaCollectionStore.addDocument(context, id, uri, displayName)
+                                    }
+                                }
+                            }
+                        }
+                        when {
+                            result == null -> Toast.makeText(
+                                context,
+                                "This file is no longer accessible. Select it again before organizing it.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            result.isEmpty() -> Toast.makeText(
+                                context,
+                                "This file is already in that collection.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            result != formaCollections -> formaCollections = result
+                            else -> Toast.makeText(
+                                context,
+                                "The file could not be added. The collection may be full or secure storage unavailable.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 },
