@@ -25,6 +25,8 @@ class RecentDocumentStoreValidationTest {
         assertFalse(RecentDocumentStore.isValidDocumentUri("content:///document/1"))
         assertFalse(RecentDocumentStore.isValidDocumentUri("content://"))
         assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider/document/%ZZ"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider/document/with space"))
     }
 
     @Test
