@@ -20,22 +20,29 @@ internal object FormaSecureStorage {
     private const val transformation = "AES/GCM/NoPadding"
     private const val ivLengthBytes = 12
     private const val authenticationTagBits = 128
+    private const val maxPlaintextBytes = 24_576
+    private const val maxEncodedPayloadChars = 33_000
 
     @Synchronized
     fun encrypt(plaintext: String): String {
         require(plaintext.isNotEmpty()) { "Cannot encrypt an empty value." }
+        val plaintextBytes = plaintext.toByteArray(Charsets.UTF_8)
+        require(plaintextBytes.size <= maxPlaintextBytes) {
+            "Document metadata exceeds FORMA's supported size."
+        }
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val ciphertext = cipher.doFinal(plaintextBytes)
         val payload = cipher.iv + ciphertext
         return Base64.encodeToString(payload, Base64.NO_WRAP)
     }
 
     @Synchronized
     fun decrypt(encodedPayload: String): String? {
+        if (encodedPayload.isBlank() || encodedPayload.length > maxEncodedPayloadChars) return null
         return try {
             val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
-            if (payload.size <= ivLengthBytes) return null
+            if (payload.size <= ivLengthBytes + 16) return null
             val iv = payload.copyOfRange(0, ivLengthBytes)
             val ciphertext = payload.copyOfRange(ivLengthBytes, payload.size)
             val cipher = Cipher.getInstance(transformation)

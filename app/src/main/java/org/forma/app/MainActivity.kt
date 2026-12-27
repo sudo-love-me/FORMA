@@ -235,6 +235,23 @@ private data class PdfPageResult(
     val pageCount: Int
 )
 
+private fun queryPdfSize(context: Context, uri: Uri): Long? {
+    return context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.SIZE),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+        if (!cursor.moveToFirst() || sizeColumn < 0 || cursor.isNull(sizeColumn)) {
+            null
+        } else {
+            cursor.getLong(sizeColumn).takeIf { it > 0L }
+        }
+    }
+}
+
 private suspend fun renderPdfPage(
     context: Context,
     uri: Uri,
@@ -243,7 +260,13 @@ private suspend fun renderPdfPage(
     val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
         ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
     descriptor.use { fileDescriptor ->
+        val descriptorSize = fileDescriptor.statSize.takeIf { it > 0L }
+        val providerSize = queryPdfSize(context, uri)
+        val verifiedSize = listOfNotNull(descriptorSize, providerSize).maxOrNull()
+        validatePdfInputSize(verifiedSize)
+
         PdfRenderer(fileDescriptor).use { renderer ->
+            validatePdfPageCount(renderer.pageCount)
             if (pageIndex !in 0 until renderer.pageCount) {
                 throw IndexOutOfBoundsException("That PDF page does not exist.")
             }
@@ -254,8 +277,13 @@ private suspend fun renderPdfPage(
                     renderSize.height,
                     Bitmap.Config.ARGB_8888
                 )
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                PdfPageResult(bitmap, renderer.pageCount)
+                try {
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    PdfPageResult(bitmap, renderer.pageCount)
+                } catch (failure: Exception) {
+                    bitmap.recycle()
+                    throw failure
+                }
             }
         }
     }
@@ -275,6 +303,10 @@ private fun PdfReaderScreen(
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
     var zoomScale by rememberSaveable(uri.toString()) { mutableStateOf(1f) }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(pageBitmap) {
+        val bitmapToRelease = pageBitmap
+        onDispose { bitmapToRelease?.recycle() }
+    }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri.toString(), pageIndex) { mutableStateOf(false) }

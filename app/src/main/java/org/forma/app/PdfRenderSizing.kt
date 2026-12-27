@@ -9,6 +9,24 @@ import kotlin.math.sqrt
  * longest edge and total pixel count. ARGB_8888 uses approximately four bytes
  * per pixel, so the default limit caps the bitmap near 24 MiB.
  */
+internal const val MAX_PDF_INPUT_BYTES = 100L * 1024L * 1024L
+internal const val MAX_PDF_PAGE_COUNT = 10_000
+
+internal fun validatePdfInputSize(sizeBytes: Long?) {
+    require(sizeBytes != null && sizeBytes > 0L) {
+        "FORMA cannot verify this PDF's file size. Choose a local copy or a document provider that reports its size."
+    }
+    require(sizeBytes <= MAX_PDF_INPUT_BYTES) {
+        "This PDF exceeds FORMA's 100 MB preview limit."
+    }
+}
+
+internal fun validatePdfPageCount(pageCount: Int) {
+    require(pageCount in 1..MAX_PDF_PAGE_COUNT) {
+        "This PDF exceeds FORMA's 10,000-page preview limit."
+    }
+}
+
 internal data class PdfRenderSize(
     val width: Int,
     val height: Int

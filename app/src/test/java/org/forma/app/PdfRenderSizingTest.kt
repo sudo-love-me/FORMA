@@ -50,6 +50,36 @@ class PdfRenderSizingTest {
         calculatePdfRenderSize(pageWidth = 612, pageHeight = -1)
     }
 
+    @Test
+    fun acceptsPdfInputAtConfiguredSizeLimit() {
+        validatePdfInputSize(MAX_PDF_INPUT_BYTES)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownPdfInputSize() {
+        validatePdfInputSize(null)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPdfInputAboveConfiguredSizeLimit() {
+        validatePdfInputSize(MAX_PDF_INPUT_BYTES + 1L)
+    }
+
+    @Test
+    fun acceptsPdfPageCountAtConfiguredLimit() {
+        validatePdfPageCount(MAX_PDF_PAGE_COUNT)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPdfWithNoPages() {
+        validatePdfPageCount(0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPdfAboveConfiguredPageLimit() {
+        validatePdfPageCount(MAX_PDF_PAGE_COUNT + 1)
+    }
+
     private fun assertWithinLimits(size: PdfRenderSize) {
         assertTrue(size.width <= 4096)
         assertTrue(size.height <= 4096)
