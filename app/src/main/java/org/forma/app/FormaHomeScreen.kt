@@ -264,8 +264,8 @@ internal fun FormaHomeContent(
                 AnimatedContent(
                     targetState = activeFileTab,
                     transitionSpec = {
-                        fadeIn(animationSpec = tween(160)) togetherWith
-                            fadeOut(animationSpec = tween(120))
+                        fadeIn(animationSpec = tween(FormaMotion.HOME_TAB_ENTER_MS)) togetherWith
+                            fadeOut(animationSpec = tween(FormaMotion.HOME_TAB_EXIT_MS))
                     },
                     label = "home-file-tab-content"
                 ) { selectedFileTab ->
