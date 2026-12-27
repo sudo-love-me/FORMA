@@ -37,6 +37,33 @@ class XlsxExportVerifierTest {
     }
 
     @Test
+    fun verifiesStreamsThatTemporarilyReturnZeroFromBulkRead() {
+        val source = object : java.io.InputStream() {
+            private var returnZero = true
+            private var offset = 0
+
+            override fun read(buffer: ByteArray, off: Int, len: Int): Int {
+                if (returnZero) {
+                    returnZero = false
+                    return 0
+                }
+                if (offset >= expected.size) return -1
+                val count = minOf(len, expected.size - offset)
+                System.arraycopy(expected, offset, buffer, off, count)
+                offset += count
+                return count
+            }
+
+            override fun read(): Int {
+                if (offset >= expected.size) return -1
+                return expected[offset++].toInt() and 0xFF
+            }
+        }
+
+        XlsxExportVerifier.verify(expected, source)
+    }
+
+    @Test
     fun rejectsEmptyExpectedPayload() {
         assertThrows(IOException::class.java) {
             XlsxExportVerifier.verify(ByteArray(0), ByteArrayInputStream(ByteArray(0)))
