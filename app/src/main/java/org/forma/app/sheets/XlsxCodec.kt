@@ -20,6 +20,29 @@ import java.util.zip.ZipOutputStream
  * Styles, charts, tables, validations, names, comments, images and advanced
  * workbook extensions are not preserved in this first codec milestone.
  */
+internal class XlsxImportBudget(
+    maxCells: Int = WorkbookLimits.MAX_STORED_CELLS_PER_WORKBOOK,
+    maxDimensions: Int = WorkbookLimits.MAX_STORED_DIMENSIONS_PER_WORKBOOK
+) {
+    private var remainingCells = maxCells
+    private var remainingDimensions = maxDimensions
+
+    init {
+        require(maxCells in 1..WorkbookLimits.MAX_STORED_CELLS_PER_WORKBOOK)
+        require(maxDimensions in 1..WorkbookLimits.MAX_STORED_DIMENSIONS_PER_WORKBOOK)
+    }
+
+    fun consumeCell() {
+        if (remainingCells <= 0) throw IOException("Workbook exceeds the total stored-cell limit.")
+        remainingCells--
+    }
+
+    fun consumeDimension() {
+        if (remainingDimensions <= 0) throw IOException("Workbook exceeds the total row and column dimension limit.")
+        remainingDimensions--
+    }
+}
+
 object XlsxCodec {
     private const val MAX_COMPRESSED_BYTES = 25 * 1024 * 1024
     private const val MAX_EXPANDED_BYTES = 80 * 1024 * 1024
@@ -39,12 +62,13 @@ object XlsxCodec {
         val sheets = parseWorkbookSheets(workbookXml)
         require(sheets.isNotEmpty() && sheets.size <= WorkbookLimits.MAX_SHEETS) { "Workbook worksheet count is unsupported." }
 
+        val importBudget = XlsxImportBudget()
         val worksheets = sheets.mapIndexed { index, sheetInfo ->
             val target = relationships[sheetInfo.relationshipId]
                 ?: throw IOException("A worksheet relationship is missing.")
             val path = resolveWorksheetPath(target)
             val sheetBytes = entries[path] ?: throw IOException("A worksheet part is missing.")
-            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden, styles)
+            parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden, styles, importBudget)
         }
         val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
         return Workbook(
@@ -207,7 +231,7 @@ object XlsxCodec {
         return result
     }
 
-    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean, styles: List<CellStyle>): Worksheet {
+    private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean, styles: List<CellStyle>, budget: XlsxImportBudget): Worksheet {
         val parser = secureParser(bytes)
         val cells = LinkedHashMap<CellAddress, CellRecord>()
         val columnWidths = LinkedHashMap<Int, Double>()
@@ -241,6 +265,7 @@ object XlsxCodec {
                         ) throw IOException("Column width is outside the supported range.")
                         for (column in min..max) {
                             val previous = columnWidths.put(column, width)
+                            if (previous == null) budget.consumeDimension()
                             if (previous != null && previous != width) {
                                 throw IOException("Workbook contains conflicting column widths.")
                             }
@@ -276,11 +301,13 @@ object XlsxCodec {
                         if (rowHeights.put(row, height) != null) {
                             throw IOException("Workbook contains duplicate row dimensions.")
                         }
+                        budget.consumeDimension()
                     }
                 }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "c" -> {
                     cellCount++
                     if (cellCount > WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet has too many stored cells.")
+                    budget.consumeCell()
                     val ref = parser.getAttributeValue(null, "r") ?: throw IOException("Cell reference is missing.")
                     address = try { CellAddress.parse(ref) } catch (_: IllegalArgumentException) { throw IOException("Invalid worksheet cell reference.") }
                     type = parser.getAttributeValue(null, "t")
