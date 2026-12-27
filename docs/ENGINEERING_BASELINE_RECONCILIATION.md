@@ -5,7 +5,7 @@
 
 ## Authority and source hierarchy
 
-1. The founder' adopted product decisions govern product direction.
+1. The sole founder's documented product decisions govern product direction.
 2. The official Team Governance policy governs team decision rights and repository workflow.
 3. The Master Design & Engineering Standard governs requirements, design, architecture, verification, risk, and documentation discipline.
 4. Repository ADRs govern accepted technical decisions within their stated scope.
