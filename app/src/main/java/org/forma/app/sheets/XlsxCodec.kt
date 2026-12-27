@@ -542,7 +542,12 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
         val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
         val paneXml = if (sheet.frozenRows > 0 || sheet.frozenColumns > 0) {
             val topLeft = CellAddress(sheet.frozenRows + 1, sheet.frozenColumns + 1)
-            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"${topLeft}\" activePane=\"bottomRight\" state=\"frozen\"/>"
+            val activePane = when {
+                sheet.frozenRows > 0 && sheet.frozenColumns > 0 -> "bottomRight"
+                sheet.frozenRows > 0 -> "bottomLeft"
+                else -> "topRight"
+            }
+            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"${topLeft}\" activePane=\"${activePane}\" state=\"frozen\"/>"
         } else ""
         val columnsXml = if (sheet.columnWidths.isEmpty()) "" else {
             "<cols>" + sheet.columnWidths.toSortedMap().entries.joinToString("") { (column, width) ->
