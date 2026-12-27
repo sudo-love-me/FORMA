@@ -109,3 +109,4 @@ FORMA separates open-source contribution from project governance, production sig
 - [Proposed MDES solo-maintainer addendum](docs/MASTER_DESIGN_ENGINEERING_STANDARD_SOLO_MAINTAINER_ADDENDUM.md)
 - [Release security policy](docs/RELEASE_SECURITY_POLICY.md)
 - [Philippine legal structure preparation](docs/PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md)
+- [Physical-device test plan](docs/PHYSICAL_DEVICE_TEST_PLAN.md)
