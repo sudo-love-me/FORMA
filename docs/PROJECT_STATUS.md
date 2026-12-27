@@ -34,7 +34,7 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 - PR #55 — closed; its GridCraft evaluation and ADR are consolidated in PR #71.
 - PR #56 — merged as an isolated, read-only GridCraft Android build workflow. POC run #10 and Android CI #803 passed. It does not integrate GridCraft into FORMA or approve production adoption.
 - PR #77 — merged; it adds Satisfy for distinct Cursive rendering, packaged font attribution, actual typeface instrumentation coverage and password auto-hide on background.
-- PR #74 — stale draft documentation PR; its content predates PRs #75–#77 and the PR #56 merge. Do not merge unchanged; supersede it with the current-main documentation reconciliation.
+- PR #74 — closed as superseded by PR #78. Its six-file snapshot predates PRs #75–#77 and the PR #56 merge; none of that stale snapshot was merged.
 - PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
 - PR #11 — closed as stale. Its reusable editor-header component may be reconsidered on a fresh current-main branch, but its older CSV/presentation screen changes were not merged.
 - PR #10 — closed; its creation-centre proposal is superseded by the current Discover destination and its supported Create workflows.
