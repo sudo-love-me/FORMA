@@ -26,17 +26,17 @@ internal object XlsxExportVerifier {
         while (true) {
             val count = actual.read(buffer)
             if (count < 0) break
-            if (count == 0) continue
-
-            totalBytes = try {
-                Math.addExact(totalBytes, count)
-            } catch (_: ArithmeticException) {
-                throw IOException("Exported workbook size overflowed the supported limit.")
+            if (count == 0) {
+                // A non-empty bulk read should normally make progress. Some provider streams
+                // nevertheless return zero; fall back to a single-byte read to avoid a busy loop.
+                val singleByte = actual.read()
+                if (singleByte < 0) break
+                totalBytes = checkedNextSize(totalBytes, 1, expected.size)
+                actualDigest.update(singleByte.toByte())
+                continue
             }
 
-            if (totalBytes > expected.size || totalBytes > MAX_EXPORT_BYTES) {
-                throw IOException("Exported workbook is larger than the expected file.")
-            }
+            totalBytes = checkedNextSize(totalBytes, count, expected.size)
             actualDigest.update(buffer, 0, count)
         }
 
@@ -45,5 +45,17 @@ internal object XlsxExportVerifier {
         ) {
             throw IOException("Exported workbook does not match the complete workbook data.")
         }
+    }
+
+    private fun checkedNextSize(current: Int, increment: Int, expectedSize: Int): Int {
+        val next = try {
+            Math.addExact(current, increment)
+        } catch (_: ArithmeticException) {
+            throw IOException("Exported workbook size overflowed the supported limit.")
+        }
+        if (next > expectedSize || next > MAX_EXPORT_BYTES) {
+            throw IOException("Exported workbook is larger than the expected file.")
+        }
+        return next
     }
 }
