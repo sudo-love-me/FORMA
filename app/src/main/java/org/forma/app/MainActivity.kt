@@ -13,6 +13,8 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import android.widget.Toast
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -41,6 +43,8 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -55,6 +59,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -394,6 +399,44 @@ private fun PdfReaderScreen(
     }
 }
 
+private fun readBoundedUtf8Document(
+    context: Context,
+    uri: Uri,
+    maximumBytes: Int = 1_048_576
+): String {
+    require(maximumBytes in 1..1_048_576) { "The text editor size limit is invalid." }
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
+    val bytes = input.use { stream ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            if (count == 0) continue
+            if (count > maximumBytes - total) {
+                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
+            }
+            total += count
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    }
+    val decoder = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+    return decoder.decode(ByteBuffer.wrap(bytes)).toString()
+}
+
+private fun safeDocumentDisplayName(rawName: String?): String {
+    val sanitized = rawName.orEmpty()
+        .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT }
+        .trim()
+        .take(255)
+    return sanitized.ifBlank { "Untitled file" }
+}
+
 private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     val uri = Uri.parse(document.uri)
     val mimeType = context.contentResolver.getType(uri) ?: "*/*"
@@ -420,28 +463,6 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
-private fun shareRecentDocument(context: Context, document: RecentDocument) {
-    try {
-        if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-            throw SecurityException("FORMA no longer has permission to access this file.")
-        }
-        val uri = Uri.parse(document.uri)
-        val mimeType = context.contentResolver.getType(uri) ?: "*/*"
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(shareIntent, "Share ${document.displayName}"))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No compatible app is available to share this file.", Toast.LENGTH_LONG).show()
-    } catch (_: SecurityException) {
-        Toast.makeText(context, "FORMA can no longer access this file. Select it again before sharing.", Toast.LENGTH_LONG).show()
-    } catch (_: Exception) {
-        Toast.makeText(context, "FORMA could not open the share menu for this file.", Toast.LENGTH_LONG).show()
-    }
-}
 
 private fun openSharedStorageFile(context: Context, file: java.io.File) {
     try {
@@ -484,6 +505,16 @@ private fun openSharedStorageFile(context: Context, file: java.io.File) {
     }
 }
 
+private data class WorkspaceRecoveryState(
+    val recentDocuments: List<RecentDocument>,
+    val starredDocumentUris: Set<String>,
+    val collections: List<FormaCollection>,
+    val selectedSafTreeUri: Uri?,
+    val textDraft: TextDraft?,
+    val csvUri: String?,
+    val hasPresentationDraft: Boolean
+)
+
 private fun formaHasAllFilesAccess(context: Context): Boolean =
     android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
 
@@ -496,25 +527,38 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val draftScope = rememberCoroutineScope()
-    val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
-    var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
-    var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
-    var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
+    var recentDocuments by remember { mutableStateOf<List<RecentDocument>>(emptyList()) }
+    var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
+    var safTreeLoaded by remember { mutableStateOf(false) }
+    var workspaceRecoveryLoaded by remember { mutableStateOf(false) }
+    var starredDocumentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var formaCollections by remember { mutableStateOf<List<FormaCollection>>(emptyList()) }
+    val safFolderScope = rememberCoroutineScope()
+    val recentStoreMutex = remember { Mutex() }
+
+    val refreshRecentDocuments: () -> Unit = {
+        safFolderScope.launch {
+            val updated = recentStoreMutex.withLock {
+                withContext(Dispatchers.IO) { RecentDocumentStore.load(context) }
+            }
+            recentDocuments = updated
+        }
+    }
+
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
-    var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
-    var noteTitle by rememberSaveable { mutableStateOf(restoredDraft?.title ?: "Untitled note") }
-    var noteBody by rememberSaveable { mutableStateOf(restoredDraft?.body ?: "") }
-    var editorHeading by rememberSaveable { mutableStateOf(restoredDraft?.heading ?: "New text note") }
-    var saveButtonLabel by rememberSaveable { mutableStateOf(restoredDraft?.saveLabel ?: "Save note") }
-    var noteUri by rememberSaveable { mutableStateOf(restoredDraft?.uri) }
+    var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
+    var noteBody by rememberSaveable { mutableStateOf("") }
+    var editorHeading by rememberSaveable { mutableStateOf("New text note") }
+    var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
+    var noteUri by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -527,11 +571,47 @@ private fun FormaWorkspace(
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
     }
-
     LaunchedEffect(context) {
-        val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
-        if (recoveredCsvUri != null) csvUri = recoveredCsvUri
-        if (EditorDraftStore.loadPresentationAsync(context) != null) isCreatingPresentation = true
+        val restoredState = recentStoreMutex.withLock {
+            withContext(Dispatchers.IO) {
+                WorkspaceRecoveryState(
+                    recentDocuments = RecentDocumentStore.load(context),
+                    starredDocumentUris = RecentDocumentStore.loadStarred(context),
+                    collections = FormaCollectionStore.load(context),
+                    selectedSafTreeUri = SafTreeStore.load(context),
+                    textDraft = TextDraftStore.load(context),
+                    csvUri = EditorDraftStore.loadLatestCsvUri(context),
+                    hasPresentationDraft = EditorDraftStore.loadPresentation(context) != null
+                )
+            }
+        }
+        recentDocuments = restoredState.recentDocuments
+        starredDocumentUris = restoredState.starredDocumentUris
+        formaCollections = restoredState.collections
+        selectedSafTreeUri = restoredState.selectedSafTreeUri
+        csvUri = restoredState.csvUri
+        isCreatingPresentation = restoredState.hasPresentationDraft
+        restoredState.textDraft?.let { draft ->
+            noteTitle = draft.title
+            noteBody = draft.body
+            editorHeading = draft.heading
+            saveButtonLabel = draft.saveLabel
+            noteUri = draft.uri
+            isCreatingNote = true
+            Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
+        }
+        safTreeLoaded = true
+        workspaceRecoveryLoaded = true
+    }
+
+    if (!workspaceRecoveryLoaded) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -574,16 +654,18 @@ private fun FormaWorkspace(
     LaunchedEffect(isCreatingNote, noteTitle, noteBody, editorHeading, saveButtonLabel) {
         if (isCreatingNote) {
             delay(500)
-            TextDraftStore.save(
-                context,
-                TextDraft(
-                    title = noteTitle,
-                    body = noteBody,
-                    heading = editorHeading,
-                    saveLabel = saveButtonLabel,
-                    uri = noteUri
+            withContext(Dispatchers.IO) {
+                TextDraftStore.save(
+                    context,
+                    TextDraft(
+                        title = noteTitle,
+                        body = noteBody,
+                        heading = editorHeading,
+                        saveLabel = saveButtonLabel,
+                        uri = noteUri
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -604,17 +686,11 @@ private fun FormaWorkspace(
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestIsCreatingNote) {
-                TextDraftStore.save(context, latestNoteDraft)
+                safFolderScope.launch(Dispatchers.IO) { TextDraftStore.save(context, latestNoteDraft) }
             }
         }
         lifecycle?.addObserver(observer)
         onDispose { lifecycle?.removeObserver(observer) }
-    }
-
-    LaunchedEffect(Unit) {
-        if (restoredDraft != null) {
-            Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
-        }
     }
 
     val saveCsv = rememberLauncherForActivityResult(
@@ -625,23 +701,48 @@ private fun FormaWorkspace(
         } else {
             val content = pendingCsvContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingCsvContent = null
-                    csvUri?.let { uri -> draftScope.launch { EditorDraftStore.clearCsvAsync(context, uri) } }
-                    csvUri = null
-                    Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
-                    Toast.makeText(
-                        context,
-                        "CSV wasn't saved. Your edits are still open. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                safFolderScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                        }
+                        val updated = try {
+                            recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.remember(context, uri)
+                                    RecentDocumentStore.load(context)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (updated != null) recentDocuments = updated
+                        pendingCsvContent = null
+                        val draftWasCleared = withContext(Dispatchers.IO) {
+                            csvUri?.let { EditorDraftStore.clearCsvAsync(context, it) } ?: true
+                        }
+                        if (draftWasCleared) csvUri = null
+                        Toast.makeText(
+                            context,
+                            if (draftWasCleared && updated != null) {
+                                "CSV copy saved."
+                            } else if (!draftWasCleared) {
+                                "CSV copy saved. The recovery draft was retained because cleanup failed."
+                            } else {
+                                "CSV copy saved, but FORMA could not add it to recent files."
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (failure: Exception) {
+                        val detail = failure.message ?: "The storage provider could not write the file."
+                        Toast.makeText(
+                            context,
+                            "CSV wasn't saved. Your edits are still open. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -655,23 +756,46 @@ private fun FormaWorkspace(
         } else {
             val content = pendingPresentationContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingPresentationContent = null
-                    draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
-                    isCreatingPresentation = false
-                    Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
-                    Toast.makeText(
-                        context,
-                        "Export failed. Your slides are still here. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                safFolderScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                        }
+                        val updated = try {
+                            recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.remember(context, uri)
+                                    RecentDocumentStore.load(context)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (updated != null) recentDocuments = updated
+                        pendingPresentationContent = null
+                        val draftWasCleared = withContext(Dispatchers.IO) {
+                            EditorDraftStore.clearPresentationAsync(context)
+                        }
+                        if (draftWasCleared) isCreatingPresentation = false
+                        Toast.makeText(
+                            context,
+                            when {
+                                !draftWasCleared -> "Presentation exported. The recovery draft was retained because cleanup failed."
+                                updated == null -> "Presentation exported, but FORMA could not add it to recent files."
+                                else -> "Presentation exported as Markdown."
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (failure: Exception) {
+                        val detail = failure.message ?: "The storage provider could not write the file."
+                        Toast.makeText(
+                            context,
+                            "Export failed. Your slides are still here. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -683,22 +807,41 @@ private fun FormaWorkspace(
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
-            try {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("The selected location could not be opened.")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                recentDocuments = RecentDocumentStore.remember(context, uri)
-                noteUri = uri.toString()
-                TextDraftStore.clear(context)
-                Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
-                isCreatingNote = false
-            } catch (failure: Exception) {
-                val detail = failure.message ?: "The storage provider could not write the file."
-                Toast.makeText(
-                    context,
-                    "Note wasn't saved. Your draft is still available. $detail",
-                    Toast.LENGTH_LONG
-                ).show()
+            val body = noteBody
+            safFolderScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                        TextDraftStore.clear(context)
+                    }
+                    val updated = try {
+                        recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.remember(context, uri)
+                                RecentDocumentStore.load(context)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (updated != null) recentDocuments = updated
+                    noteUri = uri.toString()
+                    isCreatingNote = false
+                    Toast.makeText(
+                        context,
+                        if (updated != null) "Text note saved." else "Text note saved, but FORMA could not add it to recent files.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (failure: Exception) {
+                    val detail = failure.message ?: "The storage provider could not write the file."
+                    Toast.makeText(
+                        context,
+                        "Note wasn't saved. Your draft is still available. $detail",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -707,54 +850,55 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            val updated = RecentDocumentStore.remember(context, uri)
-            recentDocuments = updated
-            val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (mimeType == "application/pdf" || uri.lastPathSegment.orEmpty().endsWith(".pdf", true)) {
-                pdfUri = uri.toString()
-            } else if (mimeType.startsWith("image/")) {
-                imageUri = uri.toString()
-            } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
-                csvUri = uri.toString()
-            } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
+            safFolderScope.launch {
                 try {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Could not read this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > 1_048_576) {
-                                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
-                            }
-                            output.write(buffer, 0, count)
+                    val opened = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val updated = RecentDocumentStore.remember(context, uri)
+                            val mimeType = context.contentResolver.getType(uri).orEmpty()
+                            val providerName = context.contentResolver.query(
+                                uri,
+                                arrayOf(OpenableColumns.DISPLAY_NAME),
+                                null,
+                                null,
+                                null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            } ?: uri.lastPathSegment
+                            val displayName = safeDocumentDisplayName(providerName)
+                            val text = if (
+                                mimeType == "text/plain" ||
+                                displayName.endsWith(".txt", true)
+                            ) readBoundedUtf8Document(context, uri) else null
+                            Triple(updated, mimeType, displayName to text)
                         }
-                        output.toByteArray()
                     }
-                    val displayName = context.contentResolver.query(
-                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    } ?: "Text file"
-                    noteTitle = displayName.substringBeforeLast('.', displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
-                } catch (error: Exception) {
+                    recentDocuments = opened.first
+                    val mimeType = opened.second
+                    val displayName = opened.third.first
+                    when {
+                        mimeType == "application/pdf" || displayName.endsWith(".pdf", true) ->
+                            pdfUri = uri.toString()
+                        mimeType.startsWith("image/") -> imageUri = uri.toString()
+                        mimeType == "text/csv" || displayName.endsWith(".csv", true) ->
+                            csvUri = uri.toString()
+                        mimeType == "text/plain" || displayName.endsWith(".txt", true) -> {
+                            noteTitle = displayName.substringBeforeLast('.', displayName)
+                            noteBody = opened.third.second.orEmpty()
+                            noteUri = uri.toString()
+                            editorHeading = "Edit text file"
+                            saveButtonLabel = "Save"
+                            isCreatingNote = true
+                        }
+                        else -> openWithInstalledApp(context, RecentDocument(uri.toString(), displayName))
+                    }
+                } catch (failure: Exception) {
                     Toast.makeText(
                         context,
-                        error.message ?: "FORMA could not read this text file.",
+                        failure.message ?: "FORMA could not open this file.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
-            } else {
-                updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
             }
         }
     }
@@ -762,23 +906,58 @@ private fun FormaWorkspace(
     val importDocuments = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris: List<Uri> ->
-        if (selectedUris.isNotEmpty()) {
-            try {
-                selectedUris.forEach { selectedUri ->
-                    RecentDocumentStore.remember(context, selectedUri)
+        if (selectedUris.size > 500) {
+            Toast.makeText(
+                context,
+                "Select 500 or fewer files at a time.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else if (selectedUris.isNotEmpty()) {
+            safFolderScope.launch {
+                try {
+                    val updated = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            selectedUris.forEach { selectedUri ->
+                                RecentDocumentStore.remember(context, selectedUri)
+                            }
+                            RecentDocumentStore.load(context)
+                        }
+                    }
+                    recentDocuments = updated
+                    Toast.makeText(
+                        context,
+                        selectedUris.size.toString() + " file(s) added to your FORMA library.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (failure: Exception) {
+                    Toast.makeText(
+                        context,
+                        failure.message ?: "FORMA could not import the selected files.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
-                recentDocuments = RecentDocumentStore.load(context)
-                Toast.makeText(
-                    context,
-                    "${selectedUris.size} file(s) added to your FORMA library.",
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (failure: Exception) {
-                Toast.makeText(
-                    context,
-                    failure.message ?: "FORMA could not import the selected files.",
-                    Toast.LENGTH_LONG
-                ).show()
+            }
+        }
+    }
+
+    val chooseSafFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            safFolderScope.launch {
+                val saved = recentStoreMutex.withLock {
+                    withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                }
+                if (saved) {
+                    selectedSafTreeUri = uri
+                    Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "FORMA could not securely save access to this folder. No folder data was changed.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -809,56 +988,74 @@ private fun FormaWorkspace(
     }
 
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
-        try {
-            val uri = Uri.parse(document.uri)
-            if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-                throw SecurityException("FORMA no longer has permission to open this file.")
-            }
-            val type = context.contentResolver.getType(uri).orEmpty()
-            when {
-                type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
-                type.startsWith("image/") -> imageUri = document.uri
-                type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
-                type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 1_048_576) { "This text file is larger than FORMA's 1 MB editor limit." }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
+        safFolderScope.launch {
+            try {
+                val uri = Uri.parse(document.uri)
+                val (type, textContent) = withContext(Dispatchers.IO) {
+                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                        throw SecurityException("FORMA no longer has permission to open this file.")
                     }
-                    noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
+                    val mimeType = context.contentResolver.getType(uri).orEmpty()
+                    val text = if (
+                        mimeType == "text/plain" ||
+                        document.displayName.endsWith(".txt", true)
+                    ) {
+                        readBoundedUtf8Document(context, uri)
+                    } else {
+                        null
+                    }
+                    mimeType to text
                 }
-                else -> openWithInstalledApp(context, document)
-            }
-        } catch (failure: Exception) {
-            if (isRecoverableDocumentAccessFailure(failure)) {
-                recentDocuments = RecentDocumentStore.remove(context, document)
-                Toast.makeText(
-                    context,
-                    "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
-                    Toast.LENGTH_LONG
-                ).show()
-                openDocument.launch(arrayOf("*/*"))
-            } else {
-                Toast.makeText(
-                    context,
-                    failure.message ?: "FORMA could not open this file.",
-                    Toast.LENGTH_LONG
-                ).show()
+                when {
+                    type == "application/pdf" || document.displayName.endsWith(".pdf", true) ->
+                        pdfUri = document.uri
+                    type.startsWith("image/") -> imageUri = document.uri
+                    type == "text/csv" || document.displayName.endsWith(".csv", true) ->
+                        csvUri = document.uri
+                    type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
+                        noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
+                        noteBody = textContent.orEmpty()
+                        noteUri = uri.toString()
+                        editorHeading = "Edit text file"
+                        saveButtonLabel = "Save"
+                        isCreatingNote = true
+                    }
+                    else -> openWithInstalledApp(context, document)
+                }
+            } catch (failure: Exception) {
+                if (isRecoverableDocumentAccessFailure(failure)) {
+                    val updatedState = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val updatedRecent = RecentDocumentStore.remove(context, document)
+                            var updatedCollections = formaCollections
+                            formaCollections.forEach { collection ->
+                                updatedCollections = FormaCollectionStore.removeDocument(
+                                    context,
+                                    collection.id,
+                                    document.uri
+                                )
+                            }
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                            val updatedStarred = RecentDocumentStore.loadStarred(context)
+                            Triple(updatedRecent, updatedStarred, updatedCollections)
+                        }
+                    }
+                    recentDocuments = updatedState.first
+                    starredDocumentUris = updatedState.second
+                    formaCollections = updatedState.third
+                    Toast.makeText(
+                        context,
+                        "FORMA can no longer access " + document.displayName + ". Select the file again to restore access.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    openDocument.launch(arrayOf("*/*"))
+                } else {
+                    Toast.makeText(
+                        context,
+                        failure.message ?: "FORMA could not open this file.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -866,7 +1063,27 @@ private fun FormaWorkspace(
     val recoverRecentDocument: (String?) -> Unit = { failedUri ->
         failedUri?.let { value ->
             recentDocuments.firstOrNull { it.uri == value }?.let { document ->
-                recentDocuments = RecentDocumentStore.remove(context, document)
+                safFolderScope.launch {
+                    val updatedState = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val updatedRecent = RecentDocumentStore.remove(context, document)
+                            var updatedCollections = formaCollections
+                            formaCollections.forEach { collection ->
+                                updatedCollections = FormaCollectionStore.removeDocument(
+                                    context,
+                                    collection.id,
+                                    document.uri
+                                )
+                            }
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                            val updatedStarred = RecentDocumentStore.loadStarred(context)
+                            Triple(updatedRecent, updatedStarred, updatedCollections)
+                        }
+                    }
+                    recentDocuments = updatedState.first
+                    starredDocumentUris = updatedState.second
+                    formaCollections = updatedState.third
+                }
             }
         }
         pdfUri = null
@@ -986,7 +1203,7 @@ private fun FormaWorkspace(
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
                 onClose = { activeToolName = null },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+                onSaved = refreshRecentDocuments
             )
         } else if (pdfUri != null) {
             DocumentStudioPdfReader(
@@ -1012,7 +1229,25 @@ private fun FormaWorkspace(
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
-                    csvUri?.let { documentUri -> EditorDraftStore.clearCsvAsync(context, documentUri) } ?: false
+                    val draftUri = csvUri
+                    if (draftUri != null) {
+                        safFolderScope.launch {
+                            val cleared = withContext(Dispatchers.IO) {
+                                EditorDraftStore.clearCsvAsync(context, draftUri)
+                            }
+                            if (cleared) {
+                                csvUri = null
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "FORMA could not clear the recovery draft. It has been preserved.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    } else {
+                        csvUri = null
+                    }
                 }
             )
         } else if (isCreatingPresentation) {
@@ -1041,16 +1276,31 @@ private fun FormaWorkspace(
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                         saveNoteAs.launch(fileName)
                     } else {
-                        try {
-                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
-                                ?: throw IllegalStateException("The original file could not be opened for saving.")
-                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
-                            TextDraftStore.clear(context)
-                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                            isCreatingNote = false
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                        val content = noteBody
+                        safFolderScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
+                                        ?: throw IllegalStateException("The original file could not be opened for saving.")
+                                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                                    TextDraftStore.clear(context)
+                                }
+                                val updated = recentStoreMutex.withLock {
+                                    withContext(Dispatchers.IO) {
+                                        RecentDocumentStore.remember(context, Uri.parse(existingUri))
+                                        RecentDocumentStore.load(context)
+                                    }
+                                }
+                                recentDocuments = updated
+                                Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                                isCreatingNote = false
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Couldn't save changes. Your draft is safe. " + (failure.message ?: "Please try Save as."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 },
@@ -1060,8 +1310,10 @@ private fun FormaWorkspace(
                     saveNoteAs.launch(fileName)
                 },
                 onDiscard = {
-                    TextDraftStore.clear(context)
-                    isCreatingNote = false
+                    safFolderScope.launch {
+                        withContext(Dispatchers.IO) { TextDraftStore.clear(context) }
+                        isCreatingNote = false
+                    }
                 }
             )
         } else if (galleryOpen) {
@@ -1092,23 +1344,43 @@ private fun FormaWorkspace(
                     }
                 },
                 onImport = { selected ->
-                    try {
-                        selected.forEach { item ->
-                            RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
+                    if (selected.size > 500) {
+                        Toast.makeText(context, "Select 500 or fewer media items at a time.", Toast.LENGTH_LONG).show()
+                    } else {
+                        safFolderScope.launch {
+                            try {
+                                val updated = recentStoreMutex.withLock {
+                                    withContext(Dispatchers.IO) {
+                                        selected.forEach { item ->
+                                            RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
+                                        }
+                                        RecentDocumentStore.load(context)
+                                    }
+                                }
+                                recentDocuments = updated
+                                val storedCount = selected.count { item ->
+                                    updated.any { document -> document.uri == item.uri.toString() }
+                                }
+                                if (storedCount == selected.size) {
+                                    galleryOpen = false
+                                    Toast.makeText(context, "$storedCount media item(s) added to Files.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Only $storedCount of ${selected.size} media item(s) could be saved to the library. Check secure storage and gallery permission.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Could not add selected media. Check secure storage and gallery permission, then try again.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
-                        recentDocuments = RecentDocumentStore.load(context)
-                        val storedCount = selected.count { item ->
-                            recentDocuments.any { document -> document.uri == item.uri.toString() }
-                        }
-                        if (storedCount == selected.size) {
-                            galleryOpen = false
-                            Toast.makeText(context, "$storedCount media item(s) added to Files.", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(context, "Only $storedCount of ${selected.size} media item(s) could be saved to the library. Check secure storage and gallery access.", Toast.LENGTH_LONG).show()
-                        }
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Could not add selected media. Check secure storage and gallery permission, then try again.", Toast.LENGTH_LONG).show()
                     }
+
                 },
                 onClose = { galleryOpen = false }
             )
@@ -1117,7 +1389,20 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onToggleStar = { document ->
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.setStarred(
+                                context,
+                                document.uri,
+                                document.uri !in starredDocumentUris
+                                )
+                            }
+                        }
+                        starredDocumentUris = updated
+                    }
+                },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
@@ -1177,53 +1462,142 @@ private fun FormaWorkspace(
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
                 collections = formaCollections,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onToggleStar = { document ->
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.setStarred(
+                                    context,
+                                    document.uri,
+                                    document.uri !in starredDocumentUris
+                                )
+                            }
+                        }
+                        starredDocumentUris = updated
+                    }
+                },
                 onCreateCollection = { name ->
-                    val updated = FormaCollectionStore.create(context, name)
-                    if (updated.size > formaCollections.size) {
-                        formaCollections = updated
-                    } else {
-                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { FormaCollectionStore.create(context, name) }
+                        }
+                        if (updated.size > formaCollections.size) {
+                            formaCollections = updated
+                        } else {
+                            Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
                 onRenameCollection = { id, name ->
-                    val updated = FormaCollectionStore.rename(context, id, name)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { FormaCollectionStore.rename(context, id, name) }
+                        }
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onDeleteCollection = { id ->
-                    val updated = FormaCollectionStore.delete(context, id)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val existing = formaCollections.firstOrNull { it.id == id }
+                                val result = FormaCollectionStore.delete(context, id)
+                                if (result != formaCollections && existing != null) {
+                                    existing.documentUris.forEach { uri ->
+                                        SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                                    }
+                                }
+                                result
+                            }
+                        }
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onAddDocumentToCollection = { id, uri, displayName ->
-                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
-                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
-                    } else {
-                        val existingCollection = formaCollections.firstOrNull { it.id == id }
-                        if (existingCollection != null && uri in existingCollection.documentUris) {
-                            Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
-                            if (updated != formaCollections) formaCollections = updated
-                            else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val outcome = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                if (!RecentDocumentStore.hasReadAccess(context, uri)) {
+                                    0 to formaCollections
+                                } else {
+                                    val existingCollection = formaCollections.firstOrNull { it.id == id }
+                                    if (existingCollection != null && uri in existingCollection.documentUris) {
+                                        1 to formaCollections
+                                    } else {
+                                        2 to FormaCollectionStore.addDocument(context, id, uri, displayName)
+                                    }
+                                }
+                            }
+                        }
+                        when (outcome.first) {
+                            0 -> Toast.makeText(
+                                context,
+                                "This file is no longer accessible. Select it again before organizing it.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            1 -> Toast.makeText(
+                                context,
+                                "This file is already in that collection.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            else -> {
+                                if (outcome.second != formaCollections) {
+                                    formaCollections = outcome.second
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "The file could not be added. The collection may be full or secure storage unavailable.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     }
                 },
                 onRemoveDocumentFromCollection = { id, uri ->
-                    val updated = FormaCollectionStore.removeDocument(context, id, uri)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val result = FormaCollectionStore.removeDocument(context, id, uri)
+                                SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                                result
+                            }
+                        }
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onSetCollectionDocuments = { id, documents ->
                     val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
                     val newlyAddedUris = documents.keys - existingUris
-                    if (documents.size > 500 || newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
-                        Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                    if (documents.size > 500) {
+                        Toast.makeText(context, "A collection cannot contain more than 500 files.", Toast.LENGTH_LONG).show()
                     } else {
-                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
-                        if (updated != formaCollections) formaCollections = updated
-                        else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                        safFolderScope.launch {
+                            val result = recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    if (newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                                        null
+                                    } else {
+                                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
+                                        val removedUris = existingUris - documents.keys
+                                        removedUris.forEach {
+                                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it))
+                                        }
+                                        (updated to removedUris)
+                                    }
+                                }
+                            }
+                            if (result == null) {
+                                Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                            } else {
+                                val (updated, _) = result
+                                if (updated != formaCollections) formaCollections = updated
+                                else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
                 },
                 searchQuery = fileSearchQuery,
@@ -1251,11 +1625,92 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onOpenRecent = openRecentDocument,
-                onShareDocument = { document -> shareRecentDocument(context, document) },
+                onShareDocument = { document ->
+                    safFolderScope.launch {
+                        try {
+                            val mimeType = recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                                        throw SecurityException("FORMA no longer has permission to access this file.")
+                                    }
+                                    context.contentResolver.getType(Uri.parse(document.uri)) ?: "*/*"
+                                }
+                            }
+                            val uri = Uri.parse(document.uri)
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = mimeType
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share " + document.displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not share this file.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
                 onRemoveRecent = { document ->
-                    recentDocuments = RecentDocumentStore.remove(context, document)
-                    formaCollections.forEach { collection ->
-                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    safFolderScope.launch {
+                        val updatedState = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val updatedRecent = RecentDocumentStore.remove(context, document)
+                                var updatedCollections = formaCollections
+                                formaCollections.forEach { collection ->
+                                    updatedCollections = FormaCollectionStore.removeDocument(
+                                        context,
+                                        collection.id,
+                                        document.uri
+                                    )
+                                }
+                                SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                                val updatedStarred = RecentDocumentStore.loadStarred(context)
+                                Triple(updatedRecent, updatedStarred, updatedCollections)
+                            }
+                        }
+                        recentDocuments = updatedState.first
+                        starredDocumentUris = updatedState.second
+                        formaCollections = updatedState.third
+                    }
+                },
+                isSafTreeLoaded = safTreeLoaded,
+                selectedSafTreeUri = selectedSafTreeUri,
+                onChooseSafFolder = { chooseSafFolder.launch(null) },
+                onRemoveSafFolder = {
+                    safFolderScope.launch {
+                        val cleared = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        }
+                        if (cleared) {
+                            selectedSafTreeUri = null
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not securely remove the saved folder reference.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    safFolderScope.launch {
+                        try {
+                            recentDocuments = recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.rememberRestored(context, uri, displayName)
+                                }
+                            }
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this file.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             )
