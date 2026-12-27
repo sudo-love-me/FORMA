@@ -83,7 +83,7 @@ class WorkbookModelTest {
 
     @Test
     fun acceptsXmlWhitespaceAndValidSupplementaryCharacters() {
-        val validText = "tab\\tline\\nreturn\\r emoji 😀"
+        val validText = "tab\tline\nreturn\r emoji 😀"
         assertTrue(isValidXml10Text(validText))
         assertEquals(validText, CellValue.Text(validText).value)
         val formula = CellValue.Formula("=A1+1")
