@@ -80,8 +80,12 @@ object XlsxCodec {
     }
 
     fun export(workbook: Workbook): ByteArray {
-        require(workbook.sheets.sumOf { it.cells.size.toLong() } <= 250_000L) {
+        require(workbook.sheets.sumOf { it.cells.size.toLong() } <= WorkbookLimits.MAX_STORED_CELLS_PER_WORKBOOK.toLong()) {
             "Workbook exceeds the safe XLSX export cell limit."
+        }
+        require(workbook.sheets.sumOf { (it.columnWidths.size + it.rowHeights.size).toLong() } <=
+            WorkbookLimits.MAX_STORED_DIMENSIONS_PER_WORKBOOK.toLong()) {
+            "Workbook exceeds the safe XLSX row and column dimension limit."
         }
         val styles = collectStyles(workbook)
         val styleIds = styles.withIndex().associate { it.value to it.index }
