@@ -775,7 +775,7 @@ private fun FormaWorkspace(
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var docxTitle by rememberSaveable { mutableStateOf<String?>(null) }
-    var docxText by rememberSaveable { mutableStateOf<String?>(null) }
+    var docxText by remember { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
     var safTreeLoaded by remember { mutableStateOf(false) }
