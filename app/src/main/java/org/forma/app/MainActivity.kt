@@ -736,23 +736,46 @@ private fun FormaWorkspace(
         } else {
             val content = pendingPresentationContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingPresentationContent = null
-                    EditorDraftStore.clearPresentation(context)
-                    isCreatingPresentation = false
-                    Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
-                    Toast.makeText(
-                        context,
-                        "Export failed. Your slides are still here. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                safFolderScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                        }
+                        val updated = try {
+                            recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.remember(context, uri)
+                                    RecentDocumentStore.load(context)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (updated != null) recentDocuments = updated
+                        pendingPresentationContent = null
+                        val draftWasCleared = withContext(Dispatchers.IO) {
+                            EditorDraftStore.clearPresentation(context)
+                        }
+                        if (draftWasCleared) isCreatingPresentation = false
+                        Toast.makeText(
+                            context,
+                            when {
+                                !draftWasCleared -> "Presentation exported. The recovery draft was retained because cleanup failed."
+                                updated == null -> "Presentation exported, but FORMA could not add it to recent files."
+                                else -> "Presentation exported as Markdown."
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (failure: Exception) {
+                        val detail = failure.message ?: "The storage provider could not write the file."
+                        Toast.makeText(
+                            context,
+                            "Export failed. Your slides are still here. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
