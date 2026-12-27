@@ -20,7 +20,7 @@
 | #69 | FORMA Sheets foundation and XLSX import/export | #1148 | Passed, including Android instrumentation tests |
 | #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
 
-PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge main run #1166 was queued at the last check; do not claim it passed until it completes.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge main run #1166 completed successfully after PR #70.
 
 ## Active work and repository reconciliation
 
