@@ -262,8 +262,13 @@ object RecentDocumentStore {
         }
     }
 
-    internal fun isValidDocumentUri(uri: String): Boolean =
-        uri.isNotBlank() && uri.length <= maximumUriCharacters
+    internal fun isValidDocumentUri(uri: String): Boolean {
+        if (uri.isBlank() || uri.length > maximumUriCharacters) return false
+        if (uri.any { Character.isISOControl(it) }) return false
+        val parsed = Uri.parse(uri)
+        return parsed.scheme.equals("content", ignoreCase = true) &&
+            !parsed.authority.isNullOrBlank()
+    }
 
     internal fun sanitizeDisplayName(value: String): String {
         val sanitized = value
