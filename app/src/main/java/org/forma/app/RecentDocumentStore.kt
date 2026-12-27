@@ -146,12 +146,17 @@ object RecentDocumentStore {
         val current = load(context)
         val updated = current.filterNot { it.uri == document.uri }
         if (!save(context, updated)) return current
-        setStarred(context, document.uri, false)
+        val starredAfter = setStarred(context, document.uri, false)
         val removedGrant = persistedGrantUri(Uri.parse(document.uri))
-        val grantStillUsed = updated.any { item ->
+        val grantStillUsedByRecent = updated.any { item ->
             persistedGrantUri(Uri.parse(item.uri)) == removedGrant
         }
-        if (!grantStillUsed) releaseReadGrant(context, removedGrant)
+        val grantStillUsedByStarred = starredAfter.any { starredUri ->
+            persistedGrantUri(Uri.parse(starredUri)) == removedGrant
+        }
+        if (!grantStillUsedByRecent && !grantStillUsedByStarred) {
+            releaseReadGrant(context, removedGrant)
+        }
         return updated
     }
 
