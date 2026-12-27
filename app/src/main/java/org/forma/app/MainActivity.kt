@@ -1733,9 +1733,16 @@ private fun FormaWorkspace(
                     else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
                 },
                 onDeleteCollection = { id ->
+                    val existing = formaCollections.firstOrNull { it.id == id }
                     val updated = FormaCollectionStore.delete(context, id)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                    if (updated != formaCollections) {
+                        formaCollections = updated
+                        existing?.documentUris?.forEach { uri ->
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                        }
+                    } else {
+                        Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onAddDocumentToCollection = { id, uri, displayName ->
                     if (!RecentDocumentStore.hasReadAccess(context, uri)) {
@@ -1753,8 +1760,12 @@ private fun FormaWorkspace(
                 },
                 onRemoveDocumentFromCollection = { id, uri ->
                     val updated = FormaCollectionStore.removeDocument(context, id, uri)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                    if (updated != formaCollections) {
+                        formaCollections = updated
+                        SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                    } else {
+                        Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onSetCollectionDocuments = { id, documents ->
                     val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
@@ -1763,8 +1774,14 @@ private fun FormaWorkspace(
                         Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
                     } else {
                         val updated = FormaCollectionStore.setDocuments(context, id, documents)
-                        if (updated != formaCollections) formaCollections = updated
-                        else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                        if (updated != formaCollections) {
+                            formaCollections = updated
+                            (existingUris - documents.keys).forEach { uri ->
+                                SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                            }
+                        } else {
+                            Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
                 searchQuery = fileSearchQuery,
