@@ -38,7 +38,7 @@ Target configuration:
 
 1. Remove the unavailable second-person approval requirement and latest-push approval requirement.
 2. Require the exact Android CI check `Build, test, and emulator smoke test`.
-3. Once the lockfile-only OSV check is stable and required on every PR, require `OSV dependency vulnerability scan` as well.
+3. Require the exact lockfile-only OSV check `OSV dependency vulnerability scan`.
 4. Retain pull-request requirement, resolved conversations, deletion protection and non-fast-forward protection.
 5. Re-read the ruleset after the owner changes it.
 

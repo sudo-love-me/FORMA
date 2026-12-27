@@ -41,12 +41,12 @@ The repository owner should edit the existing ruleset rather than create a secon
 | Block branch deletion | Keep enabled |
 | Block non-fast-forward updates | Keep enabled |
 | Update rule | Keep enabled so direct branch updates remain restricted |
-| Required status check | Add **Build, test, and emulator smoke test** |
+| Required status checks | Add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan** |
 | Status-check source | GitHub Actions |
 | Require branch to be up to date | Enable, if available in the ruleset UI |
 | Bypass actor | Prefer no bypass actors. Remove repository role ID 5 if the ruleset UI permits; if an emergency bypass is retained, restrict it to pull requests and document it as a residual risk. Never use it to bypass failed CI. |
 
-The exact status-check context was read from the successful Android CI run #788 check-runs API response. The check name is **Build, test, and emulator smoke test** and its source is GitHub Actions. Do not substitute the workflow display name **Android CI**.
+The exact status-check contexts were read from successful PR #60 run #1012 check-runs: **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**, both from GitHub Actions. Do not substitute the workflow display name **Android CI** or the skipped **Dependency vulnerability review** job.
 
 ## 3. Owner-only manual action
 
@@ -60,18 +60,19 @@ The owner must:
 4. In the pull-request rule, set required approving reviews to **0** and disable **Require approval of the most recent reviewable push**.
 5. Keep **Require conversation resolution before merging** enabled.
 6. Add the required status check **Build, test, and emulator smoke test** from **GitHub Actions**.
-7. Enable the option requiring the branch to be up to date before merging, if offered.
-8. Keep deletion and non-fast-forward protections enabled, and keep the update restriction that requires changes to go through a pull request.
-9. Remove the existing repository-role bypass actor if the UI permits. If GitHub requires an emergency bypass actor, keep it pull-request-only and record that it can weaken enforcement; never use it to merge a failing check.
-10. Save the ruleset.
-11. Re-read the ruleset and verify the saved JSON shows zero required approvals, latest-push approval disabled, the exact CI status check configured, the retained protections, and the intended bypass configuration.
+7. Add the required status check **OSV dependency vulnerability scan** from **GitHub Actions**.
+8. Enable the option requiring the branch to be up to date before merging, if offered.
+9. Keep deletion and non-fast-forward protections enabled, and keep the update restriction that requires changes to go through a pull request.
+10. Remove the existing repository-role bypass actor if the UI permits. If GitHub requires an emergency bypass actor, keep it pull-request-only and record that it can weaken enforcement; never use it to merge a failing check.
+11. Save the ruleset.
+12. Re-read the ruleset and verify the saved JSON shows zero required approvals, latest-push approval disabled, the exact CI status check configured, the retained protections, and the intended bypass configuration.
 
 Do not use a bypass to merge a failing or unverified change. Do not weaken protections merely to clear a blocked PR.
 
 ## 4. Verification evidence and limitations
 
-- Android CI run #788 completed successfully on PR #60 head 8b0ca35e0a5674b3b8c96d366af6a3db3fdc4336.
-- The check-run name was verified as **Build, test, and emulator smoke test**.
+- Android CI run #1012 completed successfully on PR #60 head `a0f2baff158478039b98375e14c3034cf9efbfaf`.
+- The check-run names were verified as **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**; both concluded success.
 - PR #60's workflow uses contents: read, immutable action SHA pins, persist-credentials: false, and contains no direct push or dependency-metadata generation step.
 - A required check configured in the ruleset only protects commits after the ruleset is saved. It does not retroactively make PR #60's current checks a merge gate.
 - This document is evidence and an instruction for the owner; it is not evidence that the ruleset has already been changed.
