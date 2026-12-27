@@ -131,6 +131,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -414,8 +415,7 @@ private data class FormaPressState(
 
 @Composable
 private fun rememberFormaImeVisibility(): Boolean {
-    val context = LocalContext.current
-    val rootView = (context as? ComponentActivity)?.window?.decorView
+    val rootView = LocalView.current
     val imeVisibleState = remember(rootView) { mutableStateOf(false) }
 
     DisposableEffect(rootView) {
