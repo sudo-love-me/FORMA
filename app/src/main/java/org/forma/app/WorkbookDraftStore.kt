@@ -16,6 +16,8 @@ object WorkbookDraftStore {
 
     private const val PREFERENCES = "forma_editor_drafts"
     private const val MAX_WORKBOOK_DRAFT_BYTES = 5 * 1024 * 1024
+    private const val MAX_WORKBOOK_ID_LENGTH = 128
+    private const val MAX_ENCRYPTED_ID_LENGTH = ((MAX_WORKBOOK_ID_LENGTH + 29 + 2) / 3) * 4
     private const val LAST_WORKBOOK_KEY = "last_workbook_draft_encrypted_v1"
     private const val LAST_WORKBOOK_PURPOSE = "last_workbook_draft_id"
 
@@ -30,6 +32,7 @@ object WorkbookDraftStore {
             val prefs = preferences(context)
             val existingEncryptedId = prefs.getString(LAST_WORKBOOK_KEY, null)
             if (existingEncryptedId != null) {
+                if (existingEncryptedId.length > MAX_ENCRYPTED_ID_LENGTH) return SaveResult.FAILED
                 val existingId = RecentDocumentCrypto.decrypt(existingEncryptedId, LAST_WORKBOOK_PURPOSE)
                 if (!isValidWorkbookId(existingId)) return SaveResult.FAILED
                 if (existingId != workbookId) return SaveResult.EXISTING_RECOVERY
@@ -51,6 +54,7 @@ object WorkbookDraftStore {
     fun loadLatest(context: Context): WorkbookDraft? {
         val prefs = preferences(context)
         val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null) ?: return null
+        if (encryptedId.length > MAX_ENCRYPTED_ID_LENGTH) return null
         return try {
             val workbookId = RecentDocumentCrypto.decrypt(encryptedId, LAST_WORKBOOK_PURPOSE)
             if (!isValidWorkbookId(workbookId)) return null
@@ -74,7 +78,7 @@ object WorkbookDraftStore {
         val prefs = preferences(context)
         val editor = prefs.edit().remove(workbookEncryptedKey(workbookId))
         val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null)
-        if (encryptedId != null) {
+        if (encryptedId != null && encryptedId.length <= MAX_ENCRYPTED_ID_LENGTH) {
             val isLatest = try {
                 RecentDocumentCrypto.decrypt(encryptedId, LAST_WORKBOOK_PURPOSE) == workbookId
             } catch (_: Exception) {
@@ -96,5 +100,7 @@ object WorkbookDraftStore {
             .joinToString("") { "%02x".format(it) }
 
     private fun isValidWorkbookId(id: String): Boolean =
-        id.isNotBlank() && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "-_" }
+        id.isNotBlank() && id.length <= MAX_WORKBOOK_ID_LENGTH && id.all {
+            it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_'
+        }
 }
