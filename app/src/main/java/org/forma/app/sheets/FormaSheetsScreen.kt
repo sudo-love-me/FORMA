@@ -79,6 +79,10 @@ fun FormaSheetsScreen(
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
     var showRibbon by remember { mutableStateOf(false) }
+    var showSectionNav by remember { mutableStateOf(false) }
+    var formulaMenuExpanded by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     // Temporary drag previews; the workbook model is updated once per completed gesture.
     val columnWidthPreviews = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
     val rowHeightPreviews = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
@@ -158,6 +162,51 @@ fun FormaSheetsScreen(
         val current = activeSheet.cell(selectedAddress)
         val nextSheet = activeSheet.withCell(selectedAddress, current.copy(style = transform(current.style)))
         commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) nextSheet else it }))
+    }
+
+    if (showSearchDialog) {
+        AlertDialog(
+            onDismissRequest = { showSearchDialog = false },
+            title = { Text("Find in worksheet") },
+            text = {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(WorkbookLimits.MAX_CELL_TEXT_LENGTH) },
+                    singleLine = true,
+                    placeholder = { Text("Find text", fontSize = 13.sp) }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val needle = searchQuery.trim()
+                    if (needle.isEmpty()) {
+                        status = "Enter text to find"
+                    } else {
+                        val match = activeSheet.cells.entries
+                            .sortedWith(compareBy({ it.key.row }, { it.key.column }))
+                            .firstOrNull { (_, record) ->
+                                val content = when (val value = record.value) {
+                                    is CellValue.Text -> value.value
+                                    is CellValue.Formula -> value.expression
+                                    is CellValue.Number -> value.value.toString()
+                                    is CellValue.BooleanValue -> value.value.toString()
+                                    is CellValue.Error -> value.code.name
+                                    CellValue.Blank -> ""
+                                }
+                                content.contains(needle, ignoreCase = true)
+                            }
+                        if (match != null) {
+                            select(match.key)
+                            status = "Found " + match.key
+                            showSearchDialog = false
+                        } else {
+                            status = "No matching cell found"
+                        }
+                    }
+                }) { Text("Find") }
+            },
+            dismissButton = { TextButton(onClick = { showSearchDialog = false }) { Text("Cancel") } }
+        )
     }
 
     if (showRename) {
@@ -411,16 +460,34 @@ fun FormaSheetsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("fx", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+            Box {
+                TextButton(
+                    onClick = { formulaMenuExpanded = true },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) { Text("fx ▾", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface) }
+                DropdownMenu(expanded = formulaMenuExpanded, onDismissRequest = { formulaMenuExpanded = false }) {
+                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "IF", "IFERROR", "AND", "OR", "NOT", "ROUND", "ABS", "LEFT", "RIGHT", "MID", "LEN", "CONCATENATE").forEach { function ->
+                        DropdownMenuItem(
+                            text = { Text(function) },
+                            onClick = {
+                                formulaInput = "=$function("
+                                formulaMenuExpanded = false
+                                status = "Enter arguments, then apply the formula"
+                            }
+                        )
+                    }
+                }
+            }
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                Text(selectedAddress.toString(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+                Text(selectedAddress.toString(), Modifier.padding(horizontal = 7.dp, vertical = 6.dp), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
             OutlinedTextField(
                 value = formulaInput,
                 onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = { Text("Enter value or formula") },
+                placeholder = { Text("Value or formula", fontSize = 13.sp, maxLines = 1) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
             )
             TextButton(onClick = { updateSelected(formulaInput) }) { Text("✓") }
@@ -448,19 +515,20 @@ fun FormaSheetsScreen(
             TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
         }
         if (showRibbon) {
-        Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 0.dp else 2.dp)
-        ) {
-            RibbonTab.entries.forEach { tab ->
-                TextButton(
-                    onClick = { ribbon = tab },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = if (isLandscape) 7.dp else 12.dp,
-                        vertical = if (isLandscape) 2.dp else 6.dp
-                    )
-                ) {
-                    Text(tab.label, fontWeight = if (ribbon == tab) FontWeight.Bold else FontWeight.Normal)
+        if (showSectionNav) {
+            Column(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                RibbonTab.entries.forEach { tab ->
+                    TextButton(
+                        onClick = { ribbon = tab; showSectionNav = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 3.dp)
+                    ) {
+                        Text(tab.label, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start,
+                            fontWeight = if (ribbon == tab) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
         }
@@ -536,14 +604,50 @@ fun FormaSheetsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(if (isLandscape) 42.dp else 48.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TextButton(onClick = { showRibbon = !showRibbon }) {
-                Text(if (showRibbon) "⌄ Hide toolbar" else "⌃ Toolbar", fontWeight = FontWeight.SemiBold)
+            if (!showRibbon) {
+                TextButton(onClick = { showRibbon = true; showSectionNav = false },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("▤", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                }
+                TextButton(onClick = { showSearchDialog = true },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("⌕", fontSize = 23.sp) }
+                TextButton(onClick = { status = "Filter controls are not available yet" },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("▽", fontSize = 20.sp) }
+                TextButton(onClick = { updateStyle { it.copy(fillColorArgb = 0xFFFFE699L) } },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("▰", fontSize = 19.sp, color = Color(0xFFE0B900)) }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showRibbon = true; showSectionNav = false },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("⌃", fontSize = 22.sp) }
+            } else {
+                TextButton(onClick = { showSectionNav = !showSectionNav },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Home", fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { status = "Suggested actions are not available yet" },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("♧", fontSize = 21.sp) }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    if (undoStack.isNotEmpty()) {
+                        redoStack.add(workbook)
+                        workbook = undoStack.removeAt(undoStack.lastIndex)
+                        select(selectedAddress)
+                    }
+                }, enabled = undoStack.isNotEmpty(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("↶", fontSize = 22.sp) }
+                TextButton(onClick = {
+                    if (redoStack.isNotEmpty()) {
+                        undoStack.add(workbook)
+                        workbook = redoStack.removeAt(redoStack.lastIndex)
+                        select(selectedAddress)
+                    }
+                }, enabled = redoStack.isNotEmpty(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("↷", fontSize = 22.sp) }
+                TextButton(onClick = { showRibbon = false; showSectionNav = false },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("⌄", fontSize = 20.sp) }
             }
-            if (!showRibbon) Text(ribbon.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             status,
