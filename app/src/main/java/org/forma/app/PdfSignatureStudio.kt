@@ -153,6 +153,7 @@ internal fun PdfSignatureStudio(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var passwordPromptForDraft by remember { mutableStateOf(false) }
     var documentUri by remember { mutableStateOf<String?>(null) }
+    var previousDraftUri by remember { mutableStateOf<String?>(null) }
     var restoringDraft by remember { mutableStateOf(true) }
     var pdfName by remember { mutableStateOf("PDF document") }
     var pageCount by remember { mutableStateOf(0) }
@@ -348,12 +349,6 @@ internal fun PdfSignatureStudio(
             scope.launch {
                 var loaded: ByteArray? = null
                 try {
-                    runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }
                     loaded = withContext(Dispatchers.IO) {
                         readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES).also(::validatePdf)
                     }
@@ -366,6 +361,7 @@ internal fun PdfSignatureStudio(
 
                     // Keep the selected bytes in memory while the user enters a password.
                     // The original signing draft is not discarded until the new PDF is unlocked.
+                    previousDraftUri = documentUri?.takeIf { it != uri.toString() }
                     documentUri = uri.toString()
                     pdfBytes?.fill(0)
                     pdfBytes = loaded
@@ -387,6 +383,21 @@ internal fun PdfSignatureStudio(
                         } else null
                         status = "This PDF is password-protected. Enter its password to continue."
                     } else {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                        previousDraftUri?.let { oldUri ->
+                            runCatching {
+                                context.contentResolver.releasePersistableUriPermission(
+                                    Uri.parse(oldUri),
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                        }
+                        previousDraftUri = null
                         SignatureDraftStore.clear(context)
                         resetSignature()
                         documentPassword = ""
@@ -429,6 +440,7 @@ internal fun PdfSignatureStudio(
                 }
             }
         }
+        previousDraftUri = null
         // For a restored draft, retain the encrypted recovery record and its URI grant.
         // For a newly selected PDF, leave any earlier draft untouched until unlock succeeds.
         pdfBytes?.fill(0)
@@ -493,6 +505,23 @@ internal fun PdfSignatureStudio(
                     }
                 }
                 if (!passwordPromptForDraft) {
+                    documentUri?.let { selectedUri ->
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                Uri.parse(selectedUri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    previousDraftUri?.let { oldUri ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(oldUri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    previousDraftUri = null
                     SignatureDraftStore.clear(context)
                     resetSignature()
                     stage = SignatureStage.CREATE.name
