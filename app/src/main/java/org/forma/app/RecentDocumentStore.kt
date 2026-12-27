@@ -480,12 +480,20 @@ object RecentDocumentStore {
         }
     }
 
-    private fun isValidDocumentUri(value: String): Boolean =
-        value.isNotBlank() &&
-            value.length <= maximumUriLength &&
-            value.startsWith("content://", ignoreCase = true)
+    internal fun isValidDocumentUri(value: String): Boolean {
+        if (value.isBlank() || value.length > maximumUriLength) return false
+        if (value.any { Character.isISOControl(it) }) return false
 
-    private fun sanitizeDisplayName(value: String): String =
+        return try {
+            val uri = Uri.parse(value)
+            uri.scheme.equals("content", ignoreCase = true) &&
+                !uri.authority.isNullOrBlank()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    internal fun sanitizeDisplayName(value: String): String =
         value.filterNot { it.isISOControl() }.trim().take(maximumDisplayNameLength)
             .ifBlank { "Untitled file" }
 
