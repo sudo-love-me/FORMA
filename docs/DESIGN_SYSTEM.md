@@ -701,7 +701,7 @@ Do not implement a visual shell for features that do not exist. Each editor comm
 | DS-WORKSPACE-001 | Home and Files prioritize user work and working actions over promotion. | Screen review and task walkthrough |
 | DS-EDITOR-001 | Writer, Sheets, Slides, and PDF use document-first layouts with task-specific controls. | Per-editor UI review and workflow tests |
 | DS-RIBBON-001 | Ribbon-like grouped controls appear only on sufficiently wide layouts. | Window-size screenshots and keyboard test |
-| DS-BNAV-001 | Phone navigation exposes exactly Home, Files, Create, and Settings, each with a real destination. | Compose UI navigation tests |
+| DS-BNAV-001 | Phone navigation exposes exactly Home, Files, Scan, Discover, and Settings, in that order, with a real destination for each. | Compose UI navigation tests |
 | DS-BNAV-002 | Bottom navigation respects insets, touch targets, font scaling, and selected-state semantics. | Device screenshots, TalkBack, and large-text tests |
 | DS-BNAV-003 | Tab changes preserve expected editor, search, and draft state. | Navigation regression tests |
 | DS-EDITOR-002 | Save, export, convert, sign, print, and share are distinct truthful operations. | Action-to-capability traceability review |
