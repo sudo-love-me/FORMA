@@ -317,12 +317,16 @@ internal fun PdfSignatureStudio(
     DisposableEffect(hostActivity) {
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && documentPassword != null) {
-                val snapshot = latestDraftFactory.value()
-                if (snapshot != null) {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        SignatureDraftStore.save(context, snapshot)
-                        snapshot.importedPng?.fill(0)
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Hide a revealed PDF password whenever FORMA leaves the foreground.
+                passwordVisible = false
+                if (documentPassword != null) {
+                    val snapshot = latestDraftFactory.value()
+                    if (snapshot != null) {
+                        CoroutineScope(Dispatchers.IO).launch {
+                            SignatureDraftStore.save(context, snapshot)
+                            snapshot.importedPng?.fill(0)
+                        }
                     }
                 }
             }
@@ -1901,13 +1905,14 @@ internal fun normalizeSignatureFontFamily(value: String): String = when (value) 
     else -> "cursive"
 }
 
-private fun signatureTypeface(fontFamily: String, context: Context): android.graphics.Typeface {
+internal fun signatureTypeface(fontFamily: String, context: Context): android.graphics.Typeface {
     return when (normalizeSignatureFontFamily(fontFamily)) {
         "dancing_script" -> context.resources.getFont(R.font.dancing_script)
         "homemade_apple" -> context.resources.getFont(R.font.homemade_apple)
         "great_vibes" -> context.resources.getFont(R.font.great_vibes)
         "alex_brush" -> context.resources.getFont(R.font.alex_brush)
-        "cursive" -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
+        // Use a bundled face: Android OEMs may alias generic "cursive" to Dancing Script.
+        "cursive" -> context.resources.getFont(R.font.satisfy)
         "handwritten", "casual" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
         "serif" -> android.graphics.Typeface.SERIF
         "simple" -> android.graphics.Typeface.SANS_SERIF

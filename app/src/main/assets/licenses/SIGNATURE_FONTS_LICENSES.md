@@ -30,6 +30,14 @@ Copyright (c) 2010 by Font Diner, Inc. All rights reserved.
 Source: https://github.com/googlefonts/homemadeapple
 License: Apache License 2.0 (full text follows in the Apache section).
 
+
+## Satisfy
+
+Copyright (c) 2011 by Font Diner, Inc. All rights reserved.
+
+Source: https://github.com/google/fonts/tree/main/apache/satisfy
+License: Apache License 2.0 (full text follows in the Apache section).
+
 ---
 
 ## SIL OPEN FONT LICENSE 1.1
