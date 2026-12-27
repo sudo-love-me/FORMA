@@ -54,21 +54,16 @@ internal object SafTreeStore {
         var acquiredNewGrant = false
 
         if (!alreadyPersisted) {
+            // This UI only browses and opens documents. Persist read access only;
+            // do not retain write capability until a user-facing write workflow exists.
             try {
                 resolver.takePersistableUriPermission(
                     uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
                 acquiredNewGrant = true
             } catch (_: SecurityException) {
-                try {
-                    resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    acquiredNewGrant = true
-                } catch (_: SecurityException) {
-                    return false
-                } catch (_: IllegalArgumentException) {
-                    return false
-                }
+                return false
             } catch (_: IllegalArgumentException) {
                 return false
             }
