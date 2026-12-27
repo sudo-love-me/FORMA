@@ -712,6 +712,209 @@ private fun GridHeaderCell(
     }
 }
 
+
+@Composable
+private fun SheetColumnHeader(
+    column: Int,
+    width: androidx.compose.ui.unit.Dp,
+    sheetId: String,
+    savedWidth: Double?,
+    density: androidx.compose.ui.unit.Density,
+    currentWidth: () -> androidx.compose.ui.unit.Dp,
+    onPreview: (Int, androidx.compose.ui.unit.Dp) -> Unit,
+    onCancel: (Int) -> Unit,
+    onCommit: (Int, androidx.compose.ui.unit.Dp) -> Unit
+) {
+    Box(Modifier.width(width).height(32.dp)) {
+        GridHeaderCell(columnLabel(column), width)
+        Box(
+            Modifier.align(Alignment.CenterEnd).width(12.dp).fillMaxSize()
+                .pointerInput(sheetId, column, savedWidth) {
+                    detectDragGestures(
+                        onDragEnd = { onCommit(column, currentWidth()) },
+                        onDragCancel = { onCancel(column) }
+                    ) { change, drag ->
+                        change.consume()
+                        val delta = with(density) { drag.x.toDp() }
+                        onPreview(column, (currentWidth() + delta).coerceIn(40.dp, 320.dp))
+                    }
+                }
+        ) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).width(2.dp).fillMaxSize()
+                    .background(Color(0xFF858585))
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetRowHeader(
+    row: Int,
+    height: androidx.compose.ui.unit.Dp,
+    sheetId: String,
+    savedHeight: Double?,
+    density: androidx.compose.ui.unit.Density,
+    currentHeight: () -> androidx.compose.ui.unit.Dp,
+    onPreview: (Int, androidx.compose.ui.unit.Dp) -> Unit,
+    onCancel: (Int) -> Unit,
+    onCommit: (Int, androidx.compose.ui.unit.Dp) -> Unit
+) {
+    Box(Modifier.width(48.dp).height(height)) {
+        GridHeaderCell(row.toString(), 48.dp, height)
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(10.dp)
+                .pointerInput(sheetId, row, savedHeight) {
+                    detectDragGestures(
+                        onDragEnd = { onCommit(row, currentHeight()) },
+                        onDragCancel = { onCancel(row) }
+                    ) { change, drag ->
+                        change.consume()
+                        val delta = with(density) { drag.y.toDp() }
+                        onPreview(row, (currentHeight() + delta).coerceIn(24.dp, 120.dp))
+                    }
+                }
+        ) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.35f)
+                    .height(2.dp).background(Color(0xFF858585))
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetGridCell(
+    address: CellAddress,
+    width: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp,
+    record: CellRecord,
+    formulaEngine: FormulaEngine,
+    selected: Boolean,
+    onSelect: (CellAddress) -> Unit
+) {
+    val raw = record.value
+    val evaluated = if (raw is CellValue.Formula) formulaEngine.evaluate(address) else raw
+    val display = formatCellValue(evaluated, record.style)
+    val decoration = when {
+        record.style.underline && record.style.strikeThrough ->
+            TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+        record.style.underline -> TextDecoration.Underline
+        record.style.strikeThrough -> TextDecoration.LineThrough
+        else -> TextDecoration.None
+    }
+    Box(
+        Modifier.width(width).height(height)
+            .background(Color.White)
+            .border(
+                width = if (selected) 2.dp else 0.5.dp,
+                color = if (selected) Color(0xFF217346) else Color(0xFFD9D9D9)
+            )
+            .clickable { onSelect(address) }
+            .padding(horizontal = 5.dp, vertical = 8.dp),
+        contentAlignment = when (record.style.verticalAlignment) {
+            VerticalAlignment.TOP -> Alignment.TopStart
+            VerticalAlignment.CENTER -> Alignment.Center
+            VerticalAlignment.BOTTOM -> Alignment.BottomStart
+        }
+    ) {
+        Text(
+            display,
+            fontSize = record.style.fontSizeSp.sp,
+            maxLines = if (record.style.wrapText) 3 else 1,
+            softWrap = record.style.wrapText,
+            overflow = TextOverflow.Ellipsis,
+            fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
+            fontStyle = if (record.style.italic) FontStyle.Italic else FontStyle.Normal,
+            textDecoration = decoration,
+            textAlign = when (record.style.horizontalAlignment) {
+                HorizontalAlignment.LEFT, HorizontalAlignment.GENERAL -> TextAlign.Start
+                HorizontalAlignment.CENTER -> TextAlign.Center
+                HorizontalAlignment.RIGHT -> TextAlign.End
+            },
+            color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else Color(0xFF111111)
+        )
+    }
+}
+
+@Composable
+private fun SheetGridRow(
+    row: Int,
+    displayColumns: Int,
+    frozenColumns: Int,
+    frozenPaneWidth: androidx.compose.ui.unit.Dp,
+    horizontalScroll: androidx.compose.foundation.ScrollState,
+    activeSheet: Worksheet,
+    formulaEngine: FormulaEngine,
+    selectedAddress: CellAddress,
+    rowHeight: androidx.compose.ui.unit.Dp,
+    columnWidth: (Int) -> androidx.compose.ui.unit.Dp,
+    density: androidx.compose.ui.unit.Density,
+    currentRowHeight: () -> androidx.compose.ui.unit.Dp,
+    onSelect: (CellAddress) -> Unit,
+    onRowHeightPreview: (Int, androidx.compose.ui.unit.Dp) -> Unit,
+    onRowHeightCancel: (Int) -> Unit,
+    onRowHeightCommit: (Int, androidx.compose.ui.unit.Dp) -> Unit
+) {
+    Box(Modifier.fillMaxWidth().height(rowHeight)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(horizontalScroll)) {
+            SheetRowHeader(
+                row = row,
+                height = rowHeight,
+                sheetId = activeSheet.id,
+                savedHeight = activeSheet.rowHeights[row],
+                density = density,
+                currentHeight = currentRowHeight,
+                onPreview = onRowHeightPreview,
+                onCancel = onRowHeightCancel,
+                onCommit = onRowHeightCommit
+            )
+            repeat(displayColumns) { columnIndex ->
+                val column = columnIndex + 1
+                val address = CellAddress(row, column)
+                SheetGridCell(
+                    address = address,
+                    width = columnWidth(column),
+                    height = rowHeight,
+                    record = activeSheet.cell(address),
+                    formulaEngine = formulaEngine,
+                    selected = selectedAddress == address,
+                    onSelect = onSelect
+                )
+            }
+        }
+
+        // The overlay keeps row numbers and frozen cells stationary while the
+        // underlying worksheet row shares one horizontal scroll position.
+        Row(Modifier.width(frozenPaneWidth).fillMaxHeight().clipToBounds()) {
+            SheetRowHeader(
+                row = row,
+                height = rowHeight,
+                sheetId = activeSheet.id,
+                savedHeight = activeSheet.rowHeights[row],
+                density = density,
+                currentHeight = currentRowHeight,
+                onPreview = onRowHeightPreview,
+                onCancel = onRowHeightCancel,
+                onCommit = onRowHeightCommit
+            )
+            repeat(frozenColumns) { columnIndex ->
+                val column = columnIndex + 1
+                val address = CellAddress(row, column)
+                SheetGridCell(
+                    address = address,
+                    width = columnWidth(column),
+                    height = rowHeight,
+                    record = activeSheet.cell(address),
+                    formulaEngine = formulaEngine,
+                    selected = selectedAddress == address,
+                    onSelect = onSelect
+                )
+            }
+        }
+    }
+}
+
 private fun formatCellValue(value: CellValue, style: CellStyle): String = when (value) {
     CellValue.Blank -> ""
     is CellValue.Text -> value.value
