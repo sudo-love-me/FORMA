@@ -1901,7 +1901,7 @@ internal fun normalizeSignatureFontFamily(value: String): String = when (value) 
     else -> "cursive"
 }
 
-private fun signatureTypeface(fontFamily: String, context: Context): android.graphics.Typeface {
+internal fun signatureTypeface(fontFamily: String, context: Context): android.graphics.Typeface {
     return when (normalizeSignatureFontFamily(fontFamily)) {
         "dancing_script" -> context.resources.getFont(R.font.dancing_script)
         "homemade_apple" -> context.resources.getFont(R.font.homemade_apple)
