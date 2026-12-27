@@ -74,7 +74,7 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 - [ ] Maintain architecture, requirements, risk register, traceability, test strategy and verification log.
 - [ ] Keep contributor onboarding and security-reporting instructions current.
-- [ ] Document emergency account recovery and maintainer succession.
+- [x] Draft `docs/MAINTAINER_CONTINUITY.md` covering account recovery, incident response and succession boundaries; actual account recovery controls still require the founder to configure and test them.
 - [ ] Continue open-source contribution without granting contributors production signing or distribution authority.
 
 ## P2 — official distribution and legal status
