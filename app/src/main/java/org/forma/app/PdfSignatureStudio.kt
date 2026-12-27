@@ -668,15 +668,18 @@ internal fun PdfSignatureStudio(
                 if (!hasGrant) {
                     status = "A signing draft was found, but Android no longer grants access to its PDF. Select the original PDF again to continue."
                 } else {
-                    val recoveredPdf = withContext(Dispatchers.IO) {
-                        readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also {
-                            validatePdf(it)
-                        }
+                    val inspection = try {
+                        withContext(Dispatchers.IO) { inspectPdfForSigning(context, recoveredPdf, "") }
+                    } catch (_: InvalidPasswordException) {
+                        null
                     }
                     documentUri = recovered.documentUri
+                    pdfBytes?.fill(0)
                     pdfBytes = recoveredPdf
                     pdfName = recovered.documentName
-                    pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, recoveredPdf) }
+                    documentIsEncrypted = inspection?.encrypted ?: true
+                    documentPassword = if (inspection == null || (inspection.encrypted && !inspection.canModify)) null else ""
+                    pageCount = inspection?.pageCount ?: 0
                     stage = runCatching { SignatureStage.valueOf(recovered.stage).name }.getOrDefault(SignatureStage.CREATE.name)
                     mode = runCatching { SignatureMode.valueOf(recovered.mode).name }.getOrDefault(SignatureMode.DRAW.name)
                     activeColor = recovered.activeColor
@@ -689,20 +692,30 @@ internal fun PdfSignatureStudio(
                     signatureWidth = recovered.signatureWidth
                     strokes = recovered.strokes
                     importedSignature = recovered.importedPng
-                    if (stage == SignatureStage.PLACE.name) {
-                        signaturePng = withContext(Dispatchers.IO) {
-                            when (SignatureMode.valueOf(mode)) {
-                                SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
-                                SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
-                                    renderTypedSignature(it, selectedFontFamily, context)
+                    if (documentPassword == null) {
+                        showPasswordDialog = true
+                        passwordPromptForDraft = true
+                        passwordInput = ""
+                        passwordError = if (inspection != null) {
+                            "This password permits viewing only. Enter the PDF owner password to sign this document."
+                        } else null
+                        status = "Your signing draft is restored, but the PDF must be unlocked before you can continue."
+                    } else {
+                        if (stage == SignatureStage.PLACE.name) {
+                            signaturePng = withContext(Dispatchers.IO) {
+                                when (SignatureMode.valueOf(mode)) {
+                                    SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
+                                    SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
+                                        renderTypedSignature(it, selectedFontFamily, context)
+                                    }
+                                    SignatureMode.IMPORT -> importedSignature?.copyOf()
                                 }
-                                SignatureMode.IMPORT -> importedSignature?.copyOf()
                             }
                         }
+                        status = "Your encrypted signing draft has been restored."
                     }
                     landscapeMode = false
                     hostActivity?.requestedOrientation = originalOrientation
-                    status = "Your encrypted signing draft has been restored."
                 }
             }
         } catch (failure: Exception) {
