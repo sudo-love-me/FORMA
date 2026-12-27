@@ -357,7 +357,13 @@ fun FormaSheetsScreen(
                     .background(Color(0xFF262626))
             ) {
                 GridHeaderCell("#", 48.dp)
-                repeat(displayColumns) { column ->
+                repeat(frozenColumns) { column ->
+                    Box(
+                        Modifier.width(columnWidth(column + 1)).height(32.dp)
+                            .background(Color(0xFF262626))
+                    )
+                }
+                repeat(frozenColumns until displayColumns) { column ->
                     SheetColumnHeader(
                         column = column + 1,
                         width = columnWidth(column + 1),
@@ -874,18 +880,14 @@ private fun SheetGridRow(
 ) {
     Box(Modifier.fillMaxWidth().height(rowHeight)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(horizontalScroll)) {
-            SheetRowHeader(
-                row = row,
-                height = rowHeight,
-                sheetId = activeSheet.id,
-                savedHeight = activeSheet.rowHeights[row],
-                density = density,
-                currentHeight = currentRowHeight,
-                onPreview = onRowHeightPreview,
-                onCancel = onRowHeightCancel,
-                onCommit = onRowHeightCommit
-            )
-            repeat(displayColumns) { columnIndex ->
+            Box(Modifier.width(48.dp).height(rowHeight))
+            repeat(frozenColumns) { columnIndex ->
+                Box(
+                    Modifier.width(columnWidth(columnIndex + 1)).height(rowHeight)
+                        .background(Color.White)
+                )
+            }
+            repeat(frozenColumns until displayColumns) { columnIndex ->
                 val column = columnIndex + 1
                 val address = CellAddress(row, column)
                 SheetGridCell(
