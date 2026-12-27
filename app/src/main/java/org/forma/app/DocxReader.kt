@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
 private const val DOCX_MAX_SOURCE_BYTES = 20L * 1024L * 1024L
 private const val DOCX_MAX_ENTRIES = 256
 private const val DOCX_MAX_DOCUMENT_XML_BYTES = 12L * 1024L * 1024L
-private const val DOCX_MAX_EXTRACTED_CHARS = 2_000_000
+private const val DOCX_MAX_EXTRACTED_CHARS = 250_000
 
 internal fun readDocxText(context: Context, uri: Uri): String {
     val input = context.contentResolver.openInputStream(uri)
