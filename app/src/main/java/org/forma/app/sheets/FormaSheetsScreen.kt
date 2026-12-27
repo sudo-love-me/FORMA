@@ -207,8 +207,8 @@ fun FormaSheetsScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight
-        val cellWidth = if (isLandscape) 68.dp else 88.dp
-        val displayColumns = if (isLandscape) 26 else 20
+        val cellWidth = if (isLandscape) 72.dp else 88.dp
+        val displayColumns = if (isLandscape) 32 else 20
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = if (isLandscape) 8.dp else 12.dp, vertical = if (isLandscape) 2.dp else 8.dp),
@@ -233,8 +233,113 @@ fun FormaSheetsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 1.dp else 4.dp)
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = if (isLandscape) 2.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("fx", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
+                Text(selectedAddress.toString(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedTextField(
+                value = formulaInput,
+                onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("Enter value or formula") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            TextButton(onClick = { updateSelected(formulaInput) }) { Text("✓") }
+        }
+
+        val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
+        val displayRows = 500
+        val gridHorizontalScroll = rememberScrollState()
+        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            GridHeaderCell("#", 48.dp)
+            repeat(displayColumns) { column ->
+                GridHeaderCell(columnLabel(column + 1), cellWidth)
+            }
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            items((1..displayRows).toList(), key = { it }) { row ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
+                    GridHeaderCell(row.toString(), 48.dp)
+                    repeat(displayColumns) { column ->
+                        val address = CellAddress(row, column + 1)
+                        val record = activeSheet.cell(address)
+                        val raw = record.value
+                        val evaluated = if (raw is CellValue.Formula) formulaEngine.evaluate(address) else raw
+                        val display = formatCellValue(evaluated, record.style)
+                        val selected = selectedAddress == address
+                        Box(
+                            Modifier.width(cellWidth).height(if (isLandscape) 36.dp else 42.dp)
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                                .border(
+                                    width = if (selected) 2.dp else 0.5.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                                .clickable { select(address) }
+                                .padding(horizontal = 5.dp, vertical = 8.dp),
+                            contentAlignment = when (record.style.verticalAlignment) {
+                                VerticalAlignment.TOP -> Alignment.TopStart
+                                VerticalAlignment.CENTER -> Alignment.Center
+                                VerticalAlignment.BOTTOM -> Alignment.BottomStart
+                            }
+                        ) {
+                            val decoration = when {
+                                record.style.underline && record.style.strikeThrough ->
+                                    TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                                record.style.underline -> TextDecoration.Underline
+                                record.style.strikeThrough -> TextDecoration.LineThrough
+                                else -> TextDecoration.None
+                            }
+                            Text(
+                                display,
+                                fontSize = record.style.fontSizeSp.sp,
+                                maxLines = if (record.style.wrapText) 3 else 1,
+                                softWrap = record.style.wrapText,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
+                                fontStyle = if (record.style.italic) FontStyle.Italic else FontStyle.Normal,
+                                textDecoration = decoration,
+                                textAlign = when (record.style.horizontalAlignment) {
+                                    HorizontalAlignment.LEFT, HorizontalAlignment.GENERAL -> TextAlign.Start
+                                    HorizontalAlignment.CENTER -> TextAlign.Center
+                                    HorizontalAlignment.RIGHT -> TextAlign.End
+                                },
+                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 4.dp, vertical = if (isLandscape) 0.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            workbook.sheets.forEach { sheet ->
+                Surface(
+                    color = if (sheet.id == workbook.activeSheetId) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.clickable {
+                        workbook = workbook.withActiveSheet(sheet.id)
+                        selectedAddress = CellAddress(1, 1)
+                        formulaInput = ""
+                    }
+                ) {
+                    Text(sheet.name, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = if (sheet.id == workbook.activeSheetId) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+            TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
+            TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 0.dp else 2.dp)
         ) {
             RibbonTab.entries.forEach { tab ->
                 TextButton(
@@ -313,110 +418,6 @@ fun FormaSheetsScreen(
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 2.dp else 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                Text(selectedAddress.toString(), Modifier.padding(horizontal = 10.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
-            }
-            OutlinedTextField(
-                value = formulaInput,
-                onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("Formula bar") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
-            )
-            TextButton(onClick = { updateSelected(formulaInput) }) { Text("Apply") }
-        }
-
-        val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
-        val displayRows = 500
-        val gridHorizontalScroll = rememberScrollState()
-        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            GridHeaderCell("#", 48.dp)
-            repeat(displayColumns) { column ->
-                GridHeaderCell(columnLabel(column + 1), cellWidth)
-            }
-        }
-        LazyColumn(Modifier.weight(1f)) {
-            items((1..displayRows).toList(), key = { it }) { row ->
-                Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
-                    GridHeaderCell(row.toString(), 48.dp)
-                    repeat(displayColumns) { column ->
-                        val address = CellAddress(row, column + 1)
-                        val record = activeSheet.cell(address)
-                        val raw = record.value
-                        val evaluated = if (raw is CellValue.Formula) formulaEngine.evaluate(address) else raw
-                        val display = formatCellValue(evaluated, record.style)
-                        val selected = selectedAddress == address
-                        Box(
-                            Modifier.width(cellWidth).height(if (isLandscape) 36.dp else 42.dp)
-                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                                .border(
-                                    width = if (selected) 2.dp else 0.5.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                )
-                                .clickable { select(address) }
-                                .padding(horizontal = 5.dp, vertical = 8.dp),
-                            contentAlignment = when (record.style.verticalAlignment) {
-                                VerticalAlignment.TOP -> Alignment.TopStart
-                                VerticalAlignment.CENTER -> Alignment.Center
-                                VerticalAlignment.BOTTOM -> Alignment.BottomStart
-                            }
-                        ) {
-                            val decoration = when {
-                                record.style.underline && record.style.strikeThrough ->
-                                    TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
-                                record.style.underline -> TextDecoration.Underline
-                                record.style.strikeThrough -> TextDecoration.LineThrough
-                                else -> TextDecoration.None
-                            }
-                            Text(
-                                display,
-                                fontSize = record.style.fontSizeSp.sp,
-                                maxLines = if (record.style.wrapText) 3 else 1,
-                                softWrap = record.style.wrapText,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
-                                fontStyle = if (record.style.italic) FontStyle.Italic else FontStyle.Normal,
-                                textDecoration = decoration,
-                                textAlign = when (record.style.horizontalAlignment) {
-                                    HorizontalAlignment.LEFT, HorizontalAlignment.GENERAL -> TextAlign.Start
-                                    HorizontalAlignment.CENTER -> TextAlign.Center
-                                    HorizontalAlignment.RIGHT -> TextAlign.End
-                                },
-                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 4.dp, vertical = if (isLandscape) 2.dp else 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            workbook.sheets.forEach { sheet ->
-                Surface(
-                    color = if (sheet.id == workbook.activeSheetId) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.clickable {
-                        workbook = workbook.withActiveSheet(sheet.id)
-                        selectedAddress = CellAddress(1, 1)
-                        formulaInput = ""
-                    }
-                ) {
-                    Text(sheet.name, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = if (sheet.id == workbook.activeSheetId) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
-            TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
-            TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
-        }
         Text(
             status,
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
