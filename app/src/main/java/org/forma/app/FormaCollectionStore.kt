@@ -40,9 +40,10 @@ internal object FormaCollectionStore {
     internal fun hasReferencesToTree(context: Context, treeUri: android.net.Uri): Boolean? =
         synchronized(lock) {
             val collections = read(context) ?: return null
-            val prefix = treeUri.toString().trimEnd('/') + "/document/"
             collections.any { collection ->
-                collection.documentUris.any { it.startsWith(prefix) }
+                collection.documentUris.any { uri ->
+                    RecentDocumentStore.documentBelongsToTree(uri, treeUri)
+                }
             }
         }
 
