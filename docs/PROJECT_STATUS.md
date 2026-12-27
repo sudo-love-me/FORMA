@@ -7,26 +7,30 @@
 **Release status:** No production release; no production signing or distribution setup  
 **Physical devices:** Samsung Galaxy A33 and Samsung Galaxy A07; physical tests remain Not Run
 
-## Live repository reconciliation — 27 December 2026
+## Live repository reconciliation — 27 December 2026 (updated after run #1012)
 
-The following state was checked against GitHub immediately before this update. It supersedes older pending/success statements below when the commit SHA differs.
+The following state was checked against GitHub after the latest PR #60 exact-head run. It supersedes older pending/success statements below where commit SHAs differ.
 
-- **Governance:** The founder's explicit decision is one founder, one product decision-maker and one maintainer, with no second human reviewer. The revised governance policy, ADR-0002 and MDES solo-maintainer addendum are adopted by founder direction; their repository implementation is in PR #58 and remains unmerged from `main`.
-- **PR #60:** current head `31c946c100021cd9967306f8b60f84d8f000a073`. The previous CI run #996 was pending on an earlier head, not this exact SHA. Dependency-metadata preview run #8 is in progress on earlier head `f439cec5be5303353a1f387e820ce7462d36e0bf`. Dependency remediation is not yet verified. The branch still contains overlapping dependency override mechanisms and the committed lockfile still showed older `androidLintTool` versions when inspected.
-- **PR #52:** current head `be20a30751f8ef208925c653b05bf67ab32998a4`. In run #985, the main Android job passed strict dependency verification, build, unit tests, lint, APK packaging, emulator boot and launch. The OSV scan failed: 17 vulnerability records across 13 affected package instances, including 2 Critical and 8 High. Several affected entries are build-time Android lint dependencies, not evidence by themselves of runtime exposure in the installed app. PR #60 is the remediation path; do not suppress the scan.
-- **PR #58:** current head `cdb1537ed6868f808cb1be92c4db591568a0a0b2`. Run #994 ended in `startup_failure` before any job ran; it is not a code test result.
-- **PR #55:** exact-head Android CI run #974 passed. GridCraft remains an evaluation candidate only.
-- **PR #56:** isolated POC run #10 and Android CI #803 passed. This proves a reproducible isolated build only; adoption gates remain open.
-- **PR #57:** closed as superseded by #52; do not duplicate its implementation.
-- **Branch protection:** live ruleset `Protect main` (ID `30490710`) still requires one approval and latest-push approval, requires resolved review threads, blocks deletion and non-fast-forward updates, and has no required CI check. Owner must configure the exact check `Build, test, and emulator smoke test` and remove unavailable second-person approval requirements. The connected GitHub controls cannot write rulesets.
-- **Physical devices:** all Galaxy A33 and A07 acceptance cases remain Not Run.
+- **Governance:** The founder explicitly adopted one founder, one product decision-maker and one maintainer, with no second human reviewer, on 27 December 2026. PR #58 contains the repository documentation; it remains unmerged.
+- **PR #60:** current head `a0f2baff158478039b98375e14c3034cf9efbfaf`. Exact-head run #1012 passed strict Gradle dependency verification, Android build, unit tests, lint, APK packaging, emulator boot/install/launch and OSV scan of `app/gradle.lockfile`. The workflow uses read-only permissions, immutable SHA-pinned Node 24 actions, and no longer generates dependency metadata in normal CI or pushes directly to `main`. PR remains draft/unmerged.
+- **PR #58:** current head `d8a443dee26457316428f318591197c355fbb343`. Run #1005 passed on earlier head `8a1da1470d133b837d678c91e0c022a3bd76f0ee`, but that workflow generated lock/checksum metadata before verification; it is build evidence only, not authoritative committed-metadata verification. No exact-head run is recorded for the current docs-only head.
+- **PR #52:** current head `be20a30751f8ef208925c653b05bf67ab32998a4`. Run #985's Android build/test/lint/emulator job passed, but its OSV scan failed under the old workflow that also scanned historical verification metadata. Sync the validated PR #60 workflow and dependency baseline after PR #60 merges, then rerun exact-head CI/OSV.
+- **PR #48:** current head `2b01de3d774fabf70dbc55404e907a4966c01fa4`. Strict UTF-8 import validation and tests were added; the latest legacy run predates these commits. No exact-head run is recorded.
+- **PR #28:** current head `c7ef08f639646eff56b09b827034e69ee429ca5a`. PDF size/page bounds, bitmap disposal, encrypted metadata limits and SAF provider metadata bounds were added. Branch remains diverged/unmergeable; no exact-head CI run.
+- **PR #46:** exact-head legacy CI run #889 passed; shared encrypted draft-store synchronous writes and silent failure reporting remain review findings.
+- **PR #55:** exact-head Android CI run #974 passed; GridCraft remains evaluation-only.
+- **PR #56:** isolated POC run #10 and Android CI #803 passed; this is build proof only, not production adoption evidence.
+- **PR #57:** closed as superseded by #52.
+- **Branch protection:** live ruleset `Protect main` (ID `30490710`) still requires one approving review and latest-push approval, requires resolved review threads, blocks deletion and non-fast-forward updates, and has no required CI check. Owner must remove unavailable second-person approval requirements and require the exact CI checks. The connected GitHub controls provide ruleset reads but no ruleset-write operation.
+- **Dependency coverage:** the lockfile-only OSV scan passes on PR #60. The optional GitHub Dependency Review job is skipped because the repository dependency graph prerequisite is not enabled. Plugin/buildscript dependencies outside `app/gradle.lockfile` need a separate resolved-dependency/SBOM scan; do not claim full dependency coverage from the app lockfile alone.
+- **Physical devices:** all Samsung Galaxy A33 and A07 acceptance cases remain Not Run.
 - No PR has been merged. No legal filing, incorporation, payment, developer verification, production signing setup or production release has been initiated.
 
 ## Current verified work
 
-- PR #60's hardened Android CI branch passed run #788, including strict Gradle dependency verification, build, tests, lint, APK packaging and emulator launch. PR #60 remains open/unmerged, so main is not yet hardened.
-- PR #58 contains the proposed solo-founder governance and release-security documentation, a Philippine legal structure preparation note, and a physical-device test plan. Its latest CI result must be checked against the current head.
-- PR #52 is the consolidated FORMA Sheets implementation. It includes bounded XLSX import/export, formula evaluation, workbook-wide resource limits, hardware-backed encrypted recovery, export read-back verification, explicit recovery restore/discard, and Excel-style UI controls. Its exact-head CI is pending; do not claim it is complete or merge-ready.
+- PR #60's hardened Android CI branch passed exact-head run #1012, including strict Gradle dependency verification, build, tests, lint, APK packaging, emulator launch and lockfile-only OSV scan. PR #60 remains open/unmerged, so `main` is not yet hardened.
+- PR #58 contains the founder-adopted solo-maintainer governance and release-security documentation, a Philippine legal structure preparation note, and a physical-device test plan. Run #1005 was green on an earlier head but generated dependency metadata before verification, so it is not authoritative strict-verification evidence.
+- PR #52 is the consolidated FORMA Sheets implementation. It includes bounded XLSX import/export, formula evaluation, workbook-wide resource limits, hardware-backed encrypted recovery, export read-back verification, explicit recovery restore/discard, and Excel-style UI controls. Its last Android job passed but its old OSV scan failed; it still needs the PR #60 dependency/workflow baseline and exact-head rerun.
 - PR #55 records GridCraft as an evaluation candidate only. PR #56's isolated upstream build POC run #10 and associated Android CI run #803 passed with immutable action pins. This proves build reproducibility only; production adoption is not approved.
 - PRs #50, #51, #53, #54 and #57 were closed as superseded by PR #52. PRs #20 and #45 were closed as superseded by PR #60.
 - No pull request has been merged by this work. Repository-owner authorization remains required.

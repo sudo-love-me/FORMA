@@ -12,6 +12,37 @@ This log records actual build, test, and device evidence. A workflow being queue
 - **PR #56:** isolated GridCraft POC run #10 and Android CI run #803 passed; no physical-device or production adoption evidence.
 - **Physical-device testing:** Samsung Galaxy A33 and A07 remain Not Run.
 
+## Latest exact-head evidence — 27 December 2026
+
+### PR #60 hardened Android CI — passed
+- Workflow run: [#1012](https://github.com/sudo-love-me/FORMA/actions/runs/52078317197)
+- Commit: `a0f2baff158478039b98375e14c3034cf9efbfaf`
+- Result: **success**.
+- Strict Gradle dependency verification: passed using committed lock/checksum metadata.
+- Android build, unit tests, lint, debug APK packaging/upload, emulator boot, install and launch: passed.
+- OSV scan of `app/gradle.lockfile`: passed.
+- The optional GitHub Dependency Review job was skipped because the repository dependency graph prerequisite is not enabled.
+- Workflow permissions are read-only; third-party actions are pinned to immutable SHAs and use Node 24; normal CI does not generate dependency metadata or push to `main`.
+- This verifies PR #60's branch only. It does not update `main` until the PR is merged.
+
+### PR #58 legacy workflow — green but not strict evidence
+- Workflow run: [#1005](https://github.com/sudo-love-me/FORMA/actions/runs/52077201208)
+- Tested commit: `8a1da1470d133b837d678c91e0c022a3bd76f0ee`; current PR #58 head is `d8a443dee26457316428f318591197c355fbb343`.
+- The run executed `--write-locks --write-verification-metadata sha256` before the verification/build step. It proves the build passed using metadata generated in that run, not that committed metadata passed strict verification. Treat as build evidence only, not an authoritative strict pass.
+
+### PR #48 CSV strict UTF-8 import change
+- Current head: `2b01de3d774fabf70dbc55404e907a4966c01fa4`.
+- Added strict UTF-8 decoding, malformed-sequence rejection and tests for Unicode, malformed bytes and byte limits.
+- Existing run #1015 predates the final fixture correction and used the legacy metadata-generating workflow. No exact-current-head CI result is recorded.
+
+### PR #28 Files/PDF hardening
+- Current head: `c7ef08f639646eff56b09b827034e69ee429ca5a`.
+- Added PDF input-size/page-count preflight bounds, bitmap disposal, encrypted metadata payload bounds, recent/starred metadata limits and SAF provider metadata validation.
+- No exact-head CI result is recorded; the branch is still divergent from `main`.
+
+### Physical-device testing
+- Samsung Galaxy A33 and A07: **Not Run**. Emulator results are not physical-device evidence.
+
 ## Android CI baseline
 
 - Workflow: [Android CI](../.github/workflows/android-ci.yml)
