@@ -80,7 +80,8 @@ object XlsxCodec {
         val relationships = parseRelationships(relationshipsXml)
         val sharedStrings = entries["xl/sharedStrings.xml"]?.let(::parseSharedStrings).orEmpty()
         val styles = entries["xl/styles.xml"]?.let(XlsxStyleCodec::fromXml) ?: listOf(CellStyle())
-        val sheets = parseWorkbookSheets(workbookXml)
+        val workbookSheetInfo = parseWorkbookSheets(workbookXml)
+        val sheets = workbookSheetInfo.sheets
         require(sheets.isNotEmpty() && sheets.size <= WorkbookLimits.MAX_SHEETS) { "Workbook worksheet count is unsupported." }
 
         val importBudget = XlsxImportBudget()
@@ -91,7 +92,8 @@ object XlsxCodec {
             val sheetBytes = entries[path] ?: throw IOException("A worksheet part is missing.")
             parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden, styles, importBudget)
         }
-        val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
+        val activeSheet = worksheets.getOrNull(workbookSheetInfo.activeTab)
+            ?.takeUnless { it.hidden } ?: throw IOException("The workbook has no visible active worksheet.")
         val resolvedWorkbookId = workbookId ?: "workbook-" + java.util.UUID.randomUUID().toString()
         require(resolvedWorkbookId.isNotBlank() && resolvedWorkbookId.length <= 128 &&
             resolvedWorkbookId.all { it.isLetterOrDigit() || it in "-_" }) { "Workbook identifier is invalid." }
@@ -99,7 +101,7 @@ object XlsxCodec {
             id = resolvedWorkbookId,
             name = workbookName.take(255).ifBlank { "Imported workbook" },
             sheets = worksheets,
-            activeSheetId = visible.id
+            activeSheetId = activeSheet.id
         )
     }
 
@@ -257,15 +259,28 @@ object XlsxCodec {
     }
 
     private data class SheetInfo(val name: String, val relationshipId: String, val hidden: Boolean)
+    private data class WorkbookSheetInfo(val sheets: List<SheetInfo>, val activeTab: Int)
 
-    private fun parseWorkbookSheets(bytes: ByteArray): List<SheetInfo> {
+    private fun parseWorkbookSheets(bytes: ByteArray): WorkbookSheetInfo {
         val parser = secureParser(bytes)
         val result = ArrayList<SheetInfo>()
+        var activeTab = 0
+        var workbookViewSeen = false
         try {
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG && parser.name in UNSUPPORTED_WORKBOOK_ELEMENTS) {
                     throw IOException("Workbook contains an unsupported feature that cannot be preserved.")
+                }
+                if (event == XmlPullParser.START_TAG && parser.name == "workbookView") {
+                    if (workbookViewSeen) throw IOException("Multiple workbook views are not supported.")
+                    workbookViewSeen = true
+                    val rawActiveTab = parser.getAttributeValue(null, "activeTab")
+                    activeTab = if (rawActiveTab == null) 0 else
+                        rawActiveTab.toIntOrNull() ?: throw IOException("Workbook active worksheet index is invalid.")
+                    if (activeTab !in 0 until WorkbookLimits.MAX_SHEETS) {
+                        throw IOException("Workbook active worksheet index is outside the supported range.")
+                    }
                 }
                 if (event == XmlPullParser.START_TAG && parser.name == "sheet") {
                     val name = parser.getAttributeValue(null, "name") ?: throw IOException("Worksheet name is missing.")
@@ -282,7 +297,11 @@ object XlsxCodec {
         } finally {
             parser.setInput(ByteArrayInputStream(ByteArray(0)), null)
         }
-        return result
+        if (result.isEmpty() || activeTab !in result.indices) {
+            throw IOException("Workbook active worksheet index does not reference a worksheet.")
+        }
+        if (result[activeTab].hidden) throw IOException("Workbook active worksheet is hidden.")
+        return WorkbookSheetInfo(result, activeTab)
     }
 
     private fun parseRelationships(bytes: ByteArray): Map<String, String> {
