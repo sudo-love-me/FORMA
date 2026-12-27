@@ -9,6 +9,7 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.Color as AndroidColor
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.content.Intent
@@ -785,11 +786,11 @@ internal fun PdfSignatureStudio(
     LaunchedEffect(pdfBytes, pageIndex, documentUri, documentPassword) {
         val source = pdfBytes ?: return@LaunchedEffect
         val password = documentPassword ?: return@LaunchedEffect
-        if (documentUri == null) return@LaunchedEffect
+        val sourceUri = documentUri?.let(Uri::parse) ?: return@LaunchedEffect
         previewLoading = true
         try {
             val rendered = withContext(Dispatchers.IO) {
-                renderSignaturePage(context, source, password, pageIndex)
+                renderSignaturePage(context, sourceUri, source, password, pageIndex)
             }
             // Do not recycle a bitmap while a Compose Image may still reference it.
             previewBitmap = rendered.bitmap
@@ -1676,6 +1677,7 @@ internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: 
 
 internal fun renderSignaturePage(
     context: Context,
+    sourceUri: Uri,
     bytes: ByteArray,
     password: String,
     pageIndex: Int
@@ -1684,39 +1686,83 @@ internal fun renderSignaturePage(
     PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
         require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
         val page = document.getPage(pageIndex)
-        val box = page.cropBox
-        require(
-            box.width > 0f && box.height > 0f &&
-                box.width <= SIGNATURE_MAX_PAGE_DIMENSION &&
-                box.height <= SIGNATURE_MAX_PAGE_DIMENSION
-        ) { "This page has dimensions FORMA cannot safely preview." }
+        val rotation = page.rotation
 
-        val rotated = page.rotation % 180 != 0
-        val renderWidth = if (rotated) box.height else box.width
-        val renderHeight = if (rotated) box.width else box.height
-        val scaleForWidth = 900.0 / renderWidth.toDouble()
-        val scaleForPixels = kotlin.math.sqrt(
-            1_500_000.0 / (renderWidth.toDouble() * renderHeight.toDouble())
-        )
-        val scale = minOf(scaleForWidth, scaleForPixels).coerceAtMost(4.0)
-        require(scale.isFinite() && scale > 0.0) { "This PDF page cannot be safely previewed." }
-
-        val bitmap = try {
-            PDFRenderer(document).renderImage(pageIndex, scale.toFloat(), ImageType.RGB)
-        } catch (failure: OutOfMemoryError) {
-            throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
-        }
-        try {
-            val pixelCount = bitmap.width.toLong() * bitmap.height.toLong()
+        if (!document.isEncrypted) {
+            // Retain Android's native renderer for ordinary PDFs to avoid changing
+            // existing image/font rendering behaviour for unprotected documents.
+            val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
+                ?: error("The selected PDF provider cannot open this document for preview.")
+            descriptor.use { fileDescriptor ->
+                PdfRenderer(fileDescriptor).use { renderer ->
+                    require(pageIndex in 0 until renderer.pageCount) {
+                        "The selected PDF page is unavailable."
+                    }
+                    renderer.openPage(pageIndex).use { nativePage ->
+                        require(
+                            nativePage.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                                nativePage.height in 1..SIGNATURE_MAX_PAGE_DIMENSION
+                        ) { "This page has dimensions FORMA cannot safely preview." }
+                        val targetWidth = minOf(900, nativePage.width)
+                        val targetHeight = (
+                            targetWidth.toDouble() * nativePage.height.toDouble() /
+                                nativePage.width.toDouble()
+                            ).toInt().coerceAtLeast(1)
+                        require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
+                            "This page exceeds FORMA's preview memory limit."
+                        }
+                        val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                        try {
+                            bitmap.eraseColor(AndroidColor.WHITE)
+                            nativePage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            SignaturePagePreview(bitmap, renderer.pageCount, rotation)
+                        } catch (failure: Exception) {
+                            bitmap.recycle()
+                            throw failure
+                        } catch (failure: OutOfMemoryError) {
+                            bitmap.recycle()
+                            throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Android PdfRenderer cannot unlock encrypted PDFs. Render the already
+            // decrypted in-memory document with PDFBox instead.
+            val box = page.cropBox
             require(
-                bitmap.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
-                    bitmap.height in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
-                    pixelCount in 1..1_500_000L
-            ) { "This page exceeds FORMA's preview memory limit." }
-            SignaturePagePreview(bitmap, document.numberOfPages, page.rotation)
-        } catch (failure: Exception) {
-            bitmap.recycle()
-            throw failure
+                box.width > 0f && box.height > 0f &&
+                    box.width <= SIGNATURE_MAX_PAGE_DIMENSION &&
+                    box.height <= SIGNATURE_MAX_PAGE_DIMENSION
+            ) { "This page has dimensions FORMA cannot safely preview." }
+
+            val rotated = rotation % 180 != 0
+            val renderWidth = if (rotated) box.height else box.width
+            val renderHeight = if (rotated) box.width else box.height
+            val scaleForWidth = 900.0 / renderWidth.toDouble()
+            val scaleForPixels = kotlin.math.sqrt(
+                1_500_000.0 / (renderWidth.toDouble() * renderHeight.toDouble())
+            )
+            val scale = minOf(scaleForWidth, scaleForPixels).coerceAtMost(4.0)
+            require(scale.isFinite() && scale > 0.0) { "This PDF page cannot be safely previewed." }
+
+            val bitmap = try {
+                PDFRenderer(document).renderImage(pageIndex, scale.toFloat(), ImageType.RGB)
+            } catch (failure: OutOfMemoryError) {
+                throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
+            }
+            try {
+                val pixelCount = bitmap.width.toLong() * bitmap.height.toLong()
+                require(
+                    bitmap.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                        bitmap.height in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                        pixelCount in 1..1_500_000L
+                ) { "This page exceeds FORMA's preview memory limit." }
+                SignaturePagePreview(bitmap, document.numberOfPages, rotation)
+            } catch (failure: Exception) {
+                bitmap.recycle()
+                throw failure
+            }
         }
     }
 }
