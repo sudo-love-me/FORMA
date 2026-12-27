@@ -6,7 +6,7 @@ These rules apply to every ChatGPT assistant and AI development tool contributin
 
 - The founder is the sole product decision-maker. AI assistants may research options and recommend approaches, but they do not hold independent product or governance authority.
 - Only `sudo-love-me` may authorize and perform final merges into `main`.
-- Never work directly on `main`, bypass protections, or merge a PR.
+- Never work directly on `main` or bypass protections. An AI assistant may merge only when the founder has explicitly delegated merge authority for the current task, all required checks pass, the exact head SHA has been re-verified, the diff has been reviewed, and no unresolved security or data-integrity blocker remains. General permission to implement changes is not permission to bypass a failed or missing safeguard.
 - Inspect the exact current source and relevant history before editing.
 - Use dedicated branches and Draft PRs. Coordinate overlapping changes.
 - Never claim a file, branch, PR, build, test, APK, or deployment exists unless verified.
