@@ -101,6 +101,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -2440,7 +2442,13 @@ private fun FormaWorkspace(
             )
         }
             }
-            if (navVisible) {
+            AnimatedVisibility(
+                visible = navVisible,
+                enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                    slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
+                exit = fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                    slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+            ) {
                 val navShape = RoundedCornerShape(28.dp)
                 Box(
                     modifier = Modifier
