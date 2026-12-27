@@ -22,6 +22,15 @@ import com.caverock.androidsvg.SVG
 private const val ICON_TAG = "FormaSvgIcon"
 private const val ICON_BITMAP_SIZE = 144
 
+private val ALLOWED_ICON_ASSETS = setOf(
+    "add", "description", "document_scanner", "draw", "edit_document",
+    "explore", "folder_open", "home", "person", "picture_as_pdf",
+    "search", "send", "signature", "slideshow", "swap_horiz", "upload_file"
+)
+
+internal fun isAllowedFormaIconAsset(assetName: String): Boolean =
+    assetName in ALLOWED_ICON_ASSETS
+
 /**
  * Loads a bundled Material Symbols SVG once per asset name.
  *
@@ -37,8 +46,10 @@ internal fun FormaSvgIcon(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val bitmap = remember(context, assetName) {
-        require(assetName.matches(Regex("[a-z_]+"))) {
-            "Invalid bundled icon asset name"
+        if (!isAllowedFormaIconAsset(assetName)) {
+            // Do not derive asset paths from arbitrary caller input.
+            Log.w(ICON_TAG, "Rejected unsupported bundled icon asset")
+            return@remember null
         }
         try {
             val svg = SVG.getFromAsset(
