@@ -76,7 +76,11 @@ jobs:
           print("=== New or changed dependency lock entries ===")
           for line in sorted(after_lock - before_lock):
               if line and not line.startswith("#"):
-                  print(line)
+                  print("+ " + line)
+          print("=== Removed dependency lock entries ===")
+          for line in sorted(before_lock - after_lock):
+              if line and not line.startswith("#"):
+                  print("- " + line)
 
           ns = {"m": "https://schema.gradle.org/dependency-verification"}
           before_root = ET.parse("/tmp/forma-verification.before").getroot()
