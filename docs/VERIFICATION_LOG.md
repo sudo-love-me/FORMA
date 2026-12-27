@@ -2,11 +2,17 @@
 
 This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
 
-## Current main — passed
+## Current main — queued
 
-- **Workflow:** [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826)
-- **Commit:** `04cd27204171b345f3191d5664eeca65855d1905`
-- **Result:** passed on attempt 2. Dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch all succeeded. OSV and Dependency Review were skipped on this push; PR #70's exact-head OSV scan passed separately.
+- **Workflow:** [Android CI run #1196](https://github.com/sudo-love-me/FORMA/actions/runs/52100500305)
+- **Commit:** `698ef0b9e808715442c87196963cad96e55ae178` (PR #72 merge)
+- **Result:** queued at the last check; do not claim post-PR72 main verification until it completes.
+
+## Previous main — passed
+
+- **Workflow:** [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826), attempt 2.
+- **Commit:** `04cd27204171b345f3191d5664eeca65855d1905` (PR #70 merge).
+- **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch passed. OSV and Dependency Review were skipped on this push; PR #70's exact-head OSV scan passed separately.
 
 ## Merged PR verification
 
@@ -18,6 +24,7 @@ This log distinguishes exact commit verification from historical runs. A queued,
 | #66 CSV hardening and draft recovery | `03dc44452ec223e7726ddad365711bbbf7750ab4` | Run #1143: Android build/tests/lint/emulator and OSV checks passed |
 | #69 FORMA Sheets foundation | `e35c76667624e91ca19218101681ded59fd14a91` | Run #1148: exact-head CI passed, including `connectedDebugAndroidTest` |
 | #70 read-only SAF folder browser | `04cd27204171b345f3191d5664eeca65855d1905` | Run #1154: Android build, unit tests, lint, emulator smoke test, OSV and Android instrumentation tests passed |
+| #72 strict recent-document URI validation | `698ef0b9e808715442c87196963cad96e55ae178` | Run #1190: Android build, unit tests, lint, emulator boot, instrumentation tests, launch and OSV passed |
 
 ## Documentation PR
 
