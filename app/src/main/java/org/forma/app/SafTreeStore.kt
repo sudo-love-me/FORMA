@@ -79,7 +79,7 @@ internal object SafTreeStore {
             false
         }
         if (!saved && acquiredNewGrant) releaseGrant(context, uri)
-        if (saved && previousUri != null && previousUri != uri) releaseGrant(context, previousUri)
+        if (saved && previousUri != null && previousUri != uri) releaseTreeGrantIfUnused(context, previousUri)
         return saved
     }
 
@@ -94,8 +94,25 @@ internal object SafTreeStore {
             false
         }
         if (!removed) return false
-        if (isValidTreeUri(uri)) releaseGrant(context, uri)
+        if (isValidTreeUri(uri)) releaseTreeGrantIfUnused(context, uri)
         return true
+    }
+
+    internal fun releaseTreeGrantIfUnused(context: Context, documentUri: Uri) {
+        val authority = documentUri.authority ?: return
+        if (!DocumentsContract.isTreeUri(documentUri)) return
+        val treeUri = try {
+            DocumentsContract.buildTreeDocumentUri(
+                authority,
+                DocumentsContract.getTreeDocumentId(documentUri)
+            )
+        } catch (_: IllegalArgumentException) {
+            return
+        }
+        if (decryptStoredTreeUri(context) == treeUri) return
+        if (RecentDocumentStore.hasReferencesToTree(context, treeUri) == false) {
+            releaseGrant(context, treeUri)
+        }
     }
 
     private fun isValidTreeUri(uri: Uri): Boolean {
