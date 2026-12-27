@@ -26,15 +26,15 @@ The ruleset was read back from GitHub after the founder changed the approval set
 
 ## Remaining merge-gate gap
 
-The ruleset does not yet require CI status checks. The main branch has passed Android CI run #1149, but that result is not currently enforced as a merge prerequisite by this ruleset.
+The ruleset does not yet require CI status checks. The main branch passed Android CI run #1166 after PR #70 merged, but that result is not currently enforced as a merge prerequisite by this ruleset.
 
-Recommended exact contexts, subject to confirmation in GitHub's ruleset editor:
+Exact successful job names observed in the current Android CI workflow:
 - `Build, test, and emulator smoke test`
 - `OSV dependency vulnerability scan`
 
 The OSV scan is currently configured for pull-request validation and scans `app/gradle.lockfile`; it does not cover every build/plugin dependency. GitHub Dependency Review is skipped because its repository dependency-graph prerequisite is not enabled. Do not claim comprehensive dependency scanning.
 
-The GitHub integration available during this audit supports reading the ruleset but does not expose a ruleset-write action. No CI status-check rule has been added.
+The GitHub integration available during this audit supports reading the ruleset but does not expose a ruleset-write action. The repository owner must add these two contexts in Settings → Rules → Rulesets → Protect main and then read back the saved configuration. No CI status-check rule has been added.
 
 ## Safeguards retained
 
