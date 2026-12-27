@@ -501,6 +501,12 @@ private fun FormaWorkspace(
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
+    val safFolderScope = rememberCoroutineScope()
+
+    LaunchedEffect(context) {
+        selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+    }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
@@ -772,6 +778,26 @@ private fun FormaWorkspace(
                     failure.message ?: "FORMA could not import the selected files.",
                     Toast.LENGTH_LONG
                 ).show()
+            }
+        }
+    }
+
+    val chooseSafFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            safFolderScope.launch {
+                val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                if (saved) {
+                    selectedSafTreeUri = uri
+                    Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "FORMA could not securely save access to this folder. No folder data was changed.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -1250,6 +1276,34 @@ private fun FormaWorkspace(
                     recentDocuments = RecentDocumentStore.remove(context, document)
                     formaCollections.forEach { collection ->
                         formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    }
+                },
+                selectedSafTreeUri = selectedSafTreeUri,
+                onChooseSafFolder = { chooseSafFolder.launch(null) },
+                onRemoveSafFolder = {
+                    safFolderScope.launch {
+                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        if (cleared) {
+                            selectedSafTreeUri = null
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not securely remove the saved folder reference.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    try {
+                        recentDocuments = RecentDocumentStore.remember(context, uri)
+                        openRecentDocument(RecentDocument(uri.toString(), displayName))
+                    } catch (failure: Exception) {
+                        Toast.makeText(
+                            context,
+                            failure.message ?: "FORMA could not open this file.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             )
