@@ -496,6 +496,7 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -516,8 +517,8 @@ private fun FormaWorkspace(
     var noteUri by rememberSaveable { mutableStateOf(restoredDraft?.uri) }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
-    var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
@@ -525,6 +526,11 @@ private fun FormaWorkspace(
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
+    }
+
+    LaunchedEffect(context) {
+        csvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
+        isCreatingPresentation = EditorDraftStore.loadPresentationAsync(context) != null
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -625,7 +631,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingCsvContent = null
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
+                    csvUri?.let { uri -> draftScope.launch { EditorDraftStore.clearCsvAsync(context, uri) } }
                     csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
@@ -655,7 +661,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingPresentationContent = null
-                    EditorDraftStore.clearPresentation(context)
+                    draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
                     isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
