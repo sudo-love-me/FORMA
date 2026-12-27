@@ -24,22 +24,25 @@ internal object FormaSecureStorage {
     private const val maxEncodedPayloadChars = 11_200_000
 
     @Synchronized
-    fun encrypt(plaintext: String): String {
+    fun encrypt(plaintext: String, purpose: String): String {
         require(plaintext.isNotEmpty()) { "Cannot encrypt an empty value." }
         val plaintextBytes = plaintext.toByteArray(Charsets.UTF_8)
         require(plaintextBytes.size <= maxPlaintextBytes) {
             "Document metadata exceeds FORMA's supported size."
         }
+        require(purpose.isNotBlank() && purpose.length <= 128) { "Encryption purpose is invalid." }
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(purpose.toByteArray(Charsets.UTF_8))
         val ciphertext = cipher.doFinal(plaintextBytes)
         val payload = cipher.iv + ciphertext
         return Base64.encodeToString(payload, Base64.NO_WRAP)
     }
 
     @Synchronized
-    fun decrypt(encodedPayload: String): String? {
+    fun decrypt(encodedPayload: String, purpose: String): String? {
         if (encodedPayload.isBlank() || encodedPayload.length > maxEncodedPayloadChars) return null
+        if (purpose.isBlank() || purpose.length > 128) return null
         return try {
             val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
             if (payload.size <= ivLengthBytes + 16 ||
@@ -53,6 +56,7 @@ internal object FormaSecureStorage {
                 getOrCreateKey(),
                 GCMParameterSpec(authenticationTagBits, iv)
             )
+            cipher.updateAAD(purpose.toByteArray(Charsets.UTF_8))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (_: Exception) {
             // Authentication failures and invalidated keys fail closed; callers discard unreadable metadata.
