@@ -55,12 +55,12 @@ internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = w
             val count = stream.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= 1_048_576) { "This CSV is larger than FORMA's 1 MB preview limit." }
+            require(total <= CsvDocument.MAX_CSV_BYTES) { "This CSV is larger than FORMA's 1 MB preview limit." }
             output.write(buffer, 0, count)
         }
         output.toByteArray()
     }
-    CsvDocument.parse(bytes.toString(Charsets.UTF_8))
+    CsvDocument.parseUtf8(bytes)
 }
 
 @Composable
