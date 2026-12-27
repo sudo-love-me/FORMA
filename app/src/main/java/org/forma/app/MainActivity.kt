@@ -1295,15 +1295,19 @@ private fun FormaWorkspace(
                     }
                 },
                 onOpenSafFile = { uri, displayName, _ ->
-                    try {
-                        recentDocuments = RecentDocumentStore.remember(context, uri)
-                        openRecentDocument(RecentDocument(uri.toString(), displayName))
-                    } catch (failure: Exception) {
-                        Toast.makeText(
-                            context,
-                            failure.message ?: "FORMA could not open this file.",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    safFolderScope.launch {
+                        try {
+                            recentDocuments = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.remember(context, uri)
+                            }
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this file.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             )
