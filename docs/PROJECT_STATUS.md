@@ -2,7 +2,7 @@
 
 **Status date:** 27 December 2026  
 **Current main commit:** `698ef0b9e808715442c87196963cad96e55ae178`  
-**Latest post-merge main run:** #1196 — queued after PR #72  
+**Latest post-merge main run:** #1196 — passed after PR #72  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only  
@@ -21,7 +21,7 @@
 | #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
 | #72 | Strict recent-document URI validation and display-name sanitization | #1190 | Passed, including unit tests, lint, emulator instrumentation and OSV |
 
-PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 is queued.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
 
 ## Active work and repository reconciliation
 
