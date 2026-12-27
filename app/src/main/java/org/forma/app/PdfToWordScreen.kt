@@ -250,7 +250,7 @@ internal fun PdfToWordScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
-                        else FormaSvgIcon("info", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+                        else FormaSvgIcon("description", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSecondaryContainer)
                         Text(
                             status ?: "Working…",
                             Modifier.weight(1f),
@@ -321,7 +321,7 @@ internal fun PdfToWordScreen(
                 ) {
                     FormaSvgIcon("settings", null, Modifier.align(Alignment.CenterStart).padding(start = 18.dp).size(20.dp), MaterialTheme.colorScheme.onSecondaryContainer)
                     Text("Conversion Settings", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    FormaSvgIcon("chevron_right", null, Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).size(18.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+                    
                 }
                 Text(
                     if (keepPageBreaks) "Preserve page boundaries in the Word file" else "Flow extracted text continuously",
@@ -339,7 +339,7 @@ internal fun PdfToWordScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        FormaSvgIcon("info", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                        FormaSvgIcon("description", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Conversion details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     Text("Preserved", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
@@ -391,7 +391,7 @@ internal fun PdfToWordScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FormaSvgIcon("lock", null, Modifier.size(15.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                FormaSvgIcon("description", null, Modifier.size(15.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(7.dp))
                 Text("Private by design · Processed offline on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
