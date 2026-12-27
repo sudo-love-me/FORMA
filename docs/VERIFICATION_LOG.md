@@ -1,5 +1,29 @@
 # FORMA verification log
 
+## Current exact-head and post-merge evidence — 27 December 2026
+
+| Change | Commit | Workflow run | Result |
+|---|---|---:|---|
+| PR #60 Android CI hardening | `a0f2baff158478039b98375e14c3034cf9efbfaf` | #1012 | Passed |
+| PR #63 PDF preview resource hardening | `b217ebdcc54d0650703ede0885757cb0cf51f5d4` | #1062 | Passed |
+| PR #62 encrypted asynchronous editor drafts | `7854a8ef846eedb14fb8d82b03e8a87831eaf96a` | #1135 | Passed |
+| PR #66 CSV hardening | `1926749c1aa12c3206d55524f4ee34c09b37ff58` | #1143 | Passed |
+| PR #69 FORMA Sheets foundation | `a1eb9b96ab1cab163ece809bb32a66db7f0ee0e8` | #1148 | Passed, including Android instrumentation tests |
+| Post-merge main after PR #69 | `e35c76667624e91ca19218101681ded59fd14a91` | #1149 | Passed |
+| PR #70 read-only SAF folder browser | `e012085dc82549747dff2503b70965ba674669b0` | #1154 | Queued/in progress at this update; **not a pass** |
+
+### Current verification interpretation
+
+- PR #60 run #1012 verified strict Gradle dependency locking/checksums, Android build, unit tests, lint, APK packaging, emulator launch and OSV scanning of `app/gradle.lockfile`.
+- PR #63 run #1062 passed the exact PDF hardening head.
+- PR #62 run #1135 passed the exact encrypted draft-store head.
+- PR #66 run #1143 passed the exact CSV hardening head.
+- PR #69 run #1148 passed the exact Sheets head, including `connectedDebugAndroidTest`; the workflow now executes Android instrumentation tests after emulator boot.
+- Main run #1149 passed after PR #69 was merged.
+- The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. The OSV lockfile scan passes, but it does not establish full coverage of all Gradle plugin/buildscript dependencies.
+- PR #70 run #1154 must complete successfully before the SAF implementation is considered CI-verified.
+- Samsung Galaxy A33 and A07 physical-device tests remain **Not Run**. Emulator success is not device acceptance.
+
 This log records actual build, test, and device evidence. A workflow being queued or running is not a passing result.
 
 ## Historical snapshot — 27 December 2026 (superseded by the latest exact-head evidence below)
