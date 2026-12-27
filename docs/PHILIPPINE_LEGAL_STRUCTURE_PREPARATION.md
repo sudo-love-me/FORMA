@@ -14,7 +14,7 @@ The founder has expressed a nonprofit-oriented direction, but that intention doe
 
 The SEC's published FAQ states that a non-stock corporation must have at least five (5) trustees. The SEC eSPARC information also describes regular processing for domestic corporations with two or more incorporators and separately lists One Person Corporations under stock corporations.
 
-**Practical consequence:** A single founder acting alone cannot satisfy the SEC-published minimum trustee requirement for a non-stock corporation. Removing the brothers from the project does not remove this legal requirement. If the project later pursues a non-stock structure, it will need other qualified and willing trustees, with genuine governance duties—not nominal names used only to complete a form.
+**Practical consequence:** A single founder acting alone cannot satisfy the SEC-published minimum trustee requirement for a non-stock corporation. Operating with a sole founder does not remove this legal requirement. If the project later pursues a non-stock structure, it will need other qualified and willing trustees, with genuine governance duties—not nominal names used only to complete a form.
 
 Official references:
 - SEC FAQ — corporation types and director/trustee requirements: https://www.sec.gov.ph/faqs/
