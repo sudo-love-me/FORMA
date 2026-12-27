@@ -529,8 +529,9 @@ private fun FormaWorkspace(
     }
 
     LaunchedEffect(context) {
-        csvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
-        isCreatingPresentation = EditorDraftStore.loadPresentationAsync(context) != null
+        val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
+        if (recoveredCsvUri != null) csvUri = recoveredCsvUri
+        if (EditorDraftStore.loadPresentationAsync(context) != null) isCreatingPresentation = true
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
