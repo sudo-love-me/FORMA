@@ -46,7 +46,7 @@ Before production release or any network/account/sync/AI integration, document:
 This document does not claim a completed penetration test, formal threat model, encryption-at-rest audit, compliance certification, or production security approval. Feature-specific reviews remain mandatory.
 
 
-## Current Sheets security controls — proposed in PR #52
+## Current Sheets security controls — merged in PR #69
 
 - XLSX package parsing uses bounded compressed/expanded sizes, entry counts, per-part sizes, shared-string counts, relationship counts, workbook-wide cell/dimension budgets and style limits.
 - ZIP directory entries with payloads, duplicate package entries, duplicate relationship identifiers and duplicate cell references are rejected.
@@ -54,4 +54,13 @@ This document does not claim a completed penetration test, formal threat model, 
 - Workbook recovery data is encrypted with Android Keystore AES-GCM and requires a hardware-backed key; no plaintext fallback is permitted.
 - Export recovery is cleared only after bounded read-back SHA-256 verification. A previous unsaved draft cannot be silently overwritten by another workbook.
 
-These controls are in an open, unmerged PR and must not be described as present in the current main branch until merged and verified.
+These controls are present on `main` through PR #69; its exact-head run #1148 passed, including Android instrumentation tests. Physical-device acceptance and a broader dependency/SBOM review remain separate work.
+
+
+## PDF password handling — merged in PRs #75–#77
+
+- Supported password-protected PDFs are unlocked locally for signing; incorrect passwords do not silently discard the selected file.
+- Password entry is masked by default and has an accessible reveal/hide control.
+- A revealed password is automatically remasked when the app receives the lifecycle `ON_STOP` event.
+- Password values are not stored in signing drafts or diagnostic logs; they remain transient in-memory values required by the active PDF operation.
+- Exported signed PDFs retain the supported encryption and permission state; real-device verification remains pending.
