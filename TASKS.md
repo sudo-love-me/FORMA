@@ -74,7 +74,7 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 - [ ] Verify exported PDF integrity using real documents.
 - [ ] Keep private signing material and user documents out of logs and unencrypted storage.
 
-## Legacy open PRs requiring reconciliation
+## Legacy PR reconciliation decisions
 
 - **PR #28 — Files workspace/PDF reader:** closed as stale. The read-only SAF baseline is merged in PR #70. The proposed write operations remain deferred until a separate user-consented write-grant model, explicit write-permission persistence, failure recovery and provider tests are designed.
 - **PR #11 — shared editor header:** closed as stale. The reusable header component may be reconsidered on a fresh current-main branch; do not merge its older CSV/presentation screen files over PRs #62 and #66.
