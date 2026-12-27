@@ -290,6 +290,9 @@ object XlsxCodec {
         val seenCellAddresses = HashSet<CellAddress>()
         val columnWidths = LinkedHashMap<Int, Double>()
         val rowHeights = LinkedHashMap<Int, Double>()
+        var frozenRows = 0
+        var frozenColumns = 0
+        var paneSeen = false
         var address: CellAddress? = null
         var type: String? = null
         var style = CellStyle()
@@ -308,6 +311,33 @@ object XlsxCodec {
                 throw IOException("Rich-text cell content is not supported yet.")
             }
             when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "pane" -> {
+                    if (paneSeen) throw IOException("Worksheet contains duplicate freeze-pane definitions.")
+                    paneSeen = true
+                    val state = parser.getAttributeValue(null, "state")
+                    if (state != "frozen") throw IOException("Only frozen worksheet panes are supported.")
+                    frozenColumns = parser.getAttributeValue(null, "xSplit")?.toIntOrNull() ?: 0
+                    frozenRows = parser.getAttributeValue(null, "ySplit")?.toIntOrNull() ?: 0
+                    if (frozenRows !in 0 until WorkbookLimits.MAX_ROWS ||
+                        frozenColumns !in 0 until WorkbookLimits.MAX_COLUMNS ||
+                        (frozenRows == 0 && frozenColumns == 0)
+                    ) throw IOException("Freeze-pane dimensions are outside the supported range.")
+                    val expectedTopLeft = CellAddress(frozenRows + 1, frozenColumns + 1).toString()
+                    val topLeft = parser.getAttributeValue(null, "topLeftCell")
+                        ?: throw IOException("Freeze-pane origin is missing.")
+                    if (!topLeft.equals(expectedTopLeft, ignoreCase = true)) {
+                        throw IOException("Freeze-pane origin does not match its frozen dimensions.")
+                    }
+                    val expectedActivePane = when {
+                        frozenRows > 0 && frozenColumns > 0 -> "bottomRight"
+                        frozenRows > 0 -> "bottomLeft"
+                        else -> "topRight"
+                    }
+                    val activePane = parser.getAttributeValue(null, "activePane")
+                    if (activePane != null && activePane != expectedActivePane) {
+                        throw IOException("Freeze-pane active region is inconsistent.")
+                    }
+                }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "col" -> {
                     if (parser.getAttributeValue(null, "hidden").isTruthyXmlBoolean()) {
                         throw IOException("Hidden columns are not supported yet.")
@@ -439,7 +469,9 @@ object XlsxCodec {
                 cells = cells.toMap(),
                 hidden = hidden,
                 columnWidths = columnWidths.toMap(),
-                rowHeights = rowHeights.toMap()
+                rowHeights = rowHeights.toMap(),
+                frozenRows = frozenRows,
+                frozenColumns = frozenColumns
             )
         } catch (_: IllegalArgumentException) {
             throw IOException("Worksheet dimensions exceed supported limits.")
