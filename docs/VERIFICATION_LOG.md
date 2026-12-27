@@ -2,11 +2,17 @@
 
 This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
 
-## Current main — passed
+## Current main — in progress
+
+- **Workflow:** [Android CI run #1204](https://github.com/sudo-love-me/FORMA/actions/runs/52102147130)
+- **Commit:** `97d8d93a8fe300239483baaa5c20663851da35d3` (PR #73 merge)
+- **Result:** in progress at the time of this documentation revision. Do not claim post-PR73 main verification until it completes.
+
+## Previous main — passed
 
 - **Workflow:** [Android CI run #1196](https://github.com/sudo-love-me/FORMA/actions/runs/52100500305)
 - **Commit:** `698ef0b9e808715442c87196963cad96e55ae178` (PR #72 merge)
-- **Result:** passed. Dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch succeeded. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
+- **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch passed. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
 
 ## Previous main — passed
 
@@ -25,10 +31,11 @@ This log distinguishes exact commit verification from historical runs. A queued,
 | #69 FORMA Sheets foundation | `e35c76667624e91ca19218101681ded59fd14a91` | Run #1148: exact-head CI passed, including `connectedDebugAndroidTest` |
 | #70 read-only SAF folder browser | `04cd27204171b345f3191d5664eeca65855d1905` | Run #1154: Android build, unit tests, lint, emulator smoke test, OSV and Android instrumentation tests passed |
 | #72 strict recent-document URI validation | `698ef0b9e808715442c87196963cad96e55ae178` | Run #1190: Android build, unit tests, lint, emulator boot, instrumentation tests, launch and OSV passed |
+| #73 licensed Signature Studio script fonts | `97d8d93a8fe300239483baaa5c20663851da35d3` | Run #1202: Android build, unit tests, lint, emulator boot, instrumentation tests, launch and OSV passed |
 
 ## Documentation PR
 
-- **PR #71 — governance and current project documentation:** updated after PR #70 merged; exact-head CI for the latest documentation commit is pending. Check the live PR for its current SHA and run. Any further documentation commit requires its own exact-head run.
+- **PR #71 — governance/current project documentation:** exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation tests, emulator launch and OSV; merged as a squash commit.
 
 ## Dependency coverage limitation
 
