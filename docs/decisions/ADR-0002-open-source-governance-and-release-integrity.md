@@ -11,7 +11,7 @@ FORMA is an open-source Android-first project licensed under Apache-2.0. The pro
 
 The current governance model has one founder and sole product decision-maker, `sudo-love-me`, who also retains final repository merge authority. The Master Design & Engineering Standard requires signing and deployment configuration to be controlled outside public source control.
 
-The founders have stated that FORMA is intended to be nonprofit-oriented but have not selected any legal ownership allocation. They also require a zero-spending approach at this stage. Accordingly, FORMA will remain an unincorporated open-source project for now. No incorporation, paid registration, paid professional service, or paid developer account is authorized by this ADR.
+The founder has stated that FORMA is intended to be nonprofit-oriented. No legal entity or legal ownership structure has been established. The founder requires a zero-spending approach at this stage. Accordingly, FORMA will remain an unincorporated open-source project for now. No incorporation, paid registration, paid professional service, or paid developer account is authorized by this ADR.
 
 A contributor should not need to provide government identification to FORMA, join an official developer account, obtain production signing credentials, or become an administrator merely to submit code.
 
