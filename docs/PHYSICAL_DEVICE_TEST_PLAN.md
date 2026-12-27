@@ -309,9 +309,9 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 1. Import a valid multi-sheet XLSX containing text, numbers, booleans and supported formula source cells.
 2. Import a malformed archive, a package with duplicate entries, unsafe paths, duplicate relationships or non-empty ZIP directory entries.
 3. Import a workbook with excessive cells, dimensions, styles, relationships or oversized parts.
-4. Import a workbook with unsupported active content, macros, external relationships or unsupported formatting.
+4. Import a workbook with unsupported active content, macros, external relationships, defined names, merged cells, data validation, conditional formatting, hyperlinks, filters, sheet protection, drawings, tables, rich-text runs, special formulas or unknown package parts.
 
-**Expected:** Supported data round-trips within documented limits. Malformed, oversized or unsupported content is rejected with a clear error; FORMA does not silently strip active content or crash.
+**Expected:** Supported data round-trips within documented limits. Malformed, oversized or unsupported content is rejected with a clear error; the original source remains untouched. FORMA does not silently strip unsupported package parts or worksheet/workbook features, and does not crash.
 
 ### ATP-016 — Encrypted workbook recovery
 
@@ -347,8 +347,9 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 3. Enter deeply nested formulas and long cell-reference chains.
 4. Open a workbook at the documented cell, dimension, style and range limits.
 5. Try a workbook that exceeds those limits.
+6. Use CONCAT/CONCATENATE on a range containing multiple maximum-length text cells and confirm the result is rejected without freezing or crashing.
 
-**Expected:** Unsupported or excessive formulas return bounded spreadsheet errors. Import rejects content beyond configured limits. The app remains responsive and does not crash, hang or allocate unbounded resources.
+**Expected:** Unsupported or excessive formulas return bounded spreadsheet errors. Oversized concatenation returns a spreadsheet error before building an oversized intermediate result. Import rejects content beyond configured limits. The app remains responsive and does not crash, hang or allocate unbounded resources.
 
 ### ATP-019 — PDF Signature Studio
 
