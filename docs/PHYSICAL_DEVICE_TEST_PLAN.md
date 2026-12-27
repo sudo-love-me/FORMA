@@ -54,6 +54,39 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 6. Confirm the source files are backed up and note their names and sizes so that source preservation can be checked.
 7. Record whether each test provider is local device storage or a cloud-backed document provider. Cloud provider availability can depend on its own app/account and is not evidence of FORMA uploading content.
 
+## 3.1 Current debug APK and ADB installation
+
+The current post-SAF-merge debug APK is available as the `forma-debug-apk` artifact from [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826). It was built from main commit `04cd27204171b345f3191d5664eeca65855d1905`, application ID `org.forma.app`, version `0.1.0`, version code `1`.
+
+1. Open the workflow run and download the `forma-debug-apk` artifact.
+2. Extract the ZIP and locate `app-debug.apk`.
+3. Connect one test device at a time where possible. If more than one device/emulator is connected, always pass the exact device serial with `-s`.
+
+Windows PowerShell example:
+
+```powershell
+$adb = "C:\platform-tools\adb.exe"
+& $adb devices -l
+
+# Replace this with the exact serial shown by adb devices -l.
+$serial = "<DEVICE_SERIAL>"
+$apk = ".\app-debug.apk"
+
+& $adb -s $serial install -r $apk
+if ($LASTEXITCODE -ne 0) {
+    throw "APK installation failed for device $serial"
+}
+
+& $adb -s $serial shell monkey -p org.forma.app 1
+if ($LASTEXITCODE -ne 0) {
+    throw "FORMA launch failed for device $serial"
+}
+```
+
+This is a CI debug artifact for acceptance testing, not a production-signed release APK. Do not distribute it as a release build. Keep the APK source run, commit SHA, device serial, Android version and test report together.
+
+For diagnostic capture, clear the target device's log buffer immediately before reproducing a defect, then export only the relevant time window. Review and redact logs before sharing; never upload raw logs that may contain personal information or other apps' data.
+
 ## 4. Result rules
 
 - **Pass:** The observed behavior meets every stated expected result.
