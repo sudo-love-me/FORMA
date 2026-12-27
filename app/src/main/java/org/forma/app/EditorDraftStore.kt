@@ -95,16 +95,12 @@ object EditorDraftStore {
         if (encrypted != null) {
             migrateLegacyCsvEntries(prefs)
             return try {
-                val recoveredUri = RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
-                if (isValidUri(recoveredUri)) {
-                    // Remove the legacy plaintext pointer only after encrypted recovery succeeds.
-                    prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-                    recoveredUri
-                } else {
-                    null
-                }
+                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
+                    .takeIf(::isValidUri)
             } catch (_: Exception) {
-                // Preserve the legacy fallback pointer if the Keystore is temporarily unavailable.
+                // Keep encrypted recovery state, but do not retain a plaintext URI fallback.
+                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
                 null
             }
         }
@@ -119,11 +115,11 @@ object EditorDraftStore {
                     .remove(LEGACY_LAST_CSV_URI_KEY)
                     .commit()
             ) legacy else {
-                // A failed commit must leave the legacy recovery pointer available for retry.
+                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
                 null
             }
         } catch (_: Exception) {
-            // Do not destroy the only remaining recovery pointer after a migration failure.
+            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
             null
         }
     }
