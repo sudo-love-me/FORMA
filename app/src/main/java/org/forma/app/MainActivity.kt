@@ -431,7 +431,7 @@ private fun readBoundedUtf8Document(
 
 private fun safeDocumentDisplayName(rawName: String?): String {
     val sanitized = rawName.orEmpty()
-        .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT }
+        .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
         .trim()
         .take(255)
     return sanitized.ifBlank { "Untitled file" }
@@ -1230,23 +1230,23 @@ private fun FormaWorkspace(
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
                     val draftUri = csvUri
-                    if (draftUri != null) {
-                        safFolderScope.launch {
-                            val cleared = withContext(Dispatchers.IO) {
-                                EditorDraftStore.clearCsvAsync(context, draftUri)
-                            }
-                            if (cleared) {
-                                csvUri = null
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "FORMA could not clear the recovery draft. It has been preserved.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                    } else {
+                    if (draftUri == null) {
                         csvUri = null
+                        true
+                    } else {
+                        val cleared = withContext(Dispatchers.IO) {
+                            EditorDraftStore.clearCsvAsync(context, draftUri)
+                        }
+                        if (cleared) {
+                            csvUri = null
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not clear the recovery draft. It has been preserved.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        cleared
                     }
                 }
             )
