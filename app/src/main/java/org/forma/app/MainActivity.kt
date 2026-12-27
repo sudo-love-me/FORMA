@@ -1284,17 +1284,25 @@ private fun FormaWorkspace(
                     }
                 },
                 onCreateCollection = { name ->
-                    val updated = FormaCollectionStore.create(context, name)
-                    if (updated.size > formaCollections.size) {
-                        formaCollections = updated
-                    } else {
-                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { FormaCollectionStore.create(context, name) }
+                        }
+                        if (updated.size > formaCollections.size) {
+                            formaCollections = updated
+                        } else {
+                            Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
                 onRenameCollection = { id, name ->
-                    val updated = FormaCollectionStore.rename(context, id, name)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { FormaCollectionStore.rename(context, id, name) }
+                        }
+                        if (updated != formaCollections) formaCollections = updated
+                        else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                    }
                 },
                 onDeleteCollection = { id ->
                     safFolderScope.launch {
