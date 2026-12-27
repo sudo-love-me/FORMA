@@ -144,6 +144,7 @@ internal fun ImageToPdfScreen(
             busy = true
             status = "Saving your PDF…"
             scope.launch {
+                var outputWritten = false
                 try {
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(destination, "wt")
@@ -160,16 +161,25 @@ internal fun ImageToPdfScreen(
                             }
                         }
                     }
-                    RecentDocumentStore.remember(context, destination)
+                    outputWritten = true
+                    val recentUpdate = runCatching { RecentDocumentStore.remember(context, destination) }
                     source.delete()
                     pendingPdf = null
-                    status = "PDF saved successfully."
                     saveError = null
-                    onSaved()
+                    status = if (recentUpdate.isSuccess) {
+                        onSaved()
+                        "PDF saved successfully."
+                    } else {
+                        "PDF saved successfully, but FORMA could not update the recent-documents list."
+                    }
                 } catch (failure: Exception) {
-                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+                    if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
                     saveError = failure.message ?: "The storage provider could not save the PDF."
-                    status = "PDF wasn't saved. Your generated copy is still available to retry."
+                    status = if (outputWritten) {
+                        "PDF was saved, but FORMA could not finish updating its library."
+                    } else {
+                        "PDF wasn't saved. Your generated copy is still available to retry."
+                    }
                 } finally {
                     busy = false
                 }
