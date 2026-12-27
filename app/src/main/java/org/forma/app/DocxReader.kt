@@ -5,6 +5,8 @@ import android.net.Uri
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.BufferedInputStream
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 private const val DOCX_MAX_SOURCE_BYTES = 20L * 1024L * 1024L
@@ -16,7 +18,7 @@ internal fun readDocxText(context: Context, uri: Uri): String {
     val input = context.contentResolver.openInputStream(uri)
         ?: throw IllegalStateException("FORMA could not read this Word document.")
     input.use { source ->
-        val zip = ZipInputStream(BufferedInputStream(source))
+        val zip = ZipInputStream(BufferedInputStream(DocxBoundedInputStream(source, DOCX_MAX_SOURCE_BYTES)))
         zip.use { archive ->
             var entryCount = 0
             var documentXml: ByteArray? = null
@@ -63,6 +65,7 @@ private fun extractWordParagraphs(xml: ByteArray): String {
     }
     val parser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+    parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     runCatching {
         parser.setFeature("http://xml.org/sax/features/external-general-entities", false)
         parser.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
@@ -105,4 +108,30 @@ private fun appendBounded(target: StringBuilder, value: String) {
         "The Word document contains more text than FORMA can safely display."
     }
     target.append(value)
+}
+
+private class DocxBoundedInputStream(
+    input: InputStream,
+    private val maximumBytes: Long
+) : FilterInputStream(input) {
+    private var bytesRead = 0L
+
+    override fun read(): Int {
+        val value = super.read()
+        if (value >= 0) recordBytes(1)
+        return value
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val count = super.read(buffer, offset, length)
+        if (count > 0) recordBytes(count)
+        return count
+    }
+
+    private fun recordBytes(count: Int) {
+        bytesRead = Math.addExact(bytesRead, count.toLong())
+        require(bytesRead <= maximumBytes) {
+            "The Word document exceeds FORMA's 20 MB source-file limit."
+        }
+    }
 }
