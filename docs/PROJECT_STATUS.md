@@ -29,16 +29,16 @@
 
 ## Active repository reconciliation
 
-- PR #68: newer SAF folder browser; exact-head CI passed, but branch is behind/diverged from current `main` and reports merge conflicts. Keep unmerged until rebased/reconciled and reverified.
-- PR #65: older SAF branch; stale and conflicting.
-- PR #58: original governance/docs branch; stale/conflicting and contains old status snapshots. A fresh documentation branch is being prepared.
-- PR #67: closed without merge; its implementation is not to be merged again.
-- PR #46: presentation templates already exist on `main`; old editor/store changes need no duplicate merge.
+- PR #68: newer SAF folder browser; exact-head CI passed, but branch is behind/diverged from current `main` and reports merge conflicts. Keep unmerged until reconciled and reverified.
+- PR #65: closed as superseded by the newer SAF proposal; no merge.
+- PR #58: closed as stale/conflicting. Replacement PR #71 is open from current `main` and includes updated governance, status, PDF planning and verification records.
+- PR #67: closed without merge; Sheets implementation files are already present on `main`.
+- PR #46: closed as duplicate; template source, tests and preview/use flow are present on `main`.
 - PR #28: PDF helper files overlap merged PDF hardening; remaining Files workspace changes need review.
 - PR #10/#11: old stacked UI branches; no merge without a current-main diff review.
 - PR #55/#56: GridCraft evaluation and isolated build P.O.C.; no production adoption decision.
 
-## Product and legal boundaries
+- PR #29: closed after its PDF Document Studio plan, requirements baseline and ADR-0009 were incorporated into PR #71.\n\n## Product and legal boundaries
 
 FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. The nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising or paid service has been initiated or authorized.
 
