@@ -1,6 +1,7 @@
 package org.forma.app.sheets
 
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -20,7 +21,7 @@ class XlsxCodecImportSecurityTest {
             ).toByteArray(Charsets.UTF_8)
         }
 
-        assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+        assertImportRejected(bytes, "unsupported feature")
     }
 
     @Test
@@ -33,7 +34,7 @@ class XlsxCodecImportSecurityTest {
             ).toByteArray(Charsets.UTF_8)
         }
 
-        assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+        assertImportRejected(bytes, "cannot preserve")
     }
 
     @Test
@@ -56,6 +57,17 @@ class XlsxCodecImportSecurityTest {
         }
 
         assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+    }
+
+    private fun assertImportRejected(bytes: ByteArray, expectedMessage: String) {
+        val failure = runCatching { XlsxCodec.import(bytes) }.exceptionOrNull()
+        assertNotNull("Expected unsupported workbook content to be rejected.", failure)
+        val chain = generateSequence(failure) { it.cause }.toList()
+        val diagnostic = chain.joinToString(" -> ") { "${it::class.java.simpleName}: ${it.message}" }
+        assertTrue("Expected IOException in the rejection chain; got $diagnostic", chain.any { it is IOException })
+        assertTrue("Expected '$expectedMessage' in the rejection chain; got $diagnostic", chain.any {
+            it.message?.contains(expectedMessage, ignoreCase = true) == true
+        })
     }
 
     private fun mutatePackage(mutate: (MutableMap<String, ByteArray>) -> Unit): ByteArray {
