@@ -17,12 +17,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,24 +34,32 @@ private data class FormaSlide(val title: String, val body: String)
 @Composable
 fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     val context = LocalContext.current
-    val recoveredSlides = remember {
-        runCatching {
-            EditorDraftStore.loadPresentation(context)?.let(PresentationDraftCodec::decode)
-                ?.map { FormaSlide(it.first, it.second) }
-                ?.takeIf { it.isNotEmpty() }
-        }.getOrNull()
-    }
+    val draftScope = rememberCoroutineScope()
+    var recoveredSlides by remember { mutableStateOf<List<FormaSlide>?>(null) }
+    var recoveryLoaded by remember { mutableStateOf(false) }
     var slides by remember {
-        mutableStateOf(recoveredSlides ?: listOf(FormaSlide("Presentation title", "Add your first slide content here.")))
+        mutableStateOf(listOf(FormaSlide("Presentation title", "Add your first slide content here.")))
     }
     var selectedIndex by remember { mutableStateOf(0) }
     var shouldPersistDraft by remember { mutableStateOf(true) }
+
+    LaunchedEffect(context) {
+        val recovered = runCatching {
+            EditorDraftStore.loadPresentationAsync(context)?.let(PresentationDraftCodec::decode)
+                ?.map { FormaSlide(it.first, it.second) }
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+        recoveredSlides = recovered
+        if (recovered != null) slides = recovered
+        recoveryLoaded = true
+    }
+
     val current = slides[selectedIndex]
 
-    LaunchedEffect(slides, shouldPersistDraft) {
-        if (shouldPersistDraft) {
+    LaunchedEffect(slides, shouldPersistDraft, recoveryLoaded) {
+        if (shouldPersistDraft && recoveryLoaded) {
             delay(400)
-            EditorDraftStore.savePresentation(
+            EditorDraftStore.savePresentationAsync(
                 context,
                 PresentationDraftCodec.encode(slides.map { it.title to it.body })
             )
@@ -62,10 +72,12 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestShouldPersist) {
-                EditorDraftStore.savePresentation(
-                    context,
-                    PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
-                )
+                draftScope.launch {
+                    EditorDraftStore.savePresentationAsync(
+                        context,
+                        PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
+                    )
+                }
             }
         }
         lifecycle?.addObserver(observer)
@@ -139,7 +151,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             }) { Text("Export Markdown") }
             Button(onClick = {
                 shouldPersistDraft = false
-                EditorDraftStore.clearPresentation(context)
+                draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
                 onClose()
             }) { Text("Discard draft") }
         }
