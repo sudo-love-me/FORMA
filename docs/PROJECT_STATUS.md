@@ -1,8 +1,8 @@
 # FORMA — Current Project Status
 
 **Status date:** 27 December 2026  
-**Current main commit:** `698ef0b9e808715442c87196963cad96e55ae178`  
-**Latest post-merge main run:** #1196 — passed after PR #72  
+**Current main commit:** `97d8d93a8fe300239483baaa5c20663851da35d3`  
+**Latest post-merge main run:** #1204 — in progress after PR #73  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only  
@@ -21,11 +21,11 @@
 | #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
 | #72 | Strict recent-document URI validation and display-name sanitization | #1190 | Passed, including unit tests, lint, emulator instrumentation and OSV |
 
-PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. PR #73 merge commit is `97d8d93a8fe300239483baaa5c20663851da35d3`; exact-head run #1202 passed build, unit tests, lint, emulator instrumentation, launch and OSV. Post-merge main run #1204 is in progress.
 
 ## Active work and repository reconciliation
 
-- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. Its base is the earlier main commit; its docs-only changes remain mergeable. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
+- PR #71 — merged documentation reconciliation (squash). Exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation tests, launch and OSV. The merged docs include governance, requirements, PDF planning, UX/design system, GridCraft evaluation, verification, physical-device acceptance and risk records.
 - PR #55 — closed; its GridCraft evaluation and ADR are consolidated here in PR #71.
 - PR #56 — isolated GridCraft Android build P.O.C. remains open/draft; its build artifact is not physical-device validation or production integration. No production adoption decision.
 - PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
