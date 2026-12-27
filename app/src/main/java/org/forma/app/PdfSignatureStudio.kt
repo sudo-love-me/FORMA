@@ -204,6 +204,14 @@ internal fun PdfSignatureStudio(
     })
 
     fun closeStudio() {
+        // Never replace a valid recovery draft with a newly selected, still-locked PDF.
+        // A restored locked draft is already safely persisted and needs no password-bearing save.
+        if (documentPassword == null) {
+            passwordInput = ""
+            hostActivity?.requestedOrientation = originalOrientation
+            onClose()
+            return
+        }
         val draft = latestDraftFactory.value()
         if (draft == null) {
             hostActivity?.requestedOrientation = originalOrientation
@@ -303,7 +311,7 @@ internal fun PdfSignatureStudio(
     DisposableEffect(hostActivity) {
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
+            if (event == Lifecycle.Event.ON_STOP && documentPassword != null) {
                 val snapshot = latestDraftFactory.value()
                 if (snapshot != null) {
                     CoroutineScope(Dispatchers.IO).launch {
@@ -431,8 +439,12 @@ internal fun PdfSignatureStudio(
         signaturePng?.fill(0)
         signaturePng = null
         stage = SignatureStage.DOCUMENT.name
-        status = passwordPromptForDraft
-            .let { wasDraft -> if (wasDraft) "The saved signing draft was retained. Unlock its PDF when you are ready to continue." else "PDF selection cancelled. Any previous signing draft was retained." }
+        val wasDraft = passwordPromptForDraft
+        status = if (wasDraft) {
+            "The saved signing draft was retained. Unlock its PDF when you are ready to continue."
+        } else {
+            "PDF selection cancelled. Any previous signing draft was retained."
+        }
         passwordPromptForDraft = false
     }
 
@@ -740,12 +752,12 @@ internal fun PdfSignatureStudio(
     }
 
     LaunchedEffect(
-        documentUri, stage, mode, activeColor, strokeWidth, typedSignature,
+        documentUri, documentPassword, stage, mode, activeColor, strokeWidth, typedSignature,
         selectedFontFamily, pageIndex, signatureX, signatureY, signatureWidth,
         strokes, importedSignature
     ) {
         val uri = documentUri ?: return@LaunchedEffect
-        if (restoringDraft) return@LaunchedEffect
+        if (documentPassword == null || restoringDraft) return@LaunchedEffect
         delay(350)
         val draft = SignatureDraft(
             documentUri = uri,
