@@ -475,11 +475,20 @@ fun FormaSheetsScreen(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) { Text("fx ▾", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface) }
                 DropdownMenu(expanded = formulaMenuExpanded, onDismissRequest = { formulaMenuExpanded = false }) {
-                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF", "IFERROR", "AND", "OR", "NOT", "ROUND", "ABS", "LEFT", "RIGHT", "MID", "LEN", "CONCATENATE").forEach { function ->
+                    FormulaFunctionCatalog.all.forEach { function ->
                         DropdownMenuItem(
-                            text = { Text(function) },
+                            text = {
+                                Column {
+                                    Text(function.name, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        function.syntax,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
                             onClick = {
-                                formulaInput = "=$function("
+                                formulaInput = "=${function.name}("
                                 formulaMenuExpanded = false
                                 status = "Enter arguments, then apply the formula"
                             }
@@ -587,11 +596,11 @@ fun FormaSheetsScreen(
                     TextButton(onClick = { status = "Drawing tools are not available yet" }) { Text("Eraser") }
                 }
                 RibbonTab.FORMULAS -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
-                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF").forEach { function ->
+                    FormulaFunctionCatalog.quickAccess.forEach { function ->
                         TextButton(onClick = {
-                            formulaInput = "=$function("
+                            formulaInput = "=${function.name}("
                             status = "Enter arguments, then apply the formula"
-                        }) { Text(function) }
+                        }) { Text(function.name) }
                     }
                 }
                 RibbonTab.DATA -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
