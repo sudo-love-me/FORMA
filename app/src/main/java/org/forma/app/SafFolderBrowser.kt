@@ -42,6 +42,9 @@ internal fun SafFolderBrowser(
     val pathStack = remember(treeUri.toString()) {
         mutableStateListOf(FormaSafFiles.rootDocumentUri(treeUri).toString())
     }
+    val pathLabels = remember(treeUri.toString()) {
+        mutableStateListOf("Selected folder")
+    }
     val currentDocumentUri = Uri.parse(pathStack.last())
     var entries by remember(treeUri.toString(), currentDocumentUri.toString()) {
         mutableStateOf<List<FormaSafEntry>>(emptyList())
@@ -54,7 +57,10 @@ internal fun SafFolderBrowser(
     }
 
     BackHandler(enabled = pathStack.size > 1) {
-        if (pathStack.size > 1) pathStack.removeAt(pathStack.lastIndex)
+        if (pathStack.size > 1) {
+            pathStack.removeAt(pathStack.lastIndex)
+            pathLabels.removeAt(pathLabels.lastIndex)
+        }
     }
 
     LaunchedEffect(treeUri, currentDocumentUri) {
@@ -84,7 +90,7 @@ internal fun SafFolderBrowser(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Selected folder", style = MaterialTheme.typography.titleMedium)
+                Text(pathLabels.last(), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${pathStack.size - 1} folder levels deep",
                     style = MaterialTheme.typography.bodySmall,
@@ -92,7 +98,10 @@ internal fun SafFolderBrowser(
                 )
             }
             if (pathStack.size > 1) {
-                Button(onClick = { pathStack.removeAt(pathStack.lastIndex) }) {
+                Button(onClick = {
+                    pathStack.removeAt(pathStack.lastIndex)
+                    pathLabels.removeAt(pathLabels.lastIndex)
+                }) {
                     Text("Up")
                 }
             }
@@ -122,7 +131,10 @@ internal fun SafFolderBrowser(
                             .fillMaxWidth()
                             .clickable {
                                 if (entry.isDirectory) {
-                                    if (pathStack.size < 64) pathStack.add(entry.uri.toString())
+                                    if (pathStack.size < 64) {
+                                        pathStack.add(entry.uri.toString())
+                                        pathLabels.add(entry.name)
+                                    }
                                 } else {
                                     onOpenFile(entry.uri, entry.name, entry.mimeType)
                                 }
