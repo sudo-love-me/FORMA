@@ -131,6 +131,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 @Composable
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
     val context = LocalContext.current
+    val draftScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
@@ -174,7 +175,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     DisposableEffect(lifecycle, uri) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestReady && latestShouldPersist) {
-                EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
+                draftScope.launch {
+                    EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
+                }
             }
         }
         lifecycle?.addObserver(observer)
