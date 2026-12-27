@@ -228,19 +228,19 @@ object EditorDraftStore {
         withContext(Dispatchers.IO) { ioMutex.withLock { saveCsv(context, documentUri, content) } }
 
     suspend fun loadLatestCsvUriAsync(context: Context): String? =
-        withContext(Dispatchers.IO) { loadLatestCsvUri(context) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { loadLatestCsvUri(context) } }
 
     suspend fun clearCsvAsync(context: Context, documentUri: String): Boolean =
         withContext(Dispatchers.IO) { ioMutex.withLock { clearCsv(context, documentUri) } }
 
     suspend fun loadPresentationAsync(context: Context): String? =
-        withContext(Dispatchers.IO) { loadPresentation(context) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { loadPresentation(context) } }
 
     suspend fun savePresentationAsync(context: Context, content: String): Boolean =
         withContext(Dispatchers.IO) { ioMutex.withLock { savePresentation(context, content) } }
 
     suspend fun clearPresentationAsync(context: Context): Boolean =
-        withContext(Dispatchers.IO) { clearPresentation(context) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { clearPresentation(context) } }
 
     suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
         withContext(Dispatchers.IO) { ioMutex.withLock { hasCsvDraft(context, documentUri) } }
