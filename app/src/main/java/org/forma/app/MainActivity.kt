@@ -346,7 +346,6 @@ private fun FormaSheetsHomeScreen(
     }
 }
 
-@Composable
 private object FormaMotion {
     const val MICRO_DURATION_MS = 120
     const val SEARCH_TEXT_FADE_MS = 135
