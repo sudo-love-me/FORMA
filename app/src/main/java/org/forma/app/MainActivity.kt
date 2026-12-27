@@ -929,6 +929,7 @@ private fun FormaWorkspace(
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your Word edits remain open.", Toast.LENGTH_LONG).show()
         } else if (bytes != null) {
+            val expectedText = docxText.orEmpty()
             workspaceScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
@@ -939,7 +940,7 @@ private fun FormaWorkspace(
                             stream.flush()
                         }
                         val verification = readDocxText(context, uri)
-                        require(verification.trim() == docxText.orEmpty().trim()) {
+                        require(verification.trim() == expectedText.trim()) {
                             "The saved Word copy did not pass content verification."
                         }
                     }
