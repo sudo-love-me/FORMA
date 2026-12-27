@@ -62,10 +62,18 @@ object XlsxCodec {
         "pageSetup", "printOptions", "headerFooter"
     )
     private val UNSUPPORTED_RICH_TEXT_ELEMENTS = setOf("r", "rPr", "phoneticPr", "phoneticRun")
+    private val ALLOWED_PACKAGE_PARTS = setOf(
+        "[Content_Types].xml", "_rels/.rels", "docProps/app.xml", "docProps/core.xml",
+        "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml",
+        "xl/sharedStrings.xml", "xl/calcChain.xml"
+    )
+    private val WORKSHEET_PART_PATTERN = Regex("^xl/worksheets/[A-Za-z0-9_.-]+\\.xml$")
+    private val THEME_PART_PATTERN = Regex("^xl/theme/theme[0-9]+\\.xml$")
 
     fun import(bytes: ByteArray, workbookName: String = "Imported workbook", workbookId: String? = null): Workbook {
         require(bytes.isNotEmpty() && bytes.size <= MAX_COMPRESSED_BYTES) { "Workbook file size is outside the supported limit." }
         val entries = readArchive(bytes)
+        validatePackageParts(entries.keys)
         val workbookXml = entries["xl/workbook.xml"] ?: throw IOException("This file is not a supported XLSX workbook.")
         val relationshipsXml = entries["xl/_rels/workbook.xml.rels"] ?: throw IOException("Workbook relationships are missing.")
         val relationships = parseRelationships(relationshipsXml)
@@ -164,6 +172,20 @@ object XlsxCodec {
             }
         }
         return result
+    }
+
+    private fun validatePackageParts(names: Set<String>) {
+        if ("[Content_Types].xml" !in names || "_rels/.rels" !in names) {
+            throw IOException("Workbook package metadata is missing.")
+        }
+        val unsupported = names.any { name ->
+            name !in ALLOWED_PACKAGE_PARTS &&
+                !WORKSHEET_PART_PATTERN.matches(name) &&
+                !THEME_PART_PATTERN.matches(name)
+        }
+        if (unsupported) {
+            throw IOException("Workbook contains package parts that FORMA cannot preserve.")
+        }
     }
 
     private data class SheetInfo(val name: String, val relationshipId: String, val hidden: Boolean)
