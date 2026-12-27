@@ -53,3 +53,20 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+
+// These dependencies are used by Android's build-time lint tooling, not by the
+// installed application. Keep the lint toolchain on patched versions as well:
+// CI and contributor builds process untrusted pull-request source.
+configurations.configureEach {
+    if (name == "androidLintTool") {
+        resolutionStrategy.force(
+            "com.google.guava:guava:33.8.0-jre",
+            "org.apache.commons:commons-lang3:3.22.0",
+            "org.apache.httpcomponents:httpclient:4.5.14",
+            "org.bouncycastle:bcpkix-jdk18on:1.87",
+            "org.bouncycastle:bcprov-jdk18on:1.87",
+            "org.bouncycastle:bcutil-jdk18on:1.87"
+        )
+    }
+}
