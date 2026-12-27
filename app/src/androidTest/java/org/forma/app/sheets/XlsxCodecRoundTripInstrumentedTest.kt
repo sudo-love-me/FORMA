@@ -56,6 +56,39 @@ class XlsxCodecRoundTripInstrumentedTest {
         assertThrows(IOException::class.java) { XlsxCodec.import(repack(hiddenColumnEntries)) }
     }
 
+
+    @Test
+    fun rejectsDirectoryEntriesThatContainPayload() {
+        val entries = unzip(XlsxCodec.export(Workbook.blank()))
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            entries.forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("unexpected/"))
+            zip.write("payload".toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+
+        assertThrows(IOException::class.java) { XlsxCodec.import(output.toByteArray()) }
+    }
+
+    @Test
+    fun rejectsDuplicateRelationshipIdentifiers() {
+        val entries = unzip(XlsxCodec.export(Workbook.blank())).toMutableMap()
+        val relationshipsPath = "xl/_rels/workbook.xml.rels"
+        val relationships = entries.getValue(relationshipsPath).toString(Charsets.UTF_8)
+        val duplicate = """<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>"""
+        entries[relationshipsPath] = relationships.replace(
+            "</Relationships>",
+            "$duplicate</Relationships>"
+        ).toByteArray(Charsets.UTF_8)
+
+        assertThrows(IOException::class.java) { XlsxCodec.import(repack(entries)) }
+    }
+
     private fun repack(entries: Map<String, ByteArray>): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
