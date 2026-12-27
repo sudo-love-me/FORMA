@@ -40,3 +40,7 @@ Project-owned FORMA code is licensed under Apache-2.0. By intentionally submitti
 ## Conduct
 
 All contributors are expected to follow the Code of Conduct.
+
+## Dependency changes
+
+When adding or updating Gradle dependencies, follow the reviewed lockfile and checksum procedure in [Dependency Maintenance](docs/DEPENDENCY_MAINTENANCE.md). CI verifies committed dependency metadata; it does not generate or push dependency updates automatically.
