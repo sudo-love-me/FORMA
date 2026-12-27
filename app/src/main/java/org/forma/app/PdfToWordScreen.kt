@@ -125,7 +125,7 @@ internal fun PdfToWordScreen(
                     status = if (result.pagesWithText == result.pageCount) {
                         "Text extraction is ready. Review the preview before creating the Word file."
                     } else {
-                        "Some pages contain no selectable text. Those pages may be scanned or image-only."
+                        "Pages without selectable text will be blank in Word. OCR is not included."
                     }
                 } catch (failure: Exception) {
                     status = pdfToWordSafeError(failure)
@@ -275,7 +275,7 @@ internal fun PdfToWordScreen(
                         Text("Selectable text and its reading order, with optional page breaks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Divider()
                         Text("What may change", style = MaterialTheme.typography.titleMedium)
-                        Text("Original page layout, columns, tables, fonts, images, charts and exact spacing are not reconstructed. Scanned pages need OCR, which is not included.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Original page layout, columns, tables, fonts, images, charts and exact spacing are not reconstructed. Pages without selectable text will be blank; OCR is not included.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
