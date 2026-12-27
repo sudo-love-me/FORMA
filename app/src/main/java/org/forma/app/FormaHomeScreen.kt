@@ -1,6 +1,11 @@
 package org.forma.app
 
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -255,47 +260,67 @@ internal fun FormaHomeContent(
                     }
                 }
             }
-            if (activeFileTab == "Recent" || activeFileTab == "Starred") {
-                val tabDocuments = if (activeFileTab == "Starred") visibleRecent.filter { it.uri in starredDocuments } else visibleRecent
-                if (tabDocuments.isNotEmpty()) {
-                    item {
-                        Text("Recent files", modifier = Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-                    }
-                    items(tabDocuments.take(8), key = { it.uri }) { document ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(Modifier.weight(1f).clickable { onOpenRecent(document) }, verticalAlignment = Alignment.CenterVertically) {
-                                FormaSvgIcon("description", null, Modifier.size(24.dp), tint = FormaRust)
-                                Spacer(Modifier.width(12.dp))
-                                Text(document.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            item {
+                AnimatedContent(
+                    targetState = activeFileTab,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(160)) togetherWith
+                            fadeOut(animationSpec = tween(120))
+                    },
+                    label = "home-file-tab-content"
+                ) { selectedFileTab ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (selectedFileTab == "Recent" || selectedFileTab == "Starred") {
+                            val tabDocuments = if (selectedFileTab == "Starred") {
+                                visibleRecent.filter { it.uri in starredDocuments }
+                            } else {
+                                visibleRecent
                             }
-                            FormaSvgIcon(
-                                if (document.uri in starredDocuments) "star" else "star_outline",
-                                if (document.uri in starredDocuments) "Remove from Starred" else "Add to Starred",
-                                Modifier.size(24.dp).clickable { onToggleStar(document) },
-                                tint = if (document.uri in starredDocuments) FormaRust else MaterialTheme.colorScheme.onSurfaceVariant
+                            if (tabDocuments.isNotEmpty()) {
+                                Text(
+                                    "Recent files",
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                                tabDocuments.take(8).forEach { document ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            Modifier.weight(1f).clickable { onOpenRecent(document) },
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            FormaSvgIcon("description", null, Modifier.size(24.dp), tint = FormaRust)
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(document.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        FormaSvgIcon(
+                                            if (document.uri in starredDocuments) "star" else "star_outline",
+                                            if (document.uri in starredDocuments) "Remove from Starred" else "Add to Starred",
+                                            Modifier.size(24.dp).clickable { onToggleStar(document) },
+                                            tint = if (document.uri in starredDocuments) FormaRust
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    if (searchQuery.isBlank()) "Your recent documents will appear here."
+                                    else "No recent files match \"$searchQuery\".",
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Text(
+                                if (searchQuery.isBlank()) "Shared files are not available in this prototype yet."
+                                else "No starred files match this search.",
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                } else {
-                    item {
-                        Text(
-                            if (searchQuery.isBlank()) "Your recent documents will appear here." else "No recent files match \"$searchQuery\".",
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                item {
-                    Text(
-                        if (activeFileTab == "Shared") "Shared files are not available in this prototype yet."
-                        else if (searchQuery.isBlank()) "Star files from Recent to keep them here." else "No starred files match this search.",
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
             item { Spacer(Modifier.height(90.dp)) }
