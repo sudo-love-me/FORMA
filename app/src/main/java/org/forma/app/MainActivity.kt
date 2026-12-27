@@ -428,6 +428,14 @@ private fun readBoundedUtf8Document(
     return decoder.decode(ByteBuffer.wrap(bytes)).toString()
 }
 
+private fun safeDocumentDisplayName(rawName: String?): String {
+    val sanitized = rawName.orEmpty()
+        .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT }
+        .trim()
+        .take(255)
+    return sanitized.ifBlank { "Untitled file" }
+}
+
 private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     val uri = Uri.parse(document.uri)
     val mimeType = context.contentResolver.getType(uri) ?: "*/*"
@@ -761,7 +769,7 @@ private fun FormaWorkspace(
                         withContext(Dispatchers.IO) {
                             val updated = RecentDocumentStore.remember(context, uri)
                             val mimeType = context.contentResolver.getType(uri).orEmpty()
-                            val displayName = context.contentResolver.query(
+                            val providerName = context.contentResolver.query(
                                 uri,
                                 arrayOf(OpenableColumns.DISPLAY_NAME),
                                 null,
@@ -769,9 +777,8 @@ private fun FormaWorkspace(
                                 null
                             )?.use { cursor ->
                                 if (cursor.moveToFirst()) cursor.getString(0) else null
-                            }?.takeIf { it.isNotBlank() }
-                                ?: uri.lastPathSegment?.take(255)
-                                ?: "Untitled file"
+                            } ?: uri.lastPathSegment
+                            val displayName = safeDocumentDisplayName(providerName)
                             val text = if (
                                 mimeType == "text/plain" ||
                                 displayName.endsWith(".txt", true)
