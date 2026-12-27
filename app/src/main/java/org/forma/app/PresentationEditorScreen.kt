@@ -42,6 +42,7 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     }
     var selectedIndex by remember { mutableStateOf(0) }
     var shouldPersistDraft by remember { mutableStateOf(true) }
+    var draftActionError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(context) {
         val recovered = runCatching {
@@ -104,6 +105,9 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        draftActionError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
         Text("Slide ${selectedIndex + 1} of ${slides.size}")
         OutlinedTextField(
             value = current.title,
@@ -151,8 +155,17 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             }) { Text("Export Markdown") }
             Button(onClick = {
                 shouldPersistDraft = false
-                draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
-                onClose()
+                draftActionError = null
+                draftScope.launch {
+                    val cleared = EditorDraftStore.clearPresentationAsync(context)
+                    if (cleared) {
+                        onClose()
+                    } else {
+                        // Keep the editor open and resume autosave when secure deletion fails.
+                        shouldPersistDraft = true
+                        draftActionError = "FORMA could not securely clear this draft. Your content has been retained; try again."
+                    }
+                }
             }) { Text("Discard draft") }
         }
     }
