@@ -532,6 +532,7 @@ private fun FormaWorkspace(
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
+    var recoverableWorkbookDraft by remember { mutableStateOf<EditorDraftStore.WorkbookDraft?>(null) }
     var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingWorkbookId by remember { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
@@ -547,6 +548,14 @@ private fun FormaWorkspace(
     LaunchedEffect(selectedTab, fileAccessChoice) {
         if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
             showFileAccessDialog = true
+        }
+    }
+
+    LaunchedEffect(showSheetsHome) {
+        recoverableWorkbookDraft = if (showSheetsHome) {
+            withContext(Dispatchers.IO) { EditorDraftStore.loadLatestWorkbookDraft(context) }
+        } else {
+            null
         }
     }
 
@@ -1150,6 +1159,29 @@ private fun FormaWorkspace(
         if (showSheetsHome) {
             FormaSheetsHomeScreen(
                 recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
+                recoverableDraftAvailable = recoverableWorkbookDraft != null,
+                onRecoverDraft = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            try {
+                                val restored = withContext(Dispatchers.Default) {
+                                    XlsxCodec.import(draft.bytes, "Recovered workbook", draft.workbookId)
+                                }
+                                sheetsWorkbook = restored
+                                showSheetsHome = false
+                                isCreatingSheets = true
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Encrypted workbook recovery failed. The recovery copy was retained. " +
+                                        (failure.message ?: "Unsupported workbook data."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
                 onClose = { showSheetsHome = false },
                 onCreateBlank = { createSheetsWorkbook(null) },
                 onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
@@ -2573,6 +2605,8 @@ private fun TutorialStep(title: String, description: String) {
 @Composable
 private fun FormaSheetsHomeScreen(
     recentWorkbooks: List<RecentDocument>,
+    recoverableDraftAvailable: Boolean,
+    onRecoverDraft: () -> Unit,
     onClose: () -> Unit,
     onCreateBlank: () -> Unit,
     onOpen: () -> Unit,
@@ -2618,6 +2652,15 @@ private fun FormaSheetsHomeScreen(
                 SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.fillMaxWidth())
                 SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.fillMaxWidth())
             }
+        }
+        if (recoverableDraftAvailable) {
+            SheetsHomeActionCard(
+                "↶",
+                "Recover unsaved workbook",
+                "Restore your last encrypted session",
+                onRecoverDraft,
+                Modifier.fillMaxWidth()
+            )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
