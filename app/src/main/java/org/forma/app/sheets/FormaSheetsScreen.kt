@@ -113,7 +113,7 @@ fun FormaSheetsScreen(
         status = when (recoveryResult) {
             EditorDraftStore.WorkbookDraftSaveResult.SAVED -> "Encrypted recovery saved"
             EditorDraftStore.WorkbookDraftSaveResult.EXISTING_RECOVERY ->
-                "Another unsaved workbook is waiting. Recover or discard it before editing a new workbook."
+                "Another unsaved workbook is waiting. Return to Workbook Home to recover or discard it before editing a new workbook."
             EditorDraftStore.WorkbookDraftSaveResult.FAILED ->
                 "Encrypted recovery unavailable; export your workbook"
         }
