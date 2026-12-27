@@ -1,40 +1,61 @@
 # FORMA requirements traceability
 
-**Status:** Initial traceability framework
+**Status:** Evidence-based working map; requirements remain subject to founder approval.
+**Last reconciled:** 27 December 2026
 
-## Purpose
+States distinguish implementation from verification:
+- **Implemented:** source behavior exists in `main`; acceptance testing may still be incomplete.
+- **Partial:** some behavior exists, but the full requirement is not satisfied.
+- **Not started:** no implementation is claimed.
+- **Deferred:** intentionally postponed.
 
-Every approved requirement must be traceable through design, implementation, and verification. This page records the process; detailed links are added as implementation work lands.
+| Requirement | Design reference | Implementation on main | Verification / remaining gap | State |
+|---|---|---|---|---|
+| FRM-001 | `docs/ARCHITECTURE.md` | Unified Android workspace and module navigation exist. | Full user-acceptance and adaptive-layout review pending. | Partial |
+| FRM-002 | Architecture; test strategy | Reproducible Android build and CI exist. | Main run #1149 passed build/tests/lint/emulator; physical device testing pending. | Implemented |
+| FRM-003 | Design system; architecture | Some adaptive Compose layouts exist. | Compact/expanded window and orientation acceptance not complete. | Partial |
+| FRM-004 | Test strategy; design system | Compose semantics/content descriptions exist in parts of the UI. | TalkBack, text scaling, contrast, focus order and touch targets need audit. | Partial |
+| FRM-010 | SAF and file lifecycle architecture | Android document picker, bounded read-only tree-folder browsing (PR #70), and strict recent-document content-URI validation/display-name sanitization (PR #72) are merged. | Physical-device, provider-variation, persisted-grant restoration/revocation and recent-file lifecycle tests remain pending. | Implemented |
+| FRM-011 | Security/privacy; file lifecycle | Source-preserving open and Save As patterns exist in selected workflows; recent-document URIs now require a valid content scheme, authority and path. | Verify provider failures, cancellation, overwrite and source integrity across modules. | Partial |
+| FRM-012 | Document access recovery | Recent-file permission checks, tree-scoped SAF read grants and reselection recovery exist. | Physical-device and multiple-provider recovery scenarios remain pending. | Implemented |
+| FRM-013 | Workspace architecture | Recent files, starred items and collections exist. | Persistence, removal and permission lifecycle need full acceptance testing. | Partial |
+| FRM-014 | Document routing | Limited routing for supported types exists. | Unknown MIME types and unsupported formats need explicit tests and truthful UX. | Partial |
+| FRM-015 | File lifecycle/save architecture | Selected editors implement Save As and preserve content on cancellation/failure. | Provider-specific failure and repeat-save tests remain. | Partial |
+| FRM-020 | PDF plan; ADR-0006; ADR-0009 | Native PDF reader with bounded rendering and page navigation exists. | Page overview, zoom, rotation, representative corpus and device testing remain. | Partial |
+| FRM-021 | Office engine ADRs | Sheets prototype exists; no full DOCX/ODF editing engine selected. | Engine licence, fidelity, performance and security evaluation remains. | Partial |
+| FRM-022 | Image module plan | Local image preview exists; full image editing/export is not established. | Editing model, export and test corpus remain. | Partial |
+| FRM-023 | Vector module plan | No vector editor implementation claimed. | SVG import/edit/export engine and compatibility corpus required. | Not started |
+| FRM-030 | Security/privacy | Core local workflows are designed to work offline. | Formal offline/network inspection across all supported modules remains. | Partial |
+| FRM-031 | Dependency governance | Gradle lockfile and checksum verification exist; PR #60 adds lockfile OSV scanning. | Full resolved dependency/SBOM and licence inventory is incomplete; Dependency Review prerequisite is skipped. | Partial |
+| FRM-032 | Security boundary; parser limits | PDF size/page/render bounds and CSV strict UTF-8 validation exist. | Hostile-file corpus and broader parser hardening remain. | Partial |
+| FRM-033 | Privacy/network boundary | No production cloud document-processing path is approved. | Re-check network behavior before any future connected feature. | Partial |
+| FRM-040 | This matrix | Stable requirement IDs and traceability process exist. | Link every approved requirement to test IDs and evidence. | Partial |
+| FRM-041 | Release policy | No production release record exists. | First-release notes, limitations, provenance and rollback evidence required. | Not started |
+| FRM-042 | Test strategy | Test strategy is documented. | Build a rights-cleared corpus of valid, malformed, large and edge-case documents. | Partial |
+| FRM-043 | Workspace personalization | Recent-file List/Grid mode exists on main. | Physical-device, accessibility and user-acceptance evidence pending. | Implemented |
+| FRM-044 | Workspace personalization | Recent-files show/hide control exists on main. | Physical-device and accessibility acceptance pending. | Implemented |
+| FRM-045 | In-app guidance | Some tutorial/guidance work exists; module-wide coverage is not established. | Audit each module and add revisit/dismiss acceptance tests. | Partial |
+| FRM-046 | Presentation module | Sample templates, preview/use flow and unit tests exist on main. | Physical-device and full workflow acceptance pending. | Implemented |
+| FRM-057 | PDF Document Studio plan; ADR-0009 | Selecting a recent PDF opens the in-app reader. | Verify direct-open, permission recovery and error states on devices. | Implemented |
+| FRM-058 | PDF Document Studio plan | Bounded page-number navigation and previous/next controls exist. | Page thumbnails/overview are not implemented; device and large-document tests pending. | Partial |
+| FRM-059 | PDF Document Studio plan; ADR-0009 | Source-preserving Save As patterns exist elsewhere in FORMA. | PDF annotation/edit export workflow is not yet implemented. | Partial |
+| FRM-060 | PDF Document Studio plan | No PDF-to-image export workflow claimed. | Page-range selection, image output count, format and quality tests required. | Not started |
+| FRM-061 | PDF Document Studio plan | Selectable-text extraction prototype exists; OCR is not claimed. | Image-only PDF behavior and conversion fidelity need corpus tests. | Partial |
+| FRM-062 | PDF plan; ADR-0009 | PDF file-size, page-count and render-pixel bounds are implemented in main. | Malformed/encrypted corpus and physical-device resource tests pending. | Implemented |
+| FRM-063 | Security/privacy; ADR-0009 | PDF reader uses local Android rendering; no cloud path is approved. | Offline/network inspection required before release. | Partial |
+| FRM-064 | PDF Document Studio plan | No complete PDF export commit/validation pipeline is claimed. | Temporary output, provider failure, cancellation and post-write validation tests required. | Not started |
 
-## Traceability states
+## Verification evidence
 
-- **Draft:** requirement wording or acceptance criteria are under review.
-- **Approved:** accepted for the current product baseline.
-- **Designed:** architecture, UX, and data implications are documented.
-- **Implemented:** source change exists in the repository.
-- **Verified:** test or review evidence demonstrates acceptance criteria.
-- **Deferred:** intentionally postponed with rationale.
-- **Superseded:** replaced by another requirement ID.
-
-## Initial mapping
-
-| Requirement | Design reference | Implementation | Verification | State |
-| --- | --- | --- | --- | --- |
-| FRM-001 | Product direction; architecture | Not yet implemented | Not yet defined | Draft |
-| FRM-002 | Architecture; roadmap | Not yet implemented | Build/device evidence pending | Draft |
-| FRM-003 | Architecture; UX baseline pending | Not yet implemented | Adaptive layout tests pending | Draft |
-| FRM-010 | Architecture file lifecycle | Not yet implemented in repository | SAF provider tests pending | Draft |
-| FRM-011 | Architecture file lifecycle | Not yet implemented in repository | Source preservation tests pending | Draft |
-| FRM-020 | PDF module specification; ADR-0006 | Not yet implemented | PDF corpus and device tests pending | Draft |
-| FRM-030 | Product direction; security policy | Not yet implemented | Offline workflow tests pending | Draft |
-| FRM-031 | Licensing policy | Dependency inventory pending | Licence review evidence pending | Draft |
-| FRM-032 | Architecture security boundary; PDF spec | Not yet implemented | Malformed-file tests pending | Draft |
-| FRM-040 | This document | Process established | Review audit pending | Draft |
+- Main commit: `e35c76667624e91ca19218101681ded59fd14a91`.
+- Main Android CI run [#1149](https://github.com/sudo-love-me/FORMA/actions/runs/52096374232) passed build, unit tests, lint and emulator smoke test.
+- OSV and Dependency Review jobs were skipped on the main push; PR #60's OSV scan passed for `app/gradle.lockfile` only.
+- Physical-device acceptance on Samsung Galaxy A33 and A07 remains **Not Run**.
 
 ## Change discipline
 
-- Keep requirement IDs stable.
-- Link implementation changes to requirement IDs in pull requests.
-- Add test identifiers and evidence for each acceptance criterion.
-- Do not mark a requirement verified based solely on code review.
-- Record exceptions and deferred criteria explicitly.
+- Keep requirement IDs stable; do not delete or reuse them.
+- Link implementation changes and test identifiers in every PR.
+- Record preconditions, data, steps, expected/actual results, environment, app commit, tester and date.
+- Do not mark a requirement verified solely because code exists or CI passes when physical-device/user acceptance is required.
+- Record exceptions, assumptions and deferred criteria explicitly.

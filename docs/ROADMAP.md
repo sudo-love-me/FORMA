@@ -1,5 +1,20 @@
 # FORMA roadmap
 
+## Current implementation snapshot — 27 December 2026
+
+Merged and CI-verified foundations:
+- Android CI hardening and strict dependency verification (PR #60).
+- PDF preview resource bounds and bitmap lifecycle hardening (PR #63).
+- Encrypted asynchronous editor drafts and presentation recovery (PR #62).
+- Strict UTF-8 CSV parsing, bounded processing and formula-injection mitigation (PR #66).
+- FORMA Sheets workbook home/editor foundation, bounded formulas, XLSX import/export, encrypted recovery and Android instrumentation tests (PR #69).
+
+Read-only SAF folder browsing merged in PR #70 after exact-head build, unit tests, lint, emulator, OSV and Android instrumentation tests passed. Strict recent-document URI validation and display-name sanitization merged in PR #72 after exact-head CI passed. Physical-device provider/permission acceptance remains Not Run on the Samsung Galaxy A33 and A07.
+
+Sheets is not full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and advanced OOXML support remain roadmap work; unsupported content is rejected rather than silently discarded.
+
+The project remains unincorporated and under a zero-spending constraint. Legal preparation is non-filing research only; there is no production signing or distribution setup.
+
 This roadmap is directional. Dates are not promised until maintainers establish capacity and release criteria. All capabilities below are planned unless explicitly marked complete in project status.
 
 ## Stage 0 — Project and product foundation
@@ -16,14 +31,14 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [x] Initial Android Storage Access Framework picker flow.
 - [x] GitHub Actions Android build workflow.
 - [x] Establish Android CI build, unit-test, and debug-APK artifact workflow.
-- [ ] Add reproducible Gradle wrapper.
+- [x] Add reproducible Gradle wrapper (Gradle 9.6.0 pinned; wrapper-based CI verified).
 - [x] Persist SAF URI read permissions for selected files.
 - [x] Implement local recent-file metadata, open/reopen, and remove actions (prototype; provider/device validation pending).
 - [x] Implement initial text-note Save As and text-file Save As editing.
-- [x] Implement limited CSV editing and Save As prototype with parser tests (CI verification pending).
-- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; CI verification pending).
-- [ ] Complete reliable save, import/export, recovery, and error-state handling across modules.
-- [ ] Add autosave/recovery design and tests.
+- [x] Implement limited CSV editing and Save As prototype with parser tests (automated CI verified; physical-device checks pending).
+- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; automated CI verified; physical-device checks pending).
+- [ ] Complete reliable save, import/export, recovery, and error-state handling across all modules (partially implemented; provider/device validation and unimplemented modules remain).
+- [x] Implement autosave/recovery for current text, CSV, and presentation draft workflows (automated CI verified; physical-device/process-reclaim validation pending).
 - [ ] Add adaptive layouts, accessibility, and device verification.
 
 ## Stage 2 — PDF flagship
@@ -105,6 +120,6 @@ No stage is complete solely because tasks are checked off. Each release must inc
 - [x] Add a collapsible Recent Files section on Home so users can show or hide the recent-items area (implementation merged; physical-device verification pending).
 - [x] Add List and Grid display modes for Recent Files, with a remembered user preference and accessible controls (implementation merged; physical-device verification pending).
 - [ ] Add in-app, module-specific tutorials/help entry points (starting with FORMA Docs); explain core workflows in short, contextual steps and allow users to revisit or dismiss guidance.
-- [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests added; physical-device verification pending).
+- [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests are present on `main`; physical-device verification pending).
 
 These are planned onboarding and usability capabilities. They are not implemented merely by appearing in this roadmap; each requires design, implementation, accessibility checks, and physical-device verification.
