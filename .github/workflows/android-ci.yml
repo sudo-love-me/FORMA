@@ -49,10 +49,10 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Generate dependency locks and SHA-256 verification metadata
-        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest
+        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug assembleDebugAndroidTest testDebugUnitTest
 
       - name: Verify locked dependencies, build, tests, and Android lint
-        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
+        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
 
       - name: Upload debug APK
         if: success()
@@ -95,6 +95,9 @@ jobs:
           cat /tmp/forma-emulator.log
           adb devices -l
           exit 1
+
+      - name: Run Android instrumentation tests
+        run: ./gradlew --no-daemon --dependency-verification strict connectedDebugAndroidTest
 
       - name: Install and launch FORMA on emulator
         run: |
