@@ -6,6 +6,7 @@ import org.xmlpull.v1.XmlSerializer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -110,9 +111,17 @@ object XlsxCodec {
             WorkbookLimits.MAX_STORED_DIMENSIONS_PER_WORKBOOK.toLong()) {
             "Workbook exceeds the safe XLSX row and column dimension limit."
         }
+        var estimatedExpandedBytes = 2L * 1024 * 1024 // package metadata and styles
+        workbook.sheets.forEach { sheet ->
+            estimatedExpandedBytes += estimateWorksheetXmlBytes(sheet)
+            if (estimatedExpandedBytes > MAX_EXPANDED_BYTES) {
+                throw IOException("Workbook exceeds the safe expanded XLSX export limit.")
+            }
+        }
+
         val styles = collectStyles(workbook)
         val styleIds = styles.withIndex().associate { it.value to it.index }
-        val output = ByteArrayOutputStream()
+        val output = BoundedByteArrayOutputStream(MAX_COMPRESSED_BYTES)
         ZipOutputStream(output).use { zip ->
             put(zip, "[Content_Types].xml", contentTypes(workbook.sheets.size))
             put(zip, "_rels/.rels", rootRelationships())
@@ -123,9 +132,68 @@ object XlsxCodec {
                 put(zip, "xl/worksheets/sheet${index + 1}.xml", worksheetXml(sheet, styleIds))
             }
         }
-        val result = output.toByteArray()
-        require(result.size <= MAX_COMPRESSED_BYTES) { "Exported workbook exceeds the supported file size." }
-        return result
+        return output.toByteArray()
+    }
+
+    /**
+     * Conservative preflight performed before worksheet XML strings are built.
+     * Escaped XML can expand special characters; six bytes per UTF-16 code unit
+     * safely bounds that expansion, with fixed per-cell/row/column overhead.
+     */
+    private fun estimateWorksheetXmlBytes(sheet: Worksheet): Long {
+        val rowNumbers = HashSet<Int>()
+        var estimate = 2_048L
+        for ((address, record) in sheet.cells) {
+            rowNumbers.add(address.row)
+            val textLength = when (val value = record.value) {
+                is CellValue.Text -> value.value.length
+                is CellValue.Formula -> value.expression.length
+                else -> 0
+            }
+            estimate += 128L + textLength.toLong() * 6L
+            if (estimate > MAX_XML_PART_BYTES) {
+                throw IOException("Worksheet exceeds the safe expanded XLSX export limit.")
+            }
+        }
+        rowNumbers.addAll(sheet.rowHeights.keys)
+        estimate += rowNumbers.size.toLong() * 64L
+        estimate += sheet.columnWidths.size.toLong() * 128L
+        if (estimate > MAX_XML_PART_BYTES) {
+            throw IOException("Worksheet dimensions exceed the safe expanded XLSX export limit.")
+        }
+        return estimate
+    }
+
+    private class BoundedByteArrayOutputStream(private val maximumBytes: Int) : OutputStream() {
+        private val delegate = ByteArrayOutputStream()
+        private var writtenBytes = 0
+
+        override fun write(value: Int) {
+            ensureCapacity(1)
+            delegate.write(value)
+            writtenBytes++
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            if (offset < 0 || length < 0 || offset > bytes.size - length) {
+                throw IndexOutOfBoundsException("Invalid output buffer range.")
+            }
+            ensureCapacity(length)
+            delegate.write(bytes, offset, length)
+            writtenBytes += length
+        }
+
+        override fun flush() = delegate.flush()
+
+        override fun close() = delegate.close()
+
+        fun toByteArray(): ByteArray = delegate.toByteArray()
+
+        private fun ensureCapacity(increment: Int) {
+            if (increment > maximumBytes - writtenBytes) {
+                throw IOException("Exported workbook exceeds the supported compressed file size.")
+            }
+        }
     }
 
     private fun readArchive(bytes: ByteArray): Map<String, ByteArray> {
