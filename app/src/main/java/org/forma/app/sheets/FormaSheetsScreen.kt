@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -204,16 +205,22 @@ fun FormaSheetsScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight
+        val cellWidth = if (isLandscape) 68.dp else 88.dp
+        val displayColumns = if (isLandscape) 26 else 20
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = if (isLandscape) 8.dp else 12.dp, vertical = if (isLandscape) 2.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TextButton(onClick = onClose) { Text("Close") }
             Column(Modifier.weight(1f)) {
                 Text(workbook.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("FORMA Sheets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!isLandscape) {
+                    Text("FORMA Sheets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             TextButton(onClick = {
                 commit(Workbook.blank())
@@ -226,11 +233,17 @@ fun FormaSheetsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 1.dp else 4.dp)
         ) {
             RibbonTab.entries.forEach { tab ->
-                TextButton(onClick = { ribbon = tab }) {
+                TextButton(
+                    onClick = { ribbon = tab },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = if (isLandscape) 7.dp else 12.dp,
+                        vertical = if (isLandscape) 2.dp else 6.dp
+                    )
+                ) {
                     Text(tab.label, fontWeight = if (ribbon == tab) FontWeight.Bold else FontWeight.Normal)
                 }
             }
@@ -238,7 +251,7 @@ fun FormaSheetsScreen(
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             when (ribbon) {
                 RibbonTab.HOME -> Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(6.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TextButton(onClick = {
@@ -270,12 +283,12 @@ fun FormaSheetsScreen(
                     TextButton(onClick = { updateStyle { it.copy(fillColorArgb = 0xFFFFE699L) } }) { Text("Fill") }
                     TextButton(onClick = { updateStyle { it.copy(textColorArgb = 0xFF1F4E78L) } }) { Text("Font color") }
                 }
-                RibbonTab.INSERT -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                RibbonTab.INSERT -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     TextButton(onClick = { showNewSheet = true }) { Text("New sheet") }
                     TextButton(onClick = { status = "Charts are planned for a later compatibility milestone" }) { Text("Chart") }
                     TextButton(onClick = { status = "Table formatting is not available yet" }) { Text("Table") }
                 }
-                RibbonTab.FORMULAS -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                RibbonTab.FORMULAS -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF").forEach { function ->
                         TextButton(onClick = {
                             formulaInput = "=$function("
@@ -283,14 +296,14 @@ fun FormaSheetsScreen(
                         }) { Text(function) }
                     }
                 }
-                RibbonTab.DATA -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                RibbonTab.DATA -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     TextButton(onClick = { status = "Sort and filter are not available yet" }) { Text("Sort") }
                     TextButton(onClick = { status = "Filter is not available yet" }) { Text("Filter") }
                 }
-                RibbonTab.REVIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                RibbonTab.REVIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     TextButton(onClick = { status = "Comments are not available yet" }) { Text("New comment") }
                 }
-                RibbonTab.VIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp)) {
+                RibbonTab.VIEW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     TextButton(onClick = {
                         val next = activeSheet.copy(frozenRows = if (activeSheet.frozenRows == 0) selectedAddress.row else 0)
                         commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) next else it }))
@@ -301,7 +314,7 @@ fun FormaSheetsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 2.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -321,12 +334,11 @@ fun FormaSheetsScreen(
 
         val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
         val displayRows = 500
-        val displayColumns = 20
         val gridHorizontalScroll = rememberScrollState()
         Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(MaterialTheme.colorScheme.surfaceVariant)) {
             GridHeaderCell("#", 48.dp)
             repeat(displayColumns) { column ->
-                GridHeaderCell(columnLabel(column + 1), 88.dp)
+                GridHeaderCell(columnLabel(column + 1), cellWidth)
             }
         }
         LazyColumn(Modifier.weight(1f)) {
@@ -341,7 +353,7 @@ fun FormaSheetsScreen(
                         val display = formatCellValue(evaluated, record.style)
                         val selected = selectedAddress == address
                         Box(
-                            Modifier.width(88.dp).height(42.dp)
+                            Modifier.width(cellWidth).height(if (isLandscape) 36.dp else 42.dp)
                                 .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
                                 .border(
                                     width = if (selected) 2.dp else 0.5.dp,
@@ -385,7 +397,7 @@ fun FormaSheetsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer).padding(6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 4.dp, vertical = if (isLandscape) 2.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -405,7 +417,15 @@ fun FormaSheetsScreen(
             TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
             TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
         }
-        Text(status, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            status,
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        }
     }
 }
 
