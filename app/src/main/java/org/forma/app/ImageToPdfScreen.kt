@@ -13,6 +13,15 @@ import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -135,6 +144,10 @@ internal fun ImageToPdfScreen(
     var margins by remember { mutableStateOf(ImagePdfMargins.NORMAL) }
     var fit by remember { mutableStateOf(ImagePdfFit.FIT) }
     var settingsExpanded by remember { mutableStateOf(false) }
+    val settingsDialogTransition = remember { MutableTransitionState(false) }
+    LaunchedEffect(settingsExpanded) {
+        settingsDialogTransition.targetState = settingsExpanded
+    }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("Add images to create your PDF.") }
@@ -461,69 +474,83 @@ internal fun ImageToPdfScreen(
                 )
             }
 
-            if (settingsExpanded) {
+            if (settingsExpanded || settingsDialogTransition.currentState || settingsDialogTransition.targetState) {
                 Dialog(onDismissRequest = { settingsExpanded = false }) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+                    AnimatedVisibility(
+                        visibleState = settingsDialogTransition,
+                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.94f,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ),
+                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing)) +
+                            scaleOut(
+                                targetScale = 0.96f,
+                                animationSpec = tween(160, easing = FastOutSlowInEasing)
+                            )
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Card(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
                         ) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        "Page Settings",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    TextButton(
+                                        onClick = { settingsExpanded = false },
+                                        modifier = Modifier.align(Alignment.CenterEnd)
+                                    ) { Text("Done") }
+                                }
                                 Text(
-                                    "Page Settings",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    "Choose how your pages will look in the PDF.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                TextButton(
+                                Divider()
+                                ImagePdfSettingRow("Page size") {
+                                    ImagePdfDropdown(pageSize.label, ImagePdfPageSize.values().map { it.label }) { value ->
+                                        pageSize = ImagePdfPageSize.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Orientation") {
+                                    ImagePdfDropdown(orientation.label, ImagePdfOrientation.values().map { it.label }) { value ->
+                                        orientation = ImagePdfOrientation.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Margins") {
+                                    ImagePdfDropdown(margins.label, ImagePdfMargins.values().map { it.label }) { value ->
+                                        margins = ImagePdfMargins.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Image fitting") {
+                                    ImagePdfDropdown(fit.label, ImagePdfFit.values().map { it.label }) { value ->
+                                        fit = ImagePdfFit.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                Text(
+                                    "Fit preserves the full image. Fill crops the edges to cover the page.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
                                     onClick = { settingsExpanded = false },
-                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(14.dp)
                                 ) { Text("Done") }
                             }
-                            Text(
-                                "Choose how your pages will look in the PDF.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Divider()
-                            ImagePdfSettingRow("Page size") {
-                                ImagePdfDropdown(pageSize.label, ImagePdfPageSize.values().map { it.label }) { value ->
-                                    pageSize = ImagePdfPageSize.values().first { it.label == value }
-                                    pendingPdf?.delete(); pendingPdf = null
-                                }
-                            }
-                            ImagePdfSettingRow("Orientation") {
-                                ImagePdfDropdown(orientation.label, ImagePdfOrientation.values().map { it.label }) { value ->
-                                    orientation = ImagePdfOrientation.values().first { it.label == value }
-                                    pendingPdf?.delete(); pendingPdf = null
-                                }
-                            }
-                            ImagePdfSettingRow("Margins") {
-                                ImagePdfDropdown(margins.label, ImagePdfMargins.values().map { it.label }) { value ->
-                                    margins = ImagePdfMargins.values().first { it.label == value }
-                                    pendingPdf?.delete(); pendingPdf = null
-                                }
-                            }
-                            ImagePdfSettingRow("Image fitting") {
-                                ImagePdfDropdown(fit.label, ImagePdfFit.values().map { it.label }) { value ->
-                                    fit = ImagePdfFit.values().first { it.label == value }
-                                    pendingPdf?.delete(); pendingPdf = null
-                                }
-                            }
-                            Text(
-                                "Fit preserves the full image. Fill crops the edges to cover the page.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = { settingsExpanded = false },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(14.dp)
-                            ) { Text("Done") }
                         }
                     }
                 }
