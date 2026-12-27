@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,6 +79,9 @@ fun FormaSheetsScreen(
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
     var showRibbon by remember { mutableStateOf(false) }
+    // Temporary drag previews; the workbook model is updated once per completed gesture.
+    val columnWidthPreviews = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
+    val rowHeightPreviews = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
     val density = LocalDensity.current
     var showWorkbookMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
@@ -218,8 +222,8 @@ fun FormaSheetsScreen(
         val isLandscape = maxWidth > maxHeight
         // Worksheet dimensions are stored in Excel units (column characters and row points).
         // The display conversion is intentionally stable across orientation changes.
-        fun columnWidth(index: Int) = ((activeSheet.columnWidths[index] ?: 8.43) * 7.5).dp
-        fun rowHeight(index: Int) = ((activeSheet.rowHeights[index] ?: 15.0) * 1.8).dp
+        fun columnWidth(index: Int) = columnWidthPreviews[index] ?: ((activeSheet.columnWidths[index] ?: 8.43) * 7.5).dp
+        fun rowHeight(index: Int) = rowHeightPreviews[index] ?: ((activeSheet.rowHeights[index] ?: 15.0) * 1.8).dp
         val displayColumns = if (isLandscape) 32 else 20
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -289,17 +293,24 @@ fun FormaSheetsScreen(
                     GridHeaderCell(columnLabel(column + 1), columnWidth(column + 1))
                     Box(Modifier.align(Alignment.CenterEnd).width(12.dp).fillMaxSize()
                         .pointerInput(activeSheet.id, column, activeSheet.columnWidths[column + 1]) {
-                            detectDragGestures { change, drag ->
+                            detectDragGestures(
+                                onDragEnd = {
+                                    val finalWidthDp = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
+                                    val finalWidthUnits = (finalWidthDp.value / 7.5).coerceIn(2.0, 255.0)
+                                    val updatedSheet = activeSheet.copy(
+                                        columnWidths = activeSheet.columnWidths + (column + 1 to finalWidthUnits)
+                                    )
+                                    commit(workbook.copy(sheets = workbook.sheets.map {
+                                        if (it.id == activeSheet.id) updatedSheet else it
+                                    }))
+                                    columnWidthPreviews.remove(column + 1)
+                                },
+                                onDragCancel = { columnWidthPreviews.remove(column + 1) }
+                            ) { change, drag ->
                                 change.consume()
                                 val delta = with(density) { drag.x.toDp() }
-                                val nextWidthDp = (columnWidth(column + 1) + delta).coerceIn(40.dp, 320.dp)
-                                val nextWidthUnits = (nextWidthDp.value / 7.5).coerceIn(2.0, 255.0)
-                                val updatedSheet = activeSheet.copy(
-                                    columnWidths = activeSheet.columnWidths + (column + 1 to nextWidthUnits)
-                                )
-                                commit(workbook.copy(sheets = workbook.sheets.map {
-                                    if (it.id == activeSheet.id) updatedSheet else it
-                                }))
+                                val currentWidth = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
+                                columnWidthPreviews[column + 1] = (currentWidth + delta).coerceIn(40.dp, 320.dp)
                             }
                         })
                 }
@@ -312,17 +323,24 @@ fun FormaSheetsScreen(
                         GridHeaderCell(row.toString(), 48.dp, rowHeight(row))
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(10.dp)
                             .pointerInput(activeSheet.id, row, activeSheet.rowHeights[row]) {
-                                detectDragGestures { change, drag ->
+                                detectDragGestures(
+                                    onDragEnd = {
+                                        val finalHeightDp = rowHeightPreviews[row] ?: rowHeight(row)
+                                        val finalHeightPoints = (finalHeightDp.value / 1.8).coerceIn(8.0, 409.0)
+                                        val updatedSheet = activeSheet.copy(
+                                            rowHeights = activeSheet.rowHeights + (row to finalHeightPoints)
+                                        )
+                                        commit(workbook.copy(sheets = workbook.sheets.map {
+                                            if (it.id == activeSheet.id) updatedSheet else it
+                                        }))
+                                        rowHeightPreviews.remove(row)
+                                    },
+                                    onDragCancel = { rowHeightPreviews.remove(row) }
+                                ) { change, drag ->
                                     change.consume()
                                     val delta = with(density) { drag.y.toDp() }
-                                    val nextHeightDp = (rowHeight(row) + delta).coerceIn(24.dp, 120.dp)
-                                    val nextHeightPoints = (nextHeightDp.value / 1.8).coerceIn(8.0, 409.0)
-                                    val updatedSheet = activeSheet.copy(
-                                        rowHeights = activeSheet.rowHeights + (row to nextHeightPoints)
-                                    )
-                                    commit(workbook.copy(sheets = workbook.sheets.map {
-                                        if (it.id == activeSheet.id) updatedSheet else it
-                                    }))
+                                    val currentHeight = rowHeightPreviews[row] ?: rowHeight(row)
+                                    rowHeightPreviews[row] = (currentHeight + delta).coerceIn(24.dp, 120.dp)
                                 }
                             })
                     }
