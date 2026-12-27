@@ -40,6 +40,17 @@ class XlsxCodecRoundTripInstrumentedTest {
     }
 
     @Test
+    fun roundTripsTheActiveWorksheetSelection() {
+        val first = Worksheet("sheet-first", "First")
+        val second = Worksheet("sheet-second", "Second")
+        val workbook = Workbook("workbook-active", "Active", listOf(first, second), second.id)
+
+        val imported = XlsxCodec.import(XlsxCodec.export(workbook))
+
+        assertEquals("Second", imported.activeSheet().name)
+    }
+
+    @Test
     fun roundTripsFrozenRowsAndColumnsForEachPaneOrientation() {
         val cases = listOf(
             Triple(2, 0, "bottomLeft"),
