@@ -64,6 +64,7 @@ class XlsxCodecImportSecurityTest {
         assertNotNull("Expected unsupported workbook content to be rejected.", failure)
         val chain = generateSequence(failure) { it.cause }.toList()
         val diagnostic = chain.joinToString(" -> ") { "${it::class.java.simpleName}: ${it.message}" }
+        System.err.println("XLSX_IMPORT_REJECTION_CHAIN=$diagnostic")
         assertTrue("Expected IOException in the rejection chain; got $diagnostic", chain.any { it is IOException })
         assertTrue("Expected '$expectedMessage' in the rejection chain; got $diagnostic", chain.any {
             it.message?.contains(expectedMessage, ignoreCase = true) == true
