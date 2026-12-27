@@ -466,7 +466,7 @@ fun FormaSheetsScreen(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) { Text("fx ▾", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface) }
                 DropdownMenu(expanded = formulaMenuExpanded, onDismissRequest = { formulaMenuExpanded = false }) {
-                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "IF", "IFERROR", "AND", "OR", "NOT", "ROUND", "ABS", "LEFT", "RIGHT", "MID", "LEN", "CONCATENATE").forEach { function ->
+                    listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF", "IFERROR", "AND", "OR", "NOT", "ROUND", "ABS", "LEFT", "RIGHT", "MID", "LEN", "CONCATENATE").forEach { function ->
                         DropdownMenuItem(
                             text = { Text(function) },
                             onClick = {
