@@ -124,3 +124,16 @@ The public repository and CI system are not trusted to hold production private k
 ## Verification
 
 This ADR is considered operational only when the follow-up controls have evidence: approved governance record, identified legal distributor, restricted signing custody, tested protected release workflow, verified app registration, and a successful release rehearsal. Until then, this is the approved target architecture proposal, not a claim that release registration or signing controls are complete.
+
+
+## Repository baseline inspected on 27 December 2026
+
+The following observations were verified against the current `main` branch during preparation:
+
+- Android application ID currently declared in `app/build.gradle.kts`: `org.forma.app`. This is a development configuration value, not proof that the final production package identity has been approved or registered.
+- The checked-in Android workflow builds and uploads a debug APK. The inspected `app/build.gradle.kts` contains no production signing configuration. No official production signing/release pipeline was identified in the inspected workflow.
+- The Android CI workflow currently grants repository-wide `contents: read` to its build job, which is appropriate for ordinary validation. Its separate dependency-metadata job runs on pushes to `main` with `contents: write` and pushes generated metadata directly to `main`. This is an existing automation exception to the documented pull-request workflow and must be reviewed before enabling any privileged release automation.
+- The inspected workflow references GitHub Actions by version tags (for example, `actions/checkout@v5`) rather than immutable commit SHAs. This does not yet meet the pinning target in the new release security policy.
+- The GitHub integration used for this review could not read the branch-protection endpoint (HTTP 403). Therefore, required status checks, force-push restrictions, administrator bypass settings and protection enforcement have not been independently verified.
+
+These findings are not release approval. Before official production distribution, the team must review the dependency-metadata automation, pin CI actions, verify repository rules through an account with appropriate administrative visibility, and establish the production signing and release workflow.
