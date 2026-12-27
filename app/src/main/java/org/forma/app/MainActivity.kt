@@ -532,7 +532,7 @@ private fun FormaWorkspace(
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
-    var recoverableWorkbookDraft by remember { mutableStateOf<EditorDraftStore.WorkbookDraft?>(null) }
+    var recoverableWorkbookDraft by remember { mutableStateOf<WorkbookDraftStore.WorkbookDraft?>(null) }
     var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingWorkbookId by remember { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
@@ -553,7 +553,7 @@ private fun FormaWorkspace(
 
     LaunchedEffect(showSheetsHome) {
         recoverableWorkbookDraft = if (showSheetsHome) {
-            withContext(Dispatchers.IO) { EditorDraftStore.loadLatestWorkbookDraft(context) }
+            withContext(Dispatchers.IO) { WorkbookDraftStore.loadLatest(context) }
         } else {
             null
         }
@@ -565,7 +565,7 @@ private fun FormaWorkspace(
             // Return to Workbook Home and offer the encrypted recovery draft instead
             // of silently opening a new blank workbook.
             recoverableWorkbookDraft = withContext(Dispatchers.IO) {
-                EditorDraftStore.loadLatestWorkbookDraft(context)
+                WorkbookDraftStore.loadLatest(context)
             }
             isCreatingSheets = false
             showSheetsHome = true
@@ -710,7 +710,7 @@ private fun FormaWorkspace(
                     }
                     recentDocuments = RecentDocumentStore.remember(context, uri)
                     val recoveryCleared = pendingWorkbookId?.let {
-                        EditorDraftStore.clearWorkbookDraft(context, it)
+                        WorkbookDraftStore.clear(context, it)
                     } ?: true
                     pendingWorkbookId = null
                     val message = if (recoveryCleared) {
@@ -1207,7 +1207,7 @@ private fun FormaWorkspace(
                     if (draft != null) {
                         workspaceScope.launch {
                             val cleared = withContext(Dispatchers.IO) {
-                                EditorDraftStore.clearWorkbookDraft(context, draft.workbookId)
+                                WorkbookDraftStore.clear(context, draft.workbookId)
                             }
                             if (cleared) {
                                 recoverableWorkbookDraft = null
