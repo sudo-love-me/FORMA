@@ -1199,14 +1199,15 @@ internal fun PdfSignatureStudio(
                         showApplyConfirmation = false
                         val source = pdfBytes
                         val image = signaturePng
-                        if (source == null || image == null) {
-                            status = "The PDF or signature is no longer available. Start again."
+                        val password = documentPassword
+                        if (source == null || image == null || password == null) {
+                            status = "Unlock the PDF and create a signature before applying it."
                         } else {
                             busy = true
                             scope.launch {
                                 try {
                                     val result = withContext(Dispatchers.IO) {
-                                        applyVisibleSignature(context, source, image, pageIndex, signatureX, signatureY, signatureWidth)
+                                        applyVisibleSignature(context, source, image, password, pageIndex, signatureX, signatureY, signatureWidth)
                                     }
                                     outputBytes = result
                                     savePdf.launch("FORMA-signed-copy.pdf")
@@ -1807,6 +1808,7 @@ private fun applyVisibleSignature(
     context: Context,
     pdfBytes: ByteArray,
     signaturePng: ByteArray,
+    password: String,
     pageIndex: Int,
     xFraction: Float,
     yFraction: Float,
@@ -1820,8 +1822,10 @@ private fun applyVisibleSignature(
     require(signaturePng.size in 8..SIGNATURE_MAX_IMAGE_BYTES) { "The signature image exceeds FORMA's supported size limit." }
 
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
-        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+    PDDocument.load(ByteArrayInputStream(pdfBytes), password).use { document ->
+        require(document.currentAccessPermission.canModify()) {
+            "This PDF's security settings do not permit modifications. Enter the PDF owner password to sign it."
+        }
         require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT && pageIndex in 0 until document.numberOfPages) {
             "The selected PDF page is unavailable."
         }
@@ -1847,7 +1851,9 @@ private fun applyVisibleSignature(
             stream.drawImage(image, x, y, drawWidth, drawHeight)
         }
         return ByteArrayOutputStream().use { output ->
-            document.save(output)
+            // Incremental save retains the source PDF's encryption dictionary and existing revisions.
+            // A normal save here would silently remove the original password protection.
+            document.saveIncremental(output)
             require(output.size() <= SIGNATURE_MAX_PDF_BYTES * 2) { "The signed PDF exceeds FORMA's output size limit." }
             output.toByteArray()
         }
