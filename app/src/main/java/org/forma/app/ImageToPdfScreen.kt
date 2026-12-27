@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.media.ExifInterface
 import android.net.Uri
@@ -39,7 +38,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -82,7 +80,9 @@ import kotlin.math.min
 private const val IMAGE_PDF_MAX_IMAGES = 30
 private const val IMAGE_PDF_MAX_SOURCE_BYTES = 30L * 1024L * 1024L
 private const val IMAGE_PDF_MAX_SOURCE_PIXELS = 100_000_000L
-private const val IMAGE_PDF_MAX_DECODE_PIXELS = 6_000_000L
+private const val IMAGE_PDF_MAX_DECODE_PIXELS = 4_000_000L
+private const val IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS = 120_000_000L
+private const val IMAGE_PDF_MAX_OUTPUT_BYTES = 200L * 1024L * 1024L
 
 private enum class ImagePdfPageSize(val label: String, val width: Int, val height: Int) {
     A4("A4", 595, 842),
@@ -107,7 +107,8 @@ private data class ImagePdfItem(
     val name: String,
     val thumbnail: Bitmap,
     val rotationDegrees: Int = 0,
-    val persistedReadPermission: Boolean = false
+    val persistedReadPermission: Boolean = false,
+    val sourcePixelCount: Long
 )
 
 @Composable
@@ -194,6 +195,7 @@ internal fun ImageToPdfScreen(
                     val candidates = selectedUris.take(available)
                     candidates.forEach { uri ->
                         try {
+                            if (images.any { it.uri == uri }) return@forEach
                             val item = withContext(Dispatchers.IO) {
                                 readImagePdfItem(context, uri)
                             }
@@ -202,6 +204,10 @@ internal fun ImageToPdfScreen(
                                 context.contentResolver.takePersistableUriPermission(uri, permissionFlags)
                                 true
                             }.getOrDefault(false)
+                            val currentPixels = images.sumOf { it.sourcePixelCount }
+                            require(currentPixels <= IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS - item.sourcePixelCount) {
+                                "The selected images exceed the combined processing limit. Create a PDF with fewer or smaller images."
+                            }
                             images.add(item.copy(persistedReadPermission = persistedPermission))
                             added++
                         } catch (failure: Exception) {
@@ -212,7 +218,7 @@ internal fun ImageToPdfScreen(
                     pendingPdf?.delete()
                     pendingPdf = null
                     status = when {
-                        added > 0 && rejected > 0 -> "$added image(s) added. $rejected unsupported or unreadable file(s) skipped."
+                        added > 0 && rejected > 0 -> "$added image(s) added. $rejected unsupported, duplicate, or oversized file(s) skipped."
                         added > 0 -> "$added image(s) added. Arrange them in the order you want."
                         else -> "No images could be added. Choose readable image files and try again."
                     }
@@ -623,14 +629,15 @@ private fun readImagePdfItem(context: Context, uri: Uri): ImagePdfItem {
     val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }?.take(120)?.ifBlank { null } ?: "Image"
-    val sample = calculateImageSample(bounds.outWidth, bounds.outHeight, 500, 500_000L)
+    val sourcePixelCount = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+    val sample = calculateImageSample(bounds.outWidth, bounds.outHeight, 400, 300_000L)
     val bitmap = resolver.openInputStream(uri)?.use { input ->
         BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         })
     } ?: error("FORMA could not decode this image.")
-    return ImagePdfItem(uri, name, bitmap)
+    return ImagePdfItem(uri, name, bitmap, sourcePixelCount = sourcePixelCount)
 }
 
 private fun calculateImageSample(width: Int, height: Int, maxDimension: Int, maxPixels: Long): Int {
@@ -672,6 +679,10 @@ private fun createImagePdfFile(
 ): File {
     require(items.isNotEmpty()) { "Add at least one image before creating a PDF." }
     require(items.size <= IMAGE_PDF_MAX_IMAGES) { "A PDF can contain up to $IMAGE_PDF_MAX_IMAGES images." }
+    val totalSourcePixels = items.fold(0L) { total, item -> Math.addExact(total, item.sourcePixelCount) }
+    require(totalSourcePixels <= IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS) {
+        "The selected images exceed the combined processing limit. Remove some images or choose smaller copies."
+    }
 
     val output = File(context.cacheDir, "forma-image-pdf-${UUID.randomUUID()}.pdf")
     val document = PdfDocument()
@@ -731,6 +742,7 @@ private fun createImagePdfFile(
                     max(margin + 1, pageHeight - margin)
                 )
                 val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+                page.canvas.drawColor(android.graphics.Color.WHITE)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
                 if (fit == ImagePdfFit.FILL) {
                     val sourceRatio = bitmap.width.toFloat() / bitmap.height
@@ -765,6 +777,9 @@ private fun createImagePdfFile(
             stream.fd.sync()
         }
         require(output.length() > 0L) { "PDF generation produced an empty file." }
+        require(output.length() <= IMAGE_PDF_MAX_OUTPUT_BYTES) {
+            "The generated PDF is too large to save safely. Try fewer images or smaller image files."
+        }
         return output
     } catch (failure: Exception) {
         output.delete()
