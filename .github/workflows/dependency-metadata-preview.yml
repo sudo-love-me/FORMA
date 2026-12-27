@@ -42,7 +42,7 @@ jobs:
 
       - name: Generate metadata in the ephemeral runner workspace only
         run: |
-          ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest lintDebug
+          ./gradlew --no-daemon --update-locks com.google.guava:guava,org.apache.commons:commons-lang3,org.apache.httpcomponents:httpclient,org.apache.httpcomponents:httpcore,org.apache.httpcomponents:httpmime,org.bouncycastle:bcpkix-jdk18on,org.bouncycastle:bcprov-jdk18on,org.bouncycastle:bcutil-jdk18on --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest lintDebug
 
       - name: Print only reviewed dependency metadata entries
         run: |
@@ -54,6 +54,8 @@ jobs:
               ("com.google.guava", "failureaccess"),
               ("org.apache.commons", "commons-lang3"),
               ("org.apache.httpcomponents", "httpclient"),
+              ("org.apache.httpcomponents", "httpcore"),
+              ("org.apache.httpcomponents", "httpmime"),
               ("org.bouncycastle", "bcpkix-jdk18on"),
               ("org.bouncycastle", "bcprov-jdk18on"),
               ("org.bouncycastle", "bcutil-jdk18on"),
