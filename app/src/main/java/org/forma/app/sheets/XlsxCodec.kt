@@ -88,7 +88,7 @@ object XlsxCodec {
                 if (entriesSeen > MAX_ENTRIES) throw IOException("Workbook contains too many package entries.")
                 val name = entry.name
                 if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.contains("\") ||
+                if (name.startsWith("/") || name.contains('\\') ||
                     name.split("/").any { it == ".." || it == "." } ||
                     name.contains(":")
                 ) throw IOException("Workbook contains an unsafe package path.")
@@ -166,7 +166,7 @@ object XlsxCodec {
     }
 
     private fun resolveWorksheetPath(target: String): String {
-        if (target.startsWith("/") || target.contains("\") || target.contains(":")) {
+        if (target.startsWith("/") || target.contains('\\') || target.contains(":")) {
             throw IOException("Unsafe worksheet relationship target.")
         }
         val normalized = if (target.startsWith("xl/")) target else "xl/$target"
