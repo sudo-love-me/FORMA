@@ -39,7 +39,7 @@ class PdfSignaturePasswordInstrumentedTest {
             assertTrue(inspection.encrypted)
             assertTrue(inspection.canModify)
 
-            val preview = renderSignaturePage(context, source, USER_PASSWORD, 0)
+            val preview = renderSignaturePage(context, null, source, USER_PASSWORD, 0)
             try {
                 assertTrue(preview.bitmap.width > 0)
                 assertTrue(preview.bitmap.height > 0)
