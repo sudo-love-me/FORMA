@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -33,6 +34,24 @@ class PdfToWordExtractionInstrumentedTest {
             assertEquals(2, result.pagesWithText)
             assertEquals("First page text", result.pageText[0])
             assertEquals("Second page text", result.pageText[1])
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun analysesPdfThroughContentResolverInputStream() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fixture = File.createTempFile("forma-pdf-to-word-uri-", ".pdf", context.cacheDir)
+        try {
+            PDDocument().use { document ->
+                addTextPage(document, "Selected through a document URI")
+                document.save(fixture)
+            }
+
+            val result = analysePdfForWord(context, Uri.fromFile(fixture))
+            assertEquals(1, result.pageCount)
+            assertEquals("Selected through a document URI", result.pageText.single())
         } finally {
             fixture.delete()
         }
