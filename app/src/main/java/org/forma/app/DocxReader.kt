@@ -1,0 +1,102 @@
+package org.forma.app
+
+import android.content.Context
+import android.net.Uri
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.BufferedInputStream
+import java.util.zip.ZipInputStream
+
+private const val DOCX_MAX_SOURCE_BYTES = 20L * 1024L * 1024L
+private const val DOCX_MAX_ENTRIES = 256
+private const val DOCX_MAX_DOCUMENT_XML_BYTES = 12L * 1024L * 1024L
+private const val DOCX_MAX_EXTRACTED_CHARS = 2_000_000
+
+internal fun readDocxText(context: Context, uri: Uri): String {
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("FORMA could not read this Word document.")
+    input.use { source ->
+        val zip = ZipInputStream(BufferedInputStream(source))
+        zip.use { archive ->
+            var entryCount = 0
+            var documentXml: ByteArray? = null
+            while (true) {
+                val entry = archive.nextEntry ?: break
+                entryCount = Math.addExact(entryCount, 1)
+                require(entryCount <= DOCX_MAX_ENTRIES) {
+                    "This Word document contains too many package entries."
+                }
+                if (!entry.isDirectory && entry.name == "word/document.xml") {
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = archive.read(buffer)
+                        if (count < 0) break
+                        total = Math.addExact(total, count.toLong())
+                        require(total <= DOCX_MAX_DOCUMENT_XML_BYTES) {
+                            "The Word document content exceeds FORMA's safe reading limit."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    documentXml = output.toByteArray()
+                }
+                archive.closeEntry()
+            }
+            val xml = documentXml ?: throw IllegalArgumentException(
+                "This file is not a valid Word DOCX document."
+            )
+            return extractWordParagraphs(xml)
+        }
+    }
+}
+
+private fun extractWordParagraphs(xml: ByteArray): String {
+    require(xml.size.toLong() <= DOCX_MAX_DOCUMENT_XML_BYTES) {
+        "The Word document content exceeds FORMA's safe reading limit."
+    }
+    val parser = Xml.newPullParser()
+    parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+    runCatching {
+        parser.setFeature("http://xml.org/sax/features/external-general-entities", false)
+        parser.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+    }
+    parser.setInput(xml.inputStream(), "UTF-8")
+    val result = StringBuilder()
+    var inText = false
+    var inParagraph = false
+    var event = parser.eventType
+    while (event != XmlPullParser.END_DOCUMENT) {
+        when (event) {
+            XmlPullParser.START_TAG -> when (parser.name) {
+                "p" -> inParagraph = true
+                "t" -> inText = true
+                "tab" -> appendBounded(result, "\\t")
+                "br", "cr" -> appendBounded(result, "\\n")
+            }
+            XmlPullParser.TEXT -> if (inText) appendBounded(result, parser.text.orEmpty())
+            XmlPullParser.END_TAG -> when (parser.name) {
+                "t" -> inText = false
+                "p" -> {
+                    if (inParagraph && (result.isEmpty() || result.last() != '\\n')) {
+                        appendBounded(result, "\\n")
+                    }
+                    inParagraph = false
+                }
+            }
+        }
+        event = parser.next()
+    }
+    val text = result.toString().trim()
+    require(text.isNotBlank()) {
+        "No readable text was found in this Word document."
+    }
+    return text
+}
+
+private fun appendBounded(target: StringBuilder, value: String) {
+    require(value.length <= DOCX_MAX_EXTRACTED_CHARS - target.length) {
+        "The Word document contains more text than FORMA can safely display."
+    }
+    target.append(value)
+}
