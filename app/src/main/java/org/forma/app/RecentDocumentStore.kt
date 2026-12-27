@@ -129,6 +129,8 @@ object RecentDocumentStore {
     private const val maximumRecentDocuments = 500
     private const val maximumUriLength = 8192
     private const val maximumDisplayNameLength = 255
+    private const val maximumMetadataBytes = 4 * 1024 * 1024
+    private const val maximumStarredDocuments = 100
 
     private fun preferences(context: Context) =
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -138,7 +140,9 @@ object RecentDocumentStore {
         val encrypted = prefs.getString(encryptedStarredKey, null)
         if (encrypted != null) {
             return try {
-                val decoded = decodeStringSet(RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey))
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
+                val decoded = decodeStringSet(serialized)
                 prefs.edit().remove(legacyStarredKey).commit()
                 decoded
             } catch (_: Exception) {
@@ -149,9 +153,14 @@ object RecentDocumentStore {
         }
 
         val legacy = prefs.getStringSet(legacyStarredKey, null) ?: return emptySet()
-        val sanitized = legacy.filter(::isValidDocumentUri).toSet()
+        val sanitized = legacy.asSequence().filter(::isValidDocumentUri).take(maximumStarredDocuments).toSet()
+        val serialized = encodeStringSet(sanitized)
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+            prefs.edit().remove(legacyStarredKey).commit()
+            return emptySet()
+        }
         return try {
-            val ciphertext = RecentDocumentCrypto.encrypt(encodeStringSet(sanitized), encryptedStarredKey)
+            val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
             val committed = prefs.edit()
                 .putString(encryptedStarredKey, ciphertext)
                 .remove(legacyStarredKey)
@@ -192,10 +201,12 @@ object RecentDocumentStore {
         if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
         return try {
             prefs.getString(encryptedDocumentsKey, null)?.let {
-                RecentDocumentCrypto.decrypt(it, encryptedDocumentsKey)
+                val serialized = RecentDocumentCrypto.decrypt(it, encryptedDocumentsKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
             }
             prefs.getString(encryptedStarredKey, null)?.let {
-                RecentDocumentCrypto.decrypt(it, encryptedStarredKey)
+                val serialized = RecentDocumentCrypto.decrypt(it, encryptedStarredKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
             }
             val prefix = treeUri.toString().trimEnd('/') + "/document/"
             load(context).any { it.uri.startsWith(prefix) } ||
@@ -208,11 +219,15 @@ object RecentDocumentStore {
 
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
-        val updated = loadStarred(context).toMutableSet().apply {
+        val current = loadStarred(context)
+        if (starred && uri !in current && current.size >= maximumStarredDocuments) return current
+        val updated = current.toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
         }
+        val serialized = encodeStringSet(updated)
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return current
         return try {
-            val ciphertext = RecentDocumentCrypto.encrypt(encodeStringSet(updated), encryptedStarredKey)
+            val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
             if (preferences(context).edit()
                 .putString(encryptedStarredKey, ciphertext)
                 .remove(legacyStarredKey)
@@ -233,6 +248,7 @@ object RecentDocumentStore {
             try {
                 val decoded = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
                 prefs.edit().remove(legacyDocumentsKey).commit()
+                if (decoded.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
                 decoded
             } catch (_: Exception) {
                 // Authentication or key failure must not cause plaintext fallback.
@@ -241,6 +257,10 @@ object RecentDocumentStore {
             }
         } else {
             val legacy = prefs.getString(legacyDocumentsKey, null) ?: return emptyList()
+            if (legacy.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+                prefs.edit().remove(legacyDocumentsKey).commit()
+                return emptyList()
+            }
             try {
                 val ciphertext = RecentDocumentCrypto.encrypt(legacy, encryptedDocumentsKey)
                 if (!prefs.edit()
@@ -257,6 +277,8 @@ object RecentDocumentStore {
                 return emptyList()
             }
         }
+
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
 
         val persistedUris = try {
             context.contentResolver.persistedUriPermissions
@@ -382,9 +404,10 @@ object RecentDocumentStore {
     }
 
     private fun save(context: Context, documents: List<RecentDocument>): Boolean {
+        if (documents.size > maximumRecentDocuments) return false
         return try {
             val array = JSONArray()
-            documents.take(maximumRecentDocuments).forEach { item ->
+            documents.forEach { item ->
                 if (isValidDocumentUri(item.uri)) {
                     array.put(
                         JSONObject()
@@ -393,7 +416,9 @@ object RecentDocumentStore {
                     )
                 }
             }
-            val ciphertext = RecentDocumentCrypto.encrypt(array.toString(), encryptedDocumentsKey)
+            val serialized = array.toString()
+            if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
+            val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedDocumentsKey)
             preferences(context).edit()
                 .putString(encryptedDocumentsKey, ciphertext)
                 .remove(legacyDocumentsKey)
@@ -404,13 +429,18 @@ object RecentDocumentStore {
     }
 
     private fun encodeStringSet(values: Set<String>): String {
+        require(values.size <= maximumStarredDocuments) { "Too many starred documents." }
         val array = JSONArray()
         values.filter(::isValidDocumentUri).forEach { value -> array.put(value) }
         return array.toString()
     }
 
     private fun decodeStringSet(serialized: String): Set<String> {
+        require(serialized.toByteArray(Charsets.UTF_8).size <= maximumMetadataBytes) {
+            "Starred document metadata is too large."
+        }
         val array = JSONArray(serialized)
+        require(array.length() <= maximumStarredDocuments) { "Too many starred documents." }
         return buildSet {
             for (index in 0 until array.length()) {
                 val value = array.optString(index)
