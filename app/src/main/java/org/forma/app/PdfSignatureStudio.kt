@@ -432,6 +432,7 @@ internal fun PdfSignatureStudio(
 
     fun cancelPdfPasswordPrompt() {
         passwordInput = ""
+        passwordVisible = false
         passwordError = null
         showPasswordDialog = false
         documentPassword = null
