@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -145,7 +147,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         error = null
         canReselect = false
         try {
-            val recovered = EditorDraftStore.loadCsv(context, uri.toString())
+            val recovered = EditorDraftStore.loadCsvAsync(context, uri.toString())
             recoveredDraft = recovered != null
             val loadedRows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
             rows = loadedRows
@@ -161,7 +163,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     LaunchedEffect(uri, rows, loading, error) {
         if (!loading && error == null && shouldPersistDraft) {
             delay(400)
-            EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
+            EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(rows))
         }
     }
 
@@ -172,7 +174,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     DisposableEffect(lifecycle, uri) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestReady && latestShouldPersist) {
-                EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(latestRows))
+                EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
             }
         }
         lifecycle?.addObserver(observer)
