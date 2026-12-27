@@ -52,7 +52,12 @@ jobs:
 
       - name: Install pinned Android SDK and NDK
         run: |
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865"
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "ndk;29.0.14206865"
+          # Android API 37 is published as android-37.0. The upstream Gradle file
+          # requests compileSdk = 37, which resolves the legacy android-37 path.
+          # Provide a local SDK alias without modifying the pinned upstream source.
+          ln -sfn android-37.0 "$ANDROID_SDK_ROOT/platforms/android-37"
+          test -f "$ANDROID_SDK_ROOT/platforms/android-37/android.jar"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
 
       - name: Install pinned Rust toolchain and Android targets
