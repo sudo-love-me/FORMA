@@ -169,7 +169,7 @@ object XlsxCodec {
                         ?: throw IOException("Worksheet relationship is missing.")
                     val state = parser.getAttributeValue(null, "state")
                     Worksheet.validateSheetName(name)
-                    if (result.size >= MAX_SHEETS) throw IOException("Workbook contains too many worksheets.")
+                    if (result.size >= WorkbookLimits.MAX_SHEETS) throw IOException("Workbook contains too many worksheets.")
                     result += SheetInfo(name, relationship, state == "hidden" || state == "veryHidden")
                 }
                 event = parser.next()
