@@ -51,7 +51,9 @@ object RecentDocumentStore {
             // with plaintext or destroy it merely because decryption could not run now.
             val plaintext = FormaSecureStorage.decrypt(encrypted, starredPurpose) ?: run {
                 val legacyPlaintext = FormaSecureStorage.decryptLegacy(encrypted) ?: return emptySet()
-                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
+                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes ||
+                    !isStarredPayload(legacyPlaintext)
+                ) return emptySet()
                 val migrated = decodeStringSet(legacyPlaintext)
                 if (!saveStarred(context, migrated)) return emptySet()
                 return migrated
@@ -92,7 +94,9 @@ object RecentDocumentStore {
             // locked. Migrate v1 ciphertext only after a successful authenticated legacy read.
             FormaSecureStorage.decrypt(encrypted, documentsPurpose) ?: run {
                 val legacyPlaintext = FormaSecureStorage.decryptLegacy(encrypted) ?: return emptyList()
-                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
+                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes ||
+                    !isDocumentsPayload(legacyPlaintext)
+                ) return emptyList()
                 if (!persistEncryptedDocuments(context, legacyPlaintext)) return emptyList()
                 legacyPlaintext
             }
@@ -302,6 +306,20 @@ object RecentDocumentStore {
             .take(maximumDisplayNameCharacters)
             .trim()
         return sanitized.ifBlank { "Untitled file" }
+    }
+
+    private fun isDocumentsPayload(serialized: String): Boolean = try {
+        val array = JSONArray(serialized)
+        (0 until array.length()).all { array.optJSONObject(it) != null }
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun isStarredPayload(serialized: String): Boolean = try {
+        val array = JSONArray(serialized)
+        (0 until array.length()).all { array.get(it) is String }
+    } catch (_: Exception) {
+        false
     }
 
     private fun decodeStringSet(serialized: String): Set<String> {
