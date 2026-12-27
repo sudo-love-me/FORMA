@@ -27,9 +27,12 @@ class XlsxCodecRoundTripInstrumentedTest {
         )
         val workbook = Workbook("workbook-dimensions", "Dimensions", listOf(sheet), sheet.id)
 
-        val imported = XlsxCodec.import(XlsxCodec.export(workbook))
+        val bytes = XlsxCodec.export(workbook)
+        val imported = XlsxCodec.import(bytes)
+        val recovered = XlsxCodec.import(bytes, "Recovered workbook", workbook.id)
         val importedSheet = imported.activeSheet()
 
+        assertEquals("workbook-dimensions", recovered.id)
         assertEquals(mapOf(1 to 12.5, 3 to 24.0), importedSheet.columnWidths)
         assertEquals(mapOf(2 to 30.0, 7 to 42.5), importedSheet.rowHeights)
         assertEquals(CellValue.Text("Resized"), importedSheet.cell(CellAddress.parse("A2")).value)
