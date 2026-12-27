@@ -19,7 +19,10 @@ This is an internal project audit. It does not establish certification or compli
 
 ### Current `main`
 
-- Four bottom destinations: Home, Files, Create, Settings.
+- Five bottom destinations in current source order: Home, Files, Scan, Discover, Settings.
+- Discover is backed by the existing Create content screen and contains supported creation workflows, including FORMA Sheets.
+- Scan is a real destination backed by the Scan screen; it is not the placeholder described in the historical PR #15 proposal.
+- Files now includes the merged read-only SAF folder browser (PR #70).
 - Home contains a workspace introduction, create/open quick actions, recent files, and a list of planned modules with status labels.
 - Files provides a real search field, browse action, new-document action, and recent-file list/grid controls.
 - Create distinguishes a plain-text document, a presentation outline, opening an existing file, and a Docs tutorial.
@@ -54,7 +57,7 @@ Priority definitions:
 | UX-002 | P0 | The “Supports importing 100+ file types” claim is not backed by a support matrix or representative tests. | Misleads users about compatibility and may lead them to trust unsupported files. | Remove the numeric claim. Publish a tested format matrix distinguishing open, preview, edit, and export support. |
 | UX-003 | P0 | The proposed Transfer Assistant row also routes to the generic open-document picker. | Suggests cross-device transfer functionality that is not present in the callback. | Remove it or label it accurately as file import. Add a transfer feature only with a real, privacy-reviewed workflow. |
 | UX-004 | P0 | Scan is a primary navigation destination although camera scanning is not implemented; its action opens the document picker. | A primary destination promises a scanner and fails to provide one. | Keep Scan out of primary navigation until capture, crop, processing, and save behavior exist. |
-| UX-005 | P1 | Discover opens the Create screen, while Me opens Settings. | The destination names do not match user expectations or content. | Use Home, Files, Create, Settings until a genuine Discover/Profile information architecture exists. |
+| UX-005 | P2 | Discover is the public label for the Create content destination. | The label must accurately communicate that it contains available modules and creation workflows. | Keep the current Home, Files, Scan, Discover, Settings order; make Discover content clearly distinguish working tools from planned modules, and keep Sheets discoverable there. |
 | UX-006 | P1 | The FORMA wordmark itself navigates to Me/Settings. | Tapping a brand mark normally signals Home; this behavior is surprising. | Make the wordmark return to Home. Put Settings/Profile behind its own labelled control. |
 | UX-007 | P1 | The header search-looking surface navigates to Files, but the home screen's searchText is not connected to an input. A scanner glyph is included in the same clickable surface. | Search looks available but cannot search from Home; the extra icon suggests a second action with no independent behavior. | Implement a real query field with visible filtering and a clear affordance, or remove it. Place Scan separately only when functional. |
 | UX-008 | P1 | The second header control shows scanner and explore symbols together but has one callback. | The visual grouping implies two actions while the hit target performs one. | One visible action per hit target; use a clear label or tooltip where icon-only controls are necessary. |
@@ -162,7 +165,7 @@ A revised Home/navigation PR is ready for product review only when:
 - Light/dark palettes use the same semantic token roles.
 - Typography, spacing, icon sizes, and component styles are documented and reused.
 - TalkBack, font scaling, touch targets, and contrast are checked on both target devices.
-- Screenshots are attached for Home, Files, Create, Settings, editor, PDF preview, and key empty/error states.
+- Screenshots should cover Home, Files, Scan, Discover, Settings, editor, PDF preview, and key empty/error states.
 
 ## 9. Implementation order
 
