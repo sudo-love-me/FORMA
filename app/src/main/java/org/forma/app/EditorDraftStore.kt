@@ -217,11 +217,6 @@ object EditorDraftStore {
         return prefs.contains(csvEncryptedKey(documentUri)) || prefs.contains(legacyCsvKey(documentUri))
     }
 
-    fun hasPresentationDraft(context: Context): Boolean {
-        val prefs = preferences(context)
-        return prefs.contains(PRESENTATION_KEY) || prefs.contains(LEGACY_PRESENTATION_KEY)
-    }
-
     suspend fun loadCsvAsync(context: Context, documentUri: String): String? =
         withContext(Dispatchers.IO) { loadCsv(context, documentUri) }
 
@@ -245,9 +240,6 @@ object EditorDraftStore {
 
     suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
         withContext(Dispatchers.IO) { hasCsvDraft(context, documentUri) }
-
-    suspend fun hasPresentationDraftAsync(context: Context): Boolean =
-        withContext(Dispatchers.IO) { hasPresentationDraft(context) }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
         val legacyKeys = prefs.all.keys.filter {
