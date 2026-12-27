@@ -37,8 +37,8 @@ internal object RecentDocumentCrypto {
     private const val tagLengthBits = 128
     private const val ivLengthBytes = 12
     private const val payloadVersion = 1
-    private const val maximumPlaintextBytes = 8 * 1024 * 1024
-    private const val maximumEncodedPayloadCharacters = 11_200_000
+    private const val maximumPlaintextBytes = 12 * 1024 * 1024
+    private const val maximumEncodedPayloadCharacters = 16_800_000
     private const val authenticationTagBytes = tagLengthBits / 8
     private val lock = Any()
 
