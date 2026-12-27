@@ -851,7 +851,7 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
@@ -862,6 +862,7 @@ private fun FormaWorkspace(
             galleryOpen -> galleryOpen = false
             pdfUri != null -> pdfUri = null
             imageUri != null -> imageUri = null
+            docxText != null -> { docxText = null; docxTitle = null }
             csvUri != null -> csvUri = null
             isCreatingPresentation -> isCreatingPresentation = false
             isCreatingNote -> isCreatingNote = false
