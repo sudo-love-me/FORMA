@@ -76,8 +76,8 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 
 ## Legacy open PRs requiring reconciliation
 
-- **PR #28 — Files workspace/PDF reader:** remains open as a draft, but its branch is stale and overlaps the merged PDF helpers and read-only SAF implementation. It also proposes folder/file mutation. Do not merge as-is. Reconcile the UI against current main; any create/rename/delete/copy/move capability requires a separate user-consented write-grant model, explicit write permission persistence, failure recovery and provider tests.
-- **PR #11 — shared editor header:** remains open as a draft. Its CSV and presentation changes predate PRs #62 and #66. Review the reusable header component separately; do not merge its stale screen files over current draft-recovery and CSV code.
+- **PR #28 — Files workspace/PDF reader:** closed as stale. The read-only SAF baseline is merged in PR #70. The proposed write operations remain deferred until a separate user-consented write-grant model, explicit write-permission persistence, failure recovery and provider tests are designed.
+- **PR #11 — shared editor header:** closed as stale. The reusable header component may be reconsidered on a fresh current-main branch; do not merge its older CSV/presentation screen files over PRs #62 and #66.
 - **PR #10 — creation centre:** closed as superseded by the current Discover destination and supported Create workflows.
 - **PR #22/#23 — UX audit/design system:** closed after their documents were consolidated and reconciled in PR #71.
 - Do not reopen old branches as merge candidates without a fresh current-main comparison and exact-head CI.
