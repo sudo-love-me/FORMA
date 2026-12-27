@@ -88,7 +88,7 @@ object XlsxCodec {
                 if (entriesSeen > MAX_ENTRIES) throw IOException("Workbook contains too many package entries.")
                 val name = entry.name
                 if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.contains("\\") ||
+                if (name.startsWith("/") || name.contains("\") ||
                     name.split("/").any { it == ".." || it == "." } ||
                     name.contains(":")
                 ) throw IOException("Workbook contains an unsafe package path.")
@@ -166,7 +166,7 @@ object XlsxCodec {
     }
 
     private fun resolveWorksheetPath(target: String): String {
-        if (target.startsWith("/") || target.contains("\\") || target.contains(":")) {
+        if (target.startsWith("/") || target.contains("\") || target.contains(":")) {
             throw IOException("Unsafe worksheet relationship target.")
         }
         val normalized = if (target.startsWith("xl/")) target else "xl/$target"
@@ -332,20 +332,20 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
         val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
         val paneXml = if (sheet.frozenRows > 0 || sheet.frozenColumns > 0) {
             val topLeft = CellAddress(sheet.frozenRows + 1, sheet.frozenColumns + 1)
-            "<pane xSplit=\\"${sheet.frozenColumns}\\" ySplit=\\"${sheet.frozenRows}\\" topLeftCell=\\"$topLeft\\" activePane=\\"bottomRight\\" state=\\"frozen\\"/>"
+            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"$topLeft\" activePane=\"bottomRight\" state=\"frozen\"/>"
         } else ""
         val rows = grouped.entries.joinToString("") { (row, cells) ->
-            "<row r=\\"$row\\">" + cells.joinToString("") { (address, record) ->
+            "<row r=\"$row\">" + cells.joinToString("") { (address, record) ->
                 val ref = address.toString()
                 val styleId = styleIds[record.style] ?: 0
-                val styleAttribute = if (styleId == 0) "" else " s=\\"$styleId\\""
+                val styleAttribute = if (styleId == 0) "" else " s=\"$styleId\""
                 when (val value = record.value) {
-                    CellValue.Blank -> if (styleId == 0) "" else "<c r=\\"$ref\\"$styleAttribute/>"
-                    is CellValue.Text -> "<c r=\\"$ref\\"$styleAttribute t=\\"inlineStr\\"><is><t xml:space=\\"preserve\\">${escapeXml(value.value)}</t></is></c>"
-                    is CellValue.Number -> "<c r=\\"$ref\\"$styleAttribute><v>${value.value}</v></c>"
-                    is CellValue.BooleanValue -> "<c r=\\"$ref\\"$styleAttribute t=\\"b\\"><v>${if (value.value) 1 else 0}</v></c>"
-                    is CellValue.Formula -> "<c r=\\"$ref\\"$styleAttribute><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
-                    is CellValue.Error -> "<c r=\\"$ref\\"$styleAttribute t=\\"e\\"><v>#VALUE!</v></c>"
+                    CellValue.Blank -> if (styleId == 0) "" else "<c r=\"$ref\"$styleAttribute/>"
+                    is CellValue.Text -> "<c r=\"$ref\"$styleAttribute t=\"inlineStr\"><is><t xml:space=\"preserve\">${escapeXml(value.value)}</t></is></c>"
+                    is CellValue.Number -> "<c r=\"$ref\"$styleAttribute><v>${value.value}</v></c>"
+                    is CellValue.BooleanValue -> "<c r=\"$ref\"$styleAttribute t=\"b\"><v>${if (value.value) 1 else 0}</v></c>"
+                    is CellValue.Formula -> "<c r=\"$ref\"$styleAttribute><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
+                    is CellValue.Error -> "<c r=\"$ref\"$styleAttribute t=\"e\"><v>#VALUE!</v></c>"
                 }
             } + "</row>"
         }
