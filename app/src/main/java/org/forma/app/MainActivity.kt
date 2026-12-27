@@ -593,8 +593,8 @@ private fun FormaWorkspace(
                     collections = FormaCollectionStore.load(context),
                     selectedSafTreeUri = SafTreeStore.load(context),
                     textDraft = TextDraftStore.load(context),
-                    csvUri = EditorDraftStore.loadLatestCsvUriAsync(context),
-                    hasPresentationDraft = EditorDraftStore.loadPresentationAsync(context) != null
+                    csvUri = EditorDraftStore.loadLatestCsvUri(context),
+                    hasPresentationDraft = EditorDraftStore.loadPresentation(context) != null
                 )
             }
         }
