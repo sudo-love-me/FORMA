@@ -9,6 +9,9 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,6 +55,42 @@ class PdfToWordExtractionInstrumentedTest {
             val result = analysePdfForWord(context, Uri.fromFile(fixture))
             assertEquals(1, result.pageCount)
             assertEquals("Selected through a document URI", result.pageText.single())
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun promptsForAndAcceptsPasswordProtectedPdf() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PDFBoxResourceLoader.init(context)
+        val fixture = File.createTempFile("forma-pdf-to-word-encrypted-", ".pdf", context.cacheDir)
+        try {
+            PDDocument().use { document ->
+                addTextPage(document, "Protected document text")
+                val policy = StandardProtectionPolicy(
+                    "forma-test-owner-password",
+                    "forma-test-user-password",
+                    AccessPermission()
+                ).apply {
+                    encryptionKeyLength = 40
+                }
+                document.protect(policy)
+                document.save(fixture)
+            }
+
+            val lockedFailure = runCatching {
+                extractPdfTextFromFile(context, fixture, "protected.pdf")
+            }.exceptionOrNull()
+            assertTrue(lockedFailure is InvalidPasswordException)
+
+            val result = extractPdfTextFromFile(
+                context,
+                fixture,
+                "protected.pdf",
+                "forma-test-user-password"
+            )
+            assertEquals("Protected document text", result.pageText.single())
         } finally {
             fixture.delete()
         }
