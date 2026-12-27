@@ -68,7 +68,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -172,6 +176,9 @@ internal fun ImageToPdfScreen(
                     } else {
                         "PDF saved successfully, but FORMA could not update the recent-documents list."
                     }
+                } catch (cancelled: CancellationException) {
+                    if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+                    throw cancelled
                 } catch (failure: Exception) {
                     if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
                     saveError = failure.message ?: "The storage provider could not save the PDF."
@@ -206,8 +213,14 @@ internal fun ImageToPdfScreen(
                     candidates.forEach { uri ->
                         try {
                             if (images.any { it.uri == uri }) return@forEach
-                            val item = withContext(Dispatchers.IO) {
+                            val item = withContext(NonCancellable + Dispatchers.IO) {
                                 readImagePdfItem(context, uri)
+                            }
+                            try {
+                                currentCoroutineContext().ensureActive()
+                            } catch (cancelled: CancellationException) {
+                                if (!item.thumbnail.isRecycled) item.thumbnail.recycle()
+                                throw cancelled
                             }
                             val currentPixels = images.sumOf { it.sourcePixelCount }
                             try {
@@ -228,6 +241,8 @@ internal fun ImageToPdfScreen(
                             }.getOrDefault(false)
                             images.add(item.copy(persistedReadPermission = ownsPersistedPermission))
                             added++
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (failure: Exception) {
                             rejected++
                         }
@@ -538,6 +553,7 @@ internal fun ImageToPdfScreen(
                         val snapshot = images.toList()
                         scope.launch {
                             try {
+                                val generationContext = currentCoroutineContext()
                                 val outputFile = withContext(Dispatchers.IO) {
                                     createImagePdfFile(
                                         context = context,
@@ -547,6 +563,7 @@ internal fun ImageToPdfScreen(
                                         margins = margins,
                                         fit = fit,
                                         onProgress = { completed ->
+                                            generationContext.ensureActive()
                                             scope.launch { progress = completed }
                                         }
                                     )
@@ -554,6 +571,8 @@ internal fun ImageToPdfScreen(
                                 pendingPdf = outputFile
                                 status = "PDF ready. Choose where to save it."
                                 saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf")
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
                             } catch (failure: Exception) {
                                 status = failure.message ?: "FORMA could not create the PDF."
                             } finally {
@@ -728,6 +747,7 @@ private fun createImagePdfFile(
     val document = PdfDocument()
     try {
         items.forEachIndexed { index, item ->
+            onProgress(index)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(item.uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 ?: error("Could not reopen ${item.name}. Re-select the image and try again.")
