@@ -70,6 +70,26 @@ class WorkbookModelTest {
         }
     }
 
+    @Test
+    fun rejectsXmlInvalidCharactersAndUnpairedSurrogates() {
+        assertThrows(IllegalArgumentException::class.java) { CellValue.Text("bad\\u0000text") }
+        assertThrows(IllegalArgumentException::class.java) { CellValue.Text("bad\\u0001text") }
+        assertThrows(IllegalArgumentException::class.java) { CellValue.Text("\\uD800") }
+        assertThrows(IllegalArgumentException::class.java) { CellValue.Formula("=1+\\u0000") }
+        assertThrows(IllegalArgumentException::class.java) { CellStyle(fontFamily = "\\uDFFF") }
+        assertThrows(IllegalArgumentException::class.java) { CellStyle(numberFormat = "0\\u0001") }
+        assertThrows(IllegalArgumentException::class.java) { Worksheet.validateSheetName("Bad\\u0000Name") }
+    }
+
+    @Test
+    fun acceptsXmlWhitespaceAndValidSupplementaryCharacters() {
+        assertTrue(isValidXml10Text("tab\\tline\\nreturn\\r emoji 😀"))
+        assertEquals(
+            CellValue.Text("tab\\tline\\nreturn\\r emoji 😀"),
+            CellValue.Text("tab\\tline\\nreturn\\r emoji 😀")
+        )
+    }
+
     @Test fun validatesCellTextFormulaAndStyleBounds() {
         assertThrows(IllegalArgumentException::class.java) {
             CellValue.Text("x".repeat(WorkbookLimits.MAX_CELL_TEXT_LENGTH + 1))
