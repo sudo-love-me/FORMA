@@ -1,5 +1,6 @@
 package org.forma.app
 
+import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.animation.AnimatedContent
@@ -46,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +97,12 @@ internal fun FormaFilesScreen(
     onCreateNote: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onShareDocument: (RecentDocument) -> Unit,
-    onRemoveRecent: (RecentDocument) -> Unit
+    onRemoveRecent: (RecentDocument) -> Unit,
+    isSafTreeLoaded: Boolean,
+    selectedSafTreeUri: Uri?,
+    onChooseSafFolder: () -> Unit,
+    onRemoveSafFolder: () -> Unit,
+    onOpenSafFile: (Uri, String, String) -> Unit
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(FormaFileFilter.ALL.name) }
     var sortByName by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +115,8 @@ internal fun FormaFilesScreen(
     var deleteCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var addToCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCollectionDocuments by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    val context = LocalContext.current
 
     val storageRoot = remember { Environment.getExternalStorageDirectory().canonicalFile }
     var currentStorageDirectory by remember(hasAllFilesAccess) { mutableStateOf(storageRoot) }
@@ -431,6 +440,39 @@ internal fun FormaFilesScreen(
                             FormaSvgIcon("image", null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(7.dp))
                             Text("Browse Gallery · Photos & videos")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (!isSafTreeLoaded) {
+                            Text("Restoring selected folder…", style = MaterialTheme.typography.bodyMedium)
+                        } else if (selectedSafTreeUri == null) {
+                            Text("Browse a selected folder", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Choose one folder with Android's folder picker. FORMA can browse it without requesting broad storage access.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onChooseSafFolder) { Text("Choose folder") }
+                        } else {
+                            SafFolderBrowser(
+                                context = context,
+                                treeUri = selectedSafTreeUri,
+                                onChooseAnotherFolder = onChooseSafFolder,
+                                onRemoveFolder = onRemoveSafFolder,
+                                onOpenFile = onOpenSafFile
+                            )
                         }
                     }
                 }
