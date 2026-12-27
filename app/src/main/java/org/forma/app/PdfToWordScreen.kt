@@ -112,6 +112,7 @@ internal fun PdfToWordScreen(
             busy = true
             status = "Reading and analysing the PDF on this device…"
             analysis = null
+            sourceName = null
             pendingDocx = null
             scope.launch {
                 try {
@@ -198,7 +199,7 @@ internal fun PdfToWordScreen(
                         }
                     }
                     Button(
-                        onClick = { openPdf.launch(arrayOf("application/pdf")) },
+                        onClick = { openPdf.launch(arrayOf("application/pdf", "application/octet-stream")) },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -225,7 +226,9 @@ internal fun PdfToWordScreen(
                         Text(
                             preview.ifBlank { "No selectable text was found." },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 8,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
                             Text("Preview shortened. The complete extracted text will be included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,6 +276,15 @@ internal fun PdfToWordScreen(
                         Divider()
                         Text("What may change", style = MaterialTheme.typography.titleMedium)
                         Text("Original page layout, columns, tables, fonts, images, charts and exact spacing are not reconstructed. Scanned pages need OCR, which is not included.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                if (pendingDocx != null && !busy) {
+                    TextButton(
+                        onClick = { saveDocx.launch(outputName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Save Word document again")
                     }
                 }
 
