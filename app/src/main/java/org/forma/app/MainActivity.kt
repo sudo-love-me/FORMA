@@ -1792,8 +1792,8 @@ private fun FormaWorkspace(
                                             androidx.compose.material3.IconButton(
                                                 onClick = {
                                                     if (!isSearchClearing) {
+                                                        isSearchClearing = true
                                                         workspaceScope.launch {
-                                                            isSearchClearing = true
                                                             delay(FormaMotion.SEARCH_CLEAR_DURATION_MS.toLong())
                                                             fileSearchQuery = ""
                                                             delay(FormaMotion.SEARCH_RESET_DELAY_MS.toLong())
