@@ -129,8 +129,7 @@ internal object FormaSafFiles {
 
     fun rename(context: Context, uri: Uri, rawName: String) {
         val name = validateName(rawName)
-        val item = DocumentFile.fromTreeUri(context, uri)
-            ?: throw IllegalArgumentException("This item is no longer available.")
+        val item = requireDocument(context, uri)
         if (!item.canWrite()) throw SecurityException("The provider does not allow renaming this item.")
         if (!item.renameTo(name)) throw IllegalStateException("The provider could not rename this item.")
     }
@@ -143,8 +142,7 @@ internal object FormaSafFiles {
     }
 
     fun copyToFolder(context: Context, sourceUri: Uri, targetFolderUri: Uri): Uri {
-        val source = DocumentFile.fromTreeUri(context, sourceUri)
-            ?: throw IllegalArgumentException("The source item is no longer available.")
+        val source = requireDocument(context, sourceUri)
         val target = requireWritableDirectory(context, targetFolderUri)
         if (source.isDirectory) throw IllegalArgumentException("Folder copying is not supported yet.")
         if (!source.canRead()) throw SecurityException("FORMA cannot read the source file.")
@@ -184,6 +182,14 @@ internal object FormaSafFiles {
             sourceParent.uri,
             targetParent.uri
         ) ?: throw IllegalStateException("This provider does not support moving.")
+    }
+
+    private fun requireDocument(context: Context, uri: Uri): DocumentFile {
+        if (!DocumentsContract.isDocumentUri(context, uri)) {
+            throw IllegalArgumentException("This item is not a valid document-provider document.")
+        }
+        return DocumentFile.fromSingleUri(context, uri)
+            ?: throw IllegalArgumentException("This item is no longer available.")
     }
 
     private fun requireWritableDirectory(context: Context, uri: Uri): DocumentFile {
