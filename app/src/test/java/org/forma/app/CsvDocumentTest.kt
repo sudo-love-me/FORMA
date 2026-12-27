@@ -190,7 +190,7 @@ class CsvDocumentTest {
     }
 
     @Test fun parseUtf8PreservesUnicodeText() {
-        val source = "name,value\\nMiyuki,こんにちは 🌸".toByteArray(Charsets.UTF_8)
+        val source = "name,value\nMiyuki,こんにちは 🌸".toByteArray(Charsets.UTF_8)
         assertEquals(
             listOf(listOf("name", "value"), listOf("Miyuki", "こんにちは 🌸")),
             CsvDocument.parseUtf8(source)
