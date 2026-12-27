@@ -166,4 +166,49 @@ class CsvDocumentTest {
         }
     }
 
+    @Test fun rejectsCsvInputAboveOneMegabyteCharacterLimit() {
+        val oversized = "x".repeat(CsvDocument.MAX_CSV_CHARACTERS + 1)
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse(oversized) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parseClipboardTable(oversized) }
+    }
+
+    @Test fun rejectsCellsAboveExcelCellTextLimitOnParsePasteAndSerialize() {
+        val oversizedCell = "x".repeat(CsvDocument.MAX_CELL_CHARACTERS + 1)
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse(oversizedCell) }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.paste(emptyList(), 0, 0, listOf(listOf(oversizedCell)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.serialize(listOf(listOf(oversizedCell)))
+        }
+    }
+
+    @Test fun rejectsSerializedCsvAboveOneMegabyteLimit() {
+        val cell = "x".repeat(CsvDocument.MAX_CELL_CHARACTERS)
+        val rows = List(33) { listOf(cell) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.serialize(rows) }
+    }
+
+    @Test fun parseUtf8PreservesUnicodeText() {
+        val source = "name,value\nMiyuki,こんにちは 🌸".toByteArray(Charsets.UTF_8)
+        assertEquals(
+            listOf(listOf("name", "value"), listOf("Miyuki", "こんにちは 🌸")),
+            CsvDocument.parseUtf8(source)
+        )
+    }
+
+    @Test fun parseUtf8RejectsMalformedSequencesInsteadOfReplacingCharacters() {
+        val malformed = byteArrayOf(0xC3.toByte(), 0x28)
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.parseUtf8(malformed)
+        }
+    }
+
+    @Test fun parseUtf8RejectsPayloadAboveByteLimit() {
+        val oversized = ByteArray(CsvDocument.MAX_CSV_BYTES + 1) { 'x'.code.toByte() }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.parseUtf8(oversized)
+        }
+    }
+
 }
