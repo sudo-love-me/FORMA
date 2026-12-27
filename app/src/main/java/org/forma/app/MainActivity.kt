@@ -2611,7 +2611,8 @@ private fun FormaSheetsHomeScreen(
                 Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
                 Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
-        } else {            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
+        } else {
+            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
                         .background(Color(0xFF242424)).padding(12.dp),
