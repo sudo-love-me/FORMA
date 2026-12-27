@@ -8,21 +8,21 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 | PR | Scope | Current evidence | Remaining gate |
 |---|---|---|---|
-| [#52](https://github.com/sudo-love-me/FORMA/pull/52) | FORMA Sheets Excel-style workbook editor, XLSX import/export, formula engine and encrypted recovery | Run #849 failed Kotlin compilation because `XlsxCodec.kt` referenced `MAX_SHEETS` without `WorkbookLimits.`; corrected in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07` | Fresh exact-head CI, full security/diff review, physical A33/A07 testing |
-| [#55](https://github.com/sudo-love-me/FORMA/pull/55) | GridCraft evaluation and proposed ADR | Earlier documentation CI run #802 passed; latest doc update run #869 is in progress, but this branch inherits legacy CI from main and is not evidence of strict dependency verification | Complete fidelity/security/licence/performance/device evaluation; founder go/no-go |
+| [#52](https://github.com/sudo-love-me/FORMA/pull/52) | FORMA Sheets Excel-style workbook editor, XLSX import/export, formula engine and encrypted recovery | Exact-head run #890 in progress. Run #876 compiled but three new XML-rejection tests failed; #883 had one stale assertion; #885 still failed the rejection-chain assertions. Added full test diagnostics. | Resolve XML rejection tests, obtain green exact-head CI, full security/diff review, physical A33/A07 testing |
+| [#55](https://github.com/sudo-love-me/FORMA/pull/55) | GridCraft evaluation and proposed ADR | Documentation CI run #884 passed; branch inherits legacy CI from main. Pinned upstream revision declares MIT OR Apache-2.0; Lucide ISC and fonts OFL; ArtCraft brand assets are proprietary. Full transitive licence inventory remains outstanding. | Complete fidelity/security/FFI/storage/performance/device evaluation; founder go/no-go |
 | [#56](https://github.com/sudo-love-me/FORMA/pull/56) | Isolated GridCraft upstream Android build POC | POC run #10 and Android CI run #803 passed with immutable action pins | Inspect artifact and complete evaluation; no production adoption yet |
-| [#58](https://github.com/sudo-love-me/FORMA/pull/58) | Solo-founder governance, legal preparation, release security and test-plan documentation | Run #853 is in progress on the current PR head; run #840 was cancelled | Review final docs, confirm exact-head CI result, and founder policy adoption |
+| [#58](https://github.com/sudo-love-me/FORMA/pull/58) | Solo-founder governance, legal preparation, release security and test-plan documentation | Documentation CI run #886 passed on current head; this branch inherits legacy CI from main and is not evidence of PR #60 strict verification | Review final docs and founder policy adoption; owner-only ruleset changes remain unapplied |
 | [#60](https://github.com/sudo-love-me/FORMA/pull/60) | Android CI least privilege and strict dependency verification | Android CI run #788 passed on the hardened branch head | Review and explicit merge authorization; main remains unchanged until merged |
 
 | [#48](https://github.com/sudo-love-me/FORMA/pull/48) | Add FORMA Sheets to Discover | Open, non-draft; inspect overlap with #52 and current Discover navigation | Consolidate without duplicating the Sheets entry point |
-| [#46](https://github.com/sudo-love-me/FORMA/pull/46) | Presentation starter templates | Open, non-draft; inspect current Slides implementation and test coverage | Feature review, CI, and integration decision |
+| [#46](https://github.com/sudo-love-me/FORMA/pull/46) | Presentation starter templates | Android CI run #889 passed on exact head; presentation recovery now caps slides and text fields with regression tests | Feature review, physical-device testing, PPTX authoring/export milestone |
 | [#29](https://github.com/sudo-love-me/FORMA/pull/29) | PDF Document Studio foundation | Open, draft; inspect whether superseded by #28 or later PDF work | Triage scope and dependencies |
-| [#28](https://github.com/sudo-love-me/FORMA/pull/28) | Files workspace and immersive PDF reader | Open, non-draft; inspect current code and CI | Regression/security review and integration decision |
+| [#28](https://github.com/sudo-love-me/FORMA/pull/28) | Files workspace and immersive PDF reader | Added bounded PDF bitmap rendering, strict page navigation, 1,000-entry SAF listing cap, folder-cycle prevention, encrypted metadata commit checks and a read-only strict-CI workflow. Exact-head CI has not yet been observed. | Run strict CI and diagnostic lock generation, remove temporary diagnostic job, finish SAF/storage/PDF review and device tests |
 | [#26](https://github.com/sudo-love-me/FORMA/pull/26) | Settings screen layout | Open, non-draft; inspect against current settings implementation | UX/accessibility review and integration decision |
 | [#23](https://github.com/sudo-love-me/FORMA/pull/23) | Office UX and navigation design documentation | Open, draft; reconcile with MDES and current navigation | Consolidate docs and remove contradictory guidance |
 | [#22](https://github.com/sudo-love-me/FORMA/pull/22) | User-facing UX and visual design audit | Open, draft; reconcile with MDES and current implementation | Consolidate docs and record accepted findings |
 | [#17](https://github.com/sudo-love-me/FORMA/pull/17) | SVG icon system | Open, draft; inspect current icon implementation | Review security, accessibility and design consistency |
-| [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bounds | Open, draft; verify current PDF renderer and memory limits | Security/performance review and tests |
+| [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bounds | Its bounded renderer and page-navigation helpers have been ported into PR #28; do not merge both independently | Use PR #28 integrated implementation after exact-head CI passes |
 | [#15](https://github.com/sudo-love-me/FORMA/pull/15) | Home screen and navigation | Open, draft; inspect against merged navigation/branding work | Triage for supersession and conflicts |
 | [#11](https://github.com/sudo-love-me/FORMA/pull/11) | Shared editor header | Open, non-draft; inspect integration with current editor shell | Triage and compatibility review |
 | [#10](https://github.com/sudo-love-me/FORMA/pull/10) | Unified creation centre | Open, non-draft; inspect current creation flows | Triage and compatibility review |
@@ -48,10 +48,10 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 ## P1 — FORMA Sheets
 
-- [ ] Fix and verify current-head compilation defect: `XlsxCodec.kt` now qualifies `WorkbookLimits.MAX_SHEETS` in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head CI must confirm the fix. Run #849 failed before this correction.
-
+- [x] Fix the `WorkbookLimits.MAX_SHEETS` compile defect in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head run #876 compiled the app and reached unit tests.
+- [ ] Resolve the three fail-closed OOXML rejection tests. Run #890 is the current diagnostic run; do not weaken the rejection behavior merely to obtain a green build.
 - [ ] Obtain a passing Android CI result on the exact current PR #52 head.
-- [ ] Review XLSX parser limits, formula recursion bounds, export read-back verification, encrypted recovery restore/discard and no-overwrite behavior.
+- [ ] Complete XLSX parser review, including default OOXML metadata compatibility, formula recursion/output bounds, export read-back verification, encrypted recovery restore/discard and no-overwrite behavior. Current parser rejects known unsupported workbook/worksheet features and unknown package parts rather than silently discarding them.
 - [ ] Verify supported formulas and XLSX round-trip behavior with a representative workbook corpus.
 - [ ] Implement data validation, conditional formatting, tables, charts, PivotTables, slicers, named ranges and advanced Excel compatibility in separately scoped milestones.
 - [ ] Clearly label unsupported Excel features; do not claim full Excel parity.
