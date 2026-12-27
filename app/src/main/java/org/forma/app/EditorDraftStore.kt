@@ -259,24 +259,48 @@ object EditorDraftStore {
 
 /** Stable, delimiter-safe representation for recovering slide titles and bodies. */
 internal object PresentationDraftCodec {
-    fun encode(slides: List<Pair<String, String>>): String =
-        slides.joinToString("\n") { (title, body) ->
+    const val MAX_SLIDES = 100
+    const val MAX_SLIDE_TEXT_CHARS = 32_767
+    private const val MAX_SLIDE_TEXT_BYTES = MAX_SLIDE_TEXT_CHARS * 4
+    private const val MAX_ENCODED_PART_CHARS = ((MAX_SLIDE_TEXT_BYTES + 2) / 3) * 4
+
+    fun encode(slides: List<Pair<String, String>>): String {
+        require(slides.size in 1..MAX_SLIDES) { "Presentation slide count is outside the supported limit." }
+        return slides.joinToString("\n") { (title, body) ->
+            validatePart(title)
+            validatePart(body)
             encodePart(title) + "." + encodePart(body)
         }
+    }
 
     fun decode(value: String): List<Pair<String, String>> {
         if (value.isBlank()) return emptyList()
-        return value.lineSequence().map { line ->
+        val slides = ArrayList<Pair<String, String>>()
+        value.lineSequence().forEach { line ->
+            require(slides.size < MAX_SLIDES) { "Presentation contains too many slides." }
             val separator = line.indexOf('.')
             require(separator >= 0) { "Invalid presentation recovery data." }
-            decodePart(line.substring(0, separator)) to decodePart(line.substring(separator + 1))
-        }.toList().takeIf { it.isNotEmpty() }
-            ?: emptyList()
+            val title = decodePart(line.substring(0, separator))
+            val body = decodePart(line.substring(separator + 1))
+            validatePart(title)
+            validatePart(body)
+            slides += title to body
+        }
+        return slides
+    }
+
+    private fun validatePart(value: String) {
+        require(value.length <= MAX_SLIDE_TEXT_CHARS) { "Slide text exceeds the supported limit." }
+        require(value.toByteArray(Charsets.UTF_8).size <= MAX_SLIDE_TEXT_BYTES) {
+            "Slide text exceeds the supported byte limit."
+        }
     }
 
     private fun encodePart(value: String): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))
 
-    private fun decodePart(value: String): String =
-        String(Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+    private fun decodePart(value: String): String {
+        require(value.length <= MAX_ENCODED_PART_CHARS) { "Presentation recovery field is too large." }
+        return String(Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+    }
 }
