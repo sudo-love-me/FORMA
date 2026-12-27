@@ -142,7 +142,10 @@ object RecentDocumentStore {
         if (encrypted != null) {
             return try {
                 val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
-                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+                    prefs.edit().remove(legacyStarredKey).commit()
+                    return emptySet()
+                }
                 val decoded = decodeStringSet(serialized)
                 prefs.edit().remove(legacyStarredKey).commit()
                 decoded
