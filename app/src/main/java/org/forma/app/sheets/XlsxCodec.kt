@@ -51,7 +51,7 @@ object XlsxCodec {
     private const val MAX_SHARED_STRINGS = 200_000
     private const val MAX_RELATIONSHIPS = 300
 
-    fun import(bytes: ByteArray, workbookName: String = "Imported workbook"): Workbook {
+    fun import(bytes: ByteArray, workbookName: String = "Imported workbook", workbookId: String? = null): Workbook {
         require(bytes.isNotEmpty() && bytes.size <= MAX_COMPRESSED_BYTES) { "Workbook file size is outside the supported limit." }
         val entries = readArchive(bytes)
         val workbookXml = entries["xl/workbook.xml"] ?: throw IOException("This file is not a supported XLSX workbook.")
@@ -71,8 +71,11 @@ object XlsxCodec {
             parseWorksheet(sheetBytes, "sheet-${index + 1}", sheetInfo.name, sharedStrings, sheetInfo.hidden, styles, importBudget)
         }
         val visible = worksheets.firstOrNull { !it.hidden } ?: throw IOException("The workbook has no visible worksheet.")
+        val resolvedWorkbookId = workbookId ?: "workbook-" + java.util.UUID.randomUUID().toString()
+        require(resolvedWorkbookId.isNotBlank() && resolvedWorkbookId.length <= 128 &&
+            resolvedWorkbookId.all { it.isLetterOrDigit() || it in "-_" }) { "Workbook identifier is invalid." }
         return Workbook(
-            id = "workbook-" + java.util.UUID.randomUUID().toString(),
+            id = resolvedWorkbookId,
             name = workbookName.take(255).ifBlank { "Imported workbook" },
             sheets = worksheets,
             activeSheetId = visible.id
