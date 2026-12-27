@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -344,121 +345,134 @@ fun FormaSheetsScreen(
         val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
         val displayRows = 500
         val gridHorizontalScroll = rememberScrollState()
-        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(Color(0xFF262626))) {
-            GridHeaderCell("#", 48.dp)
-            repeat(displayColumns) { column ->
-                Box(Modifier.width(columnWidth(column + 1)).height(32.dp)) {
-                    GridHeaderCell(columnLabel(column + 1), columnWidth(column + 1))
-                    Box(Modifier.align(Alignment.CenterEnd).width(12.dp).fillMaxSize()
-                        .pointerInput(activeSheet.id, column, activeSheet.columnWidths[column + 1]) {
-                            detectDragGestures(
-                                onDragEnd = {
-                                    val finalWidthDp = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
-                                    val finalWidthUnits = (finalWidthDp.value.toDouble() / 7.5).coerceIn(2.0, 255.0)
-                                    val updatedSheet = activeSheet.copy(
-                                        columnWidths = activeSheet.columnWidths + (column + 1 to finalWidthUnits)
-                                    )
-                                    commit(workbook.copy(sheets = workbook.sheets.map {
-                                        if (it.id == activeSheet.id) updatedSheet else it
-                                    }))
-                                    columnWidthPreviews.remove(column + 1)
-                                },
-                                onDragCancel = { columnWidthPreviews.remove(column + 1) }
-                            ) { change, drag ->
-                                change.consume()
-                                val delta = with(density) { drag.x.toDp() }
-                                val currentWidth = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
-                                columnWidthPreviews[column + 1] = (currentWidth + delta).coerceIn(40.dp, 320.dp)
-                            }
-                        }) {
-                            Box(
-                                Modifier.align(Alignment.CenterEnd).width(2.dp).fillMaxSize()
-                                    .background(Color(0xFF858585))
+        val frozenRows = activeSheet.frozenRows.coerceIn(0, displayRows - 1)
+        val frozenColumns = activeSheet.frozenColumns.coerceIn(0, displayColumns - 1)
+        val frozenPaneWidth = (1..frozenColumns)
+            .fold(48.dp) { total, column -> total + columnWidth(column) }
+            .coerceAtMost(maxWidth)
+
+        Box(Modifier.fillMaxWidth().height(32.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)
+                    .background(Color(0xFF262626))
+            ) {
+                GridHeaderCell("#", 48.dp)
+                repeat(displayColumns) { column ->
+                    SheetColumnHeader(
+                        column = column + 1,
+                        width = columnWidth(column + 1),
+                        sheetId = activeSheet.id,
+                        savedWidth = activeSheet.columnWidths[column + 1],
+                        density = density,
+                        currentWidth = { columnWidth(column + 1) },
+                        onPreview = { index, preview -> columnWidthPreviews[index] = preview },
+                        onCancel = { index -> columnWidthPreviews.remove(index) },
+                        onCommit = { index, finalWidth ->
+                            val finalWidthUnits = (finalWidth.value.toDouble() / 7.5).coerceIn(2.0, 255.0)
+                            val updatedSheet = activeSheet.copy(
+                                columnWidths = activeSheet.columnWidths + (index to finalWidthUnits)
                             )
+                            commit(workbook.copy(sheets = workbook.sheets.map {
+                                if (it.id == activeSheet.id) updatedSheet else it
+                            }))
+                            columnWidthPreviews.remove(index)
                         }
+                    )
+                }
+            }
+            Row(
+                Modifier.width(frozenPaneWidth).fillMaxSize().clipToBounds()
+                    .background(Color(0xFF262626))
+            ) {
+                GridHeaderCell("#", 48.dp)
+                repeat(frozenColumns) { column ->
+                    SheetColumnHeader(
+                        column = column + 1,
+                        width = columnWidth(column + 1),
+                        sheetId = activeSheet.id,
+                        savedWidth = activeSheet.columnWidths[column + 1],
+                        density = density,
+                        currentWidth = { columnWidth(column + 1) },
+                        onPreview = { index, preview -> columnWidthPreviews[index] = preview },
+                        onCancel = { index -> columnWidthPreviews.remove(index) },
+                        onCommit = { index, finalWidth ->
+                            val finalWidthUnits = (finalWidth.value.toDouble() / 7.5).coerceIn(2.0, 255.0)
+                            val updatedSheet = activeSheet.copy(
+                                columnWidths = activeSheet.columnWidths + (index to finalWidthUnits)
+                            )
+                            commit(workbook.copy(sheets = workbook.sheets.map {
+                                if (it.id == activeSheet.id) updatedSheet else it
+                            }))
+                            columnWidthPreviews.remove(index)
+                        }
+                    )
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f)) {
-            items((1..displayRows).toList(), key = { it }) { row ->
-                Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
-                    Box(Modifier.width(48.dp).height(rowHeight(row))) {
-                        GridHeaderCell(row.toString(), 48.dp, rowHeight(row))
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(10.dp)
-                            .pointerInput(activeSheet.id, row, activeSheet.rowHeights[row]) {
-                                detectDragGestures(
-                                    onDragEnd = {
-                                        val finalHeightDp = rowHeightPreviews[row] ?: rowHeight(row)
-                                        val finalHeightPoints = (finalHeightDp.value.toDouble() / 1.8).coerceIn(8.0, 409.0)
-                                        val updatedSheet = activeSheet.copy(
-                                            rowHeights = activeSheet.rowHeights + (row to finalHeightPoints)
-                                        )
-                                        commit(workbook.copy(sheets = workbook.sheets.map {
-                                            if (it.id == activeSheet.id) updatedSheet else it
-                                        }))
-                                        rowHeightPreviews.remove(row)
-                                    },
-                                    onDragCancel = { rowHeightPreviews.remove(row) }
-                                ) { change, drag ->
-                                    change.consume()
-                                    val delta = with(density) { drag.y.toDp() }
-                                    val currentHeight = rowHeightPreviews[row] ?: rowHeight(row)
-                                    rowHeightPreviews[row] = (currentHeight + delta).coerceIn(24.dp, 120.dp)
-                                }
-                            }) {
-                                Box(
-                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.35f)
-                                        .height(2.dp).background(Color(0xFF858585))
+
+        Column(Modifier.weight(1f)) {
+            if (frozenRows > 0) {
+                Column {
+                    (1..frozenRows).forEach { row ->
+                        SheetGridRow(
+                            row = row,
+                            displayColumns = displayColumns,
+                            frozenColumns = frozenColumns,
+                            frozenPaneWidth = frozenPaneWidth,
+                            horizontalScroll = gridHorizontalScroll,
+                            activeSheet = activeSheet,
+                            formulaEngine = formulaEngine,
+                            selectedAddress = selectedAddress,
+                            rowHeight = rowHeight(row),
+                            columnWidth = ::columnWidth,
+                            density = density,
+                            currentRowHeight = { rowHeight(row) },
+                            onSelect = ::select,
+                            onRowHeightPreview = { index, preview -> rowHeightPreviews[index] = preview },
+                            onRowHeightCancel = { index -> rowHeightPreviews.remove(index) },
+                            onRowHeightCommit = { index, finalHeight ->
+                                val finalHeightPoints = (finalHeight.value.toDouble() / 1.8).coerceIn(8.0, 409.0)
+                                val updatedSheet = activeSheet.copy(
+                                    rowHeights = activeSheet.rowHeights + (index to finalHeightPoints)
                                 )
+                                commit(workbook.copy(sheets = workbook.sheets.map {
+                                    if (it.id == activeSheet.id) updatedSheet else it
+                                }))
+                                rowHeightPreviews.remove(index)
                             }
+                        )
                     }
-                    repeat(displayColumns) { column ->
-                        val address = CellAddress(row, column + 1)
-                        val record = activeSheet.cell(address)
-                        val raw = record.value
-                        val evaluated = if (raw is CellValue.Formula) formulaEngine.evaluate(address) else raw
-                        val display = formatCellValue(evaluated, record.style)
-                        val selected = selectedAddress == address
-                        Box(
-                            Modifier.width(columnWidth(column + 1)).height(rowHeight(row))
-                                .background(Color.White)
-                                .border(
-                                    width = if (selected) 2.dp else 0.5.dp,
-                                    color = if (selected) Color(0xFF217346) else Color(0xFFD9D9D9)
-                                )
-                                .clickable { select(address) }
-                                .padding(horizontal = 5.dp, vertical = 8.dp),
-                            contentAlignment = when (record.style.verticalAlignment) {
-                                VerticalAlignment.TOP -> Alignment.TopStart
-                                VerticalAlignment.CENTER -> Alignment.Center
-                                VerticalAlignment.BOTTOM -> Alignment.BottomStart
-                            }
-                        ) {
-                            val decoration = when {
-                                record.style.underline && record.style.strikeThrough ->
-                                    TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
-                                record.style.underline -> TextDecoration.Underline
-                                record.style.strikeThrough -> TextDecoration.LineThrough
-                                else -> TextDecoration.None
-                            }
-                            Text(
-                                display,
-                                fontSize = record.style.fontSizeSp.sp,
-                                maxLines = if (record.style.wrapText) 3 else 1,
-                                softWrap = record.style.wrapText,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (record.style.bold) FontWeight.Bold else FontWeight.Normal,
-                                fontStyle = if (record.style.italic) FontStyle.Italic else FontStyle.Normal,
-                                textDecoration = decoration,
-                                textAlign = when (record.style.horizontalAlignment) {
-                                    HorizontalAlignment.LEFT, HorizontalAlignment.GENERAL -> TextAlign.Start
-                                    HorizontalAlignment.CENTER -> TextAlign.Center
-                                    HorizontalAlignment.RIGHT -> TextAlign.End
-                                },
-                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else Color(0xFF111111)
+                }
+            }
+            LazyColumn(Modifier.weight(1f)) {
+                items((frozenRows + 1..displayRows).toList(), key = { it }) { row ->
+                    SheetGridRow(
+                        row = row,
+                        displayColumns = displayColumns,
+                        frozenColumns = frozenColumns,
+                        frozenPaneWidth = frozenPaneWidth,
+                        horizontalScroll = gridHorizontalScroll,
+                        activeSheet = activeSheet,
+                        formulaEngine = formulaEngine,
+                        selectedAddress = selectedAddress,
+                        rowHeight = rowHeight(row),
+                        columnWidth = ::columnWidth,
+                        density = density,
+                        currentRowHeight = { rowHeight(row) },
+                        onSelect = ::select,
+                        onRowHeightPreview = { index, preview -> rowHeightPreviews[index] = preview },
+                        onRowHeightCancel = { index -> rowHeightPreviews.remove(index) },
+                        onRowHeightCommit = { index, finalHeight ->
+                            val finalHeightPoints = (finalHeight.value.toDouble() / 1.8).coerceIn(8.0, 409.0)
+                            val updatedSheet = activeSheet.copy(
+                                rowHeights = activeSheet.rowHeights + (index to finalHeightPoints)
                             )
+                            commit(workbook.copy(sheets = workbook.sheets.map {
+                                if (it.id == activeSheet.id) updatedSheet else it
+                            }))
+                            rowHeightPreviews.remove(index)
                         }
-                    }
+                    )
                 }
             }
         }
