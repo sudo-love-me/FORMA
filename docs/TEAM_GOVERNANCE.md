@@ -134,6 +134,7 @@ Maintain, as applicable:
 - `docs/PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md` — non-filing legal-structure research and no-spend preparation.
 - `docs/FORMA_SHEETS_SPEC.md` and `docs/adr/ADR-0008-forma-sheets-workbook-architecture.md` — spreadsheet product target and architecture decision record.
 - `docs/RELEASE_SECURITY_POLICY.md` — signing and release controls.
+- `docs/MAINTAINER_CONTINUITY.md` — account recovery, incident response, and maintainer succession boundaries.
 
 ## 11. Final principles
 
