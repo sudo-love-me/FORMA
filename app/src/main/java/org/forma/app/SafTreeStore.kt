@@ -44,12 +44,21 @@ internal object SafTreeStore {
         if (!isValidTreeUri(uri)) return false
         val resolver = context.contentResolver
         val previousUri = decryptStoredTreeUri(context)
-        val alreadyPersisted = try {
-            resolver.persistedUriPermissions.any {
-                it.uri == uri && it.isReadPermission
-            }
+        val existingPermission = try {
+            resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
             return false
+        }
+        val alreadyPersisted = existingPermission?.isReadPermission == true
+        if (alreadyPersisted && existingPermission?.isWritePermission == true) {
+            // Older builds may have retained write access although the UI is read-only.
+            try {
+                resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                return false
+            } catch (_: IllegalArgumentException) {
+                return false
+            }
         }
         var acquiredNewGrant = false
 
