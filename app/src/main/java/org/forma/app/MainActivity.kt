@@ -180,6 +180,187 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+@Composable
+private fun FormaSheetsHomeScreen(
+    recentWorkbooks: List<RecentDocument>,
+    recoverableDraftAvailable: Boolean,
+    onRecoverDraft: () -> Unit,
+    onDiscardRecovery: () -> Unit,
+    onClose: () -> Unit,
+    onCreateBlank: () -> Unit,
+    onOpen: () -> Unit,
+    onOpenRecent: (RecentDocument) -> Unit,
+    onCreateTemplate: (String) -> Unit
+) {
+    val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showAllRecent by rememberSaveable { mutableStateOf(false) }
+    var showDiscardRecoveryConfirmation by remember { mutableStateOf(false) }
+    val filteredWorkbooks = recentWorkbooks.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+    if (showDiscardRecoveryConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardRecoveryConfirmation = false },
+            title = { Text("Discard recovery copy?") },
+            text = { Text("This permanently removes the encrypted unsaved workbook copy. Recover it or export it before discarding if you still need the changes.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardRecoveryConfirmation = false
+                    onDiscardRecovery()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardRecoveryConfirmation = false }) { Text("Keep recovery") }
+            }
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
+            .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(42.dp).background(Color(0xFF217346), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Text("▦", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("FORMA Sheets", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = Color.White, fontSize = 23.sp) }
+                TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
+            }
+        }
+        if (searchExpanded) {
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search workbooks") })
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Good morning", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Text("What would you like to work on?", color = Color(0xFFBDBDBD), fontSize = 14.sp)
+        }
+        if (isWide) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.weight(1f))
+                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.fillMaxWidth())
+                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.fillMaxWidth())
+            }
+        }
+        if (recoverableDraftAvailable) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SheetsHomeActionCard(
+                    "↶",
+                    "Recover unsaved workbook",
+                    "Restore your last encrypted session",
+                    onRecoverDraft,
+                    Modifier.fillMaxWidth()
+                )
+                TextButton(
+                    onClick = { showDiscardRecoveryConfirmation = true },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Discard recovery copy", color = Color(0xFFBDBDBD), fontSize = 12.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { showAllRecent = !showAllRecent }) {
+                Text(if (showAllRecent) "Show less" else "See all", color = Color(0xFF65B987), fontSize = 12.sp)
+            }
+        }
+        if (filteredWorkbooks.isEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
+                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+        } else {
+            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
+                        .background(Color(0xFF242424)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SheetsWorkbookPreview()
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(document.displayName, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("XLSX · On this device", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                    }
+                    Text("›", color = Color(0xFFAAAAAA), fontSize = 26.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Budget", "Invoice", "Schedule").forEach { template ->
+                SheetsTemplateCard(template, Modifier.weight(1f)) {
+                    onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun SheetsHomeActionCard(
+    symbol: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF242424)).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(Modifier.size(42.dp).background(Color(0xFF263A30), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Text(symbol, color = Color(0xFF65B987), fontSize = 25.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(subtitle, color = Color(0xFFBDBDBD), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun SheetsWorkbookPreview() {
+    Column(
+        Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF263A30)).padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        repeat(3) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(3) { index ->
+                    Box(Modifier.weight(1f).fillMaxSize().background(if (index == 0) Color(0xFF65B987) else Color(0xFF52665A)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        SheetsWorkbookPreview()
+        Text(name, color = Color.White, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
 @Composable
 private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val lightColors = lightColorScheme(
@@ -287,31 +468,70 @@ private data class PdfPageResult(
     val pageCount: Int
 )
 
+private fun queryPdfSize(context: Context, uri: Uri): Long? {
+    return context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.SIZE),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+        if (!cursor.moveToFirst() || sizeColumn < 0 || cursor.isNull(sizeColumn)) {
+            null
+        } else {
+            cursor.getLong(sizeColumn).takeIf { it > 0L }
+        }
+    }
+}
+
 private suspend fun renderPdfPage(
     context: Context,
     uri: Uri,
     pageIndex: Int
-): PdfPageResult = withContext(Dispatchers.IO) {
-    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-        ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
-    descriptor.use { fileDescriptor ->
-        PdfRenderer(fileDescriptor).use { renderer ->
-            if (pageIndex !in 0 until renderer.pageCount) {
-                throw IndexOutOfBoundsException("That PDF page does not exist.")
-            }
-            renderer.openPage(pageIndex).use { page ->
-                val targetWidth = 1400
-                val targetHeight = (targetWidth.toFloat() * page.height / page.width)
-                    .toInt().coerceAtLeast(1)
-                val bitmap = Bitmap.createBitmap(
-                    targetWidth,
-                    targetHeight,
-                    Bitmap.Config.ARGB_8888
-                )
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                PdfPageResult(bitmap, renderer.pageCount)
+): PdfPageResult {
+    var bitmapPendingOwnership: Bitmap? = null
+    return try {
+        val result = withContext(Dispatchers.IO) {
+            val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
+            descriptor.use { fileDescriptor ->
+                val descriptorSize = fileDescriptor.statSize.takeIf { it > 0L }
+                val providerSize = queryPdfSize(context, uri)
+                val verifiedSize = listOfNotNull(descriptorSize, providerSize).maxOrNull()
+                validatePdfInputSize(verifiedSize)
+
+                PdfRenderer(fileDescriptor).use { renderer ->
+                    validatePdfPageCount(renderer.pageCount)
+                    if (pageIndex !in 0 until renderer.pageCount) {
+                        throw IndexOutOfBoundsException("That PDF page does not exist.")
+                    }
+                    renderer.openPage(pageIndex).use { page ->
+                        val renderSize = calculatePdfRenderSize(page.width, page.height)
+                        val bitmap = Bitmap.createBitmap(
+                            renderSize.width,
+                            renderSize.height,
+                            Bitmap.Config.ARGB_8888
+                        )
+                        bitmapPendingOwnership = bitmap
+                        try {
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            PdfPageResult(bitmap, renderer.pageCount)
+                        } catch (failure: Throwable) {
+                            bitmap.recycle()
+                            bitmapPendingOwnership = null
+                            throw failure
+                        }
+                    }
+                }
             }
         }
+        // Ownership transfers to PdfReaderScreen, which recycles the bitmap on disposal.
+        bitmapPendingOwnership = null
+        result
+    } catch (failure: Throwable) {
+        bitmapPendingOwnership?.recycle()
+        throw failure
     }
 }
 
@@ -327,6 +547,10 @@ private fun PdfReaderScreen(
     var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(pageBitmap) {
+        val bitmapToRelease = pageBitmap
+        onDispose { bitmapToRelease?.recycle() }
+    }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri.toString(), pageIndex) { mutableStateOf(false) }
@@ -384,7 +608,7 @@ private fun PdfReaderScreen(
             }
             OutlinedTextField(
                 value = pageInput,
-                onValueChange = { pageInput = it.filter(Char::isDigit).take(5) },
+                onValueChange = { pageInput = it.filter { character -> character in '0'..'9' }.take(10) },
                 modifier = Modifier.width(76.dp),
                 label = { Text("Page") },
                 singleLine = true,
@@ -392,8 +616,16 @@ private fun PdfReaderScreen(
             )
             Button(
                 onClick = {
-                    val requested = pageInput.toIntOrNull()
-                    if (requested != null && pageCount > 0) pageIndex = (requested - 1).coerceIn(0, pageCount - 1)
+                    val requestedIndex = parsePdfPageNumber(pageInput, pageCount)
+                    if (requestedIndex != null) {
+                        pageIndex = requestedIndex
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Enter a page between 1 and $pageCount.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 },
                 enabled = pageCount > 0 && pageInput.isNotBlank()
             ) { Text("Go") }
@@ -508,6 +740,7 @@ private fun FormaWorkspace(
 ) {
     val context = LocalContext.current
     val workspaceScope = rememberCoroutineScope()
+    val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -528,14 +761,14 @@ private fun FormaWorkspace(
     var noteUri by rememberSaveable { mutableStateOf(restoredDraft?.uri) }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
     var recoverableWorkbookDraft by remember { mutableStateOf<WorkbookDraftStore.WorkbookDraft?>(null) }
     var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pendingWorkbookId by remember { mutableStateOf<String?>(null) }
-    var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
@@ -543,6 +776,12 @@ private fun FormaWorkspace(
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
+    }
+
+    LaunchedEffect(context) {
+        val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
+        if (recoveredCsvUri != null) csvUri = recoveredCsvUri
+        if (EditorDraftStore.loadPresentationAsync(context) != null) isCreatingPresentation = true
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -666,7 +905,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingCsvContent = null
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
+                    csvUri?.let { uri -> draftScope.launch { EditorDraftStore.clearCsvAsync(context, uri) } }
                     csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
@@ -748,7 +987,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, uri)
                     recentDocuments = RecentDocumentStore.load(context)
                     pendingPresentationContent = null
-                    EditorDraftStore.clearPresentation(context)
+                    draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
                     isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
@@ -1280,8 +1519,7 @@ private fun FormaWorkspace(
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
-                    csvUri = null
+                    csvUri?.let { documentUri -> EditorDraftStore.clearCsvAsync(context, documentUri) } ?: false
                 }
             )
         } else if (isCreatingPresentation) {
@@ -2638,186 +2876,5 @@ private fun TutorialStep(title: String, description: String) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodyMedium)
         }
-    }
-}
-
-
-@Composable
-private fun FormaSheetsHomeScreen(
-    recentWorkbooks: List<RecentDocument>,
-    recoverableDraftAvailable: Boolean,
-    onRecoverDraft: () -> Unit,
-    onDiscardRecovery: () -> Unit,
-    onClose: () -> Unit,
-    onCreateBlank: () -> Unit,
-    onOpen: () -> Unit,
-    onOpenRecent: (RecentDocument) -> Unit,
-    onCreateTemplate: (String) -> Unit
-) {
-    val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var showAllRecent by rememberSaveable { mutableStateOf(false) }
-    var showDiscardRecoveryConfirmation by remember { mutableStateOf(false) }
-    val filteredWorkbooks = recentWorkbooks.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
-    if (showDiscardRecoveryConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDiscardRecoveryConfirmation = false },
-            title = { Text("Discard recovery copy?") },
-            text = { Text("This permanently removes the encrypted unsaved workbook copy. Recover it or export it before discarding if you still need the changes.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDiscardRecoveryConfirmation = false
-                    onDiscardRecovery()
-                }) { Text("Discard") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardRecoveryConfirmation = false }) { Text("Keep recovery") }
-            }
-        )
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
-            .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(42.dp).background(Color(0xFF217346), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                    Text("▦", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("FORMA Sheets", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = Color.White, fontSize = 23.sp) }
-                TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
-            }
-        }
-        if (searchExpanded) {
-            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search workbooks") })
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Good morning", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-            Text("What would you like to work on?", color = Color(0xFFBDBDBD), fontSize = 14.sp)
-        }
-        if (isWide) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.weight(1f))
-                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.weight(1f))
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.fillMaxWidth())
-                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.fillMaxWidth())
-            }
-        }
-        if (recoverableDraftAvailable) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SheetsHomeActionCard(
-                    "↶",
-                    "Recover unsaved workbook",
-                    "Restore your last encrypted session",
-                    onRecoverDraft,
-                    Modifier.fillMaxWidth()
-                )
-                TextButton(
-                    onClick = { showDiscardRecoveryConfirmation = true },
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text("Discard recovery copy", color = Color(0xFFBDBDBD), fontSize = 12.sp)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = { showAllRecent = !showAllRecent }) {
-                Text(if (showAllRecent) "Show less" else "See all", color = Color(0xFF65B987), fontSize = 12.sp)
-            }
-        }
-        if (filteredWorkbooks.isEmpty()) {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
-                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
-            }
-        } else {
-            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
-                        .background(Color(0xFF242424)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SheetsWorkbookPreview()
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(document.displayName, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("XLSX · On this device", color = Color(0xFFAAAAAA), fontSize = 12.sp)
-                    }
-                    Text("›", color = Color(0xFFAAAAAA), fontSize = 26.sp)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Budget", "Invoice", "Schedule").forEach { template ->
-                SheetsTemplateCard(template, Modifier.weight(1f)) {
-                    onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun SheetsHomeActionCard(
-    symbol: String,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF242424)).clickable(onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(Modifier.size(42.dp).background(Color(0xFF263A30), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Text(symbol, color = Color(0xFF65B987), fontSize = 25.sp)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(subtitle, color = Color(0xFFBDBDBD), fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun SheetsWorkbookPreview() {
-    Column(
-        Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF263A30)).padding(4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        repeat(3) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                repeat(3) { index ->
-                    Box(Modifier.weight(1f).fillMaxSize().background(if (index == 0) Color(0xFF65B987) else Color(0xFF52665A)))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        SheetsWorkbookPreview()
-        Text(name, color = Color.White, fontSize = 12.sp, maxLines = 1)
     }
 }
