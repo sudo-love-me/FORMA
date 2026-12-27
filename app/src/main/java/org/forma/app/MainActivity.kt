@@ -1316,37 +1316,42 @@ private fun FormaWorkspace(
                 },
                 onAddDocumentToCollection = { id, uri, displayName ->
                     safFolderScope.launch {
-                        val result = recentStoreMutex.withLock {
+                        val outcome = recentStoreMutex.withLock {
                             withContext(Dispatchers.IO) {
                                 if (!RecentDocumentStore.hasReadAccess(context, uri)) {
-                                    null
+                                    0 to formaCollections
                                 } else {
                                     val existingCollection = formaCollections.firstOrNull { it.id == id }
                                     if (existingCollection != null && uri in existingCollection.documentUris) {
-                                        emptyList()
+                                        1 to formaCollections
                                     } else {
-                                        FormaCollectionStore.addDocument(context, id, uri, displayName)
+                                        2 to FormaCollectionStore.addDocument(context, id, uri, displayName)
                                     }
                                 }
                             }
                         }
-                        when {
-                            result == null -> Toast.makeText(
+                        when (outcome.first) {
+                            0 -> Toast.makeText(
                                 context,
                                 "This file is no longer accessible. Select it again before organizing it.",
                                 Toast.LENGTH_LONG
                             ).show()
-                            result.isEmpty() -> Toast.makeText(
+                            1 -> Toast.makeText(
                                 context,
                                 "This file is already in that collection.",
                                 Toast.LENGTH_SHORT
                             ).show()
-                            result != formaCollections -> formaCollections = result
-                            else -> Toast.makeText(
-                                context,
-                                "The file could not be added. The collection may be full or secure storage unavailable.",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            else -> {
+                                if (outcome.second != formaCollections) {
+                                    formaCollections = outcome.second
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "The file could not be added. The collection may be full or secure storage unavailable.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     }
                 },
