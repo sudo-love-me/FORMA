@@ -734,7 +734,7 @@ private fun FormaWorkspace(
                         if (updated != null) recentDocuments = updated
                         pendingCsvContent = null
                         val draftWasCleared = withContext(Dispatchers.IO) {
-                            csvUri?.let { EditorDraftStore.clearCsv(context, it) } ?: true
+                            csvUri?.let { EditorDraftStore.clearCsvAsync(context, it) } ?: true
                         }
                         if (draftWasCleared) csvUri = null
                         Toast.makeText(
@@ -789,7 +789,7 @@ private fun FormaWorkspace(
                         if (updated != null) recentDocuments = updated
                         pendingPresentationContent = null
                         val draftWasCleared = withContext(Dispatchers.IO) {
-                            EditorDraftStore.clearPresentation(context)
+                            EditorDraftStore.clearPresentationAsync(context)
                         }
                         if (draftWasCleared) isCreatingPresentation = false
                         Toast.makeText(
@@ -1242,8 +1242,25 @@ private fun FormaWorkspace(
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
-                    csvUri = null
+                    val draftUri = csvUri
+                    if (draftUri != null) {
+                        safFolderScope.launch {
+                            val cleared = withContext(Dispatchers.IO) {
+                                EditorDraftStore.clearCsvAsync(context, draftUri)
+                            }
+                            if (cleared) {
+                                csvUri = null
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "FORMA could not clear the recovery draft. It has been preserved.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    } else {
+                        csvUri = null
+                    }
                 }
             )
         } else if (isCreatingPresentation) {
