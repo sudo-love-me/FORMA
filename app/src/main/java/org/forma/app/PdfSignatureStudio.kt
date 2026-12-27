@@ -1863,7 +1863,7 @@ private fun signatureTypeface(fontFamily: String, context: Context): android.gra
         "homemade_apple" -> context.resources.getFont(R.font.homemade_apple)
         "great_vibes" -> context.resources.getFont(R.font.great_vibes)
         "alex_brush" -> context.resources.getFont(R.font.alex_brush)
-        "cursive" -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
+        "cursive" -> context.resources.getFont(R.font.satisfy)
         "handwritten", "casual" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
         "serif" -> android.graphics.Typeface.SERIF
         "simple" -> android.graphics.Typeface.SANS_SERIF
