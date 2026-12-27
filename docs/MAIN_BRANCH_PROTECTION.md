@@ -26,7 +26,7 @@ The ruleset was read back from GitHub after the founder changed the approval set
 
 ## Remaining merge-gate gap
 
-The ruleset does not yet require CI status checks. The main branch passed Android CI run #1166 after PR #70 merged, but that result is not currently enforced as a merge prerequisite by this ruleset.
+The ruleset does not yet require CI status checks. Main post-PR77 verification is tracked in Android CI run #1226 for commit `1f74ee1804e106596c65169dae230da3e737bc25`; regardless of its result, this run is not currently enforced as a merge prerequisite by this ruleset.
 
 Exact successful job names observed in the current Android CI workflow:
 - `Build, test, and emulator smoke test`
