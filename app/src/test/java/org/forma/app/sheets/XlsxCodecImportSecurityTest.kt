@@ -47,7 +47,7 @@ class XlsxCodecImportSecurityTest {
             ).toByteArray(Charsets.UTF_8)
         }
 
-        assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+        assertImportRejected(bytes, "cannot preserve")
     }
 
     @Test
