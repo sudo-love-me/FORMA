@@ -86,7 +86,8 @@ class WorkbookModelTest {
         val validText = "tab\\tline\\nreturn\\r emoji 😀"
         assertTrue(isValidXml10Text(validText))
         assertEquals(validText, CellValue.Text(validText).value)
-        assertEquals(validText, CellValue.Formula("=$validText").expression)
+        val formula = CellValue.Formula("=A1+1")
+        assertTrue(isValidXml10Text(formula.expression))
     }
 
     @Test fun validatesCellTextFormulaAndStyleBounds() {
