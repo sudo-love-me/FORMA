@@ -10,6 +10,8 @@ import java.util.Base64
  * hardware-backed Android Keystore key. Legacy plaintext drafts are migrated or discarded.
  */
 object EditorDraftStore {
+    data class WorkbookDraft(val workbookId: String, val bytes: ByteArray)
+
     private const val PREFERENCES = "forma_editor_drafts"
     private const val PRESENTATION_KEY = "presentation_encrypted_v1"
     private const val LEGACY_PRESENTATION_KEY = "presentation"
@@ -217,7 +219,7 @@ object EditorDraftStore {
         }
     }
 
-    fun loadLatestWorkbookDraft(context: Context): ByteArray? {
+    fun loadLatestWorkbookDraft(context: Context): WorkbookDraft? {
         val prefs = preferences(context)
         val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null) ?: return null
         return try {
@@ -225,8 +227,11 @@ object EditorDraftStore {
             if (!isValidWorkbookId(workbookId)) return null
             val encryptedDraft = prefs.getString(workbookEncryptedKey(workbookId), null) ?: return null
             val encoded = RecentDocumentCrypto.decrypt(encryptedDraft, workbookPurpose(workbookId))
+            val maxEncodedLength = ((MAX_WORKBOOK_DRAFT_BYTES + 2) / 3) * 4
+            if (encoded.isEmpty() || encoded.length > maxEncodedLength) return null
             val bytes = Base64.getDecoder().decode(encoded)
             bytes.takeIf { it.isNotEmpty() && it.size <= MAX_WORKBOOK_DRAFT_BYTES }
+                ?.let { WorkbookDraft(workbookId, it) }
         } catch (_: Exception) {
             // Preserve encrypted data when the Keystore is temporarily unavailable.
             null
