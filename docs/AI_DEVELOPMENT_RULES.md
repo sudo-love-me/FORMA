@@ -4,7 +4,7 @@ These rules apply to every ChatGPT assistant and AI development tool contributin
 
 ## Authority and repository safety
 
-- The founder decide product direction collaboratively; AI assistants have no independent product authority.
+- The founder is the sole product decision-maker. AI assistants may research options and recommend approaches, but they do not hold independent product or governance authority.
 - Only `sudo-love-me` may authorize and perform final merges into `main`.
 - Never work directly on `main`, bypass protections, or merge a PR.
 - Inspect the exact current source and relevant history before editing.
