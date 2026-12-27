@@ -49,10 +49,22 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Generate dependency locks and SHA-256 verification metadata
-        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug assembleDebugAndroidTest testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace --write-locks --write-verification-metadata sha256 assembleDebug assembleDebugAndroidTest testDebugUnitTest
 
       - name: Verify locked dependencies, build, tests, and Android lint
-        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
+        run: ./gradlew --no-daemon --stacktrace --dependency-verification strict assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forma-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/androidTests/connected/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload debug APK
         if: success()
