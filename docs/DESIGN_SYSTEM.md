@@ -2,13 +2,13 @@
 
 **Document ID:** FORMA-DS-001  
 **Version:** 1.0  
-**Status:** Proposed baseline — team review required  
+**Status:** Proposed baseline — sole-founder review required  
 **Date:** 25 December 2026  
 **Applies to:** Android UI first; future Windows and Linux interfaces require platform-specific adaptation  
 **Related baseline:** FORMA Master Design & Engineering Standard v1.0  
 **Implementation status:** Specification only. No application theme or component code is changed by this document.
 
-> **Decision authority:** This proposal does not approve a final brand palette or settle product-design disagreements. All three brothers are equal product decision-makers. The repository owner, `sudo-love-me`, retains exclusive authority to approve and merge repository changes into `main`.
+> **Decision authority:** This proposal does not approve a final brand palette or settle product-design disagreements. The sole founder is the product decision-maker and maintainer. External contributors may provide recommendations, but they do not hold project decision authority. The repository owner retains exclusive authority to approve and merge repository changes into `main`.
 
 ---
 
@@ -41,14 +41,14 @@ The design direction combines:
 
 ### 3.1 Decision status
 
-The following values are **candidates for team review**, not approved brand decisions.
+The following values are **candidates for sole-founder review**, not approved brand decisions.
 
 Repository evidence at the time of drafting:
 - The current Android theme in `MainActivity.kt` uses light primary `#315C75`, secondary `#557D78`, background `#F5F7F8`, and dark background `#10171D`.
 - The supplied FORMA logo work uses rust `#B5380C`.
 - Earlier UI work has also used `#B86A4D`.
 
-These values are inconsistent. The team should choose one brand accent and then derive accessible light- and dark-theme roles from it. Do not mix the three accent colors ad hoc.
+These values are inconsistent. The founder should choose one brand accent and then derive accessible light- and dark-theme roles from it. Do not mix the three accent colors ad hoc.
 
 ### 3.2 Proposed direction
 
@@ -417,7 +417,7 @@ At minimum, record results for:
 Record screenshots with non-private test content. Do not include real user documents or personal information in evidence.
 
 ### 16.4 Acceptance checklist
-- [ ] The three brothers have reviewed the brand direction and token proposal.
+- [ ] The sole founder has reviewed the brand direction and token proposal.
 - [ ] One brand accent and its light/dark variants are approved.
 - [ ] Semantic color pairs meet contrast targets in actual UI contexts.
 - [ ] Typography and spacing tokens are implemented centrally.
@@ -459,7 +459,7 @@ Record screenshots with non-private test content. Do not include real user docum
 
 ## 19. Change control
 
-- This document is a proposed design baseline until reviewed and adopted by the three brothers through the project's agreed governance process.
+- This document is a proposed design baseline until reviewed and adopted by the sole founder through the project's governance process.
 - Material token changes require a documented reason and review of contrast, accessibility, and affected screens.
 - Implementation changes must use a dedicated branch and pull request targeting `main`.
 - The repository owner retains final merge authority.
