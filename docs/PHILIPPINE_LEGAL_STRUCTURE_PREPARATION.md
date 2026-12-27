@@ -12,13 +12,23 @@ The founder has expressed a nonprofit-oriented direction, but that intention doe
 
 ## 2. Important solo-founder constraint
 
-The SEC's published FAQ states that a non-stock corporation must have at least five (5) trustees. The SEC eSPARC information also describes regular processing for domestic corporations with two or more incorporators and separately lists One Person Corporations under stock corporations.
+The SEC's current FAQ states that a non-stock corporation must have at least five (5) trustees; it also notes that a non-stock corporation may have more than fifteen (15) trustees. Under Revised Corporation Code Section 91, trustees are generally elected from the corporation's members. Section 22 places the corporation's powers, business and property under its board of directors or trustees.
 
-**Practical consequence:** A single founder acting alone cannot satisfy the SEC-published minimum trustee requirement for a non-stock corporation. Operating with a sole founder does not remove this legal requirement. If the project later pursues a non-stock structure, it will need other qualified and willing trustees, with genuine governance duties—not nominal names used only to complete a form.
+The SEC's published FAQ and SEC Memorandum Circular No. 16, Series of 2019 distinguish an ordinary domestic corporation from a One Person Corporation (OPC): the SEC's guidance for ordinary domestic corporations requires at least two incorporators, while only an OPC may have a single stockholder and sole director. An OPC is a stock corporation, not a non-stock nonprofit. A corporation sole is a separate religious-organization form and is not a general-purpose shortcut for FORMA.
+
+**Practical consequence for FORMA:**
+- One person acting alone cannot form the proposed non-stock corporation under the SEC's published trustee requirement. The project would need at least five genuine, qualified and willing trustees; under the general Section 91 rule, trustees must be members. This ordinarily means at least four additional people beyond the founder.
+- The ordinary domestic corporation incorporation process also requires at least two incorporators under SEC guidance. The exact roles and eligibility of incorporators, members and trustees must be confirmed against the SEC's current forms and rules before filing.
+- These are legal governance roles, not software code-review roles. Having trustees does not require inventing a second code reviewer.
+- The founder may remain FORMA's sole technical maintainer and product lead under the project's internal governance policy, but the founder cannot accurately be described as the sole legal decision-maker of a non-stock corporation: the board of trustees exercises statutory corporate powers, and member voting/election rights must be addressed in the Articles and By-laws.
+- If absolute one-person legal control is non-negotiable, the OPC route is structurally closer but is a stock-corporation/for-profit form, not the intended nonprofit model. Do not present it as a nonprofit substitute.
+
+This is a material governance trade-off, not a reason to add nominal trustees. Do not recruit people or file anything merely to satisfy a form. The project remains unincorporated while this decision is unresolved.
 
 Official references:
-- SEC FAQ — corporation types and director/trustee requirements: https://www.sec.gov.ph/faqs/
-- SEC eSPARC — eligible company types and incorporator information: https://esparc.sec.gov.ph/application/selection
+- SEC FAQ — non-stock corporations require at least five trustees; OPC is separate: https://www.sec.gov.ph/faqs/
+- SEC Opinion No. 24-37 (19 November 2024), reproducing SEC MC No. 16, Series of 2019 on two or more incorporators for ordinary domestic corporations and OPC sole-stockholder treatment: https://www.sec.gov.ph/wp-content/uploads/2024/12/2024Opinion-SEC-OGC-Opinion-No-24-37.pdf
+- Revised Corporation Code, R.A. 11232, Sections 22, 88, 91 and 116–121: https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/86463
 - SEC non-stock corporation registration: https://www.sec.gov.ph/primary-registration-2/primary-registration-of-non-stock-corporations/
 
 ## 3. Structure comparison
@@ -26,7 +36,7 @@ Official references:
 | Structure | Basic character | Fit with nonprofit direction | Solo-founder feasibility | Current assessment |
 |---|---|---|---|---|
 | Unincorporated open-source project | No separate juridical person; project activity is conducted by individuals under the applicable open-source licence. | Can operate with a public-benefit mission, but is not a registered nonprofit and cannot claim corporate tax exemption. | Yes, as the current project arrangement. | **Best current option while spending is prohibited.** |
-| SEC non-stock corporation | No authorized capital stock; income is not distributable as dividends to members, trustees or officers; incidental profits are applied to the organization's purposes. | Potentially suitable if the actual purposes and operations qualify. | Not alone under the SEC-published minimum of five trustees. | Defer until there are at least five genuine, willing trustees and a sustainable compliance plan. |
+| SEC non-stock corporation | No authorized capital stock; income is not distributable as dividends to members, trustees or officers; incidental profits are applied to the organization's purposes. | Potentially suitable if the actual purposes and operations qualify. | Not alone under the SEC-published minimum of five trustees. | Defer until at least five genuine, willing trustees/members, at least two eligible incorporators, a lawful member/trustee governance model and a sustainable compliance plan exist. |
 | Stock corporation / One Person Corporation | Capital stock and shares; a stock corporation may earn income and declare dividends. SEC eSPARC lists OPC under stock corporation. | Not a nonprofit structure merely because profits are reinvested or the company publishes open-source code. | An OPC is the corporate form intended for a single stockholder, subject to the applicable statutory requirements. | Not aligned with the current nonprofit intention; consider only if the founder deliberately chooses a for-profit company. |
 | Hybrid: non-stock project steward plus separate commercial entity | A non-stock entity stewards public-benefit assets while a separate company provides paid services under documented agreements. | Can separate public-benefit stewardship from commercial services, but requires careful governance, related-party controls, IP licensing and accounting. | Not a simple solo-founder shortcut; the non-stock entity still needs its own trustees. | Defer; higher governance and compliance burden. |
 
@@ -51,7 +61,7 @@ Official references:
 3. Keep project governance, repository administration, production signing and official distribution identity separate.
 4. Do not represent the project as an SEC-registered nonprofit, corporation, foundation or tax-exempt organization.
 5. Do not transfer existing code, trademarks, domains or other assets to a future entity without an explicit, documented rights review.
-6. Revisit non-stock incorporation only if at least five real trustees are willing to assume their legal duties and the project has a sustainable no-surprise compliance budget.
+6. Revisit non-stock incorporation only if at least five real trustees/members and at least two eligible incorporators are willing to assume their distinct legal duties, a governance model is accepted, and the project has a sustainable no-surprise compliance budget.
 7. If the founder instead chooses a for-profit structure, separately evaluate an OPC and its tax, accounting, liability, IP and distribution consequences. That would be a change in direction, not a nonprofit shortcut.
 
 ## 6. Preparation checklist for a future non-stock application
@@ -61,8 +71,8 @@ Nothing below is authorized for submission now. This list records information th
 - [ ] Public-benefit purpose and permitted activities.
 - [ ] Proposed corporate name and availability.
 - [ ] Principal office address in the Philippines.
-- [ ] At least five genuine trustees and their willingness to serve.
-- [ ] Incorporators/members and their eligibility under current SEC requirements.
+- [ ] At least five genuine trustees/members and their willingness to assume legal governance duties.
+- [ ] At least two eligible incorporators, plus members/trustees and their actual voting/election rights under current SEC requirements.
 - [ ] Membership admission, voting, removal and succession rules.
 - [ ] Trustee appointment, term, vacancy and conflict-of-interest rules.
 - [ ] Non-distribution and asset-dedication provisions.
