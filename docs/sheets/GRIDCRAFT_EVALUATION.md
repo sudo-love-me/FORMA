@@ -19,7 +19,7 @@ The public Android README describes a Kotlin/Jetpack Compose application using t
 
 Important qualification: the README lists contextual PivotTable tabs but does not document enough Android-specific create/edit/refresh workflows to establish PivotTable parity. Preservation of untouched parts is not the same as editing those parts.
 
-The Android build instructions currently specify JDK 17+, Android SDK API 37, NDK 29.0.14206865, a pinned Rust toolchain, and cargo-ndk 4.1.2. The README says the Gradle build compiles Rust, generates Kotlin bindings and fetches pinned fonts.
+The Android build instructions currently specify JDK 17+, Android SDK API 37, NDK 29.0.14206865, a pinned Rust toolchain, and cargo-ndk 4.1.2. The README says the Gradle build compiles Rust, generates Kotlin bindings and fetches pinned fonts. In the isolated CI attempt, Google’s SDK repository exposed API 37 as `platforms;android-37.0`, while the pinned upstream Gradle file requests `compileSdk = 37`. The POC now installs the published `android-37.0` package and creates a build-only `android-37` directory alias; it does not modify the pinned upstream checkout. This is a reproducible-build workaround that still needs confirmation from the complete Gradle build.
 
 The Android repository's license files are MIT and Apache-2.0; bundled third-party material is separately attributed in NOTICE and ATTRIBUTION.md. These notices and assets must be reviewed before redistributing any copied code or assets.
 
