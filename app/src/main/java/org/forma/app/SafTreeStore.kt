@@ -50,7 +50,7 @@ internal object SafTreeStore {
             return false
         }
         val alreadyPersisted = existingPermission?.isReadPermission == true
-        if (alreadyPersisted && existingPermission?.isWritePermission == true) {
+        if (existingPermission?.isWritePermission == true) {
             // Older builds may have retained write access although the UI is read-only.
             try {
                 resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
