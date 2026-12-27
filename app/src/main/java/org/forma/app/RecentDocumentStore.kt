@@ -36,6 +36,10 @@ object RecentDocumentStore {
     private const val legacyStarredKey = "starred_documents"
     private const val encryptedStarredKey = "starred_documents_encrypted_v1"
     private const val maximumRecentDocuments = 15
+    private const val maximumStarredDocuments = 100
+    private const val maximumUriCharacters = 8_192
+    private const val maximumDisplayNameCharacters = 255
+    private const val maximumMetadataBytes = 4 * 1024 * 1024
 
     fun loadStarred(context: Context): Set<String> {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -47,17 +51,24 @@ object RecentDocumentStore {
             return decodeStringSet(plaintext)
         }
 
-        // Migrate legacy plaintext URI values atomically with the encrypted write.
+        // Migrate only bounded URI values; the encrypted replacement is committed before
+        // the legacy plaintext preference is removed.
         val legacy = preferences.getStringSet(legacyStarredKey, emptySet()).orEmpty().toSet()
-        if (legacy.isNotEmpty() && !saveStarred(context, legacy)) return emptySet()
-        if (legacy.isEmpty()) preferences.edit().remove(legacyStarredKey).commit()
-        return legacy
+        val validLegacy = legacy.asSequence()
+            .filter(::isValidDocumentUri)
+            .take(maximumStarredDocuments)
+            .toSet()
+        if (validLegacy.isNotEmpty() && !saveStarred(context, validLegacy)) return emptySet()
+        if (validLegacy.isEmpty()) preferences.edit().remove(legacyStarredKey).commit()
+        return validLegacy
     }
 
     fun isStarred(context: Context, uri: String): Boolean = uri in loadStarred(context)
 
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
+        if (!isValidDocumentUri(uri)) return loadStarred(context)
         val current = loadStarred(context)
+        if (starred && uri !in current && current.size >= maximumStarredDocuments) return current
         val updated = current.toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
         }
@@ -86,11 +97,13 @@ object RecentDocumentStore {
         return try {
             val array = JSONArray(serialized)
             val validDocuments = buildList {
-                for (index in 0 until array.length()) {
+                for (index in 0 until minOf(array.length(), maximumRecentDocuments)) {
                     val item = array.optJSONObject(index) ?: continue
+                    val uri = item.optString("uri")
+                    if (!isValidDocumentUri(uri)) continue
                     val document = RecentDocument(
-                        uri = item.optString("uri"),
-                        displayName = item.optString("name").ifBlank { "Untitled file" }
+                        uri = uri,
+                        displayName = sanitizeDisplayName(item.optString("name"))
                     )
                     if (document.hasPersistedReadAccess(persistedUris)) add(document)
                 }
@@ -113,6 +126,7 @@ object RecentDocumentStore {
     }
 
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
+        if (!isValidDocumentUri(uri.toString())) return load(context)
         // Child document URIs inside a selected tree inherit the tree grant and are not
         // independently persistable. Only request a new grant when no existing tree grant covers it.
         var newlyAcquiredGrant: Uri? = null
@@ -131,7 +145,7 @@ object RecentDocumentStore {
             }
         }
 
-        val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
+        val document = RecentDocument(uri.toString(), sanitizeDisplayName(queryDisplayName(context, uri)))
         val current = load(context)
         val updated = (listOf(document) + current.filterNot { it.uri == document.uri })
             .take(maximumRecentDocuments)
@@ -190,15 +204,19 @@ object RecentDocumentStore {
     }
 
     private fun save(context: Context, documents: List<RecentDocument>): Boolean {
+        val boundedDocuments = documents.take(maximumRecentDocuments)
+        if (boundedDocuments.any { !isValidDocumentUri(it.uri) }) return false
         val array = JSONArray()
-        documents.take(maximumRecentDocuments).forEach { item ->
+        boundedDocuments.forEach { item ->
             array.put(
                 JSONObject()
                     .put("uri", item.uri)
-                    .put("name", item.displayName)
+                    .put("name", sanitizeDisplayName(item.displayName))
             )
         }
-        return persistEncryptedDocuments(context, array.toString())
+        val serialized = array.toString()
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
+        return persistEncryptedDocuments(context, serialized)
     }
 
     private fun persistEncryptedDocuments(context: Context, serialized: String): Boolean {
@@ -221,11 +239,14 @@ object RecentDocumentStore {
     }
 
     private fun saveStarred(context: Context, uris: Set<String>): Boolean {
+        if (uris.size > maximumStarredDocuments || uris.any { !isValidDocumentUri(it) }) return false
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         val array = JSONArray()
         uris.forEach { uri -> array.put(uri) }
+        val serialized = array.toString()
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
         val encrypted = try {
-            FormaSecureStorage.encrypt(array.toString())
+            FormaSecureStorage.encrypt(serialized)
         } catch (_: Exception) {
             // Starred metadata is optional; fail closed rather than writing plaintext identifiers.
             preferences.edit().remove(legacyStarredKey).commit()
@@ -241,13 +262,24 @@ object RecentDocumentStore {
         }
     }
 
+    internal fun isValidDocumentUri(uri: String): Boolean =
+        uri.isNotBlank() && uri.length <= maximumUriCharacters
+
+    internal fun sanitizeDisplayName(value: String): String {
+        val sanitized = value
+            .filterNot { Character.isISOControl(it) }
+            .take(maximumDisplayNameCharacters)
+            .trim()
+        return sanitized.ifBlank { "Untitled file" }
+    }
+
     private fun decodeStringSet(serialized: String): Set<String> {
         return try {
             val array = JSONArray(serialized)
             buildSet {
-                for (index in 0 until array.length()) {
+                for (index in 0 until minOf(array.length(), maximumStarredDocuments)) {
                     val value = array.optString(index)
-                    if (value.isNotBlank()) add(value)
+                    if (isValidDocumentUri(value)) add(value)
                 }
             }
         } catch (_: Exception) {

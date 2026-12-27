@@ -20,8 +20,8 @@ internal object FormaSecureStorage {
     private const val transformation = "AES/GCM/NoPadding"
     private const val ivLengthBytes = 12
     private const val authenticationTagBits = 128
-    private const val maxPlaintextBytes = 24_576
-    private const val maxEncodedPayloadChars = 33_000
+    private const val maxPlaintextBytes = 8_388_608
+    private const val maxEncodedPayloadChars = 11_200_000
 
     @Synchronized
     fun encrypt(plaintext: String): String {
