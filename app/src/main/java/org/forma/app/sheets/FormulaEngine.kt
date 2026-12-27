@@ -5,6 +5,9 @@ import kotlin.math.max
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.pow
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.util.Locale
 
 /**
  * Small, deterministic formula evaluator. It parses formulas into a bounded AST;
@@ -419,6 +422,98 @@ class FormulaEngine(
                     result.append(part)
                 }
                 return CellValue.Text(result.toString())
+            }
+            if (node.name == "PRODUCT") {
+                val values = node.arguments.flatMap { collectArgumentValues(it) ?: return CellValue.Error(ErrorCode.VALUE) }
+                values.firstOrNull { it is CellValue.Error }?.let { return it }
+                var product = 1.0
+                for (value in values) {
+                    val operand = numeric(value) ?: continue
+                    product *= operand
+                    if (!product.isFinite()) return CellValue.Error(ErrorCode.NUM)
+                }
+                return number(if (values.isEmpty()) 0.0 else product)
+            }
+            if (node.name == "MOD") {
+                if (node.arguments.size != 2) return CellValue.Error(ErrorCode.VALUE)
+                val dividendValue = evaluateNode(node.arguments[0])
+                if (dividendValue is CellValue.Error) return dividendValue
+                val divisorValue = evaluateNode(node.arguments[1])
+                if (divisorValue is CellValue.Error) return divisorValue
+                val dividend = numeric(dividendValue) ?: return CellValue.Error(ErrorCode.VALUE)
+                val divisor = numeric(divisorValue) ?: return CellValue.Error(ErrorCode.VALUE)
+                if (divisor == 0.0) return CellValue.Error(ErrorCode.DIV_ZERO)
+                var remainder = dividend % divisor
+                if (remainder != 0.0 && (remainder < 0.0) != (divisor < 0.0)) remainder += divisor
+                return number(remainder)
+            }
+            if (node.name == "SQRT") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val raw = evaluateNode(node.arguments[0])
+                if (raw is CellValue.Error) return raw
+                val operand = numeric(raw) ?: return CellValue.Error(ErrorCode.VALUE)
+                if (operand < 0.0) return CellValue.Error(ErrorCode.NUM)
+                return number(kotlin.math.sqrt(operand))
+            }
+            if (node.name == "POWER") {
+                if (node.arguments.size != 2) return CellValue.Error(ErrorCode.VALUE)
+                val baseValue = evaluateNode(node.arguments[0])
+                if (baseValue is CellValue.Error) return baseValue
+                val exponentValue = evaluateNode(node.arguments[1])
+                if (exponentValue is CellValue.Error) return exponentValue
+                val base = numeric(baseValue) ?: return CellValue.Error(ErrorCode.VALUE)
+                val exponent = numeric(exponentValue) ?: return CellValue.Error(ErrorCode.VALUE)
+                return number(base.pow(exponent))
+            }
+            if (node.name == "INT") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val raw = evaluateNode(node.arguments[0])
+                if (raw is CellValue.Error) return raw
+                val operand = numeric(raw) ?: return CellValue.Error(ErrorCode.VALUE)
+                return number(floor(operand))
+            }
+            if (node.name == "TRUNC") {
+                if (node.arguments.size !in 1..2) return CellValue.Error(ErrorCode.VALUE)
+                val rawOperand = evaluateNode(node.arguments[0])
+                if (rawOperand is CellValue.Error) return rawOperand
+                val operand = numeric(rawOperand) ?: return CellValue.Error(ErrorCode.VALUE)
+                val digits = if (node.arguments.size == 1) 0 else {
+                    val rawDigits = evaluateNode(node.arguments[1])
+                    if (rawDigits is CellValue.Error) return rawDigits
+                    val value = numeric(rawDigits) ?: return CellValue.Error(ErrorCode.VALUE)
+                    if (value % 1.0 != 0.0 || value !in -15.0..15.0) return CellValue.Error(ErrorCode.NUM)
+                    value.toInt()
+                }
+                return number(BigDecimal.valueOf(operand).setScale(digits, RoundingMode.DOWN).toDouble())
+            }
+            if (node.name == "UPPER" || node.name == "LOWER" || node.name == "TRIM") {
+                if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+                val raw = evaluateNode(node.arguments[0])
+                if (raw is CellValue.Error) return raw
+                val value = asText(raw)
+                val transformed = when (node.name) {
+                    "UPPER" -> value.uppercase(Locale.ROOT)
+                    "LOWER" -> value.lowercase(Locale.ROOT)
+                    else -> {
+                        val result = StringBuilder(value.length)
+                        var pendingSpace = false
+                        for (character in value) {
+                            if (character == ' ') {
+                                if (result.isNotEmpty()) pendingSpace = true
+                            } else {
+                                if (pendingSpace) result.append(' ')
+                                result.append(character)
+                                pendingSpace = false
+                            }
+                        }
+                        result.toString()
+                    }
+                }
+                return try {
+                    CellValue.Text(transformed)
+                } catch (_: IllegalArgumentException) {
+                    CellValue.Error(ErrorCode.VALUE)
+                }
             }
             if (node.name == "ABS") {
                 if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
