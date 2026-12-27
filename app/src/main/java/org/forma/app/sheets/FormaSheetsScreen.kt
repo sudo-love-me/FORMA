@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -71,6 +73,7 @@ fun FormaSheetsScreen(
     var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
+    var showWorkbookMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
     var showNewSheet by remember { mutableStateOf(false) }
@@ -211,33 +214,67 @@ fun FormaSheetsScreen(
         val displayColumns = if (isLandscape) 32 else 20
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = if (isLandscape) 8.dp else 12.dp, vertical = if (isLandscape) 2.dp else 8.dp),
+            Modifier.fillMaxWidth().height(if (isLandscape) 48.dp else 56.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TextButton(onClick = onClose) { Text("Close") }
+            TextButton(
+                onClick = onClose,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) { Text("Close", maxLines = 1) }
             Column(Modifier.weight(1f)) {
-                Text(workbook.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    workbook.name,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (!isLandscape) {
-                    Text("FORMA Sheets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "FORMA Sheets",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                 }
             }
-            TextButton(onClick = {
-                commit(Workbook.blank())
-                selectedAddress = CellAddress(1, 1)
-                formulaInput = ""
-                status = "New workbook"
-            }) { Text("New") }
-            TextButton(onClick = onOpen) { Text("Open") }
-            Button(onClick = { onSave(workbook) }) { Text("Save") }
+            Box {
+                TextButton(
+                    onClick = { showWorkbookMenu = true },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) { Text("⋮", fontSize = 22.sp) }
+                DropdownMenu(
+                    expanded = showWorkbookMenu,
+                    onDismissRequest = { showWorkbookMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("New workbook") },
+                        onClick = {
+                            showWorkbookMenu = false
+                            commit(Workbook.blank())
+                            selectedAddress = CellAddress(1, 1)
+                            formulaInput = ""
+                            status = "New workbook"
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Open workbook") },
+                        onClick = { showWorkbookMenu = false; onOpen() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Save workbook") },
+                        onClick = { showWorkbookMenu = false; onSave(workbook) }
+                    )
+                }
+            }
         }
-
 
 
         val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
         val displayRows = 500
         val gridHorizontalScroll = rememberScrollState()
-        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(Color(0xFF262626))) {
             GridHeaderCell("#", 48.dp)
             repeat(displayColumns) { column ->
                 GridHeaderCell(columnLabel(column + 1), cellWidth)
@@ -256,10 +293,10 @@ fun FormaSheetsScreen(
                         val selected = selectedAddress == address
                         Box(
                             Modifier.width(cellWidth).height(if (isLandscape) 36.dp else 42.dp)
-                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                                .background(Color.White)
                                 .border(
                                     width = if (selected) 2.dp else 0.5.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    color = if (selected) Color(0xFF217346) else Color(0xFFD9D9D9)
                                 )
                                 .clickable { select(address) }
                                 .padding(horizontal = 5.dp, vertical = 8.dp),
@@ -290,7 +327,7 @@ fun FormaSheetsScreen(
                                     HorizontalAlignment.CENTER -> TextAlign.Center
                                     HorizontalAlignment.RIGHT -> TextAlign.End
                                 },
-                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else MaterialTheme.colorScheme.onSurface
+                                color = if (record.style.textColorArgb != null) Color(record.style.textColorArgb.toInt()) else Color(0xFF111111)
                             )
                         }
                     }
@@ -441,11 +478,11 @@ fun FormaSheetsScreen(
 @Composable
 private fun GridHeaderCell(label: String, width: androidx.compose.ui.unit.Dp) {
     Box(
-        Modifier.width(width).height(32.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.width(width).height(32.dp).background(Color(0xFF262626))
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant).padding(horizontal = 5.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 
