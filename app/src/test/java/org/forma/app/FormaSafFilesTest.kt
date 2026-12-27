@@ -1,6 +1,8 @@
 package org.forma.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -56,7 +58,7 @@ class FormaSafFilesTest {
     fun rejectsOversizedOrControlCharacterProviderMetadata() {
         assertFalse(FormaSafFiles.isSafeProviderMetadata("x".repeat(4_097), "file.pdf", "application/pdf"))
         assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "x".repeat(256), "application/pdf"))
-        assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "bad\\nname", "application/pdf"))
+        assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "bad\nname", "application/pdf"))
         assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "file.pdf", "x".repeat(256)))
     }
 
