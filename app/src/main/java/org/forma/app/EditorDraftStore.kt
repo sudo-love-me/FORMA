@@ -2,6 +2,9 @@ package org.forma.app
 
 import android.content.Context
 import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -235,6 +238,11 @@ object EditorDraftStore {
         return prefs.contains(csvEncryptedKey(documentUri)) || prefs.contains(legacyCsvKey(documentUri))
     }
 
+    fun hasPresentationDraft(context: Context): Boolean {
+        val prefs = preferences(context)
+        return prefs.contains(PRESENTATION_KEY) || prefs.contains(LEGACY_PRESENTATION_KEY)
+    }
+
     suspend fun loadCsvAsync(context: Context, documentUri: String): String? =
         withContext(Dispatchers.IO) { ioMutex.withLock { loadCsv(context, documentUri) } }
 
@@ -258,6 +266,9 @@ object EditorDraftStore {
 
     suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
         withContext(Dispatchers.IO) { ioMutex.withLock { hasCsvDraft(context, documentUri) } }
+
+    suspend fun hasPresentationDraftAsync(context: Context): Boolean =
+        withContext(Dispatchers.IO) { ioMutex.withLock { hasPresentationDraft(context) } }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
         val legacyKeys = prefs.all.keys.filter {
@@ -308,24 +319,84 @@ object EditorDraftStore {
 
 /** Stable, delimiter-safe representation for recovering slide titles and bodies. */
 internal object PresentationDraftCodec {
-    fun encode(slides: List<Pair<String, String>>): String =
-        slides.joinToString("\n") { (title, body) ->
-            encodePart(title) + "." + encodePart(body)
-        }
+    const val MAX_SLIDES = 100
+    const val MAX_SLIDE_TEXT_CHARS = 32_767
+    private const val MAX_SLIDE_TEXT_BYTES = MAX_SLIDE_TEXT_CHARS * 4
+    private const val MAX_ENCODED_PART_CHARS = ((MAX_SLIDE_TEXT_BYTES + 2) / 3) * 4
+    private const val MAX_DRAFT_BYTES = 10 * 1024 * 1024
 
-    fun decode(value: String): List<Pair<String, String>> {
-        if (value.isBlank()) return emptyList()
-        return value.lineSequence().map { line ->
-            val separator = line.indexOf('.')
-            require(separator >= 0) { "Invalid presentation recovery data." }
-            decodePart(line.substring(0, separator)) to decodePart(line.substring(separator + 1))
-        }.toList().takeIf { it.isNotEmpty() }
-            ?: emptyList()
+    fun encode(slides: List<Pair<String, String>>): String {
+        require(slides.size in 1..MAX_SLIDES) {
+            "Presentation slide count is outside the supported limit."
+        }
+        val encodedSlides = ArrayList<String>(slides.size)
+        var encodedBytes = 0L
+        slides.forEach { (title, body) ->
+            val encodedTitle = encodePart(title)
+            val encodedBody = encodePart(body)
+            encodedBytes += encodedTitle.length.toLong() + encodedBody.length.toLong() + 1L
+            require(encodedBytes <= MAX_DRAFT_BYTES.toLong()) {
+                "Presentation recovery data exceeds the 10 MB limit."
+            }
+            encodedSlides += "$encodedTitle.$encodedBody"
+        }
+        val encoded = encodedSlides.joinToString("\n")
+        require(encoded.length <= MAX_DRAFT_BYTES) {
+            "Presentation recovery data exceeds the 10 MB limit."
+        }
+        return encoded
     }
 
-    private fun encodePart(value: String): String =
-        Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))
+    fun decode(value: String): List<Pair<String, String>> {
+        require(value.length <= MAX_DRAFT_BYTES) {
+            "Presentation recovery data exceeds the 10 MB limit."
+        }
+        if (value.isBlank()) return emptyList()
+        val slides = ArrayList<Pair<String, String>>()
+        value.lineSequence().forEach { line ->
+            require(slides.size < MAX_SLIDES) { "Presentation contains too many slides." }
+            val separator = line.indexOf('.')
+            require(separator >= 0) { "Invalid presentation recovery data." }
+            val title = decodePart(line.substring(0, separator))
+            val body = decodePart(line.substring(separator + 1))
+            validatePart(title)
+            validatePart(body)
+            slides += title to body
+        }
+        return slides
+    }
 
-    private fun decodePart(value: String): String =
-        String(Base64.getUrlDecoder().decode(value), Charsets.UTF_8)
+    private fun validatePart(value: String) {
+        require(value.length <= MAX_SLIDE_TEXT_CHARS) {
+            "Slide text exceeds the supported character limit."
+        }
+        require(value.toByteArray(Charsets.UTF_8).size <= MAX_SLIDE_TEXT_BYTES) {
+            "Slide text exceeds the supported byte limit."
+        }
+    }
+
+    private fun encodePart(value: String): String {
+        validatePart(value)
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(value.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun decodePart(value: String): String {
+        require(value.length <= MAX_ENCODED_PART_CHARS) {
+            "Presentation recovery field is too large."
+        }
+        val bytes = try {
+            Base64.getUrlDecoder().decode(value)
+        } catch (failure: IllegalArgumentException) {
+            throw IllegalArgumentException("Presentation recovery field is malformed.", failure)
+        }
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try {
+            decoder.decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (failure: CharacterCodingException) {
+            throw IllegalArgumentException("Presentation recovery field is not valid UTF-8.", failure)
+        }
+    }
 }
