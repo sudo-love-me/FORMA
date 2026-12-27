@@ -349,6 +349,7 @@ private fun FormaSheetsHomeScreen(
 @Composable
 private object FormaMotion {
     const val MICRO_DURATION_MS = 120
+    const val SEARCH_TEXT_FADE_MS = 135
     const val SEARCH_CLEAR_DURATION_MS = 145
     const val SEARCH_RESET_DELAY_MS = 45
     const val PRESSED_SCALE = 0.975f
@@ -870,7 +871,7 @@ private fun FormaWorkspace(
     var isSearchClearing by remember { mutableStateOf(false) }
     val searchTextAlpha by animateFloatAsState(
         targetValue = if (isSearchClearing) 0f else 1f,
-        animationSpec = tween(durationMillis = 135),
+        animationSpec = tween(durationMillis = FormaMotion.SEARCH_TEXT_FADE_MS),
         label = "search-clear-dissolve"
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1785,8 +1786,8 @@ private fun FormaWorkspace(
                                     {
                                         AnimatedVisibility(
                                             visible = !isSearchClearing,
-                                            enter = fadeIn(animationSpec = tween(120)) +
-                                                scaleIn(initialScale = 0.88f, animationSpec = tween(120)),
+                                            enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                                                scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
                                             exit = fadeOut(animationSpec = tween(110)) +
                                                 scaleOut(targetScale = 0.88f, animationSpec = tween(110))
                                         ) {
