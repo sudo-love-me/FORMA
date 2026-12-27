@@ -219,6 +219,7 @@ object XlsxCodec {
         var value: String? = null
         var inlineText: String? = null
         var cellCount = 0
+        var currentRowIndex = 0
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
             when {
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "col" -> {
@@ -255,14 +256,19 @@ object XlsxCodec {
                     ) {
                         throw IOException("Custom row styles are not supported yet.")
                     }
+                    val rawRow = parser.getAttributeValue(null, "r")
+                    val row = if (rawRow == null) currentRowIndex + 1 else
+                        rawRow.toIntOrNull() ?: throw IOException("Invalid worksheet row reference.")
+                    if (row !in 1..WorkbookLimits.MAX_ROWS || row <= currentRowIndex) {
+                        throw IOException("Worksheet rows are outside the supported range or out of order.")
+                    }
+                    currentRowIndex = row
                     val rawHeight = parser.getAttributeValue(null, "ht")
                     if (rawHeight != null) {
-                        val row = parser.getAttributeValue(null, "r")?.toIntOrNull()
-                            ?: throw IOException("Invalid row dimension reference.")
                         val height = rawHeight.toDoubleOrNull()
-                        if (row !in 1..WorkbookLimits.MAX_ROWS || height == null || !height.isFinite() ||
-                            height !in 8.0..409.0
-                        ) throw IOException("Row height is outside the supported range.")
+                        if (height == null || !height.isFinite() || height !in 8.0..409.0) {
+                            throw IOException("Row height is outside the supported range.")
+                        }
                         if (row !in rowHeights && rowHeights.size >= WorkbookLimits.MAX_STORED_ROW_DIMENSIONS) {
                             throw IOException("Worksheet has too many custom row heights.")
                         }
