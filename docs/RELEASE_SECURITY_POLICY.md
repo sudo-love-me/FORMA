@@ -18,20 +18,20 @@ Protect users from counterfeit or tampered builds while allowing broad open-sour
 
 ## 3. Authority
 
-- The three brothers retain equal product decision-making authority under the Team Governance Policy.
+- The founder, `sudo-love-me`, is the sole current product decision-maker and maintainer under the Team Governance Policy.
 - `sudo-love-me` retains final authority to merge into `main` under the current governance policy.
 - No corporate membership, shareholding, trusteeship or officer role is created by these project arrangements.
 - No contributor obtains production signing or developer-account access merely by contributing code.
 - A future official release authority and legally responsible distributor must be explicitly designated before production distribution.
 
-Any change to these authority boundaries must be documented and approved under the team's governance process.
+Any change to these authority boundaries must be documented and explicitly approved by the founder.
 
 ## 4. Credential and key custody
 
 - Production private signing keys, keystores, passwords, upload keys, account recovery codes and access tokens MUST NOT be stored in Git, issue trackers, pull-request comments, public artifacts, app resources or ordinary logs.
 - Production secrets MUST be stored in an approved secret manager or protected CI environment with least-privilege access and auditability before production release.
 - Debug keys MUST be distinct from production keys.
-- Access MUST be limited to named, authorized release operators and reviewed periodically.
+- Access MUST be limited to the founder or another explicitly designated release operator and reviewed periodically.
 - Key backups MUST be encrypted, access-controlled, recoverable and tested.
 - The public repository may contain a verified public certificate fingerprint and package identifier; it must never contain private key material.
 - Do not create or purchase production signing infrastructure under the current zero-spending constraint.
@@ -40,12 +40,12 @@ Any change to these authority boundaries must be documented and approved under t
 
 - Fork pull requests and other untrusted changes MUST run without production signing secrets.
 - Any future release jobs MUST run only from reviewed protected revisions and protected environments.
-- Workflow changes, third-party actions, build plugins and dependencies are part of the trusted computing base and require review.
+- Workflow changes, third-party actions, build plugins and dependencies are part of the trusted computing base and require documented solo-maintainer diff review plus automated checks. High-impact changes require additional independent assurance before production.
 - Pin CI actions to immutable commit SHAs and review version changes.
 - Use least-privilege GitHub permissions; read-only permissions are the default for validation jobs.
-- Do not execute untrusted pull-request artifacts in a privileged release job.
+- Do not execute untrusted pull-request artifacts in a privileged release job. A green validation workflow is not a substitute for explicit maintainer authorization.
 - Do not publish a release merely because a CI workflow is green; release approval and artifact verification are separate gates.
-- Review the existing dependency-metadata job that writes directly to `main`; replace it with a reviewed PR or document a narrowly controlled exception approved under project governance.
+- The former dependency-metadata job that wrote directly to `main` must remain removed. CI validation must use read-only permissions and must not push generated dependency metadata.
 
 ## 6. Development-preview evidence
 
