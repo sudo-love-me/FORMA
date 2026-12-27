@@ -1907,6 +1907,7 @@ private fun signatureTypeface(fontFamily: String, context: Context): android.gra
         "homemade_apple" -> context.resources.getFont(R.font.homemade_apple)
         "great_vibes" -> context.resources.getFont(R.font.great_vibes)
         "alex_brush" -> context.resources.getFont(R.font.alex_brush)
+        // Use a bundled face: Android OEMs may alias generic "cursive" to Dancing Script.
         "cursive" -> context.resources.getFont(R.font.satisfy)
         "handwritten", "casual" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
         "serif" -> android.graphics.Typeface.SERIF
