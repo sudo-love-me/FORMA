@@ -56,7 +56,7 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Current debug APK and ADB installation
 
-The post-PR77 debug APK is available as the `forma-debug-apk` artifact from [Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794), after that main-branch run completes. It is built from main commit `1f74ee1804e106596c65169dae230da3e737bc25`, application ID `org.forma.app`, version `0.1.0`, version code `1`. Do not install the artifact until run #1226 is complete and successful.
+The post-PR77 debug APK is available as the `forma-debug-apk` artifact from [successful Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794). It was built from main commit `1f74ee1804e106596c65169dae230da3e737bc25`, application ID `org.forma.app`, version `0.1.0`, version code `1`.
 
 1. Open the workflow run and download the `forma-debug-apk` artifact.
 2. Extract the ZIP and locate `app-debug.apk`.
