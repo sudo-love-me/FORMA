@@ -118,11 +118,14 @@ object XlsxCodec {
                 entriesSeen++
                 if (entriesSeen > MAX_ENTRIES) throw IOException("Workbook contains too many package entries.")
                 val name = entry.name
-                if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.contains('\\') ||
+                if (name.isBlank() || name.startsWith("/") || name.contains('\\') ||
                     name.split("/").any { it == ".." || it == "." } ||
                     name.contains(":")
                 ) throw IOException("Workbook contains an unsafe package path.")
+                if (entry.isDirectory) {
+                    if (input.read() != -1) throw IOException("Workbook directory entries must be empty.")
+                    continue
+                }
                 if (name.startsWith("xl/externalLinks/") || name.startsWith("xl/embeddings/") ||
                     name.startsWith("xl/activeX/") || name.endsWith("vbaProject.bin", true) ||
                     name.startsWith("customXml/") || name.startsWith("xl/charts/") ||
@@ -166,6 +169,7 @@ object XlsxCodec {
                         ?: throw IOException("Worksheet relationship is missing.")
                     val state = parser.getAttributeValue(null, "state")
                     Worksheet.validateSheetName(name)
+                    if (result.size >= MAX_SHEETS) throw IOException("Workbook contains too many worksheets.")
                     result += SheetInfo(name, relationship, state == "hidden" || state == "veryHidden")
                 }
                 event = parser.next()
@@ -189,7 +193,7 @@ object XlsxCodec {
                 val target = parser.getAttributeValue(null, "Target") ?: throw IOException("Invalid relationship target.")
                 if (targetMode.equals("External", true)) throw IOException("External workbook relationships are not supported.")
                 if (id.length > 128 || target.length > 512) throw IOException("Workbook relationship is too long.")
-                result[id] = target
+                if (result.put(id, target) != null) throw IOException("Workbook contains duplicate relationship identifiers.")
             }
             parser.next()
         }
