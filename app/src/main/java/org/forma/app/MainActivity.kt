@@ -1229,7 +1229,20 @@ private fun FormaWorkspace(
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
                 collections = formaCollections,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onToggleStar = { document ->
+                    safFolderScope.launch {
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.setStarred(
+                                    context,
+                                    document.uri,
+                                    document.uri !in starredDocumentUris
+                                )
+                            }
+                        }
+                        starredDocumentUris = updated
+                    }
+                },
                 onCreateCollection = { name ->
                     val updated = FormaCollectionStore.create(context, name)
                     if (updated.size > formaCollections.size) {
