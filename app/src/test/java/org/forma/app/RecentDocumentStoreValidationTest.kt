@@ -18,6 +18,14 @@ class RecentDocumentStoreValidationTest {
     }
 
     @Test
+    fun rejectsNonContentUrisMissingAuthoritiesAndControlCharacters() {
+        assertFalse(RecentDocumentStore.isValidDocumentUri("file:///sdcard/private.txt"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("https://example.com/document/1"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content:///document/1"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider/document/1\\n"))
+    }
+
+    @Test
     fun sanitizesAndBoundsProviderDisplayName() {
         val input = "report\u0000\n" + "x".repeat(300)
         val result = RecentDocumentStore.sanitizeDisplayName(input)
