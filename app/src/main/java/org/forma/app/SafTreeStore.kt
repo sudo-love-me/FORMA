@@ -118,9 +118,9 @@ internal object SafTreeStore {
             return
         }
         if (decryptStoredTreeUri(context) == treeUri) return
-        if (RecentDocumentStore.hasReferencesToTree(context, treeUri) == false) {
-            releaseGrant(context, treeUri)
-        }
+        if (RecentDocumentStore.hasReferencesToTree(context, treeUri) != false) return
+        if (FormaCollectionStore.hasReferencesToTree(context, treeUri) != false) return
+        releaseGrant(context, treeUri)
     }
 
     private fun isValidTreeUri(uri: Uri): Boolean {
