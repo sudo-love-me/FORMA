@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -152,8 +153,7 @@ internal fun PdfToWordScreen(
                     status = "Word document saved and verified."
                     onSaved()
                 } catch (failure: Exception) {
-                    status = "Save could not be verified. The source PDF is unchanged. " +
-                        (failure.message ?: "Choose another destination and try again.")
+                    status = "Save could not be verified. The source PDF is unchanged. Check the destination before retrying."
                 } finally {
                     busy = false
                 }
@@ -411,7 +411,7 @@ private fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
             }
         } ?: error("FORMA could not read the selected PDF.")
         PDFBoxResourceLoader.init(context.applicationContext)
-        PDDocument.load(temporaryPdf).use { document ->
+        PDDocument.load(temporaryPdf, MemoryUsageSetting.setupTempFileOnly()).use { document ->
             require(!document.isEncrypted) { "This PDF is password-protected. Unlocking is not available in this conversion workflow yet." }
             val pageCount = document.numberOfPages
             require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) { "This PDF must contain between 1 and 500 pages." }
@@ -596,6 +596,12 @@ private fun pdfToWordSafeError(failure: Exception): String {
             "This PDF is password-protected. Unlocking is not available in this conversion workflow yet."
         message.contains("No selectable text", ignoreCase = true) || message.contains("OCR", ignoreCase = true) ->
             "No selectable text was found. This may be a scanned PDF; OCR is not included."
-        else -> message.take(240).ifBlank { "FORMA could not convert this PDF. Try another file." }
+        message.contains("15 MB", ignoreCase = true) ||
+            message.contains("500 pages", ignoreCase = true) ||
+            message.contains("2-million-character", ignoreCase = true) ||
+            message.contains("10 MB", ignoreCase = true) ||
+            message.contains("PDF header", ignoreCase = true) ->
+            message
+        else -> "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
     }
 }
