@@ -1,6 +1,6 @@
 # Contributing to FORMA
 
-FORMA welcomes code, documentation, research, design feedback, accessibility testing, reproducible bug reports, and test cases. The three brothers are equal product decision-makers; the repository owner retains final authority over merges to `main`.
+FORMA welcomes code, documentation, research, design feedback, accessibility testing, reproducible bug reports, and test cases. FORMA currently has one founder and maintainer, `sudo-love-me`, who owns product and repository decisions and retains final merge authority over `main`.
 
 ## Before contributing
 
