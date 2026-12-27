@@ -17,7 +17,7 @@
 | Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
 | Strict recent-document URI validation | PR #72; exact-head run #1190 passed, including unit tests, lint, emulator instrumentation and OSV | Merged |
 | Post-PR70 main verification | Commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 attempt 2 passed | Verified |
-| Current-main verification after PR #72 | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 queued | Pending post-merge result |
+| Current-main verification after PR #72 | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 passed | Verified |
 
 ## P0 — repository security and governance
 
