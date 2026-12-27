@@ -14,7 +14,7 @@ The founder has expressed a nonprofit-oriented direction, but that intention doe
 
 The SEC's current FAQ states that a non-stock corporation must have at least five (5) trustees; it also notes that a non-stock corporation may have more than fifteen (15) trustees. Under Revised Corporation Code Section 91, trustees are generally elected from the corporation's members. Section 22 places the corporation's powers, business and property under its board of directors or trustees.
 
-The SEC's published FAQ and SEC Memorandum Circular No. 16, Series of 2019 distinguish an ordinary domestic corporation from a One Person Corporation (OPC): the SEC's guidance for ordinary domestic corporations requires at least two incorporators, while only an OPC may have a single stockholder and sole director. An OPC is a stock corporation, not a non-stock nonprofit. A corporation sole is a separate religious-organization form and is not a general-purpose shortcut for FORMA.
+SEC Memorandum Circular No. 16, Series of 2019 and the current eSPARC Regular Processing page state that an ordinary domestic corporation is formed by two (2) or more and not more than fifteen (15) incorporators; only a One Person Corporation (OPC) may have a single stockholder and sole director. **There is an inconsistency on the SEC website:** the general SEC FAQ comparison table still contains a line saying a corporation requires at least five incorporators, while MC No. 16 and the current eSPARC registration page say two or more. For this preparation note, the specific MC No. 16 and current eSPARC instructions are used for incorporator count, but this discrepancy must be confirmed directly with SEC/eSPARC before any filing. Separately, the SEC FAQ's trustee answer states at least five trustees for a non-stock corporation. An OPC is a stock corporation, not a non-stock nonprofit. A corporation sole is a separate religious-organization form and is not a general-purpose shortcut for FORMA.
 
 **Practical consequence for FORMA:**
 - One person acting alone cannot form the proposed non-stock corporation under the SEC's published trustee requirement. The project would need at least five genuine, qualified and willing trustees; under the general Section 91 rule, trustees must be members. This ordinarily means at least four additional people beyond the founder.
@@ -26,7 +26,9 @@ The SEC's published FAQ and SEC Memorandum Circular No. 16, Series of 2019 disti
 This is a material governance trade-off, not a reason to add nominal trustees. Do not recruit people or file anything merely to satisfy a form. The project remains unincorporated while this decision is unresolved.
 
 Official references:
-- SEC FAQ — non-stock corporations require at least five trustees; OPC is separate: https://www.sec.gov.ph/faqs/
+- SEC FAQ — non-stock corporations require at least five trustees; note its comparison table has a conflicting incorporator-count statement: https://www.sec.gov.ph/faqs/
+- SEC Memorandum Circular No. 16, Series of 2019 — ordinary domestic corporations require 2–15 incorporators; single-stockholder route is the OPC: https://www.sec.gov.ph/wp-content/uploads/2020/09/2019MCNo16.pdf
+- Current SEC eSPARC Regular Processing — 2 or more incorporators for ordinary domestic corporations: https://dev-esparc.sec.gov.ph/application/select-regular
 - SEC Opinion No. 24-37 (19 November 2024), reproducing SEC MC No. 16, Series of 2019 on two or more incorporators for ordinary domestic corporations and OPC sole-stockholder treatment: https://www.sec.gov.ph/wp-content/uploads/2024/12/2024Opinion-SEC-OGC-Opinion-No-24-37.pdf
 - Revised Corporation Code, R.A. 11232, Sections 22, 88, 91 and 116–121: https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/86463
 - SEC non-stock corporation registration: https://www.sec.gov.ph/primary-registration-2/primary-registration-of-non-stock-corporations/
