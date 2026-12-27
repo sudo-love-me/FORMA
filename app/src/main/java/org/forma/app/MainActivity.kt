@@ -2755,8 +2755,15 @@ private fun FormaTemplatePreviewCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
@@ -2957,8 +2964,9 @@ private fun RecentDocumentCard(
     isStarred: Boolean,
     onToggleStar: () -> Unit
 ) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().scale(pressState.scale),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -2967,7 +2975,13 @@ private fun RecentDocumentCard(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().clickable(
+                    interactionSource = pressState.interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick
+                )
+            ) {
                 Text(document.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Tap to open in FORMA or a compatible app",
@@ -3009,6 +3023,9 @@ private fun SettingsContent(
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val settingsDestinationTransition = rememberFormaDestinationTransition(
+        selectedCategory ?: "settings-category-list"
+    )
     val versionInfo = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
@@ -3060,7 +3077,9 @@ private fun SettingsContent(
     )
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxSize()
+            .then(settingsDestinationTransition)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
