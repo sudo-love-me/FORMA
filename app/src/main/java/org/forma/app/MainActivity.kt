@@ -103,7 +103,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -2411,7 +2410,7 @@ private fun FormaWorkspace(
                         )
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffset, y = (-8).dp)
+                                .offset(x = pillOffset, y = 4.dp)
                                 .size(38.dp)
                                 .background(Color.White, CircleShape)
                         )
