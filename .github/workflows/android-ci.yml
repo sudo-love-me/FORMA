@@ -63,6 +63,8 @@ jobs:
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
             app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            /tmp/forma-instrumentation-logcat.txt
           if-no-files-found: ignore
           retention-days: 7
 
@@ -109,7 +111,32 @@ jobs:
           exit 1
 
       - name: Run Android instrumentation tests
-        run: ./gradlew --no-daemon --dependency-verification strict connectedDebugAndroidTest
+        shell: bash
+        run: |
+          set -uo pipefail
+          adb logcat -c
+          adb logcat -b all -v threadtime > /tmp/forma-instrumentation-logcat.txt &
+          LOGCAT_PID=$!
+          set +e
+          ./gradlew --no-daemon --stacktrace --info --dependency-verification strict connectedDebugAndroidTest
+          TEST_EXIT_CODE=$?
+          set -e
+          kill "$LOGCAT_PID" 2>/dev/null || true
+          wait "$LOGCAT_PID" 2>/dev/null || true
+
+          echo "---- Android instrumentation result files ----"
+          find app/build/outputs/androidTest-results app/build/reports/androidTests -type f -maxdepth 8 -print 2>/dev/null || true
+
+          if [ "$TEST_EXIT_CODE" -ne 0 ]; then
+            echo "---- Instrumentation test and runner diagnostics ----"
+            grep -E -i -A 8 -B 5 "INSTRUMENTATION|FAILURES|FAILED|failure|exception|assertion|XlsxCodecRoundTrip|AndroidJUnitRunner|Process crashed|Unable to" /tmp/forma-instrumentation-logcat.txt | tail -n 400 || true
+            echo "---- ADB device state ----"
+            adb devices -l || true
+            echo "---- Gradle instrumentation outputs ----"
+            find app/build/outputs/androidTest-results app/build/reports/androidTests -type f -maxdepth 8 -exec sh -c 'echo "===== $1"; sed -n "1,240p" "$1"' _ {} \; 2>/dev/null || true
+          fi
+
+          exit "$TEST_EXIT_CODE"
 
       - name: Install and launch FORMA on emulator
         run: |
