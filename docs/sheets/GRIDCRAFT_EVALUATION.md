@@ -35,6 +35,18 @@ The current FORMA Android app uses Kotlin/Compose, compileSdk 36 and minSdk 26. 
 
 The current FORMA Sheets implementation is on PR #52, branch `feat/forma-sheets-excel-editor`. Its PR description explicitly identifies unsupported features including charts, tables, comments, data validation, defined names, images, macros, advanced formatting, special/shared/array formulas and cross-sheet references. It rejects unsupported active content or formatting rather than silently stripping it. Preserve that fail-closed behavior.
 
+## Code-level observations from the Android wrapper
+
+The Android wrapper was inspected beyond its README and build files:
+
+- `apps/gridcraft-android/src/lib.rs` exposes a UniFFI API, states that methods may be called from any thread, keeps the session lock around commands/snapshots, and builds viewports after releasing the lock. It declares `#![forbid(unsafe_code)]` and denies several panic-prone Clippy patterns. This is a positive design signal, not a substitute for FFI and fuzz testing.
+- `WorkbookFiles.copyToCache()` copies the selected workbook into an app cache directory using an unbounded `InputStream.copyTo()`. The copied workbook is plaintext. The path is app-private, but it is not encrypted and there is no per-file or total cache size limit in that helper.
+- `WorkbookFiles.write()` streams a generated workbook directly to the selected provider URI with mode `wt`. This can truncate an existing destination before the complete replacement has been verified; it is not an atomic safe-save operation.
+- `AppViewModel.open()` uses the plaintext cache copy as the engine input. `saveTo()` also creates a plaintext temporary `book.xlsx` under cache before copying it to the provider.
+- `MainActivity` reads selected image content with `readBytes()` before insertion, with no bound visible in that call site. The engine/parser may impose later limits, but they do not prevent the initial allocation.
+
+These are concrete integration blockers for FORMA's privacy and data-integrity baseline. A FORMA adapter must not inherit unbounded plaintext workbook staging or direct destructive writes. The POC must demonstrate bounded streaming, encrypted app-private staging (or a design that avoids plaintext staging), cleanup on every terminal path, and verified safe-save semantics. Where SAF providers do not support atomic replacement, write to a new document and only then let the user replace the old one, or clearly preserve the original and report the limitation.
+
 ## Decision matrix
 
 | Area | Current evidence | POC gate |
