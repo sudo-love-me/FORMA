@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -59,17 +60,18 @@ internal fun SafFolderBrowser(
     LaunchedEffect(treeUri, currentDocumentUri) {
         loading = true
         errorMessage = null
-        val result = runCatching {
-            withContext(Dispatchers.IO) {
+        try {
+            entries = withContext(Dispatchers.IO) {
                 FormaSafFiles.listChildren(context, treeUri, currentDocumentUri)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            entries = emptyList()
+            errorMessage = failure.message ?: "FORMA could not read this folder."
+        } finally {
+            loading = false
         }
-        result.onSuccess { entries = it }
-            .onFailure { failure ->
-                entries = emptyList()
-                errorMessage = failure.message ?: "FORMA could not read this folder."
-            }
-        loading = false
     }
 
     Column(
