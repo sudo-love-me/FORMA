@@ -18,14 +18,16 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 
 ## Planned modules
 
-| Module | Intended purpose |
-| --- | --- |
-| FORMA Docs | Word-processing and document creation |
-| FORMA Sheets | Spreadsheets, formulas, and data |
-| FORMA Slides | Presentation authoring |
-| FORMA PDF | PDF viewing, annotation, and professional document workflows |
-| FORMA Image Studio | Raster image editing |
-| FORMA Vector Studio | SVG and vector design |
+| Module | Intended purpose | Current implementation status |
+| --- | --- | --- |
+| FORMA Docs | Word-processing and document creation | Editing foundation; full DOCX compatibility and production acceptance remain pending |
+| FORMA Sheets | Spreadsheets, formulas, and data | Workbook home/editor, bounded formulas and XLSX foundation are merged; advanced Excel Mobile parity remains in development |
+| FORMA Slides | Presentation authoring | Presentation templates and recovery foundation; full presentation-engine parity remains pending |
+| FORMA PDF | PDF viewing, annotation, and professional document workflows | PDF preview has resource limits; broader Document Studio work remains planned |
+| FORMA Files | User-controlled file management and navigation | Shared-storage browsing and read-only SAF folder browsing are merged; physical provider tests remain pending |
+| FORMA Signature Studio | Signature creation and document placement | Core workflow exists; end-to-end physical-device acceptance remains pending |
+| FORMA Image Studio | Raster image editing | Roadmap |
+| FORMA Vector Studio | SVG and vector design | Roadmap |
 
 ## Product principles
 
