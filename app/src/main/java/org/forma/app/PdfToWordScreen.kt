@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -57,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val PDF_TO_WORD_LOG_TAG = "FormaPdfToWord"
 
 @Composable
 internal fun PdfToWordScreen(
@@ -78,8 +80,10 @@ internal fun PdfToWordScreen(
 
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) {
+            Log.i(PDF_TO_WORD_LOG_TAG, "PDF selection cancelled")
             status = "No PDF selected. Your files have not been changed."
         } else {
+            Log.i(PDF_TO_WORD_LOG_TAG, "PDF selected; starting local analysis")
             busy = true
             status = "Reading and analysing the PDF on this device…"
             analysis = null
@@ -99,9 +103,11 @@ internal fun PdfToWordScreen(
                         "Pages without selectable text will be blank in Word. OCR is not included."
                     }
                 } catch (failure: Exception) {
+                    Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
                     status = pdfToWordSafeError(failure)
                 } finally {
                     busy = false
+                    Log.i(PDF_TO_WORD_LOG_TAG, "PDF analysis finished")
                 }
             }
         }
@@ -170,11 +176,30 @@ internal fun PdfToWordScreen(
                         }
                     }
                     Button(
-                        onClick = { openPdf.launch(arrayOf("application/pdf", "application/octet-stream")) },
+                        onClick = {
+                            status = "Choose a PDF. FORMA will validate the file before analysing it."
+                            openPdf.launch(arrayOf("application/pdf", "application/octet-stream", "*/*"))
+                        },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(if (analysis == null) "Choose PDF" else "Choose a different PDF")
+                    }
+                }
+            }
+
+            if (busy || status != null) {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(status ?: "Working…", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -301,13 +326,6 @@ internal fun PdfToWordScreen(
                 }
             }
 
-            if (busy) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("Working…", Modifier.padding(start = 10.dp), color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 
