@@ -41,47 +41,41 @@ object RecentDocumentStore {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         val encrypted = preferences.getString(encryptedStarredKey, null)
         if (encrypted != null) {
-            val plaintext = FormaSecureStorage.decrypt(encrypted)
-            if (plaintext == null) {
-                preferences.edit().remove(encryptedStarredKey).apply()
-                return emptySet()
-            }
+            // Keep ciphertext if the keystore is temporarily unavailable. Never replace it
+            // with plaintext or destroy it merely because decryption could not run now.
+            val plaintext = FormaSecureStorage.decrypt(encrypted) ?: return emptySet()
             return decodeStringSet(plaintext)
         }
 
-        // Migrate legacy plaintext URI values once, then remove the plaintext preference.
+        // Migrate legacy plaintext URI values atomically with the encrypted write.
         val legacy = preferences.getStringSet(legacyStarredKey, emptySet()).orEmpty().toSet()
-        if (legacy.isNotEmpty()) {
-            saveStarred(context, legacy)
-        }
-        preferences.edit().remove(legacyStarredKey).apply()
+        if (legacy.isNotEmpty() && !saveStarred(context, legacy)) return emptySet()
+        if (legacy.isEmpty()) preferences.edit().remove(legacyStarredKey).commit()
         return legacy
     }
 
     fun isStarred(context: Context, uri: String): Boolean = uri in loadStarred(context)
 
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
-        val updated = loadStarred(context).toMutableSet().apply {
+        val current = loadStarred(context)
+        val updated = current.toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
         }
-        saveStarred(context, updated)
-        return updated
+        return if (saveStarred(context, updated)) updated else current
     }
 
     fun load(context: Context): List<RecentDocument> {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         val encrypted = preferences.getString(encryptedDocumentsKey, null)
         val serialized = if (encrypted != null) {
-            FormaSecureStorage.decrypt(encrypted) ?: run {
-                preferences.edit().remove(encryptedDocumentsKey).apply()
-                return emptyList()
-            }
+            // Preserve ciphertext if the keystore is temporarily unavailable or the key is
+            // locked. A failed decrypt must not destroy the only recoverable copy.
+            FormaSecureStorage.decrypt(encrypted) ?: return emptyList()
         } else {
-            // Migrate the previous unencrypted history without retaining its plaintext copy.
-            preferences.getString(legacyDocumentsKey, null)?.also { legacy ->
-                persistEncryptedDocuments(context, legacy)
-                preferences.edit().remove(legacyDocumentsKey).apply()
-            } ?: return emptyList()
+            // Migrate legacy plaintext only when the encrypted replacement is committed.
+            val legacy = preferences.getString(legacyDocumentsKey, null) ?: return emptyList()
+            if (!persistEncryptedDocuments(context, legacy)) return emptyList()
+            legacy
         }
 
         val persistedUris = context.contentResolver.persistedUriPermissions
@@ -135,15 +129,16 @@ object RecentDocumentStore {
         }
 
         val document = RecentDocument(uri.toString(), queryDisplayName(context, uri))
-        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
+        val current = load(context)
+        val updated = (listOf(document) + current.filterNot { it.uri == document.uri })
             .take(maximumRecentDocuments)
-        save(context, updated)
-        return updated
+        return if (save(context, updated)) updated else current
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
-        val updated = load(context).filterNot { it.uri == document.uri }
-        save(context, updated)
+        val current = load(context)
+        val updated = current.filterNot { it.uri == document.uri }
+        if (!save(context, updated)) return current
         setStarred(context, document.uri, false)
         try {
             context.contentResolver.releasePersistableUriPermission(
@@ -158,7 +153,7 @@ object RecentDocumentStore {
         return updated
     }
 
-    private fun save(context: Context, documents: List<RecentDocument>) {
+    private fun save(context: Context, documents: List<RecentDocument>): Boolean {
         val array = JSONArray()
         documents.take(maximumRecentDocuments).forEach { item ->
             array.put(
@@ -167,35 +162,46 @@ object RecentDocumentStore {
                     .put("name", item.displayName)
             )
         }
-        persistEncryptedDocuments(context, array.toString())
+        return persistEncryptedDocuments(context, array.toString())
     }
 
-    private fun persistEncryptedDocuments(context: Context, serialized: String) {
+    private fun persistEncryptedDocuments(context: Context, serialized: String): Boolean {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-        try {
-            val encrypted = FormaSecureStorage.encrypt(serialized)
+        val encrypted = try {
+            FormaSecureStorage.encrypt(serialized)
+        } catch (_: Exception) {
+            // Never fall back to plaintext when Android Keystore is unavailable.
+            preferences.edit().remove(legacyDocumentsKey).commit()
+            return false
+        }
+        return try {
             preferences.edit()
                 .putString(encryptedDocumentsKey, encrypted)
                 .remove(legacyDocumentsKey)
-                .apply()
+                .commit()
         } catch (_: Exception) {
-            // Never fall back to plaintext when Android Keystore is unavailable.
-            preferences.edit().remove(encryptedDocumentsKey).remove(legacyDocumentsKey).apply()
+            false
         }
     }
 
-    private fun saveStarred(context: Context, uris: Set<String>) {
+    private fun saveStarred(context: Context, uris: Set<String>): Boolean {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         val array = JSONArray()
         uris.forEach { uri -> array.put(uri) }
-        try {
-            preferences.edit()
-                .putString(encryptedStarredKey, FormaSecureStorage.encrypt(array.toString()))
-                .remove(legacyStarredKey)
-                .apply()
+        val encrypted = try {
+            FormaSecureStorage.encrypt(array.toString())
         } catch (_: Exception) {
             // Starred metadata is optional; fail closed rather than writing plaintext identifiers.
-            preferences.edit().remove(encryptedStarredKey).remove(legacyStarredKey).apply()
+            preferences.edit().remove(legacyStarredKey).commit()
+            return false
+        }
+        return try {
+            preferences.edit()
+                .putString(encryptedStarredKey, encrypted)
+                .remove(legacyStarredKey)
+                .commit()
+        } catch (_: Exception) {
+            false
         }
     }
 
