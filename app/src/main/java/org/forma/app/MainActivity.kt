@@ -1743,42 +1743,97 @@ private fun FormaWorkspace(
                 onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
                 onOpenFiles = { selectedTab = WorkspaceTab.FILES },
                 onRestoreCompleted = { restored, restoredCollections ->
-                    restored.forEach { item ->
-                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
-                    }
-                    recentDocuments = RecentDocumentStore.load(context)
-                    restoredCollections.forEach { restoredCollection ->
-                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
-                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
-                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
-                            "${baseName.take(37)} (Restored)"
-                        } else {
-                            baseName
-                        }
-                        var suffix = 2
-                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
-                            val suffixText = " ($suffix)"
-                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
-                            suffix++
-                        }
-                        val previousIds = formaCollections.map { it.id }.toSet()
-                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
-                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
-                        if (newCollection == null) {
-                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
-                        } else {
-                            formaCollections = created
-                            val accessibleDocuments = restoredCollection.documents
-                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
-                            if (accessibleDocuments.isNotEmpty()) {
-                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
-                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
-                                if (savedDocuments == accessibleDocuments) {
-                                    formaCollections = updated
-                                } else {
-                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
+                    safFolderScope.launch {
+                        try {
+                            val restoredState = recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    require(restored.size <= 500) { "A backup cannot restore more than 500 recent documents." }
+                                    require(restoredCollections.size <= 100) { "A backup cannot restore more than 100 collections." }
+                                    restored.forEach { item ->
+                                        RecentDocumentStore.rememberRestored(
+                                            context,
+                                            Uri.parse(item.uri),
+                                            item.displayName
+                                        )
+                                    }
+                                    var updatedCollections = FormaCollectionStore.load(context)
+                                    var failedCollections = 0
+                                    restoredCollections.forEach { restoredCollection ->
+                                        val existingNames = updatedCollections
+                                            .map { it.name.lowercase(java.util.Locale.ROOT) }
+                                            .toSet()
+                                        val baseName = restoredCollection.name
+                                            .take(48)
+                                            .trim()
+                                            .ifBlank { "Restored collection" }
+                                        var candidateName = if (
+                                            baseName.lowercase(java.util.Locale.ROOT) in existingNames
+                                        ) {
+                                            baseName.take(37) + " (Restored)"
+                                        } else {
+                                            baseName
+                                        }
+                                        var suffix = 2
+                                        while (updatedCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
+                                            val suffixText = " ($suffix)"
+                                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
+                                            suffix++
+                                        }
+                                        val previousIds = updatedCollections.map { it.id }.toSet()
+                                        val created = FormaCollectionStore.create(
+                                            context,
+                                            candidateName,
+                                            restoredCollection.icon
+                                        )
+                                        val newCollection = created.firstOrNull {
+                                            it.id !in previousIds && it.name == candidateName
+                                        }
+                                        if (newCollection == null) {
+                                            failedCollections++
+                                        } else {
+                                            updatedCollections = created
+                                            val accessibleDocuments = restoredCollection.documents
+                                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                                                .take(500)
+                                            if (accessibleDocuments.isNotEmpty()) {
+                                                val updated = FormaCollectionStore.setDocuments(
+                                                    context,
+                                                    newCollection.id,
+                                                    accessibleDocuments
+                                                )
+                                                val savedDocuments = updated
+                                                    .firstOrNull { it.id == newCollection.id }
+                                                    ?.documentNames
+                                                if (savedDocuments == accessibleDocuments) {
+                                                    updatedCollections = updated
+                                                } else {
+                                                    failedCollections++
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Triple(
+                                        RecentDocumentStore.load(context),
+                                        updatedCollections,
+                                        failedCollections
+                                    )
                                 }
                             }
+                            recentDocuments = restoredState.first
+                            formaCollections = restoredState.second
+                            if (restoredState.third > 0) {
+                                Toast.makeText(
+                                    context,
+                                    "Some backup collections could not be restored. Existing data was preserved.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not restore the selected backup.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
