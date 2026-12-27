@@ -238,8 +238,10 @@ object EditorDraftStore {
             val workbookId = RecentDocumentCrypto.decrypt(encryptedId, LAST_WORKBOOK_PURPOSE)
             if (!isValidWorkbookId(workbookId)) return null
             val encryptedDraft = prefs.getString(workbookEncryptedKey(workbookId), null) ?: return null
-            val encoded = RecentDocumentCrypto.decrypt(encryptedDraft, workbookPurpose(workbookId))
             val maxEncodedLength = ((MAX_WORKBOOK_DRAFT_BYTES + 2) / 3) * 4
+            val maxCiphertextLength = ((maxEncodedLength + 29 + 2) / 3) * 4
+            if (encryptedDraft.length > maxCiphertextLength) return null
+            val encoded = RecentDocumentCrypto.decrypt(encryptedDraft, workbookPurpose(workbookId))
             if (encoded.isEmpty() || encoded.length > maxEncodedLength) return null
             val bytes = Base64.getDecoder().decode(encoded)
             bytes.takeIf { it.isNotEmpty() && it.size <= MAX_WORKBOOK_DRAFT_BYTES }
