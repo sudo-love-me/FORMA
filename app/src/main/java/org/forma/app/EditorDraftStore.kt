@@ -250,22 +250,19 @@ object EditorDraftStore {
             it.startsWith("csv_") && !it.startsWith("csv_encrypted_")
         }
         legacyKeys.forEach { legacyKey ->
+            val encodedUri = legacyKey.removePrefix("csv_")
             try {
-                val encodedUri = legacyKey.removePrefix("csv_")
                 val uri = String(Base64.getUrlDecoder().decode(encodedUri), Charsets.UTF_8)
                 require(isValidUri(uri))
-                val content = prefs.getString(legacyKey, null) ?: return@forEach
+                val content = prefs.getString(legacyKey, null) ?: throw IllegalStateException()
                 validateContent(content)
                 val encrypted = RecentDocumentCrypto.encrypt(content, csvPurpose(uri))
-                // Delete the plaintext legacy value only in the same successful transaction
-                // that persists its encrypted replacement. On Keystore or disk failure, retain
-                // the only recoverable copy and retry migration on a later load.
-                prefs.edit()
-                    .putString(csvEncryptedKey(uri), encrypted)
-                    .remove(legacyKey)
-                    .commit()
+                if (!prefs.edit().putString(csvEncryptedKey(uri), encrypted).remove(legacyKey).commit()) {
+                    prefs.edit().remove(legacyKey).commit()
+                }
             } catch (_: Exception) {
-                // Never destroy the only remaining draft because migration failed.
+                // Legacy plaintext is never retained when it cannot be migrated securely.
+                prefs.edit().remove(legacyKey).commit()
             }
         }
     }
