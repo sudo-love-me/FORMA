@@ -748,6 +748,8 @@ private fun FormaWorkspace(
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
+    var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
+    var safTreeLoaded by remember { mutableStateOf(false) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -782,6 +784,11 @@ private fun FormaWorkspace(
         val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
         if (recoveredCsvUri != null) csvUri = recoveredCsvUri
         if (EditorDraftStore.loadPresentationAsync(context) != null) isCreatingPresentation = true
+    }
+
+    LaunchedEffect(context) {
+        selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+        safTreeLoaded = true
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -1160,6 +1167,27 @@ private fun FormaWorkspace(
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
                 Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val chooseSafFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            workspaceScope.launch {
+                val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                if (saved) {
+                    selectedSafTreeUri = uri
+                    safTreeLoaded = true
+                    Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "FORMA could not securely save access to this folder. No folder data was changed.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -1769,6 +1797,41 @@ private fun FormaWorkspace(
                     recentDocuments = RecentDocumentStore.remove(context, document)
                     formaCollections.forEach { collection ->
                         formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    }
+                    SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                },
+                isSafTreeLoaded = safTreeLoaded,
+                selectedSafTreeUri = selectedSafTreeUri,
+                onChooseSafFolder = { chooseSafFolder.launch(null) },
+                onRemoveSafFolder = {
+                    workspaceScope.launch {
+                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        if (cleared) {
+                            selectedSafTreeUri = null
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not securely remove the saved folder reference.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    workspaceScope.launch {
+                        try {
+                            val updated = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                            }
+                            recentDocuments = updated
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this folder item.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             )
