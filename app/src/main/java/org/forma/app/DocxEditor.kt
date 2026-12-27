@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -15,6 +16,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.io.ByteArrayOutputStream
@@ -30,6 +36,8 @@ internal fun DocxEditorScreen(
     onSave: () -> Unit,
     onClose: () -> Unit
 ) {
+    val originalText = remember(title) { text }
+    var showDiscardConfirmation by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -42,7 +50,9 @@ internal fun DocxEditorScreen(
                 Text("Word document", style = MaterialTheme.typography.titleLarge)
                 Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onClose) { Text("Close") }
+            TextButton(onClick = {
+                if (text == originalText) onClose() else showDiscardConfirmation = true
+            }) { Text("Close") }
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -67,6 +77,22 @@ internal fun DocxEditorScreen(
         Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
             Text("Save as Word document")
         }
+    }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Discard your edits?") },
+            text = { Text("Your changes have not been saved. Close without exporting a Word copy?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirmation = false
+                    onClose()
+                }) { Text("Discard edits") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Keep editing") }
+            }
+        )
     }
 }
 
