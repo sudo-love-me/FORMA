@@ -526,6 +526,16 @@ private fun openSharedStorageFile(context: Context, file: java.io.File) {
     }
 }
 
+private data class WorkspaceRecoveryState(
+    val recentDocuments: List<RecentDocument>,
+    val starredDocumentUris: Set<String>,
+    val collections: List<FormaCollection>,
+    val selectedSafTreeUri: Uri?,
+    val textDraft: TextDraft?,
+    val csvUri: String?,
+    val hasPresentationDraft: Boolean
+)
+
 private fun formaHasAllFilesAccess(context: Context): Boolean =
     android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
 
@@ -538,7 +548,6 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -550,37 +559,21 @@ private fun FormaWorkspace(
     val safFolderScope = rememberCoroutineScope()
     val recentStoreMutex = remember { Mutex() }
 
-    LaunchedEffect(context) {
-        val restoredState = recentStoreMutex.withLock {
-            withContext(Dispatchers.IO) {
-            Triple(
-                RecentDocumentStore.load(context),
-                RecentDocumentStore.loadStarred(context),
-                FormaCollectionStore.load(context)
-            ) to SafTreeStore.load(context)
-            }
-        }
-        recentDocuments = restoredState.first.first
-        starredDocumentUris = restoredState.first.second
-        formaCollections = restoredState.first.third
-        selectedSafTreeUri = restoredState.second
-        safTreeLoaded = true
-    }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
-    var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
+    var isCreatingNote by rememberSaveable { mutableStateOf(false) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
-    var noteTitle by rememberSaveable { mutableStateOf(restoredDraft?.title ?: "Untitled note") }
-    var noteBody by rememberSaveable { mutableStateOf(restoredDraft?.body ?: "") }
-    var editorHeading by rememberSaveable { mutableStateOf(restoredDraft?.heading ?: "New text note") }
-    var saveButtonLabel by rememberSaveable { mutableStateOf(restoredDraft?.saveLabel ?: "Save note") }
-    var noteUri by rememberSaveable { mutableStateOf(restoredDraft?.uri) }
+    var noteTitle by rememberSaveable { mutableStateOf("Untitled note") }
+    var noteBody by rememberSaveable { mutableStateOf("") }
+    var editorHeading by rememberSaveable { mutableStateOf("New text note") }
+    var saveButtonLabel by rememberSaveable { mutableStateOf("Save note") }
+    var noteUri by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
-    var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
+    var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var isCreatingPresentation by rememberSaveable { mutableStateOf(false) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
@@ -588,6 +581,37 @@ private fun FormaWorkspace(
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
+    }
+    LaunchedEffect(context) {
+        val restoredState = recentStoreMutex.withLock {
+            withContext(Dispatchers.IO) {
+                WorkspaceRecoveryState(
+                    recentDocuments = RecentDocumentStore.load(context),
+                    starredDocumentUris = RecentDocumentStore.loadStarred(context),
+                    collections = FormaCollectionStore.load(context),
+                    selectedSafTreeUri = SafTreeStore.load(context),
+                    textDraft = TextDraftStore.load(context),
+                    csvUri = EditorDraftStore.loadLatestCsvUriAsync(context),
+                    hasPresentationDraft = EditorDraftStore.loadPresentationAsync(context) != null
+                )
+            }
+        }
+        recentDocuments = restoredState.recentDocuments
+        starredDocumentUris = restoredState.starredDocumentUris
+        formaCollections = restoredState.collections
+        selectedSafTreeUri = restoredState.selectedSafTreeUri
+        csvUri = restoredState.csvUri
+        isCreatingPresentation = restoredState.hasPresentationDraft
+        restoredState.textDraft?.let { draft ->
+            noteTitle = draft.title
+            noteBody = draft.body
+            editorHeading = draft.heading
+            saveButtonLabel = draft.saveLabel
+            noteUri = draft.uri
+            isCreatingNote = true
+            Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
+        }
+        safTreeLoaded = true
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -630,16 +654,18 @@ private fun FormaWorkspace(
     LaunchedEffect(isCreatingNote, noteTitle, noteBody, editorHeading, saveButtonLabel) {
         if (isCreatingNote) {
             delay(500)
-            TextDraftStore.save(
-                context,
-                TextDraft(
-                    title = noteTitle,
-                    body = noteBody,
-                    heading = editorHeading,
-                    saveLabel = saveButtonLabel,
-                    uri = noteUri
+            withContext(Dispatchers.IO) {
+                TextDraftStore.save(
+                    context,
+                    TextDraft(
+                        title = noteTitle,
+                        body = noteBody,
+                        heading = editorHeading,
+                        saveLabel = saveButtonLabel,
+                        uri = noteUri
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -660,17 +686,11 @@ private fun FormaWorkspace(
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestIsCreatingNote) {
-                TextDraftStore.save(context, latestNoteDraft)
+                safFolderScope.launch(Dispatchers.IO) { TextDraftStore.save(context, latestNoteDraft) }
             }
         }
         lifecycle?.addObserver(observer)
         onDispose { lifecycle?.removeObserver(observer) }
-    }
-
-    LaunchedEffect(Unit) {
-        if (restoredDraft != null) {
-            Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
-        }
     }
 
     val saveCsv = rememberLauncherForActivityResult(
