@@ -17,24 +17,88 @@ internal data class FormaSafEntry(
 )
 
 internal object FormaSafFiles {
+    const val MAX_CHILDREN_PER_FOLDER = 1_000
+
     fun listChildren(context: Context, directoryUri: Uri): List<FormaSafEntry> {
         val directory = DocumentFile.fromTreeUri(context, directoryUri)
             ?: throw IllegalArgumentException("This folder is not an accessible document-provider folder.")
         if (!directory.isDirectory || !directory.canRead()) {
             throw SecurityException("FORMA cannot read this folder. Choose it again or select another folder.")
         }
-        return directory.listFiles().map { file ->
-            FormaSafEntry(
-                uri = file.uri,
-                name = file.name?.takeIf { it.isNotBlank() } ?: "Untitled",
-                mimeType = file.type.orEmpty(),
-                isDirectory = file.isDirectory,
-                sizeBytes = if (file.isFile) file.length().coerceAtLeast(0L) else 0L,
-                modifiedAt = file.lastModified().coerceAtLeast(0L),
-                canRead = file.canRead(),
-                canWrite = file.canWrite()
-            )
-        }.sortedWith(compareByDescending<FormaSafEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
+
+        val documentId = DocumentsContract.getDocumentId(directory.uri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(directory.uri, documentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_FLAGS
+        )
+        val entries = ArrayList<FormaSafEntry>()
+        val seenDocumentIds = HashSet<String>()
+
+        val cursor = context.contentResolver.query(childrenUri, projection, null, null, null)
+            ?: throw IllegalStateException("The document provider could not list this folder.")
+        cursor.use { result ->
+            val idIndex = result.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIndex = result.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIndex = result.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIndex = result.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            val modifiedIndex = result.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val flagsIndex = result.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS)
+
+            while (result.moveToNext()) {
+                if (entries.size >= MAX_CHILDREN_PER_FOLDER) {
+                    throw IllegalStateException(
+                        "This folder contains more than $MAX_CHILDREN_PER_FOLDER items. Open a subfolder or narrow the folder."
+                    )
+                }
+
+                val childDocumentId = result.getString(idIndex)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("The document provider returned an invalid item identifier.")
+                if (!seenDocumentIds.add(childDocumentId)) {
+                    throw IllegalStateException("The document provider returned a duplicate item identifier.")
+                }
+
+                val name = result.getString(nameIndex)?.takeIf { it.isNotBlank() } ?: "Untitled"
+                val mimeType = result.getString(mimeIndex).orEmpty()
+                val isDirectory = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+                val flags = if (flagsIndex >= 0 && !result.isNull(flagsIndex)) result.getInt(flagsIndex) else 0
+                val writableFlags = DocumentsContract.Document.FLAG_SUPPORTS_WRITE or
+                    DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
+                    DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
+                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+                val canWrite = flags and writableFlags != 0
+                val sizeBytes = if (!isDirectory && sizeIndex >= 0 && !result.isNull(sizeIndex)) {
+                    result.getLong(sizeIndex).coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+                val modifiedAt = if (modifiedIndex >= 0 && !result.isNull(modifiedIndex)) {
+                    result.getLong(modifiedIndex).coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+
+                entries += FormaSafEntry(
+                    uri = DocumentsContract.buildDocumentUriUsingTree(directory.uri, childDocumentId),
+                    name = name,
+                    mimeType = mimeType,
+                    isDirectory = isDirectory,
+                    sizeBytes = sizeBytes,
+                    modifiedAt = modifiedAt,
+                    canRead = true,
+                    canWrite = canWrite
+                )
+            }
+        }
+
+        return entries.sortedWith(
+            compareByDescending<FormaSafEntry> { it.isDirectory }.thenBy { it.name.lowercase() }
+        )
     }
 
     fun createFolder(context: Context, parentUri: Uri, rawName: String): Uri {
