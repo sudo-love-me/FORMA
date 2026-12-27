@@ -317,12 +317,16 @@ internal fun PdfSignatureStudio(
     DisposableEffect(hostActivity) {
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && documentPassword != null) {
-                val snapshot = latestDraftFactory.value()
-                if (snapshot != null) {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        SignatureDraftStore.save(context, snapshot)
-                        snapshot.importedPng?.fill(0)
+            if (event == Lifecycle.Event.ON_STOP) {
+                // Hide a revealed PDF password whenever FORMA leaves the foreground.
+                passwordVisible = false
+                if (documentPassword != null) {
+                    val snapshot = latestDraftFactory.value()
+                    if (snapshot != null) {
+                        CoroutineScope(Dispatchers.IO).launch {
+                            SignatureDraftStore.save(context, snapshot)
+                            snapshot.importedPng?.fill(0)
+                        }
                     }
                 }
             }
