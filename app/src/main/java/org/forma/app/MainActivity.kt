@@ -500,17 +500,27 @@ private fun FormaWorkspace(
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
-    var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var recentDocuments by remember { mutableStateOf<List<RecentDocument>>(emptyList()) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
     var safTreeLoaded by remember { mutableStateOf(false) }
+    var starredDocumentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var formaCollections by remember { mutableStateOf<List<FormaCollection>>(emptyList()) }
     val safFolderScope = rememberCoroutineScope()
 
     LaunchedEffect(context) {
-        selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+        val restoredState = withContext(Dispatchers.IO) {
+            Triple(
+                RecentDocumentStore.load(context),
+                RecentDocumentStore.loadStarred(context),
+                FormaCollectionStore.load(context)
+            ) to SafTreeStore.load(context)
+        }
+        recentDocuments = restoredState.first.first
+        starredDocumentUris = restoredState.first.second
+        formaCollections = restoredState.first.third
+        selectedSafTreeUri = restoredState.second
         safTreeLoaded = true
     }
-    var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
-    var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
@@ -1139,7 +1149,18 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 recentDocuments = recentDocuments,
                 starredDocuments = starredDocumentUris,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onToggleStar = { document ->
+                    safFolderScope.launch {
+                        val updated = withContext(Dispatchers.IO) {
+                            RecentDocumentStore.setStarred(
+                                context,
+                                document.uri,
+                                document.uri !in starredDocumentUris
+                            )
+                        }
+                        starredDocumentUris = updated
+                    }
+                },
                 searchQuery = fileSearchQuery,
                 onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
@@ -1275,9 +1296,22 @@ private fun FormaWorkspace(
                 onOpenRecent = openRecentDocument,
                 onShareDocument = { document -> shareRecentDocument(context, document) },
                 onRemoveRecent = { document ->
-                    recentDocuments = RecentDocumentStore.remove(context, document)
-                    formaCollections.forEach { collection ->
-                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    safFolderScope.launch {
+                        val updatedRecent = withContext(Dispatchers.IO) {
+                            RecentDocumentStore.remove(context, document)
+                        }
+                        val updatedCollections = withContext(Dispatchers.IO) {
+                            var result = formaCollections
+                            formaCollections.forEach { collection ->
+                                result = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                            }
+                            result
+                        }
+                        recentDocuments = updatedRecent
+                        formaCollections = updatedCollections
+                        starredDocumentUris = withContext(Dispatchers.IO) {
+                            RecentDocumentStore.loadStarred(context)
+                        }
                     }
                 },
                 isSafTreeLoaded = safTreeLoaded,
