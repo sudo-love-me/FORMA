@@ -59,7 +59,8 @@ class XlsxCodecRoundTripInstrumentedTest {
 
             assertEquals(rows, imported.frozenRows)
             assertEquals(columns, imported.frozenColumns)
-            assertTrue(bytes.toString(Charsets.ISO_8859_1).contains("activePane=\"$expectedPane\""))
+            val worksheetXml = unzip(bytes).getValue("xl/worksheets/sheet1.xml").toString(Charsets.UTF_8)
+            assertTrue(worksheetXml.contains("activePane=\"$expectedPane\""))
         }
     }
 
