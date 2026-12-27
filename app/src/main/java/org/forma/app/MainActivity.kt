@@ -1008,7 +1008,12 @@ private fun FormaWorkspace(
                 onClose = { csvUri = null },
                 onSave = { content ->
                     pendingCsvContent = content
-                    saveCsv.launch("FORMA-table.csv")
+                    val defaultName = if (csvUri?.startsWith("content://org.forma.app.sheets/") == true) {
+                        "FORMA-Sheet.csv"
+                    } else {
+                        "FORMA-table.csv"
+                    }
+                    saveCsv.launch(defaultName)
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
