@@ -1,5 +1,9 @@
 package org.forma.app
 
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+
 /**
  * Small, dependency-free CSV reader and writer for FORMA's first table workflow.
  * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
@@ -7,6 +11,32 @@ package org.forma.app
 object CsvDocument {
     const val MAX_CSV_CHARACTERS = 1_048_576
     const val MAX_CELL_CHARACTERS = 32_767
+
+    /**
+     * Decodes a UTF-8 CSV payload strictly before parsing it.
+     *
+     * Malformed or unmappable byte sequences are rejected instead of being
+     * silently replaced with U+FFFD, which would corrupt imported cell values.
+     */
+    fun parseUtf8(
+        source: ByteArray,
+        maxRows: Int = 5000,
+        maxColumns: Int = 100,
+        delimiter: Char = ','
+    ): List<List<String>> {
+        require(source.size <= MAX_CSV_CHARACTERS) {
+            "This CSV or clipboard table exceeds the 1 MB byte limit."
+        }
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        val decoded = try {
+            decoder.decode(ByteBuffer.wrap(source)).toString()
+        } catch (failure: CharacterCodingException) {
+            throw IllegalArgumentException("This CSV is not valid UTF-8.", failure)
+        }
+        return parse(decoded, maxRows, maxColumns, delimiter)
+    }
 
     fun parse(
         source: String,

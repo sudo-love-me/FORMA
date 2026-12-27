@@ -58,7 +58,7 @@ internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = w
         }
         output.toByteArray()
     }
-    CsvDocument.parse(bytes.toString(Charsets.UTF_8))
+    CsvDocument.parseUtf8(bytes)
 }
 
 @Composable
