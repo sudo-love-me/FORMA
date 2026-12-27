@@ -1,6 +1,19 @@
 package org.forma.app
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
@@ -82,6 +95,67 @@ internal fun DocumentStudioPdfReader(
     var isLoading by remember(uri, pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri, pageIndex) { mutableStateOf(false) }
 
+    var fileToolkitOpen by rememberSaveable(uri.toString()) { mutableStateOf(false) }
+    var exportStatus by remember(uri) { mutableStateOf<String?>(null) }
+    val exportScope = rememberCoroutineScope()
+
+    val saveLongImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { destination ->
+        if (destination != null) {
+            exportScope.launch {
+                exportStatus = try {
+                    withContext(Dispatchers.IO) {
+                        exportPdfAsLongImage(context, uri, destination)
+                    }
+                    "Long image exported successfully."
+                } catch (failure: Exception) {
+                    "Long image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                }
+            }
+        } else {
+            exportStatus = "Export cancelled."
+        }
+    }
+
+    val savePageImages = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { destination ->
+        if (destination != null) {
+            exportScope.launch {
+                exportStatus = try {
+                    withContext(Dispatchers.IO) {
+                        exportPdfPagesAsZip(context, uri, destination)
+                    }
+                    "Page images exported successfully."
+                } catch (failure: Exception) {
+                    "Page image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                }
+            }
+        } else {
+            exportStatus = "Export cancelled."
+        }
+    }
+
+    val savePdfCopy = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destination ->
+        if (destination != null) {
+            exportScope.launch {
+                exportStatus = try {
+                    withContext(Dispatchers.IO) {
+                        copyPdfToDestination(context, uri, destination)
+                    }
+                    "PDF copy exported successfully."
+                } catch (failure: Exception) {
+                    "PDF export failed. ${failure.message ?: "Choose another destination."}"
+                }
+            }
+        } else {
+            exportStatus = "Export cancelled."
+        }
+    }
+
     DisposableEffect(pageBitmap) {
         val bitmap = pageBitmap
         onDispose {
@@ -143,6 +217,66 @@ internal fun DocumentStudioPdfReader(
                     )
                 }
             }
+            TextButton(onClick = { fileToolkitOpen = true }) { Text("File Toolkit") }
+        }
+
+        exportStatus?.let { message ->
+            Text(
+                text = message,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        if (fileToolkitOpen) {
+            AlertDialog(
+                onDismissRequest = { fileToolkitOpen = false },
+                title = { Text("File Toolkit") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = {
+                                fileToolkitOpen = false
+                                saveLongImage.launch(
+                                    "${documentName.substringBeforeLast('.', documentName)}-long.jpg"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export Long Image") }
+                        TextButton(
+                            onClick = {
+                                fileToolkitOpen = false
+                                savePageImages.launch(
+                                    "${documentName.substringBeforeLast('.', documentName)}-pages.zip"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export Images by Page") }
+                        TextButton(
+                            onClick = {
+                                fileToolkitOpen = false
+                                savePdfCopy.launch(
+                                    "${documentName.substringBeforeLast('.', documentName)}-copy.pdf"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export as PDF") }
+                        TextButton(
+                            onClick = { fileToolkitOpen = false },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = false
+                        ) { Text("AI Spell Check — on-device model required") }
+                        Text(
+                            "AI Spell Check will stay unavailable until FORMA includes a verified, bundled on-device language model. No document text is sent to a server.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { fileToolkitOpen = false }) { Text("Close") }
+                }
+            )
         }
 
         Card(
@@ -405,4 +539,176 @@ internal fun parseDocumentStudioPageNumber(input: String, pageCount: Int): Int? 
     if (pageCount !in 1..PDF_READER_MAX_PAGES) return null
     val requestedPage = input.trim().toIntOrNull() ?: return null
     return requestedPage.takeIf { it in 1..pageCount }
+}
+
+
+private const val PDF_TOOLKIT_MAX_SOURCE_BYTES = 100L * 1024L * 1024L
+private const val PDF_TOOLKIT_MAX_LONG_IMAGE_PIXELS = 8_000_000L
+private const val PDF_TOOLKIT_MAX_LONG_IMAGE_HEIGHT = 30_000
+private const val PDF_TOOLKIT_MAX_PAGE_EXPORTS = 200
+private const val PDF_TOOLKIT_MAX_PAGE_IMAGE_PIXELS = 2_000_000L
+private const val PDF_TOOLKIT_MAX_ZIP_BYTES = 80L * 1024L * 1024L
+
+private fun copyPdfToDestination(context: Context, source: Uri, destination: Uri) {
+    val input = context.contentResolver.openInputStream(source)
+        ?: throw FileNotFoundException("FORMA could not read this PDF.")
+    val output = context.contentResolver.openOutputStream(destination, "wt")
+        ?: throw FileNotFoundException("The selected export location could not be opened.")
+    input.use { sourceStream ->
+        output.use { target ->
+            val header = ByteArray(5)
+            var headerBytes = 0
+            while (headerBytes < header.size) {
+                val count = sourceStream.read(header, headerBytes, header.size - headerBytes)
+                if (count < 0) break
+                headerBytes += count
+            }
+            require(headerBytes == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+                "The selected file is not a valid PDF."
+            }
+            target.write(header)
+            var totalBytes = headerBytes.toLong()
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = sourceStream.read(buffer)
+                if (count < 0) break
+                totalBytes = Math.addExact(totalBytes, count.toLong())
+                require(totalBytes <= PDF_TOOLKIT_MAX_SOURCE_BYTES) {
+                    "This PDF exceeds FORMA's 100 MB export limit."
+                }
+                target.write(buffer, 0, count)
+            }
+            target.flush()
+        }
+    }
+}
+
+private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri) {
+    val descriptor = context.contentResolver.openFileDescriptor(source, "r")
+        ?: throw FileNotFoundException("FORMA could not read this PDF.")
+    descriptor.use { fileDescriptor ->
+        PdfRenderer(fileDescriptor).use { renderer ->
+            require(renderer.pageCount in 1..PDF_TOOLKIT_MAX_PAGE_EXPORTS) {
+                "Long Image export supports PDFs with 1 to 200 pages."
+            }
+            val pageSizes = ArrayList<Pair<Int, Int>>(renderer.pageCount)
+            var canvasWidth = 0
+            var canvasHeight = 0
+            var totalPixels = 0L
+            for (index in 0 until renderer.pageCount) {
+                renderer.openPage(index).use { page ->
+                    require(page.width > 0 && page.height > 0 && page.width <= 20_000 && page.height <= 20_000) {
+                        "A PDF page has dimensions that cannot be exported safely."
+                    }
+                    val scale = min(1000.0 / page.width.toDouble(), 1.0)
+                    val width = (page.width * scale).toInt().coerceAtLeast(1)
+                    val height = (page.height * scale).toInt().coerceAtLeast(1)
+                    canvasWidth = maxOf(canvasWidth, width)
+                    canvasHeight = Math.addExact(canvasHeight, height)
+                    totalPixels = Math.addExact(totalPixels, width.toLong() * height.toLong())
+                    require(totalPixels <= PDF_TOOLKIT_MAX_LONG_IMAGE_PIXELS &&
+                        canvasHeight <= PDF_TOOLKIT_MAX_LONG_IMAGE_HEIGHT) {
+                        "This PDF is too long for a single image. Use Export Images by Page instead."
+                    }
+                    pageSizes.add(width to height)
+                }
+            }
+            require(canvasWidth.toLong() * canvasHeight.toLong() <= PDF_TOOLKIT_MAX_LONG_IMAGE_PIXELS) {
+                "This PDF is too long for a single image. Use Export Images by Page instead."
+            }
+            val bitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(AndroidColor.WHITE)
+                var top = 0
+                pageSizes.forEachIndexed { index, size ->
+                    renderer.openPage(index).use { page ->
+                        val left = (canvasWidth - size.first) / 2
+                        val target = Rect(left, top, left + size.first, top + size.second)
+                        page.render(bitmap, target, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        top = Math.addExact(top, size.second)
+                    }
+                }
+                val output = context.contentResolver.openOutputStream(destination, "wt")
+                    ?: throw FileNotFoundException("The selected export location could not be opened.")
+                output.use { stream ->
+                    require(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)) {
+                        "FORMA could not encode the long image."
+                    }
+                    stream.flush()
+                }
+            } catch (failure: OutOfMemoryError) {
+                throw IllegalStateException("There is not enough memory for this long image. Use Export Images by Page.", failure)
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        }
+    }
+}
+
+private fun exportPdfPagesAsZip(context: Context, source: Uri, destination: Uri) {
+    val temporaryZip = File.createTempFile("forma-pdf-pages-", ".zip", context.cacheDir)
+    try {
+        val descriptor = context.contentResolver.openFileDescriptor(source, "r")
+            ?: throw FileNotFoundException("FORMA could not read this PDF.")
+        descriptor.use { fileDescriptor ->
+            PdfRenderer(fileDescriptor).use { renderer ->
+                require(renderer.pageCount in 1..PDF_TOOLKIT_MAX_PAGE_EXPORTS) {
+                    "Page image export supports PDFs with 1 to 200 pages."
+                }
+                ZipOutputStream(FileOutputStream(temporaryZip)).use { zip ->
+                    for (index in 0 until renderer.pageCount) {
+                        renderer.openPage(index).use { page ->
+                            val scale = min(
+                                1000.0 / page.width.toDouble(),
+                                min(1600.0 / page.height.toDouble(),
+                                    kotlin.math.sqrt(PDF_TOOLKIT_MAX_PAGE_IMAGE_PIXELS.toDouble() /
+                                        (page.width.toDouble() * page.height.toDouble())))
+                            )
+                            val width = (page.width * scale).toInt().coerceAtLeast(1)
+                            val height = (page.height * scale).toInt().coerceAtLeast(1)
+                            require(width.toLong() * height.toLong() <= PDF_TOOLKIT_MAX_PAGE_IMAGE_PIXELS) {
+                                "Page ${index + 1} exceeds the safe image size limit."
+                            }
+                            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            try {
+                                bitmap.eraseColor(AndroidColor.WHITE)
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                val entryName = "page-${String.format(Locale.ROOT, "%03d", index + 1)}.png"
+                                zip.putNextEntry(ZipEntry(entryName))
+                                require(bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)) {
+                                    "FORMA could not encode page ${index + 1}."
+                                }
+                                zip.closeEntry()
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                        require(temporaryZip.length() <= PDF_TOOLKIT_MAX_ZIP_BYTES) {
+                            "The page image archive exceeds FORMA's 80 MB export limit."
+                        }
+                    }
+                }
+            }
+        }
+        val output = context.contentResolver.openOutputStream(destination, "wt")
+            ?: throw FileNotFoundException("The selected export location could not be opened.")
+        output.use { target ->
+            temporaryZip.inputStream().use { input ->
+                val buffer = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total = Math.addExact(total, count.toLong())
+                    require(total <= PDF_TOOLKIT_MAX_ZIP_BYTES) {
+                        "The page image archive exceeds FORMA's 80 MB export limit."
+                    }
+                    target.write(buffer, 0, count)
+                }
+            }
+            target.flush()
+        }
+    } finally {
+        temporaryZip.delete()
+    }
 }
