@@ -559,6 +559,19 @@ private fun FormaWorkspace(
         }
     }
 
+    LaunchedEffect(isCreatingSheets, sheetsWorkbook) {
+        if (isCreatingSheets && sheetsWorkbook == null) {
+            // Activity state can restore the editor flag without the in-memory workbook.
+            // Return to Workbook Home and offer the encrypted recovery draft instead
+            // of silently opening a new blank workbook.
+            recoverableWorkbookDraft = withContext(Dispatchers.IO) {
+                EditorDraftStore.loadLatestWorkbookDraft(context)
+            }
+            isCreatingSheets = false
+            showSheetsHome = true
+        }
+    }
+
     DisposableEffect(context) {
         val lifecycle = (context as? ComponentActivity)?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
