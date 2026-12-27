@@ -84,8 +84,9 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 
 ## P2 — GridCraft evaluation
 
-- [x] PR #55 evaluation documentation and PR #56 isolated build proof exist.
-- [ ] Review maintenance, licence, performance, binary size, Android compatibility, security and migration cost.
+- [x] PR #55 evaluation documentation and ADR consolidated in PR #71.
+- [x] PR #56 isolated upstream Android build P.O.C. completed; build success is not integration or device acceptance.
+- [ ] Inspect the P.O.C. artifact on physical devices and complete the licence/SBOM, maintenance, performance, binary-size, Android-compatibility, security and migration assessment.
 - [ ] Do not add GridCraft as a production dependency until a written decision and compatibility evidence exist.
 
 ## P1 — physical-device validation (owner participation required)
