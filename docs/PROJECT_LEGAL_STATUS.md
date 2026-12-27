@@ -76,3 +76,25 @@ At that point, compare the available Philippine legal structures with qualified 
 The SEC's published FAQ states that a non-stock corporation must have at least five trustees. SEC eSPARC describes regular registration for domestic corporations with two or more incorporators and lists One Person Corporations under stock corporations. Therefore, the current sole founder cannot form a non-stock corporation alone. This does not prevent the project from remaining unincorporated and open source while it has no budget.
 
 The founder's nonprofit-oriented intention is not a legal status. SEC registration as a non-stock corporation does not automatically establish BIR income-tax exemption; applicable organizational and operational tests must be satisfied. See `docs/PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md` for the comparison and official references.
+
+
+## 8. Android developer verification — current guidance checked 27 December 2026
+
+Google's published timeline states that developer-verification protections began on 30 September 2026 for users installing apps from participating stores on certified Android devices in Brazil, Indonesia, Singapore and Thailand, with global expansion to certified Android devices in 2027. This is not a universal block on every Android device or every sideloading path: Google documents ADB and an Advanced Flow for power users installing unregistered apps.
+
+Distribution implications:
+- Google Play automatically registers approximately 99% of apps; the official publisher should verify FORMA's app-registration status in Play Console rather than assume it is complete.
+- Developers distributing outside Google Play use Android Developer Console to register apps. The account holder/publisher is responsible; open-source contributors do not need individual developer verification merely to submit source-code contributions or build local debug APKs.
+- A full Android Developer Console account has a published US$25 fee. A limited-distribution account is free and permits distribution to up to 50 devices without government ID; it is intended for closed groups and is not a public mass-distribution substitute.
+- A personal account requires identity verification. For the Philippines, Google lists a Filipino government-issued photo ID and proof of address; address evidence must match the payments profile and be recent.
+- An organization account requires an organization registration document, a government-issued photo ID for an authorized representative, and a D-U-N-S number. Google states that D-U-N-S registration through Dun & Bradstreet is free. Google lists nonprofit as an organization type, but that does not create nonprofit legal status; the organization must already exist and supply acceptable documents.
+- Contact email and phone details must also be verified.
+
+No Android Developer Console account, verification, app registration, D-U-N-S request, payment or legal incorporation has been initiated for FORMA. Under the zero-spending constraint, the project will not create a full developer account now. Recheck official requirements and fees immediately before any distribution decision.
+
+Official references:
+- Android developer verification timeline: https://developer.android.com/developer-verification
+- Developer account types: https://support.google.com/android-developer-console/answer/16641046
+- Required account information and D-U-N-S: https://support.google.com/android-developer-console/answer/16640818
+- Philippines identity/address documents: https://support.google.com/android-developer-console/answer/16501669?co=GENIE.CountryCode%3DPH
+- Verification, limited distribution and fee guidance: https://support.google.com/android-developer-console/answer/16561738
