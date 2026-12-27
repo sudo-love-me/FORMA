@@ -2,6 +2,16 @@
 
 This log records actual build, test, and device evidence. A workflow being queued or running is not a passing result.
 
+## Live reconciliation — 27 December 2026
+
+- **PR #52 / run #985:** head `be20a30751f8ef208925c653b05bf67ab32998a4`. The `Build, test, and emulator smoke test` job completed successfully, including strict Gradle dependency verification, build, unit tests, lint, debug APK upload, emulator boot, install and launch. The separate OSV dependency scan failed. The report identified 17 vulnerability records across 13 affected package instances (2 Critical, 8 High). Several vulnerable artifacts are in the `androidLintTool` configuration. This is a build-tool supply-chain issue requiring remediation; it is not proof that all findings are present in the installed app runtime or exploitable through FORMA. Do not mark the scan passed.
+- **PR #60 / run #996:** run #996 was pending on older commit `ca39b8a2de612876905f194186bc8a688d78617e`, not the current PR #60 head. It is not exact-head verification.
+- **PR #60 / dependency metadata preview run #8:** started on commit `f439cec5be5303353a1f387e820ce7462d36e0bf`; it is a read-only diagnostic preview and does not commit generated metadata. Its result must be inspected before accepting dependency updates. The current PR #60 head has advanced to `31c946c100021cd9967306f8b60f84d8f000a073`.
+- **PR #58 / run #994:** workflow startup failure before any job ran on head `f8f9200376de7b895293aa4fe4d8c20ea199e578`. This is neither a passing result nor a code-test failure.
+- **PR #55:** exact-head Android CI run #974 passed; evaluation documentation only.
+- **PR #56:** isolated GridCraft POC run #10 and Android CI run #803 passed; no physical-device or production adoption evidence.
+- **Physical-device testing:** Samsung Galaxy A33 and A07 remain Not Run.
+
 ## Android CI baseline
 
 - Workflow: [Android CI](../.github/workflows/android-ci.yml)

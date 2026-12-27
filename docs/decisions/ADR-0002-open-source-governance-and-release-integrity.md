@@ -1,7 +1,8 @@
 # ADR-0002: Open-Source Governance and Official Release Integrity
 
-- **Status:** Proposed — awaiting the sole founder's adoption.
+- **Status:** Accepted by the sole founder's explicit direction on 27 December 2026; repository implementation is pending PR #58 merge.
 - **Date:** 27 December 2026
+- **Decision owner:** `sudo-love-me` — sole founder and maintainer.
 - **Scope:** Source contributions, project governance, official application identity, signing, build and distribution.
 - **Organizational status:** FORMA is currently an unincorporated open-source project. No corporation, foundation, nonprofit legal entity, or official Google developer-account holder has been designated.
 
@@ -142,7 +143,7 @@ The public repository and CI system are not trusted to hold production private k
 
 ## Verification
 
-This ADR is considered operational only after the sole founder adopts it and current-phase controls have evidence. It does not certify legal nonprofit status, tax exemption, production signing, Google registration or production-release readiness.
+The governance decision in this ADR was adopted by the founder on 27 December 2026. Individual operational controls remain subject to their stated verification evidence; adoption does not certify legal nonprofit status, tax exemption, production signing, Google registration or production-release readiness. It does not certify legal nonprofit status, tax exemption, production signing, Google registration or production-release readiness.
 
 ## Repository baseline inspected on 27 December 2026
 

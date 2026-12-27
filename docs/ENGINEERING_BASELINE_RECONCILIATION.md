@@ -1,17 +1,17 @@
 # FORMA engineering baseline reconciliation
 
-**Date:** 2026-12-25  
+**Date:** 2026-12-27 (live reconciliation)  
 **Purpose:** Reconcile the uploaded *Team Governance & AI-Assisted Development Policy* and *FORMA Master Design & Engineering Standard v1.0* with the repository's existing documentation and live Android implementation.
 
 ## Authority and source hierarchy
 
-1. The sole founder's documented product decisions govern product direction.
-2. The official Team Governance policy governs team decision rights and repository workflow.
-3. The Master Design & Engineering Standard governs requirements, design, architecture, verification, risk, and documentation discipline.
+1. The founder's explicit project decisions govern current product direction and governance. On 27 December 2026, the founder confirmed the solo-founder/sole-maintainer model and the absence of a second human reviewer.
+2. `docs/TEAM_GOVERNANCE.md` records the adopted solo-maintainer governance policy. Its repository implementation is in PR #58 and remains unmerged from `main`.
+3. The uploaded Master Design & Engineering Standard v1.0 remains the technical baseline for requirements, design, architecture, verification, risk, accessibility, testing and release discipline. The founder-adopted solo-maintainer addendum in PR #58 supersedes only conflicting team-composition, decision-authority, review and approval wording.
 4. Repository ADRs govern accepted technical decisions within their stated scope.
 5. `docs/PROJECT_STATUS.md`, `docs/VERIFICATION_LOG.md`, and source code describe implementation and evidence; specifications are not proof of implementation.
 
-Repository copies of the two uploaded standards are references, not amendments. If any repository wording conflicts with the source policies, the source policy prevails until the founder formally revise it through their agreed governance process.
+The uploaded three-brother governance policy is retained as a historical source record, not as the current decision model. Its team-composition and equal-decision provisions are superseded by the founder's explicit 27 December 2026 decision and the revised governance policy. The original MDES v1.0 is preserved; its technical requirements remain in force except for the governance provisions expressly amended by the accepted solo-maintainer addendum. PR #58 is still unmerged, so `main` continues to contain the previous repository documentation until the founder authorizes the merge.
 
 ## Canonical document map
 

@@ -7,6 +7,21 @@
 **Release status:** No production release; no production signing or distribution setup  
 **Physical devices:** Samsung Galaxy A33 and Samsung Galaxy A07; physical tests remain Not Run
 
+## Live repository reconciliation — 27 December 2026
+
+The following state was checked against GitHub immediately before this update. It supersedes older pending/success statements below when the commit SHA differs.
+
+- **Governance:** The founder's explicit decision is one founder, one product decision-maker and one maintainer, with no second human reviewer. The revised governance policy, ADR-0002 and MDES solo-maintainer addendum are adopted by founder direction; their repository implementation is in PR #58 and remains unmerged from `main`.
+- **PR #60:** current head `31c946c100021cd9967306f8b60f84d8f000a073`. The previous CI run #996 was pending on an earlier head, not this exact SHA. Dependency-metadata preview run #8 is in progress on earlier head `f439cec5be5303353a1f387e820ce7462d36e0bf`. Dependency remediation is not yet verified. The branch still contains overlapping dependency override mechanisms and the committed lockfile still showed older `androidLintTool` versions when inspected.
+- **PR #52:** current head `be20a30751f8ef208925c653b05bf67ab32998a4`. In run #985, the main Android job passed strict dependency verification, build, unit tests, lint, APK packaging, emulator boot and launch. The OSV scan failed: 17 vulnerability records across 13 affected package instances, including 2 Critical and 8 High. Several affected entries are build-time Android lint dependencies, not evidence by themselves of runtime exposure in the installed app. PR #60 is the remediation path; do not suppress the scan.
+- **PR #58:** current head `cdb1537ed6868f808cb1be92c4db591568a0a0b2`. Run #994 ended in `startup_failure` before any job ran; it is not a code test result.
+- **PR #55:** exact-head Android CI run #974 passed. GridCraft remains an evaluation candidate only.
+- **PR #56:** isolated POC run #10 and Android CI #803 passed. This proves a reproducible isolated build only; adoption gates remain open.
+- **PR #57:** closed as superseded by #52; do not duplicate its implementation.
+- **Branch protection:** live ruleset `Protect main` (ID `30490710`) still requires one approval and latest-push approval, requires resolved review threads, blocks deletion and non-fast-forward updates, and has no required CI check. Owner must configure the exact check `Build, test, and emulator smoke test` and remove unavailable second-person approval requirements. The connected GitHub controls cannot write rulesets.
+- **Physical devices:** all Galaxy A33 and A07 acceptance cases remain Not Run.
+- No PR has been merged. No legal filing, incorporation, payment, developer verification, production signing setup or production release has been initiated.
+
 ## Current verified work
 
 - PR #60's hardened Android CI branch passed run #788, including strict Gradle dependency verification, build, tests, lint, APK packaging and emulator launch. PR #60 remains open/unmerged, so main is not yet hardened.

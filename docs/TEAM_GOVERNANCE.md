@@ -1,6 +1,6 @@
 # FORMA Team Governance & AI-Assisted Development Policy
 
-**Document status:** Proposed solo-maintainer policy  
+**Document status:** Adopted by founder decision on 27 December 2026; repository update pending PR #58 merge  
 **Project:** FORMA  
 **Repository:** https://github.com/sudo-love-me/FORMA  
 **Repository owner and sole maintainer:** `sudo-love-me`  
@@ -12,7 +12,7 @@
 
 FORMA is an open-source productivity application maintained by one founder. AI-assisted development is used to research, design, implement, test, review and document the project. Public contributors may propose changes under the project licence.
 
-This policy defines decision authority, contribution boundaries, repository workflow and the safeguards used when there is no second human maintainer or reviewer.
+This policy reflects the founder's explicit decision that FORMA has one founder and maintainer, with no second human reviewer. It defines decision authority, contribution boundaries, repository workflow and compensating safeguards. The policy does not create a legal entity or transfer intellectual property.
 
 ## 2. Roles and authority
 
