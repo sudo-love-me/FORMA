@@ -23,7 +23,7 @@ This log distinguishes exact commit verification from older historical runs. A q
 
 ## Open or superseded work
 
-- PR #71 documentation reconciliation: current head `a1007d8fc1b0187933013c3b14d2e1523b80e1ab`; exact-head run #1156 is in progress. The branch is based on current main and contains documentation only.
+- PR #71 documentation reconciliation: revision `b3f6d20e83ddaadddda379fc42397a64868df8bb` was tested by exact-head run [#1160](https://github.com/sudo-love-me/FORMA/actions/runs/52097836317); the Android build/test/lint/emulator and OSV jobs were in progress at the time of this log entry. Later documentation-only commits must receive their own exact-head CI run. The branch is based on current main and contains documentation only.
 
 - PR #68 SAF browser: exact-head run [#1136](https://github.com/sudo-love-me/FORMA/actions/runs/52094431556) passed, but branch is stale/conflicting against current main. Reconciliation and a new exact-head run are required.
 - PR #29 PDF planning: closed after its plan, requirements baseline and ADR-0009 were incorporated into PR #71.
