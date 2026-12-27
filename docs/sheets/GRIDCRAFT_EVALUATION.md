@@ -9,7 +9,7 @@
 
 Evaluate GridCraft as a replaceable spreadsheet-engine candidate behind a FORMA-owned Kotlin/Compose adapter. Do not fork the full Android app as FORMA's UI, replace the current editor, or add its native dependencies to the production build yet.
 
-The current FORMA editor remains the fallback while an isolated proof of concept (POC) verifies Android build compatibility, workbook fidelity, security boundaries, resource use, and API suitability. The existing Sheets PR is not superseded by this assessment.
+The current FORMA Sheets baseline was merged in PR #69. This isolated proof of concept (POC) evaluates whether GridCraft can later replace or augment the bounded Kotlin engine behind a FORMA-owned adapter; it does not supersede or modify the merged baseline.
 
 ## Evidence reviewed
 
@@ -33,7 +33,7 @@ The upstream architecture and parity documents describe substantial functionalit
 
 The current FORMA Android app uses Kotlin/Compose, compileSdk 36 and minSdk 26. GridCraft Android's documented API 37 build requirement and minSdk 29 (from its Android Gradle configuration reviewed during research) are not a drop-in match. A dependency decision must explicitly address both build-toolchain and minimum-Android-version consequences. Do not silently raise FORMA's minimum supported Android version.
 
-The current FORMA Sheets implementation is on PR #52, branch `feat/forma-sheets-excel-editor`. Its PR description explicitly identifies unsupported features including charts, tables, comments, data validation, defined names, images, macros, advanced formatting, special/shared/array formulas and cross-sheet references. It rejects unsupported active content or formatting rather than silently stripping it. Preserve that fail-closed behavior.
+The current FORMA Sheets baseline is merged in PR #69. It includes Workbook Home/editor navigation, a multi-sheet workbook model, a bounded formula parser/evaluator and function catalogue, XLSX import/export, package/resource limits, export read-back verification and encrypted recovery. Data validation, merged cells, pivot tables, slicers, charts, defined names and several advanced OOXML features remain outside the implemented scope. Unsupported content must continue to be rejected explicitly rather than silently discarded.
 
 ## Code-level observations from the Android wrapper
 
@@ -162,9 +162,9 @@ Compare POC results against the existing FORMA editor and user requirements. Rec
 - The isolated upstream Android application build completed successfully in POC run #10 against the pinned upstream revision. The run uploaded a 16,169,972-byte APK artifact for manual evaluation; this is CI build evidence only, not physical-device validation or a production integration pass.
 - PR #56's associated FORMA Android CI run #803 also completed successfully. The POC remains isolated and unmerged.
 - Documentation update CI run #858 was cancelled after a later documentation commit. Before cancellation, it executed the legacy Android workflow inherited from main: dependency metadata generation ran before verification, and the legacy `Update dependency locks on main` job was present but cancelled. The run is not a complete pass and is not evidence that committed lock/checksum metadata is independently verified. PR #60 contains the hardened strict-verification workflow, but main remains unchanged until the owner authorizes its merge.
-- The current FORMA Sheets PR #52 remains open/draft/unmerged at head `78dd24e83e55b7a3cb82f40f85f7a9a04fac3f0d`. It now includes conditional aggregate functions (`COUNTIF`, `SUMIF`, `AVERAGEIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `COUNTBLANK`), bounded wildcard criteria, range-dimension validation, and a shared formula-function catalog used by the `fx` dropdown and Formulas ribbon. Unit tests were added for these changes, but no exact-head CI run is recorded. Historical run #985 passed the Android build/test/lint/emulator job but its old OSV scan failed because it treated verification metadata as a lockfile. PR #60 separately passed strict dependency verification and lockfile-only OSV on exact-head run #1012; that workflow has not yet reached `main` or PR #52.
+- PR #69 is merged. Its exact-head run #1148 passed, including Android instrumentation tests. The current main branch also passed post-merge run #1149 after PR #69. PR #60's strict dependency-verification workflow is merged and active on main; exact-head run #1012 passed. The current workflow's OSV job scans `app/gradle.lockfile`; the optional GitHub Dependency Review job remains skipped until the repository dependency-graph prerequisite is enabled.
 - Freeze-row and freeze-column settings preserve XLSX pane metadata and round-trip for row-only, column-only and combined orientations, with malformed-dimension rejection. Visual pinning of frozen rows/columns in the scrolling viewport is still not implemented. Row-height and column-width drag resizing are persisted in the workbook model and XLSX codec, but full Excel dimension compatibility and physical-device behavior remain unverified.
-- PR #57 is closed as superseded; its toolbar, formula and search refinements are incorporated into PR #52. Do not duplicate that work.
+- PR #57 is closed as superseded; its applicable toolbar, formula and search refinements are represented in the merged Sheets work. Do not duplicate that work.
 
 ## References
 
@@ -173,7 +173,7 @@ Compare POC results against the existing FORMA editor and user requirements. Rec
 - GridCraft Android README and build instructions: https://github.com/artcraft-android/gridcraft-android
 - GridCraft engine architecture: https://github.com/storytold/gridcraft/blob/main/docs/architecture.md
 - GridCraft target-app parity assessment: https://github.com/storytold/gridcraft/blob/main/docs/target-app-parity.md
-- FORMA Sheets implementation: https://github.com/sudo-love-me/FORMA/pull/52
+- FORMA Sheets implementation: https://github.com/sudo-love-me/FORMA/pull/69
 
 
 ## Updated POC artifact and branch evidence — 27 December 2026
