@@ -80,15 +80,15 @@ private fun extractWordParagraphs(xml: ByteArray): String {
             XmlPullParser.START_TAG -> when (parser.name) {
                 "p" -> inParagraph = true
                 "t" -> inText = true
-                "tab" -> appendBounded(result, "\\t")
-                "br", "cr" -> appendBounded(result, "\\n")
+                "tab" -> appendBounded(result, "\t")
+                "br", "cr" -> appendBounded(result, "\n")
             }
             XmlPullParser.TEXT -> if (inText) appendBounded(result, parser.text.orEmpty())
             XmlPullParser.END_TAG -> when (parser.name) {
                 "t" -> inText = false
                 "p" -> {
-                    if (inParagraph && (result.isEmpty() || result.last() != '\\n')) {
-                        appendBounded(result, "\\n")
+                    if (inParagraph && (result.isEmpty() || result.last() != '\n')) {
+                        appendBounded(result, "\n")
                     }
                     inParagraph = false
                 }
