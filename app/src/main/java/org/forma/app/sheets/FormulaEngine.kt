@@ -29,35 +29,52 @@ class FormulaEngine(
         address: CellAddress,
         visiting: MutableSet<CellAddress>,
         budget: OperationBudget
-    ): CellValue {
+    ): CellValue = budget.withDepth {
         budget.consume()
-        if (!visiting.add(address)) return CellValue.Error(ErrorCode.CIRCULAR)
-        return try {
-            when (val value = worksheet.cell(address).value) {
-                is CellValue.Formula -> {
-                    val expression = try {
-                        Parser(value.expression, worksheet, visiting, budget, maxRangeCells, ::evaluateCell).parse()
-                    } catch (_: FormulaSyntaxException) {
-                        CellValue.Error(ErrorCode.VALUE)
-                    } catch (_: FormulaLimitException) {
-                        CellValue.Error(ErrorCode.NUM)
-                    } catch (_: IllegalArgumentException) {
-                        CellValue.Error(ErrorCode.VALUE)
+        if (!visiting.add(address)) {
+            CellValue.Error(ErrorCode.CIRCULAR)
+        } else {
+            try {
+                when (val value = worksheet.cell(address).value) {
+                    is CellValue.Formula -> {
+                        try {
+                            Parser(value.expression, worksheet, visiting, budget, maxRangeCells, ::evaluateCell).parse()
+                        } catch (_: FormulaSyntaxException) {
+                            CellValue.Error(ErrorCode.VALUE)
+                        } catch (_: FormulaLimitException) {
+                            CellValue.Error(ErrorCode.NUM)
+                        } catch (_: IllegalArgumentException) {
+                            CellValue.Error(ErrorCode.VALUE)
+                        }
                     }
-                    expression
+                    else -> value
                 }
-                else -> value
+            } finally {
+                visiting.remove(address)
             }
-        } finally {
-            visiting.remove(address)
         }
     }
 
-    private class OperationBudget(private val limit: Int) {
+    private class OperationBudget(private val limit: Int, private val maxDepth: Int = 128) {
         private var used = 0
+        private var depth = 0
+
         fun consume() {
             used += 1
             if (used > limit) throw FormulaLimitException()
+        }
+
+        fun <T> withDepth(block: () -> T): T {
+            depth++
+            if (depth > maxDepth) {
+                depth--
+                throw FormulaLimitException()
+            }
+            return try {
+                block()
+            } finally {
+                depth--
+            }
         }
     }
 
@@ -178,6 +195,8 @@ class FormulaEngine(
     ) {
         private val tokens: List<Token>
         private var position = 0
+        private var parseDepth = 0
+        private val maxParseDepth = 128
 
         init {
             require(formula.length <= WorkbookLimits.MAX_FORMULA_LENGTH)
@@ -191,17 +210,26 @@ class FormulaEngine(
         }
 
         private fun expression(minPrecedence: Int): Node {
-            budget.consume()
-            var left = prefix()
-            while (current().type == TokenType.OPERATOR) {
-                val operator = current().text
-                val precedence = precedence(operator)
-                if (precedence < minPrecedence) break
-                advance()
-                val right = expression(precedence + if (operator == "^") 0 else 1)
-                left = Node.Binary(operator, left, right)
+            parseDepth++
+            if (parseDepth > maxParseDepth) {
+                parseDepth--
+                throw FormulaLimitException()
             }
-            return left
+            return try {
+                budget.consume()
+                var left = prefix()
+                while (current().type == TokenType.OPERATOR) {
+                    val operator = current().text
+                    val precedence = precedence(operator)
+                    if (precedence < minPrecedence) break
+                    advance()
+                    val right = expression(precedence + if (operator == "^") 0 else 1)
+                    left = Node.Binary(operator, left, right)
+                }
+                left
+            } finally {
+                parseDepth--
+            }
         }
 
         private fun prefix(): Node {
