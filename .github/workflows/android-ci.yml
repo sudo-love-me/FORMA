@@ -1,8 +1,11 @@
 name: Android CI
 
 on:
+  # Feature and fix branches are validated by their pull_request workflow.
+  # Running both push and pull_request checks on the same commit wastes CI and
+  # causes the two sets of checks to race during rapid branch updates.
   push:
-    branches: [main, 'feat/**', 'fix/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
