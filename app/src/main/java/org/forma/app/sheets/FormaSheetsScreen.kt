@@ -312,7 +312,12 @@ fun FormaSheetsScreen(
                                 val currentWidth = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
                                 columnWidthPreviews[column + 1] = (currentWidth + delta).coerceIn(40.dp, 320.dp)
                             }
-                        })
+                        }) {
+                            Box(
+                                Modifier.align(Alignment.CenterEnd).width(2.dp).fillMaxSize()
+                                    .background(Color(0xFF858585))
+                            )
+                        }
                 }
             }
         }
@@ -342,7 +347,12 @@ fun FormaSheetsScreen(
                                     val currentHeight = rowHeightPreviews[row] ?: rowHeight(row)
                                     rowHeightPreviews[row] = (currentHeight + delta).coerceIn(24.dp, 120.dp)
                                 }
-                            })
+                            }) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.35f)
+                                        .height(2.dp).background(Color(0xFF858585))
+                                )
+                            }
                     }
                     repeat(displayColumns) { column ->
                         val address = CellAddress(row, column + 1)
