@@ -3,6 +3,8 @@ package org.forma.app
 import android.content.Context
 import java.security.MessageDigest
 import java.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Crash recovery for CSV and slide editors.
@@ -21,6 +23,7 @@ object EditorDraftStore {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    /** Blocking storage operation. UI code should use [loadCsvAsync]. */
     fun loadCsv(context: Context, documentUri: String): String? {
         if (!isValidUri(documentUri)) return null
         val prefs = preferences(context)
@@ -59,10 +62,11 @@ object EditorDraftStore {
         }
     }
 
-    fun saveCsv(context: Context, documentUri: String, content: String) {
+    /** Blocking storage operation. UI code should use [saveCsvAsync]. */
+    fun saveCsv(context: Context, documentUri: String, content: String): Boolean {
         val prefs = preferences(context)
         val legacyKey = if (isValidUri(documentUri)) legacyCsvKey(documentUri) else null
-        try {
+        return try {
             require(isValidUri(documentUri)) { "CSV recovery reference is invalid." }
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, csvPurpose(documentUri))
@@ -81,12 +85,15 @@ object EditorDraftStore {
                     .remove(LEGACY_LAST_CSV_URI_KEY)
                     .commit()
             }
+            committed
         } catch (_: Exception) {
             prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
             legacyKey?.let { prefs.edit().remove(it).commit() }
+            false
         }
     }
 
+    /** Blocking storage operation. UI code should use [loadLatestCsvUriAsync]. */
     fun loadLatestCsvUri(context: Context): String? {
         val prefs = preferences(context)
         val encrypted = prefs.getString(LAST_CSV_URI_KEY, null)
@@ -122,8 +129,9 @@ object EditorDraftStore {
         }
     }
 
-    fun clearCsv(context: Context, documentUri: String) {
-        if (!isValidUri(documentUri)) return
+    /** Blocking storage operation. UI code should use [clearCsvAsync]. */
+    fun clearCsv(context: Context, documentUri: String): Boolean {
+        if (!isValidUri(documentUri)) return false
         val prefs = preferences(context)
         val editor = prefs.edit()
             .remove(csvEncryptedKey(documentUri))
@@ -140,9 +148,10 @@ object EditorDraftStore {
             }
             if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
         }
-        editor.commit()
+        return editor.commit()
     }
 
+    /** Blocking storage operation. UI code should use [loadPresentationAsync]. */
     fun loadPresentation(context: Context): String? {
         val prefs = preferences(context)
         val encrypted = prefs.getString(PRESENTATION_KEY, null)
@@ -177,29 +186,68 @@ object EditorDraftStore {
         }
     }
 
-    fun savePresentation(context: Context, content: String) {
+    /** Blocking storage operation. UI code should use [savePresentationAsync]. */
+    fun savePresentation(context: Context, content: String): Boolean {
         val prefs = preferences(context)
-        try {
+        return try {
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
-            if (!prefs.edit()
-                    .putString(PRESENTATION_KEY, ciphertext)
-                    .remove(LEGACY_PRESENTATION_KEY)
-                    .commit()
-            ) {
-                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            }
+            val committed = prefs.edit()
+                .putString(PRESENTATION_KEY, ciphertext)
+                .remove(LEGACY_PRESENTATION_KEY)
+                .commit()
+            if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            committed
         } catch (_: Exception) {
             prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            false
         }
     }
 
-    fun clearPresentation(context: Context) {
+    /** Blocking storage operation. UI code should use [clearPresentationAsync]. */
+    fun clearPresentation(context: Context): Boolean =
         preferences(context).edit()
             .remove(PRESENTATION_KEY)
             .remove(LEGACY_PRESENTATION_KEY)
             .commit()
+
+    fun hasCsvDraft(context: Context, documentUri: String): Boolean {
+        if (!isValidUri(documentUri)) return false
+        val prefs = preferences(context)
+        return prefs.contains(csvEncryptedKey(documentUri)) || prefs.contains(legacyCsvKey(documentUri))
     }
+
+    fun hasPresentationDraft(context: Context): Boolean {
+        val prefs = preferences(context)
+        return prefs.contains(PRESENTATION_KEY) || prefs.contains(LEGACY_PRESENTATION_KEY)
+    }
+
+    suspend fun loadCsvAsync(context: Context, documentUri: String): String? =
+        withContext(Dispatchers.IO) { loadCsv(context, documentUri) }
+
+    suspend fun saveCsvAsync(context: Context, documentUri: String, content: String): Boolean =
+        withContext(Dispatchers.IO) { saveCsv(context, documentUri, content) }
+
+    suspend fun loadLatestCsvUriAsync(context: Context): String? =
+        withContext(Dispatchers.IO) { loadLatestCsvUri(context) }
+
+    suspend fun clearCsvAsync(context: Context, documentUri: String): Boolean =
+        withContext(Dispatchers.IO) { clearCsv(context, documentUri) }
+
+    suspend fun loadPresentationAsync(context: Context): String? =
+        withContext(Dispatchers.IO) { loadPresentation(context) }
+
+    suspend fun savePresentationAsync(context: Context, content: String): Boolean =
+        withContext(Dispatchers.IO) { savePresentation(context, content) }
+
+    suspend fun clearPresentationAsync(context: Context): Boolean =
+        withContext(Dispatchers.IO) { clearPresentation(context) }
+
+    suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
+        withContext(Dispatchers.IO) { hasCsvDraft(context, documentUri) }
+
+    suspend fun hasPresentationDraftAsync(context: Context): Boolean =
+        withContext(Dispatchers.IO) { hasPresentationDraft(context) }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
         val legacyKeys = prefs.all.keys.filter {
