@@ -13,6 +13,8 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import android.widget.Toast
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -394,6 +396,36 @@ private fun PdfReaderScreen(
             ) { Text("Next") }
         }
     }
+}
+
+private fun readBoundedUtf8Document(
+    context: Context,
+    uri: Uri,
+    maximumBytes: Int = 1_048_576
+): String {
+    require(maximumBytes in 1..1_048_576) { "The text editor size limit is invalid." }
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
+    val bytes = input.use { stream ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            if (count == 0) continue
+            if (count > maximumBytes - total) {
+                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
+            }
+            total += count
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    }
+    val decoder = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+    return decoder.decode(ByteBuffer.wrap(bytes)).toString()
 }
 
 private fun openWithInstalledApp(context: Context, document: RecentDocument) {
@@ -847,56 +879,64 @@ private fun FormaWorkspace(
     }
 
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
-        try {
-            val uri = Uri.parse(document.uri)
-            if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-                throw SecurityException("FORMA no longer has permission to open this file.")
-            }
-            val type = context.contentResolver.getType(uri).orEmpty()
-            when {
-                type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
-                type.startsWith("image/") -> imageUri = document.uri
-                type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
-                type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 1_048_576) { "This text file is larger than FORMA's 1 MB editor limit." }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
+        safFolderScope.launch {
+            try {
+                val uri = Uri.parse(document.uri)
+                val (type, textContent) = withContext(Dispatchers.IO) {
+                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                        throw SecurityException("FORMA no longer has permission to open this file.")
                     }
-                    noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
+                    val mimeType = context.contentResolver.getType(uri).orEmpty()
+                    val text = if (
+                        mimeType == "text/plain" ||
+                        document.displayName.endsWith(".txt", true)
+                    ) {
+                        readBoundedUtf8Document(context, uri)
+                    } else {
+                        null
+                    }
+                    mimeType to text
                 }
-                else -> openWithInstalledApp(context, document)
-            }
-        } catch (failure: Exception) {
-            if (isRecoverableDocumentAccessFailure(failure)) {
-                recentDocuments = RecentDocumentStore.remove(context, document)
-                Toast.makeText(
-                    context,
-                    "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
-                    Toast.LENGTH_LONG
-                ).show()
-                openDocument.launch(arrayOf("*/*"))
-            } else {
-                Toast.makeText(
-                    context,
-                    failure.message ?: "FORMA could not open this file.",
-                    Toast.LENGTH_LONG
-                ).show()
+                when {
+                    type == "application/pdf" || document.displayName.endsWith(".pdf", true) ->
+                        pdfUri = document.uri
+                    type.startsWith("image/") -> imageUri = document.uri
+                    type == "text/csv" || document.displayName.endsWith(".csv", true) ->
+                        csvUri = document.uri
+                    type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
+                        noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
+                        noteBody = textContent.orEmpty()
+                        noteUri = uri.toString()
+                        editorHeading = "Edit text file"
+                        saveButtonLabel = "Save"
+                        isCreatingNote = true
+                    }
+                    else -> openWithInstalledApp(context, document)
+                }
+            } catch (failure: Exception) {
+                if (isRecoverableDocumentAccessFailure(failure)) {
+                    val updated = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            RecentDocumentStore.remove(context, document)
+                        }
+                    }
+                    recentDocuments = updated
+                    starredDocumentUris = withContext(Dispatchers.IO) {
+                        RecentDocumentStore.loadStarred(context)
+                    }
+                    Toast.makeText(
+                        context,
+                        "FORMA can no longer access " + document.displayName + ". Select the file again to restore access.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    openDocument.launch(arrayOf("*/*"))
+                } else {
+                    Toast.makeText(
+                        context,
+                        failure.message ?: "FORMA could not open this file.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
