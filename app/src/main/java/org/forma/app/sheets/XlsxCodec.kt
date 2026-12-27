@@ -316,8 +316,12 @@ object XlsxCodec {
                     paneSeen = true
                     val state = parser.getAttributeValue(null, "state")
                     if (state != "frozen") throw IOException("Only frozen worksheet panes are supported.")
-                    frozenColumns = parser.getAttributeValue(null, "xSplit")?.toIntOrNull() ?: 0
-                    frozenRows = parser.getAttributeValue(null, "ySplit")?.toIntOrNull() ?: 0
+                    val rawFrozenColumns = parser.getAttributeValue(null, "xSplit")
+                    val rawFrozenRows = parser.getAttributeValue(null, "ySplit")
+                    frozenColumns = if (rawFrozenColumns == null) 0 else
+                        rawFrozenColumns.toIntOrNull() ?: throw IOException("Invalid frozen-column count.")
+                    frozenRows = if (rawFrozenRows == null) 0 else
+                        rawFrozenRows.toIntOrNull() ?: throw IOException("Invalid frozen-row count.")
                     if (frozenRows !in 0 until WorkbookLimits.MAX_ROWS ||
                         frozenColumns !in 0 until WorkbookLimits.MAX_COLUMNS ||
                         (frozenRows == 0 && frozenColumns == 0)
