@@ -1,0 +1,73 @@
+package org.forma.app
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PdfToWordExtractionInstrumentedTest {
+    @Test
+    fun extractsSelectableTextAndPageBoundaries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PDFBoxResourceLoader.init(context)
+        val fixture = File.createTempFile("forma-pdf-to-word-test-", ".pdf", context.cacheDir)
+        try {
+            PDDocument().use { document ->
+                addTextPage(document, "First page text")
+                addTextPage(document, "Second page text")
+                document.save(fixture)
+            }
+
+            val result = extractPdfTextFromFile(context, fixture, "fixture.pdf")
+            assertEquals(2, result.pageCount)
+            assertEquals(2, result.pagesWithText)
+            assertEquals("First page text", result.pageText[0])
+            assertEquals("Second page text", result.pageText[1])
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun reportsImageOnlyOrBlankPdfWithoutClaimingOcr() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PDFBoxResourceLoader.init(context)
+        val fixture = File.createTempFile("forma-pdf-to-word-empty-", ".pdf", context.cacheDir)
+        try {
+            PDDocument().use { document ->
+                document.addPage(PDPage())
+                document.save(fixture)
+            }
+
+            val failure = runCatching {
+                extractPdfTextFromFile(context, fixture, "blank.pdf")
+            }.exceptionOrNull()
+            assertTrue(failure?.message.orEmpty().contains("No selectable text"))
+            assertTrue(failure?.message.orEmpty().contains("OCR is not included"))
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    private fun addTextPage(document: PDDocument, text: String) {
+        val page = PDPage()
+        document.addPage(page)
+        PDPageContentStream(document, page).use { stream ->
+            stream.beginText()
+            stream.setFont(PDType1Font.HELVETICA, 12f)
+            stream.newLineAtOffset(48f, 720f)
+            stream.showText(text)
+            stream.endText()
+        }
+    }
+}
