@@ -242,8 +242,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  dependency-review-prerequisite:
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true'
+    name: Dependency review prerequisite
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Explain dependency graph prerequisite
+        run: |
+          echo "::notice title=Dependency review skipped::Enable the repository Dependency graph and set FORMA_DEPENDENCY_GRAPH_ENABLED=true to activate vulnerability review."
+          echo "The dependency review action is intentionally skipped until GitHub Dependency Graph is enabled."
+
   dependency-review:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true'
     name: Dependency vulnerability review
     runs-on: ubuntu-latest
     permissions:
