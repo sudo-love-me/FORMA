@@ -235,6 +235,7 @@ $numFmts
     }
 
     private fun builtInFormat(id: Int): String = when (id) {
+        0 -> "General"
         1 -> "0"
         2 -> "0.00"
         3 -> "#,##0"
