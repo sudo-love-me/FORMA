@@ -11,6 +11,7 @@ import android.graphics.pdf.PdfDocument
 import android.media.ExifInterface
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -105,7 +106,8 @@ private data class ImagePdfItem(
     val uri: Uri,
     val name: String,
     val thumbnail: Bitmap,
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    val persistedReadPermission: Boolean = false
 )
 
 @Composable
@@ -117,6 +119,7 @@ internal fun ImageToPdfScreen(
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
     val latestImages by rememberUpdatedState(images.toList())
+    val latestPendingPdf by rememberUpdatedState(pendingPdf)
     var selectedPage by remember { mutableIntStateOf(0) }
     var pageSize by remember { mutableStateOf(ImagePdfPageSize.A4) }
     var orientation by remember { mutableStateOf(ImagePdfOrientation.AUTO) }
@@ -163,6 +166,7 @@ internal fun ImageToPdfScreen(
                     saveError = null
                     onSaved()
                 } catch (failure: Exception) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
                     saveError = failure.message ?: "The storage provider could not save the PDF."
                     status = "PDF wasn't saved. Your generated copy is still available to retry."
                 } finally {
@@ -194,10 +198,11 @@ internal fun ImageToPdfScreen(
                                 readImagePdfItem(context, uri)
                             }
                             val permissionFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            runCatching {
+                            val persistedPermission = runCatching {
                                 context.contentResolver.takePersistableUriPermission(uri, permissionFlags)
-                            }
-                            images.add(item)
+                                true
+                            }.getOrDefault(false)
+                            images.add(item.copy(persistedReadPermission = persistedPermission))
                             added++
                         } catch (failure: Exception) {
                             rejected++
@@ -219,8 +224,18 @@ internal fun ImageToPdfScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            latestImages.forEach { item -> if (!item.thumbnail.isRecycled) item.thumbnail.recycle() }
-            pendingPdf?.delete()
+            latestImages.forEach { item ->
+                if (!item.thumbnail.isRecycled) item.thumbnail.recycle()
+                if (item.persistedReadPermission) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            item.uri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                }
+            }
+            latestPendingPdf?.delete()
         }
     }
 
@@ -300,17 +315,38 @@ internal fun ImageToPdfScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
-                                        onClick = { images[index] = item.copy(rotationDegrees = (item.rotationDegrees + 90) % 360); selectedPage = index },
+                                        onClick = {
+                                        images[index] = item.copy(rotationDegrees = (item.rotationDegrees + 90) % 360)
+                                        selectedPage = index
+                                        pendingPdf?.delete()
+                                        pendingPdf = null
+                                    },
                                         enabled = !busy,
                                         modifier = Modifier.size(36.dp)
                                     ) { FormaSvgIcon("rotate_right", "Rotate ${item.name} clockwise", Modifier.size(20.dp)) }
                                     IconButton(
-                                        onClick = { if (index > 0) { val current = images.removeAt(index); images.add(index - 1, current); selectedPage = index - 1 } },
+                                        onClick = {
+                                            if (index > 0) {
+                                                val current = images.removeAt(index)
+                                                images.add(index - 1, current)
+                                                selectedPage = index - 1
+                                                pendingPdf?.delete()
+                                                pendingPdf = null
+                                            }
+                                        },
                                         enabled = !busy && index > 0,
                                         modifier = Modifier.size(32.dp)
                                     ) { FormaSvgIcon("arrow_upward", "Move ${item.name} earlier", Modifier.size(18.dp), if (index > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
                                     IconButton(
-                                        onClick = { if (index < images.lastIndex) { val current = images.removeAt(index); images.add(index + 1, current); selectedPage = index + 1 } },
+                                        onClick = {
+                                            if (index < images.lastIndex) {
+                                                val current = images.removeAt(index)
+                                                images.add(index + 1, current)
+                                                selectedPage = index + 1
+                                                pendingPdf?.delete()
+                                                pendingPdf = null
+                                            }
+                                        },
                                         enabled = !busy && index < images.lastIndex,
                                         modifier = Modifier.size(32.dp)
                                     ) { FormaSvgIcon("arrow_downward", "Move ${item.name} later", Modifier.size(18.dp), if (index < images.lastIndex) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)) }
@@ -318,6 +354,14 @@ internal fun ImageToPdfScreen(
                                         onClick = {
                                             val removed = images.removeAt(index)
                                             if (!removed.thumbnail.isRecycled) removed.thumbnail.recycle()
+                                            if (removed.persistedReadPermission) {
+                                                runCatching {
+                                                    context.contentResolver.releasePersistableUriPermission(
+                                                        removed.uri,
+                                                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                                    )
+                                                }
+                                            }
                                             selectedPage = selectedPage.coerceAtMost((images.size - 1).coerceAtLeast(0))
                                             pendingPdf?.delete()
                                             pendingPdf = null
