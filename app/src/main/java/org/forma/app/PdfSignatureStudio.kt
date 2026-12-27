@@ -58,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -150,6 +152,7 @@ internal fun PdfSignatureStudio(
     var documentIsEncrypted by remember { mutableStateOf(false) }
     var showPasswordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var passwordError by remember { mutableStateOf<String?>(null) }
     var passwordPromptForDraft by remember { mutableStateOf(false) }
     var documentUri by remember { mutableStateOf<String?>(null) }
@@ -301,6 +304,7 @@ internal fun PdfSignatureStudio(
         pdfBytes = null
         documentPassword = null
         passwordInput = ""
+        passwordVisible = false
         passwordError = null
         showPasswordDialog = false
         passwordPromptForDraft = false
@@ -368,6 +372,7 @@ internal fun PdfSignatureStudio(
                     loaded = null
                     pdfName = displayName
                     passwordInput = ""
+                    passwordVisible = false
                     passwordError = null
                     passwordPromptForDraft = false
 
@@ -527,6 +532,7 @@ internal fun PdfSignatureStudio(
                     stage = SignatureStage.CREATE.name
                 }
                 passwordInput = ""
+                passwordVisible = false
                 passwordError = null
                 showPasswordDialog = false
                 passwordPromptForDraft = false
@@ -752,6 +758,7 @@ internal fun PdfSignatureStudio(
                         showPasswordDialog = true
                         passwordPromptForDraft = true
                         passwordInput = ""
+                        passwordVisible = false
                         passwordError = if (inspection != null) {
                             "This password permits viewing only. Enter the PDF owner password to sign this document."
                         } else null
@@ -1262,8 +1269,44 @@ internal fun PdfSignatureStudio(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("PDF password") },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                enabled = !busy,
+                                modifier = Modifier.semantics {
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                }
+                            ) {
+                                Canvas(modifier = Modifier.size(24.dp)) {
+                                    val scale = size.width / 24f
+                                    val eye = Path().apply {
+                                        moveTo(2f * scale, 12f * scale)
+                                        cubicTo(5.2f * scale, 6.7f * scale, 9f * scale, 4f * scale, 12f * scale, 4f * scale)
+                                        cubicTo(15f * scale, 4f * scale, 18.8f * scale, 6.7f * scale, 22f * scale, 12f * scale)
+                                        cubicTo(18.8f * scale, 17.3f * scale, 15f * scale, 20f * scale, 12f * scale, 20f * scale)
+                                        cubicTo(9f * scale, 20f * scale, 5.2f * scale, 17.3f * scale, 2f * scale, 12f * scale)
+                                        close()
+                                    }
+                                    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    drawPath(eye, iconColor, style = Stroke(width = 1.8f * scale))
+                                    drawCircle(iconColor, radius = 3f * scale, center = Offset(12f * scale, 12f * scale))
+                                    if (!passwordVisible) {
+                                        drawLine(
+                                            color = iconColor,
+                                            start = Offset(4f * scale, 20f * scale),
+                                            end = Offset(20f * scale, 4f * scale),
+                                            strokeWidth = 1.8f * scale
+                                        )
+                                    }
+                                }
+                            }
+                        },
                         isError = passwordError != null,
                         supportingText = {
                             Text(passwordError ?: "The password stays in memory only and is not saved in your signing draft.")
