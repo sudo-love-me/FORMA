@@ -313,7 +313,7 @@ class FormulaEngine(
             if (left is CellValue.Error) return left
             if (right is CellValue.Error) return right
             return when (node.operator) {
-                "&" -> CellValue.Text(asText(left) + asText(right))
+                "&" -> concatenateText(left, right)
                 "=" -> CellValue.BooleanValue(compareValues(left, right) == 0)
                 "<>" -> CellValue.BooleanValue(compareValues(left, right) != 0)
                 "<" -> CellValue.BooleanValue(compareValues(left, right) < 0)
@@ -478,6 +478,16 @@ class FormulaEngine(
                 }
             }
             return result
+        }
+
+        private fun concatenateText(left: CellValue, right: CellValue): CellValue {
+            val leftText = asText(left)
+            val rightText = asText(right)
+            val maxLength = WorkbookLimits.MAX_CELL_TEXT_LENGTH
+            if (rightText.length > maxLength - leftText.length) {
+                return CellValue.Error(ErrorCode.VALUE)
+            }
+            return CellValue.Text(leftText + rightText)
         }
 
         private fun number(value: Double): CellValue =
