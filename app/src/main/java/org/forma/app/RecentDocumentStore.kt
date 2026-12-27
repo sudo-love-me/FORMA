@@ -418,10 +418,7 @@ object RecentDocumentStore {
         setStarred(context, document.uri, false)
 
         val uri = Uri.parse(document.uri)
-        if (DocumentsContract.isTreeUri(uri)) {
-            // The permission belongs to the root tree, not an individual child document.
-            SafTreeStore.releaseTreeGrantIfUnused(context, uri)
-        } else {
+        if (!DocumentsContract.isTreeUri(uri)) {
             try {
                 context.contentResolver.releasePersistableUriPermission(
                     uri,
@@ -433,6 +430,7 @@ object RecentDocumentStore {
                 // The URI may no longer have a persisted grant.
             }
         }
+        // Tree grants are released by the caller after recent and collection references are updated.
         return updated
     }
 
