@@ -157,7 +157,7 @@ internal object FormaSafFiles {
                     failure
                 )
             }
-            validateMoveTarget(source.uri, targetParent.uri, true, targetIsDescendant)
+            validateMoveTarget(source.uri.toString(), targetParent.uri.toString(), true, targetIsDescendant)
         }
         if (sourceParent.uri == targetParent.uri) return
         DocumentsContract.moveDocument(
@@ -178,8 +178,8 @@ internal object FormaSafFiles {
     }
 
     internal fun validateMoveTarget(
-        sourceUri: Uri,
-        targetParentUri: Uri,
+        sourceUri: String,
+        targetParentUri: String,
         sourceIsDirectory: Boolean,
         targetIsDescendant: Boolean
     ) {
