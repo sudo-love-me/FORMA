@@ -1554,7 +1554,8 @@ private fun FormaWorkspace(
         },
         bottomBar = {}
     ) { padding ->
-        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen
+        val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote;
+        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
         if (showSheetsHome) {
