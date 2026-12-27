@@ -108,13 +108,14 @@ internal object SafTreeStore {
 
     internal fun releaseTreeGrantIfUnused(context: Context, documentUri: Uri) {
         val authority = documentUri.authority ?: return
-        if (!DocumentsContract.isTreeUri(documentUri)) return
+        if (!documentUri.scheme.equals("content", ignoreCase = true)) return
+        // Recent files and collections store child document URIs, not only the tree URI.
+        // Both URI forms carry the original tree ID in the SAF URI path.
         val treeUri = try {
-            DocumentsContract.buildTreeDocumentUri(
-                authority,
-                DocumentsContract.getTreeDocumentId(documentUri)
-            )
+            val treeDocumentId = DocumentsContract.getTreeDocumentId(documentUri)
+            DocumentsContract.buildTreeDocumentUri(authority, treeDocumentId)
         } catch (_: IllegalArgumentException) {
+            // Ordinary single-document URIs have no tree grant to release.
             return
         }
         if (decryptStoredTreeUri(context) == treeUri) return
