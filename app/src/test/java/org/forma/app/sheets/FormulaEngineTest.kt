@@ -184,4 +184,103 @@ class FormulaEngineTest {
         )
     }
 
+    @Test
+    fun evaluatesConditionalAggregateFunctions() {
+        val worksheet = sheet(
+            "A1" to CellValue.Number(1.0),
+            "A2" to CellValue.Number(3.0),
+            "A3" to CellValue.Number(4.0),
+            "A4" to CellValue.Text("5"),
+            "A5" to CellValue.Blank,
+            "B1" to CellValue.Number(10.0),
+            "B2" to CellValue.Number(20.0),
+            "B3" to CellValue.Number(30.0),
+            "B4" to CellValue.Number(40.0),
+            "B5" to CellValue.Number(50.0),
+            "C1" to CellValue.Formula("=COUNTIF(A1:A5,\">=3\")"),
+            "C2" to CellValue.Formula("=SUMIF(A1:A5,\">=3\",B1:B5)"),
+            "C3" to CellValue.Formula("=AVERAGEIF(A1:A5,\">=3\",B1:B5)")
+        )
+        val engine = FormulaEngine(worksheet)
+        assertEquals(CellValue.Number(3.0), engine.evaluate(CellAddress.parse("C1")))
+        assertEquals(CellValue.Number(90.0), engine.evaluate(CellAddress.parse("C2")))
+        assertEquals(CellValue.Number(30.0), engine.evaluate(CellAddress.parse("C3")))
+    }
+
+    @Test
+    fun supportsConditionalCriteriaWildcardsAndEscapes() {
+        val worksheet = sheet(
+            "A1" to CellValue.Text("Apple"),
+            "A2" to CellValue.Text("apricot"),
+            "A3" to CellValue.Text("banana"),
+            "A4" to CellValue.Text("*star"),
+            "A5" to CellValue.Blank,
+            "B1" to CellValue.Text("x"),
+            "B2" to CellValue.Text("x"),
+            "B3" to CellValue.Text("x"),
+            "B4" to CellValue.Text("x"),
+            "B5" to CellValue.Text("x"),
+            "C1" to CellValue.Formula("=COUNTIF(A1:A5,\"ap*\")"),
+            "C2" to CellValue.Formula("=COUNTIF(A1:A5,\"~*star\")"),
+            "C3" to CellValue.Formula("=COUNTIFS(A1:A5,\"ap*\",B1:B5,\"x\")")
+        )
+        val engine = FormulaEngine(worksheet)
+        assertEquals(CellValue.Number(2.0), engine.evaluate(CellAddress.parse("C1")))
+        assertEquals(CellValue.Number(1.0), engine.evaluate(CellAddress.parse("C2")))
+        assertEquals(CellValue.Number(2.0), engine.evaluate(CellAddress.parse("C3")))
+    }
+
+    @Test
+    fun evaluatesSumIfsAverageIfsAndCountBlank() {
+        val worksheet = sheet(
+            "A1" to CellValue.Number(1.0),
+            "A2" to CellValue.Number(2.0),
+            "A3" to CellValue.Number(3.0),
+            "A4" to CellValue.Blank,
+            "B1" to CellValue.Text("x"),
+            "B2" to CellValue.Text("y"),
+            "B3" to CellValue.Text("x"),
+            "B4" to CellValue.Text("x"),
+            "C1" to CellValue.Number(10.0),
+            "C2" to CellValue.Number(20.0),
+            "C3" to CellValue.Number(30.0),
+            "C4" to CellValue.Number(40.0),
+            "D1" to CellValue.Formula("=SUMIFS(C1:C4,A1:A4,\">1\",B1:B4,\"x\")"),
+            "D2" to CellValue.Formula("=AVERAGEIFS(C1:C4,A1:A4,\">=2\",B1:B4,\"x\")"),
+            "D3" to CellValue.Formula("=COUNTBLANK(A1:A4)")
+        )
+        val engine = FormulaEngine(worksheet)
+        assertEquals(CellValue.Number(30.0), engine.evaluate(CellAddress.parse("D1")))
+        assertEquals(CellValue.Number(30.0), engine.evaluate(CellAddress.parse("D2")))
+        assertEquals(CellValue.Number(1.0), engine.evaluate(CellAddress.parse("D3")))
+    }
+
+    @Test
+    fun rejectsMismatchedConditionalAggregateRanges() {
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            result(
+                "A1" to CellValue.Number(1.0),
+                "A2" to CellValue.Number(2.0),
+                "A3" to CellValue.Number(3.0),
+                "B1" to CellValue.Number(10.0),
+                "B2" to CellValue.Number(20.0),
+                "C1" to CellValue.Formula("=SUMIF(A1:A3,\">0\",B1:B2)"),
+                target = "C1"
+            )
+        )
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            result(
+                "A1" to CellValue.Number(1.0),
+                "A2" to CellValue.Number(2.0),
+                "A3" to CellValue.Number(3.0),
+                "B1" to CellValue.Text("x"),
+                "B2" to CellValue.Text("x"),
+                "C1" to CellValue.Formula("=COUNTIFS(A1:A3,\">0\",B1:B2,\"x\")"),
+                target = "C1"
+            )
+        )
+    }
+
 }

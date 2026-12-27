@@ -537,6 +537,14 @@ class FormulaEngine(
                 val rounded = floor(abs(operand) * factor + 0.5) / factor
                 return number(if (operand < 0.0) -rounded else rounded)
             }
+            if (node.name == "COUNTBLANK") return evaluateCountBlank(node)
+            if (node.name == "COUNTIF") return evaluateCountIf(node)
+            if (node.name == "SUMIF") return evaluateConditionalAggregate(node, average = false)
+            if (node.name == "AVERAGEIF") return evaluateConditionalAggregate(node, average = true)
+            if (node.name == "COUNTIFS") return evaluateCountIfs(node)
+            if (node.name == "SUMIFS") return evaluateConditionalAggregateIfs(node, average = false)
+            if (node.name == "AVERAGEIFS") return evaluateConditionalAggregateIfs(node, average = true)
+
             val flattened = node.arguments.flatMap { argument ->
                 collectArgumentValues(argument) ?: return CellValue.Error(ErrorCode.VALUE)
             }
@@ -551,6 +559,343 @@ class FormulaEngine(
                 "COUNTA" -> number(flattened.count { it != CellValue.Blank }.toDouble())
                 else -> CellValue.Error(ErrorCode.NAME)
             }
+        }
+
+        private data class Criteria(
+            val operator: String,
+            val expected: CellValue,
+            val wildcardTokens: List<WildcardToken>?
+        )
+
+        private sealed interface WildcardToken {
+            data class Literal(val codePoint: Int) : WildcardToken
+            data object AnyOne : WildcardToken
+            data object AnyMany : WildcardToken
+        }
+
+        private fun evaluateCountBlank(node: Node.Function): CellValue {
+            if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
+            val values = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val count = values.count { it == CellValue.Blank || (it is CellValue.Text && it.value.isEmpty()) }
+            return number(count.toDouble())
+        }
+
+        private fun evaluateCountIf(node: Node.Function): CellValue {
+            if (node.arguments.size != 2) return CellValue.Error(ErrorCode.VALUE)
+            val values = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val rawCriteria = evaluateNode(node.arguments[1])
+            if (rawCriteria is CellValue.Error) return rawCriteria
+            val criteria = parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
+            val count = values.count { matchesCriteria(it, criteria) }
+            return number(count.toDouble())
+        }
+
+        private fun evaluateConditionalAggregate(
+            node: Node.Function,
+            average: Boolean
+        ): CellValue {
+            if (node.arguments.size !in 2..3) return CellValue.Error(ErrorCode.VALUE)
+            val criteriaValues = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val rawCriteria = evaluateNode(node.arguments[1])
+            if (rawCriteria is CellValue.Error) return rawCriteria
+            val criteria = parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
+            val aggregateValues = if (node.arguments.size == 3) {
+                collectRangeValues(node.arguments[2]) ?: return CellValue.Error(ErrorCode.VALUE)
+            } else {
+                criteriaValues
+            }
+            if (aggregateValues.size != criteriaValues.size) return CellValue.Error(ErrorCode.VALUE)
+
+            var sum = 0.0
+            var numericCount = 0
+            for (index in criteriaValues.indices) {
+                if (!matchesCriteria(criteriaValues[index], criteria)) continue
+                when (val value = aggregateValues[index]) {
+                    is CellValue.Error -> return value
+                    is CellValue.Number -> {
+                        sum += value.value
+                        numericCount++
+                        if (!sum.isFinite()) return CellValue.Error(ErrorCode.NUM)
+                    }
+                    else -> Unit
+                }
+            }
+            return if (average) {
+                if (numericCount == 0) CellValue.Error(ErrorCode.DIV_ZERO)
+                else number(sum / numericCount)
+            } else {
+                number(sum)
+            }
+        }
+
+        private fun evaluateCountIfs(node: Node.Function): CellValue {
+            if (node.arguments.size < 2 || node.arguments.size % 2 != 0) {
+                return CellValue.Error(ErrorCode.VALUE)
+            }
+            val ranges = ArrayList<List<CellValue>>(node.arguments.size / 2)
+            val criteria = ArrayList<Criteria>(node.arguments.size / 2)
+            for (index in node.arguments.indices step 2) {
+                val range = collectRangeValues(node.arguments[index]) ?: return CellValue.Error(ErrorCode.VALUE)
+                val rawCriteria = evaluateNode(node.arguments[index + 1])
+                if (rawCriteria is CellValue.Error) return rawCriteria
+                ranges += range
+                criteria += parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
+            }
+            val expectedSize = ranges.first().size
+            if (ranges.any { it.size != expectedSize }) return CellValue.Error(ErrorCode.VALUE)
+
+            var count = 0
+            for (index in 0 until expectedSize) {
+                var matchesAll = true
+                for (rangeIndex in ranges.indices) {
+                    if (!matchesCriteria(ranges[rangeIndex][index], criteria[rangeIndex])) {
+                        matchesAll = false
+                        break
+                    }
+                }
+                if (matchesAll) count++
+            }
+            return number(count.toDouble())
+        }
+
+        private fun evaluateConditionalAggregateIfs(
+            node: Node.Function,
+            average: Boolean
+        ): CellValue {
+            if (node.arguments.size < 3 || (node.arguments.size - 1) % 2 != 0) {
+                return CellValue.Error(ErrorCode.VALUE)
+            }
+            val aggregateValues = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val ranges = ArrayList<List<CellValue>>((node.arguments.size - 1) / 2)
+            val criteria = ArrayList<Criteria>((node.arguments.size - 1) / 2)
+            for (index in 1 until node.arguments.size step 2) {
+                val range = collectRangeValues(node.arguments[index]) ?: return CellValue.Error(ErrorCode.VALUE)
+                val rawCriteria = evaluateNode(node.arguments[index + 1])
+                if (rawCriteria is CellValue.Error) return rawCriteria
+                ranges += range
+                criteria += parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
+            }
+            if (ranges.any { it.size != aggregateValues.size }) return CellValue.Error(ErrorCode.VALUE)
+
+            var sum = 0.0
+            var numericCount = 0
+            for (index in aggregateValues.indices) {
+                var matchesAll = true
+                for (rangeIndex in ranges.indices) {
+                    if (!matchesCriteria(ranges[rangeIndex][index], criteria[rangeIndex])) {
+                        matchesAll = false
+                        break
+                    }
+                }
+                if (!matchesAll) continue
+                when (val value = aggregateValues[index]) {
+                    is CellValue.Error -> return value
+                    is CellValue.Number -> {
+                        sum += value.value
+                        numericCount++
+                        if (!sum.isFinite()) return CellValue.Error(ErrorCode.NUM)
+                    }
+                    else -> Unit
+                }
+            }
+            return if (average) {
+                if (numericCount == 0) CellValue.Error(ErrorCode.DIV_ZERO)
+                else number(sum / numericCount)
+            } else {
+                number(sum)
+            }
+        }
+
+        private fun collectRangeValues(node: Node): List<CellValue>? {
+            val start: CellAddress
+            val end: CellAddress
+            when (node) {
+                is Node.Reference -> {
+                    start = node.address
+                    end = node.address
+                }
+                is Node.Range -> {
+                    start = node.start
+                    end = node.end
+                }
+                else -> return null
+            }
+            val firstRow = min(start.row, end.row)
+            val lastRow = max(start.row, end.row)
+            val firstColumn = min(start.column, end.column)
+            val lastColumn = max(start.column, end.column)
+            val count = (lastRow - firstRow + 1).toLong() * (lastColumn - firstColumn + 1).toLong()
+            if (count > maxRangeCells) throw FormulaLimitException()
+            val result = ArrayList<CellValue>(count.toInt())
+            for (row in firstRow..lastRow) {
+                for (column in firstColumn..lastColumn) {
+                    budget.consume()
+                    result += resolveCell(CellAddress(row, column), visiting, budget)
+                }
+            }
+            return result
+        }
+
+        private fun parseCriteria(value: CellValue): Criteria? {
+            if (value is CellValue.Error) return null
+            if (value !is CellValue.Text) return Criteria("=", value, null)
+
+            val prefixes = listOf(">=", "<=", "<>", ">", "<", "=")
+            val operator = prefixes.firstOrNull { value.value.startsWith(it) } ?: "="
+            val raw = if (operator == "=" && !value.value.startsWith("=")) {
+                value.value.trim()
+            } else {
+                value.value.substring(operator.length).trim()
+            }
+            val wildcardTokens = if (operator == "=" || operator == "<>") parseWildcardTokens(raw) else null
+            val unescaped = unescapeCriteriaText(raw)
+            val expected = when {
+                unescaped.isEmpty() -> CellValue.Blank
+                unescaped.equals("TRUE", ignoreCase = true) -> CellValue.BooleanValue(true)
+                unescaped.equals("FALSE", ignoreCase = true) -> CellValue.BooleanValue(false)
+                else -> unescaped.toDoubleOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?.let(CellValue::Number)
+                    ?: CellValue.Text(unescaped)
+            }
+            return Criteria(operator, expected, wildcardTokens)
+        }
+
+        private fun parseWildcardTokens(pattern: String): List<WildcardToken>? {
+            val points = pattern.uppercase(Locale.ROOT).codePoints().toArray()
+            val tokens = ArrayList<WildcardToken>(points.size)
+            var hasWildcard = false
+            var index = 0
+            while (index < points.size) {
+                when (val point = points[index]) {
+                    '~'.code -> {
+                        val next = points.getOrNull(index + 1)
+                        if (next == '*'.code || next == '?'.code || next == '~'.code) {
+                            tokens += WildcardToken.Literal(next)
+                            index += 2
+                        } else {
+                            tokens += WildcardToken.Literal(point)
+                            index++
+                        }
+                    }
+                    '*'.code -> {
+                        tokens += WildcardToken.AnyMany
+                        hasWildcard = true
+                        index++
+                    }
+                    '?'.code -> {
+                        tokens += WildcardToken.AnyOne
+                        hasWildcard = true
+                        index++
+                    }
+                    else -> {
+                        tokens += WildcardToken.Literal(point)
+                        index++
+                    }
+                }
+            }
+            return if (hasWildcard) tokens else null
+        }
+
+        private fun unescapeCriteriaText(value: String): String {
+            val result = StringBuilder(value.length)
+            var index = 0
+            while (index < value.length) {
+                if (value[index] == '~' && index + 1 < value.length &&
+                    value[index + 1] in charArrayOf('*', '?', '~')
+                ) {
+                    result.append(value[index + 1])
+                    index += 2
+                } else {
+                    result.append(value[index])
+                    index++
+                }
+            }
+            return result.toString()
+        }
+
+        private fun matchesCriteria(value: CellValue, criteria: Criteria): Boolean {
+            if (value is CellValue.Error) return false
+            val wildcardTokens = criteria.wildcardTokens
+            if (wildcardTokens != null) {
+                val text = when (value) {
+                    is CellValue.Text -> value.value
+                    is CellValue.Number -> value.value.toString()
+                    is CellValue.BooleanValue -> if (value.value) "TRUE" else "FALSE"
+                    CellValue.Blank -> ""
+                    else -> return false
+                }
+                val matched = wildcardMatches(text, wildcardTokens)
+                return if (criteria.operator == "<>") !matched else matched
+            }
+
+            val comparison = compareCriteriaValues(value, criteria.expected)
+            if (comparison == null) return criteria.operator == "<>"
+            return when (criteria.operator) {
+                "=" -> comparison == 0
+                "<>" -> comparison != 0
+                ">" -> comparison > 0
+                "<" -> comparison < 0
+                ">=" -> comparison >= 0
+                "<=" -> comparison <= 0
+                else -> false
+            }
+        }
+
+        private fun compareCriteriaValues(actual: CellValue, expected: CellValue): Int? {
+            if (actual is CellValue.Error || expected is CellValue.Error) return null
+            if (actual is CellValue.Text && expected is CellValue.Text) {
+                return actual.value.compareTo(expected.value, ignoreCase = true)
+            }
+            val actualNumber = criteriaNumber(actual)
+            val expectedNumber = criteriaNumber(expected)
+            if (actualNumber != null && expectedNumber != null) {
+                return actualNumber.compareTo(expectedNumber)
+            }
+            if (actual is CellValue.BooleanValue && expected is CellValue.BooleanValue) {
+                return actual.value.compareTo(expected.value)
+            }
+            return null
+        }
+
+        private fun criteriaNumber(value: CellValue): Double? = when (value) {
+            is CellValue.Number -> value.value
+            is CellValue.BooleanValue -> if (value.value) 1.0 else 0.0
+            CellValue.Blank -> 0.0
+            is CellValue.Text -> value.value.toDoubleOrNull()?.takeIf { it.isFinite() }
+            else -> null
+        }
+
+        private fun wildcardMatches(value: String, tokens: List<WildcardToken>): Boolean {
+            val points = value.uppercase(Locale.ROOT).codePoints().toArray()
+            var previous = BooleanArray(points.size + 1)
+            previous[0] = true
+            for (token in tokens) {
+                val current = BooleanArray(points.size + 1)
+                when (token) {
+                    WildcardToken.AnyMany -> {
+                        current[0] = previous[0]
+                        for (index in 1..points.size) {
+                            budget.consume()
+                            current[index] = previous[index] || current[index - 1]
+                        }
+                    }
+                    WildcardToken.AnyOne -> {
+                        for (index in 1..points.size) {
+                            budget.consume()
+                            current[index] = previous[index - 1]
+                        }
+                    }
+                    is WildcardToken.Literal -> {
+                        for (index in 1..points.size) {
+                            budget.consume()
+                            current[index] = previous[index - 1] && points[index - 1] == token.codePoint
+                        }
+                    }
+                }
+                previous = current
+            }
+            return previous[points.size]
         }
 
         private fun collectArgumentValues(node: Node): List<CellValue>? {
