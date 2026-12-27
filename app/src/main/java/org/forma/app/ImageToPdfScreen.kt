@@ -200,14 +200,14 @@ internal fun ImageToPdfScreen(
                                 readImagePdfItem(context, uri)
                             }
                             val permissionFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            val persistedPermission = runCatching {
-                                context.contentResolver.takePersistableUriPermission(uri, permissionFlags)
-                                true
-                            }.getOrDefault(false)
                             val currentPixels = images.sumOf { it.sourcePixelCount }
                             require(currentPixels <= IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS - item.sourcePixelCount) {
                                 "The selected images exceed the combined processing limit. Create a PDF with fewer or smaller images."
                             }
+                            val persistedPermission = runCatching {
+                                context.contentResolver.takePersistableUriPermission(uri, permissionFlags)
+                                true
+                            }.getOrDefault(false)
                             images.add(item.copy(persistedReadPermission = persistedPermission))
                             added++
                         } catch (failure: Exception) {
@@ -631,13 +631,35 @@ private fun readImagePdfItem(context: Context, uri: Uri): ImagePdfItem {
     }?.take(120)?.ifBlank { null } ?: "Image"
     val sourcePixelCount = bounds.outWidth.toLong() * bounds.outHeight.toLong()
     val sample = calculateImageSample(bounds.outWidth, bounds.outHeight, 400, 300_000L)
-    val bitmap = resolver.openInputStream(uri)?.use { input ->
+    val decoded = resolver.openInputStream(uri)?.use { input ->
         BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         })
     } ?: error("FORMA could not decode this image.")
+    val exifOrientation = runCatching {
+        resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+            ?: ExifInterface.ORIENTATION_NORMAL
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val transform = imageExifMatrix(exifOrientation)
+    val bitmap = if (!transform.isIdentity) {
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, transform, true).also {
+            if (it !== decoded) decoded.recycle()
+        }
+    } else decoded
     return ImagePdfItem(uri, name, bitmap, sourcePixelCount = sourcePixelCount)
+}
+
+private fun imageExifMatrix(orientation: Int): Matrix = Matrix().apply {
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> { setRotate(90f); postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> { setRotate(-90f); postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(-90f)
+    }
 }
 
 private fun calculateImageSample(width: Int, height: Int, maxDimension: Int, maxPixels: Long): Int {
@@ -709,16 +731,7 @@ private fun createImagePdfFile(
                     context.contentResolver.openInputStream(item.uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
                         ?: ExifInterface.ORIENTATION_NORMAL
                 }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-                val transform = Matrix()
-                when (exifOrientation) {
-                    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> transform.setScale(-1f, 1f)
-                    ExifInterface.ORIENTATION_ROTATE_180 -> transform.setRotate(180f)
-                    ExifInterface.ORIENTATION_FLIP_VERTICAL -> transform.setScale(1f, -1f)
-                    ExifInterface.ORIENTATION_TRANSPOSE -> { transform.setRotate(90f); transform.postScale(-1f, 1f) }
-                    ExifInterface.ORIENTATION_ROTATE_90 -> transform.setRotate(90f)
-                    ExifInterface.ORIENTATION_TRANSVERSE -> { transform.setRotate(-90f); transform.postScale(-1f, 1f) }
-                    ExifInterface.ORIENTATION_ROTATE_270 -> transform.setRotate(-90f)
-                }
+                val transform = imageExifMatrix(exifOrientation)
                 if (item.rotationDegrees != 0) transform.postRotate(item.rotationDegrees.toFloat())
                 bitmap = if (!transform.isIdentity) {
                     Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, transform, true).also {
