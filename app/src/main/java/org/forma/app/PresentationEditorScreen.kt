@@ -96,7 +96,11 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     }
 
     fun updateSlide(title: String = current.title, body: String = current.body) {
-        slides = slides.toMutableList().also { it[selectedIndex] = FormaSlide(title, body) }
+        val safeTitle = title.take(PresentationDraftCodec.MAX_SLIDE_TEXT_CHARS)
+        val safeBody = body.take(PresentationDraftCodec.MAX_SLIDE_TEXT_CHARS)
+        slides = slides.toMutableList().also {
+            it[selectedIndex] = FormaSlide(safeTitle, safeBody)
+        }
     }
 
     if (recoveryUnavailable) {
@@ -246,12 +250,12 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 ) { Text("Next") }
                 Button(
                     onClick = {
-                        if (slides.size < 100) {
+                        if (slides.size < PresentationDraftCodec.MAX_SLIDES) {
                             slides = slides + FormaSlide("New slide", "")
                             selectedIndex = slides.lastIndex
                         }
                     },
-                    enabled = slides.size < 100
+                    enabled = slides.size < PresentationDraftCodec.MAX_SLIDES
                 ) { Text("Add slide") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
