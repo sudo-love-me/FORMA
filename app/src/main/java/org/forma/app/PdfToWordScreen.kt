@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,6 +80,44 @@ internal fun PdfToWordScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var pendingDocx by remember { mutableStateOf<ByteArray?>(null) }
     var outputName by remember { mutableStateOf("FORMA-converted.docx") }
+    var selectedPdfUri by remember { mutableStateOf<Uri?>(null) }
+    var passwordPromptOpen by remember { mutableStateOf(false) }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    fun analyseSelectedPdf(uri: Uri, password: String = "") {
+        busy = true
+        status = "Reading and analysing the PDF on this device…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    analysePdfForWord(context, uri, password)
+                }
+                sourceName = result.sourceName
+                analysis = result
+                outputName = pdfToWordOutputName(result.sourceName)
+                selectedPdfUri = null
+                passwordPromptOpen = false
+                passwordInput = ""
+                status = if (result.pagesWithText == result.pageCount) {
+                    "Text extraction is ready. Review the preview before creating the Word file."
+                } else {
+                    "Pages without selectable text will be blank in Word. OCR is not included."
+                }
+            } catch (failure: InvalidPasswordException) {
+                selectedPdfUri = uri
+                passwordInput = ""
+                passwordPromptOpen = true
+                status = "This PDF is password-protected. Enter its password to continue."
+            } catch (failure: Exception) {
+                Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
+                status = pdfToWordSafeError(failure)
+            } finally {
+                busy = false
+                Log.i(PDF_TO_WORD_LOG_TAG, "PDF analysis finished")
+            }
+        }
+    }
 
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) {
@@ -84,32 +125,12 @@ internal fun PdfToWordScreen(
             status = "No PDF selected. Your files have not been changed."
         } else {
             Log.i(PDF_TO_WORD_LOG_TAG, "PDF selected; starting local analysis")
-            busy = true
-            status = "Reading and analysing the PDF on this device…"
             analysis = null
             sourceName = null
             pendingDocx = null
-            scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) {
-                        analysePdfForWord(context, uri)
-                    }
-                    sourceName = result.sourceName
-                    analysis = result
-                    outputName = pdfToWordOutputName(result.sourceName)
-                    status = if (result.pagesWithText == result.pageCount) {
-                        "Text extraction is ready. Review the preview before creating the Word file."
-                    } else {
-                        "Pages without selectable text will be blank in Word. OCR is not included."
-                    }
-                } catch (failure: Exception) {
-                    Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
-                    status = pdfToWordSafeError(failure)
-                } finally {
-                    busy = false
-                    Log.i(PDF_TO_WORD_LOG_TAG, "PDF analysis finished")
-                }
-            }
+            selectedPdfUri = uri
+            passwordInput = ""
+            analyseSelectedPdf(uri)
         }
     }
 
@@ -325,6 +346,62 @@ internal fun PdfToWordScreen(
             }
 
         }
+    }
+
+    if (passwordPromptOpen) {
+        AlertDialog(
+            onDismissRequest = {
+                passwordPromptOpen = false
+                selectedPdfUri = null
+                passwordInput = ""
+                passwordVisible = false
+                status = "Password entry cancelled. The original PDF remains unchanged."
+            },
+            title = { Text("Password-protected PDF") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the PDF password to unlock it for local text extraction. The password is used only for this conversion attempt.")
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { value ->
+                            if (value.length <= 1024) passwordInput = value
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("PDF password") },
+                        visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None
+                            else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show")
+                            }
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = passwordInput.isNotEmpty() && !busy,
+                    onClick = {
+                        val uri = selectedPdfUri
+                        val enteredPassword = passwordInput
+                        passwordVisible = false
+                        if (uri != null) analyseSelectedPdf(uri, enteredPassword)
+                    }
+                ) { Text("Unlock PDF") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        passwordPromptOpen = false
+                        selectedPdfUri = null
+                        passwordInput = ""
+                        passwordVisible = false
+                        status = "Password entry cancelled. The original PDF remains unchanged."
+                    }
+                ) { Text("Cancel") }
+            }
+        )
     }
 
     if (settingsOpen || settingsTransition.currentState || settingsTransition.targetState) {
