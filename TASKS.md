@@ -74,6 +74,14 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 - [ ] Verify exported PDF integrity using real documents.
 - [ ] Keep private signing material and user documents out of logs and unencrypted storage.
 
+## Legacy open PRs requiring reconciliation
+
+- **PR #28 — Files workspace/PDF reader:** remains open as a draft, but its branch is stale and overlaps the merged PDF helpers and read-only SAF implementation. It also proposes folder/file mutation. Do not merge as-is. Reconcile the UI against current main; any create/rename/delete/copy/move capability requires a separate user-consented write-grant model, explicit write permission persistence, failure recovery and provider tests.
+- **PR #11 — shared editor header:** remains open as a draft. Its CSV and presentation changes predate PRs #62 and #66. Review the reusable header component separately; do not merge its stale screen files over current draft-recovery and CSV code.
+- **PR #10 — creation centre:** closed as superseded by the current Discover destination and supported Create workflows.
+- **PR #22/#23 — UX audit/design system:** closed after their documents were consolidated and reconciled in PR #71.
+- Do not reopen old branches as merge candidates without a fresh current-main comparison and exact-head CI.
+
 ## P2 — GridCraft evaluation
 
 - [x] PR #55 evaluation documentation and PR #56 isolated build proof exist.
