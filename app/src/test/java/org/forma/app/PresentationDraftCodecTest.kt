@@ -22,4 +22,29 @@ class PresentationDraftCodecTest {
     fun malformedDraftIsRejected() {
         PresentationDraftCodec.decode("not-a-valid-slide")
     }
+
+    @Test
+    fun rejectsMoreThanMaximumSlidesDuringEncoding() {
+        val slides = List(PresentationDraftCodec.MAX_SLIDES + 1) { "Slide" to "Body" }
+        assertTrue(runCatching { PresentationDraftCodec.encode(slides) }.isFailure)
+    }
+
+    @Test
+    fun rejectsMoreThanMaximumSlidesDuringDecoding() {
+        val payload = List(PresentationDraftCodec.MAX_SLIDES + 1) { "." }.joinToString("\\n")
+        assertTrue(runCatching { PresentationDraftCodec.decode(payload) }.isFailure)
+    }
+
+    @Test
+    fun rejectsOversizedSlideFields() {
+        val oversized = "x".repeat(PresentationDraftCodec.MAX_SLIDE_TEXT_CHARS + 1)
+        assertTrue(runCatching {
+            PresentationDraftCodec.encode(listOf(oversized to "body"))
+        }.isFailure)
+    }
+
+    @Test
+    fun rejectsMalformedBase64RecoveryFields() {
+        assertTrue(runCatching { PresentationDraftCodec.decode("%%%.") }.isFailure)
+    }
 }
