@@ -105,16 +105,16 @@ fun FormaSheetsScreen(
         val recoveryResult = withContext(Dispatchers.IO) {
             try {
                 val bytes = XlsxCodec.export(workbook)
-                EditorDraftStore.saveWorkbookDraft(context, workbook.id, bytes)
+                WorkbookDraftStore.save(context, workbook.id, bytes)
             } catch (_: Exception) {
-                EditorDraftStore.WorkbookDraftSaveResult.FAILED
+                WorkbookDraftStore.SaveResult.FAILED
             }
         }
         status = when (recoveryResult) {
-            EditorDraftStore.WorkbookDraftSaveResult.SAVED -> "Encrypted recovery saved"
-            EditorDraftStore.WorkbookDraftSaveResult.EXISTING_RECOVERY ->
+            WorkbookDraftStore.SaveResult.SAVED -> "Encrypted recovery saved"
+            WorkbookDraftStore.SaveResult.EXISTING_RECOVERY ->
                 "Another unsaved workbook is waiting. Return to Workbook Home to recover or discard it before editing a new workbook."
-            EditorDraftStore.WorkbookDraftSaveResult.FAILED ->
+            WorkbookDraftStore.SaveResult.FAILED ->
                 "Encrypted recovery unavailable; export your workbook"
         }
     }
