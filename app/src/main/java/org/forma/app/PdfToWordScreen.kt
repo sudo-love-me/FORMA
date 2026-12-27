@@ -309,7 +309,6 @@ internal fun PdfToWordScreen(
                 ) {
                     Text("Convert to Word")
                 }
-            }
 
             Card(
                 Modifier.fillMaxWidth(),
