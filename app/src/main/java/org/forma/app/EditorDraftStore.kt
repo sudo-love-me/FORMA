@@ -91,12 +91,16 @@ object EditorDraftStore {
         if (encrypted != null) {
             migrateLegacyCsvEntries(prefs)
             return try {
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-                RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
-                    .takeIf(::isValidUri)
+                val recoveredUri = RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
+                if (isValidUri(recoveredUri)) {
+                    // Remove the legacy plaintext pointer only after encrypted recovery succeeds.
+                    prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                    recoveredUri
+                } else {
+                    null
+                }
             } catch (_: Exception) {
-                // A transient Keystore failure must not erase the encrypted recovery pointer.
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                // Preserve the legacy fallback pointer if the Keystore is temporarily unavailable.
                 null
             }
         }
@@ -111,16 +115,15 @@ object EditorDraftStore {
                     .remove(LEGACY_LAST_CSV_URI_KEY)
                     .commit()
             ) legacy else {
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                // A failed commit must leave the legacy recovery pointer available for retry.
                 null
             }
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+            // Do not destroy the only remaining recovery pointer after a migration failure.
             null
         }
     }
 
-    /** Blocking storage operation. UI code should use [clearCsvAsync]. */
     /** Blocking storage operation. UI code should use [clearCsvAsync]. */
     fun clearCsv(context: Context, documentUri: String): Boolean {
         if (!isValidUri(documentUri)) return false
