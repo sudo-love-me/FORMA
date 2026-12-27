@@ -864,7 +864,7 @@ private fun FormaWorkspace(
             showSheetsHome -> showSheetsHome = false
             showDocsTutorial -> showDocsTutorial = false
             galleryOpen -> galleryOpen = false
-            pdfUri != null -> pdfUri = null
+            pdfUri != null -> { pdfUri = null; openPdfToolkitOnLaunch = false }
             imageUri != null -> imageUri = null
             docxText != null -> { docxText = null; docxTitle = null }
             csvUri != null -> csvUri = null
