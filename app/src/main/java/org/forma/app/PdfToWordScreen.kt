@@ -2,7 +2,6 @@ package org.forma.app
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,6 +66,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.Writer
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -390,21 +391,22 @@ private fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
             FileOutputStream(temporaryPdf).use { output ->
                 val buffer = ByteArray(8192)
                 var total = 0L
-                var firstBytes = ByteArray(5)
-                var firstCount = 0
+                val headerBytes = ByteArray(1024)
+                var headerCount = 0
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    if (firstCount < firstBytes.size) {
-                        val copied = minOf(count, firstBytes.size - firstCount)
-                        System.arraycopy(buffer, 0, firstBytes, firstCount, copied)
-                        firstCount += copied
+                    if (headerCount < headerBytes.size) {
+                        val copied = minOf(count, headerBytes.size - headerCount)
+                        System.arraycopy(buffer, 0, headerBytes, headerCount, copied)
+                        headerCount += copied
                     }
                     total += count
                     require(total <= PDF_TO_WORD_MAX_SOURCE_BYTES) { "PDFs larger than 15 MB are not supported yet." }
                     output.write(buffer, 0, count)
                 }
-                require(total >= 5L && firstCount == 5 && String(firstBytes, Charsets.US_ASCII) == "%PDF-") {
+                val header = String(headerBytes, 0, headerCount, Charsets.US_ASCII)
+                require(total >= 5L && header.contains("%PDF-")) {
                     "The selected file does not have a valid PDF header."
                 }
                 output.fd.sync()
@@ -415,18 +417,19 @@ private fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
             require(!document.isEncrypted) { "This PDF is password-protected. Unlocking is not available in this conversion workflow yet." }
             val pageCount = document.numberOfPages
             require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) { "This PDF must contain between 1 and 500 pages." }
-            val stripper = PDFTextStripper().apply { sortByPosition = true }
             val pageText = ArrayList<String>(pageCount)
             var totalCharacters = 0
             var pagesWithText = 0
             for (pageIndex in 1..pageCount) {
-                stripper.startPage = pageIndex
-                stripper.endPage = pageIndex
-                val text = stripper.getText(document).replace("\u0000", "").trim()
-                totalCharacters = Math.addExact(totalCharacters, text.length)
-                require(totalCharacters <= PDF_TO_WORD_MAX_TEXT_CHARS) {
-                    "Extracted text exceeds the 2-million-character safety limit."
+                val stripper = PDFTextStripper().apply {
+                    sortByPosition = true
+                    startPage = pageIndex
+                    endPage = pageIndex
                 }
+                val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalCharacters)
+                stripper.writeText(document, boundedWriter)
+                val text = boundedWriter.toString().replace("\u0000", "").trim()
+                totalCharacters = Math.addExact(totalCharacters, text.length)
                 if (text.isNotBlank()) pagesWithText += 1
                 pageText += text
             }
@@ -529,11 +532,10 @@ internal fun escapeXml10(value: String): String {
 
 private fun saveAndVerifyDocx(context: Context, destination: Uri, bytes: ByteArray) {
     val expectedDigest = MessageDigest.getInstance("SHA-256").digest(bytes)
-    try {
-        context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
-            output.write(bytes)
-            output.flush()
-        } ?: error("The selected save location could not be opened.")
+    context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
+        output.write(bytes)
+        output.flush()
+    } ?: error("The selected save location could not be opened.")
         val actualDigest = context.contentResolver.openInputStream(destination)?.use { input ->
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(8192)
@@ -550,11 +552,25 @@ private fun saveAndVerifyDocx(context: Context, destination: Uri, bytes: ByteArr
         require(MessageDigest.isEqual(expectedDigest, actualDigest)) {
             "The saved document did not match the generated Word file."
         }
-        RecentDocumentStore.remember(context, destination)
-    } catch (failure: Exception) {
-        runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
-        throw failure
+    runCatching { RecentDocumentStore.remember(context, destination) }
+}
+
+private class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
+    private val content = StringBuilder(minOf(maximumCharacters.coerceAtLeast(0), 16_384))
+
+    override fun write(buffer: CharArray, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {
+            "Invalid text extraction buffer bounds."
+        }
+        if (length > maximumCharacters - content.length) {
+            throw IOException("Extracted text exceeds the 2-million-character safety limit.")
+        }
+        content.append(buffer, offset, length)
     }
+
+    override fun flush() = Unit
+    override fun close() = Unit
+    override fun toString(): String = content.toString()
 }
 
 private fun pdfToWordSafeError(failure: Exception): String {
