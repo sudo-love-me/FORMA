@@ -12,7 +12,7 @@ FORMA is in the **early Android prototype stage**. The app has a native file wor
 
 No production-ready office engine, DOCX/XLSX/PPTX compatibility guarantee, advanced PDF editing, image/vector editor, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
 
-**Organizational status:** FORMA is an independent, unincorporated open-source project. It is not currently an SEC-registered corporation or foundation and does not claim BIR tax exemption or charitable/donee status. The founders have expressed a nonprofit-oriented intention, but no legal entity has been formed. The current project phase has a zero-spending constraint. See [Project Legal and Organizational Status](docs/PROJECT_LEGAL_STATUS.md).
+**Organizational status:** FORMA is an independent, unincorporated open-source project. It is not currently an SEC-registered corporation or foundation and does not claim BIR tax exemption or charitable/donee status. The founder has expressed a nonprofit-oriented intention, but no legal entity has been formed. The current project phase has a zero-spending constraint. See [Project Legal and Organizational Status](docs/PROJECT_LEGAL_STATUS.md).
 
 See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Roadmap](docs/ROADMAP.md). To try the current Android development preview, follow the [download and installation guide](docs/INSTALLATION.md).
 
