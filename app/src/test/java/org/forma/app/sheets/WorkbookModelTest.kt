@@ -54,6 +54,22 @@ class WorkbookModelTest {
         assertThrows(IllegalArgumentException::class.java) { CellValue.Number(Double.POSITIVE_INFINITY) }
     }
 
+    @Test fun validatesCustomWorksheetDimensionBounds() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Worksheet("s1", "Sheet1", columnWidths = mapOf(1 to Double.NaN))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            Worksheet("s1", "Sheet1", rowHeights = mapOf(1 to Double.POSITIVE_INFINITY))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            Worksheet(
+                "s1",
+                "Sheet1",
+                rowHeights = (1..(WorkbookLimits.MAX_STORED_ROW_DIMENSIONS + 1)).associateWith { 15.0 }
+            )
+        }
+    }
+
     @Test fun validatesCellTextFormulaAndStyleBounds() {
         assertThrows(IllegalArgumentException::class.java) {
             CellValue.Text("x".repeat(WorkbookLimits.MAX_CELL_TEXT_LENGTH + 1))
