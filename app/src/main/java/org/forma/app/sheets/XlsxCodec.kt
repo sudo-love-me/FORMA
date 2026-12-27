@@ -210,6 +210,8 @@ object XlsxCodec {
     private fun parseWorksheet(bytes: ByteArray, id: String, name: String, shared: List<String>, hidden: Boolean, styles: List<CellStyle>): Worksheet {
         val parser = secureParser(bytes)
         val cells = LinkedHashMap<CellAddress, CellRecord>()
+        val columnWidths = LinkedHashMap<Int, Double>()
+        val rowHeights = LinkedHashMap<Int, Double>()
         var address: CellAddress? = null
         var type: String? = null
         var style = CellStyle()
@@ -219,6 +221,48 @@ object XlsxCodec {
         var cellCount = 0
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
             when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "col" -> {
+                    if (parser.getAttributeValue(null, "hidden").isTruthyXmlBoolean()) {
+                        throw IOException("Hidden columns are not supported yet.")
+                    }
+                    if (parser.getAttributeValue(null, "style") != null) {
+                        throw IOException("Custom column styles are not supported yet.")
+                    }
+                    val rawWidth = parser.getAttributeValue(null, "width")
+                    if (rawWidth != null) {
+                        val min = parser.getAttributeValue(null, "min")?.toIntOrNull()
+                            ?: throw IOException("Invalid column dimension range.")
+                        val max = parser.getAttributeValue(null, "max")?.toIntOrNull()
+                            ?: throw IOException("Invalid column dimension range.")
+                        val width = rawWidth.toDoubleOrNull()
+                        if (min !in 1..WorkbookLimits.MAX_COLUMNS || max !in min..WorkbookLimits.MAX_COLUMNS ||
+                            width == null || !width.isFinite() || width !in 2.0..255.0
+                        ) throw IOException("Column width is outside the supported range.")
+                        for (column in min..max) {
+                            val previous = columnWidths.put(column, width)
+                            if (previous != null && previous != width) {
+                                throw IOException("Workbook contains conflicting column widths.")
+                            }
+                        }
+                    }
+                }
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "row" -> {
+                    if (parser.getAttributeValue(null, "hidden").isTruthyXmlBoolean()) {
+                        throw IOException("Hidden rows are not supported yet.")
+                    }
+                    val rawHeight = parser.getAttributeValue(null, "ht")
+                    if (rawHeight != null) {
+                        val row = parser.getAttributeValue(null, "r")?.toIntOrNull()
+                            ?: throw IOException("Invalid row dimension reference.")
+                        val height = rawHeight.toDoubleOrNull()
+                        if (row !in 1..WorkbookLimits.MAX_ROWS || height == null || !height.isFinite() ||
+                            height !in 8.0..409.0
+                        ) throw IOException("Row height is outside the supported range.")
+                        if (rowHeights.put(row, height) != null) {
+                            throw IOException("Workbook contains duplicate row dimensions.")
+                        }
+                    }
+                }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "c" -> {
                     cellCount++
                     if (cellCount > WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) throw IOException("Worksheet has too many stored cells.")
@@ -272,8 +316,22 @@ object XlsxCodec {
             }
             parser.next()
         }
-        return Worksheet(id = id, name = name, cells = cells.toMap(), hidden = hidden)
+        return try {
+            Worksheet(
+                id = id,
+                name = name,
+                cells = cells.toMap(),
+                hidden = hidden,
+                columnWidths = columnWidths.toMap(),
+                rowHeights = rowHeights.toMap()
+            )
+        } catch (_: IllegalArgumentException) {
+            throw IOException("Worksheet dimensions exceed supported limits.")
+        }
     }
+
+    private fun String?.isTruthyXmlBoolean(): Boolean =
+        this == "1" || this.equals("true", ignoreCase = true)
 
     private fun secureParser(bytes: ByteArray): XmlPullParser {
         val parser = Xml.newPullParser()
@@ -332,27 +390,38 @@ ${(1..count).joinToString("") { "<Relationship Id=\"rId$it\" Type=\"http://schem
         val grouped = sheet.cells.toSortedMap().entries.groupBy { it.key.row }
         val paneXml = if (sheet.frozenRows > 0 || sheet.frozenColumns > 0) {
             val topLeft = CellAddress(sheet.frozenRows + 1, sheet.frozenColumns + 1)
-            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"$topLeft\" activePane=\"bottomRight\" state=\"frozen\"/>"
+            "<pane xSplit=\"${sheet.frozenColumns}\" ySplit=\"${sheet.frozenRows}\" topLeftCell=\"${topLeft}\" activePane=\"bottomRight\" state=\"frozen\"/>"
         } else ""
-        val rows = grouped.entries.joinToString("") { (row, cells) ->
-            "<row r=\"$row\">" + cells.joinToString("") { (address, record) ->
+        val columnsXml = if (sheet.columnWidths.isEmpty()) "" else {
+            "<cols>" + sheet.columnWidths.toSortedMap().entries.joinToString("") { (column, width) ->
+                "<col min=\"${column}\" max=\"${column}\" width=\"${width}\" customWidth=\"1\"/>"
+            } + "</cols>"
+        }
+        val rowNumbers = (grouped.keys + sheet.rowHeights.keys).toSortedSet()
+        val rows = rowNumbers.joinToString("") { row ->
+            val rowHeight = sheet.rowHeights[row]
+            val rowAttributes = if (rowHeight == null) "r=\"${row}\"" else
+                "r=\"${row}\" ht=\"${rowHeight}\" customHeight=\"1\""
+            val cells = grouped[row].orEmpty()
+            "<row ${rowAttributes}>" + cells.joinToString("") { (address, record) ->
                 val ref = address.toString()
                 val styleId = styleIds[record.style] ?: 0
-                val styleAttribute = if (styleId == 0) "" else " s=\"$styleId\""
+                val styleAttribute = if (styleId == 0) "" else " s=\"${styleId}\""
                 when (val value = record.value) {
-                    CellValue.Blank -> if (styleId == 0) "" else "<c r=\"$ref\"$styleAttribute/>"
-                    is CellValue.Text -> "<c r=\"$ref\"$styleAttribute t=\"inlineStr\"><is><t xml:space=\"preserve\">${escapeXml(value.value)}</t></is></c>"
-                    is CellValue.Number -> "<c r=\"$ref\"$styleAttribute><v>${value.value}</v></c>"
-                    is CellValue.BooleanValue -> "<c r=\"$ref\"$styleAttribute t=\"b\"><v>${if (value.value) 1 else 0}</v></c>"
-                    is CellValue.Formula -> "<c r=\"$ref\"$styleAttribute><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
-                    is CellValue.Error -> "<c r=\"$ref\"$styleAttribute t=\"e\"><v>#VALUE!</v></c>"
+                    CellValue.Blank -> if (styleId == 0) "" else "<c r=\"${ref}\"${styleAttribute}/>"
+                    is CellValue.Text -> "<c r=\"${ref}\"${styleAttribute} t=\"inlineStr\"><is><t xml:space=\"preserve\">${escapeXml(value.value)}</t></is></c>"
+                    is CellValue.Number -> "<c r=\"${ref}\"${styleAttribute}><v>${value.value}</v></c>"
+                    is CellValue.BooleanValue -> "<c r=\"${ref}\"${styleAttribute} t=\"b\"><v>${if (value.value) 1 else 0}</v></c>"
+                    is CellValue.Formula -> "<c r=\"${ref}\"${styleAttribute}><f>${escapeXml(value.expression.removePrefix("="))}</f><v></v></c>"
+                    is CellValue.Error -> "<c r=\"${ref}\"${styleAttribute} t=\"e\"><v>#VALUE!</v></c>"
                 }
             } + "</row>"
         }
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetViews><sheetView workbookViewId="0">$paneXml</sheetView></sheetViews>
-<sheetData>$rows</sheetData>
+<sheetViews><sheetView workbookViewId="0">${paneXml}</sheetView></sheetViews>
+${columnsXml}
+<sheetData>${rows}</sheetData>
 </worksheet>"""
     }
 
