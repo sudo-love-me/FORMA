@@ -3,6 +3,10 @@ package org.forma.app.sheets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +77,10 @@ fun FormaSheetsScreen(
     var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
+    var showRibbon by remember { mutableStateOf(false) }
+    val columnWidths = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
+    val rowHeights = remember { mutableStateMapOf<Int, androidx.compose.ui.unit.Dp>() }
+    val density = LocalDensity.current
     var showWorkbookMenu by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
@@ -210,7 +218,9 @@ fun FormaSheetsScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight
-        val cellWidth = if (isLandscape) 72.dp else 88.dp
+        val defaultCellWidth = if (isLandscape) 72.dp else 88.dp
+        fun columnWidth(index: Int) = columnWidths[index] ?: defaultCellWidth
+        fun rowHeight(index: Int) = rowHeights[index] ?: if (isLandscape) 36.dp else 42.dp
         val displayColumns = if (isLandscape) 32 else 20
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -219,10 +229,9 @@ fun FormaSheetsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TextButton(
-                onClick = onClose,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) { Text("Close", maxLines = 1) }
+            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                Text("×", fontSize = 26.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     workbook.name,
@@ -277,13 +286,33 @@ fun FormaSheetsScreen(
         Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll).background(Color(0xFF262626))) {
             GridHeaderCell("#", 48.dp)
             repeat(displayColumns) { column ->
-                GridHeaderCell(columnLabel(column + 1), cellWidth)
+                Box(Modifier.width(columnWidth(column + 1)).height(32.dp)) {
+                    GridHeaderCell(columnLabel(column + 1), columnWidth(column + 1))
+                    Box(Modifier.align(Alignment.CenterEnd).width(12.dp).fillMaxSize()
+                        .pointerInput(column, columnWidths[column]) {
+                            detectDragGestures { change, drag ->
+                                change.consume()
+                                val delta = with(density) { drag.x.toDp() }
+                                columnWidths[column + 1] = (columnWidth(column + 1) + delta).coerceIn(40.dp, 320.dp)
+                            }
+                        })
+                }
             }
         }
         LazyColumn(Modifier.weight(1f)) {
             items((1..displayRows).toList(), key = { it }) { row ->
                 Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
-                    GridHeaderCell(row.toString(), 48.dp)
+                    Box(Modifier.width(48.dp).height(rowHeight(row))) {
+                        GridHeaderCell(row.toString(), 48.dp)
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(10.dp)
+                            .pointerInput(row, rowHeights[row]) {
+                                detectDragGestures { change, drag ->
+                                    change.consume()
+                                    val delta = with(density) { drag.y.toDp() }
+                                    rowHeights[row] = (rowHeight(row) + delta).coerceIn(24.dp, 120.dp)
+                                }
+                            })
+                    }
                     repeat(displayColumns) { column ->
                         val address = CellAddress(row, column + 1)
                         val record = activeSheet.cell(address)
@@ -292,7 +321,7 @@ fun FormaSheetsScreen(
                         val display = formatCellValue(evaluated, record.style)
                         val selected = selectedAddress == address
                         Box(
-                            Modifier.width(cellWidth).height(if (isLandscape) 36.dp else 42.dp)
+                            Modifier.width(columnWidth(column + 1)).height(rowHeight(row))
                                 .background(Color.White)
                                 .border(
                                     width = if (selected) 2.dp else 0.5.dp,
@@ -377,6 +406,7 @@ fun FormaSheetsScreen(
             TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
             TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
         }
+        if (showRibbon) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 0.dp else 2.dp)
@@ -463,6 +493,17 @@ fun FormaSheetsScreen(
             }
         }
 
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(onClick = { showRibbon = !showRibbon }) {
+                Text(if (showRibbon) "⌄ Hide toolbar" else "⌃ Toolbar", fontWeight = FontWeight.SemiBold)
+            }
+            if (!showRibbon) Text(ribbon.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        }
         Text(
             status,
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
