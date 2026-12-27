@@ -2,11 +2,17 @@
 
 This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
 
-## Current main — passed
+## Current main — queued
+
+- **Workflow:** [Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794)
+- **Commit:** `1f74ee1804e106596c65169dae230da3e737bc25` (PR #77 merge)
+- **Result:** queued at the time of this documentation revision. Do not claim post-PR77 main verification until the run completes.
+
+## Previous main — passed
 
 - **Workflow:** [Android CI run #1196](https://github.com/sudo-love-me/FORMA/actions/runs/52100500305)
 - **Commit:** `698ef0b9e808715442c87196963cad96e55ae178` (PR #72 merge)
-- **Result:** passed. Dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch succeeded. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
+- **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch passed. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
 
 ## Previous main — passed
 
@@ -25,10 +31,16 @@ This log distinguishes exact commit verification from historical runs. A queued,
 | #69 FORMA Sheets foundation | `e35c76667624e91ca19218101681ded59fd14a91` | Run #1148: exact-head CI passed, including `connectedDebugAndroidTest` |
 | #70 read-only SAF folder browser | `04cd27204171b345f3191d5664eeca65855d1905` | Run #1154: Android build, unit tests, lint, emulator smoke test, OSV and Android instrumentation tests passed |
 | #72 strict recent-document URI validation | `698ef0b9e808715442c87196963cad96e55ae178` | Run #1190: Android build, unit tests, lint, emulator boot, instrumentation tests, launch and OSV passed |
+| #73 licensed Signature Studio script fonts | `97d8d93a8fe300239483baaa5c20663851da35d3` | Run #1202: Android build, unit tests, lint, emulator instrumentation, launch and OSV passed |
+| #75 password-protected PDF signing | merged PR #75 | Run #1211: exact-head Android CI passed |
+| #76 PDF password visibility toggle | merged PR #76 | Run #1216: exact-head Android CI passed |
+| #77 distinct bundled Cursive, packaged licence notice, font instrumentation and background auto-mask | merged commit `1f74ee1804e106596c65169dae230da3e737bc25` | Run #1225: dependency verification, build, unit tests, lint, instrumentation, emulator boot and app launch passed; OSV passed |
+| #56 isolated GridCraft Android build workflow | merged PR #56 | POC run #10 and Android CI run #803 passed; evaluation workflow only |
 
-## Documentation PR
+## Documentation PRs
 
-- **PR #71 — governance and current project documentation:** updated after PR #70 merged; exact-head CI for the latest documentation commit is pending. Check the live PR for its current SHA and run. Any further documentation commit requires its own exact-head run.
+- **PR #71 — governance and current project documentation:** exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation, app launch and OSV; merged.
+- **PR #74 — Signature Studio documentation:** draft branch is stale after PRs #75–#77 and PR #56. It is superseded by the current-main documentation reconciliation; do not merge its stale snapshot.
 
 ## Dependency coverage limitation
 
