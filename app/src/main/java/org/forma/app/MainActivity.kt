@@ -1794,7 +1794,9 @@ private fun FormaWorkspace(
                                             updatedCollections = created
                                             val accessibleDocuments = restoredCollection.documents
                                                 .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                                                .entries
                                                 .take(500)
+                                                .associate { it.key to it.value }
                                             if (accessibleDocuments.isNotEmpty()) {
                                                 val updated = FormaCollectionStore.setDocuments(
                                                     context,
