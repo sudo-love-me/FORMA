@@ -243,3 +243,25 @@ internal object FormaSafFiles {
         return directory
     }
 
+    internal fun validateMoveTarget(
+        sourceUri: String,
+        targetParentUri: String,
+        sourceIsDirectory: Boolean,
+        targetIsDescendant: Boolean
+    ) {
+        if (sourceIsDirectory && (sourceUri == targetParentUri || targetIsDescendant)) {
+            throw IllegalArgumentException("A folder cannot be moved inside itself or one of its descendants.")
+        }
+    }
+
+    internal fun validateName(rawName: String): String {
+        val name = rawName.trim()
+        require(name.isNotEmpty()) { "Enter a name." }
+        require(name.length <= 128) { "Names must be 128 characters or fewer." }
+        require(name != "." && name != "..") { "That name is not allowed." }
+        require(name.none { it == '/' || it.code == 92 || it.code < 0x20 }) {
+            "Names cannot contain path separators or control characters."
+        }
+        return name
+    }
+}
