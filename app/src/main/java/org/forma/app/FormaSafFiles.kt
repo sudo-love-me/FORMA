@@ -144,8 +144,20 @@ internal object FormaSafFiles {
             ?: throw IllegalArgumentException("The source item is no longer available.")
         val sourceParent = requireWritableDirectory(context, sourceParentUri)
         val targetParent = requireWritableDirectory(context, targetParentUri)
-        if (source.isDirectory && targetParent.uri == source.uri) {
-            throw IllegalArgumentException("A folder cannot be moved inside itself.")
+        if (source.isDirectory) {
+            val targetIsDescendant = try {
+                DocumentsContract.isChildDocument(
+                    context.contentResolver,
+                    source.uri,
+                    targetParent.uri
+                )
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "FORMA could not verify that the destination is outside the source folder.",
+                    failure
+                )
+            }
+            validateMoveTarget(source.uri, targetParent.uri, true, targetIsDescendant)
         }
         if (sourceParent.uri == targetParent.uri) return
         DocumentsContract.moveDocument(
@@ -163,6 +175,17 @@ internal object FormaSafFiles {
             throw SecurityException("The provider does not allow changes in this folder.")
         }
         return directory
+    }
+
+    internal fun validateMoveTarget(
+        sourceUri: Uri,
+        targetParentUri: Uri,
+        sourceIsDirectory: Boolean,
+        targetIsDescendant: Boolean
+    ) {
+        if (sourceIsDirectory && (sourceUri == targetParentUri || targetIsDescendant)) {
+            throw IllegalArgumentException("A folder cannot be moved inside itself or one of its descendants.")
+        }
     }
 
     internal fun validateName(rawName: String): String {
