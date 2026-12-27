@@ -61,6 +61,7 @@ object XlsxCodec {
         "scenarios", "dataConsolidate", "rowBreaks", "colBreaks", "pageMargins",
         "pageSetup", "printOptions", "headerFooter"
     )
+    private val UNSUPPORTED_RICH_TEXT_ELEMENTS = setOf("r", "rPr", "phoneticPr", "phoneticRun")
 
     fun import(bytes: ByteArray, workbookName: String = "Imported workbook", workbookId: String? = null): Workbook {
         require(bytes.isNotEmpty() && bytes.size <= MAX_COMPRESSED_BYTES) { "Workbook file size is outside the supported limit." }
@@ -240,7 +241,7 @@ object XlsxCodec {
         var current: StringBuilder? = null
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType == XmlPullParser.START_TAG &&
-                parser.name in setOf("r", "rPr", "phoneticPr", "phoneticRun")
+                parser.name in UNSUPPORTED_RICH_TEXT_ELEMENTS
             ) {
                 throw IOException("Rich-text shared strings are not supported yet.")
             }
@@ -366,7 +367,7 @@ object XlsxCodec {
                 }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "f" -> {
                     val formulaType = parser.getAttributeValue(null, "t")
-                    if (formulaType != null && formulaType != "normal" ||
+                    if ((formulaType != null && formulaType != "normal") ||
                         parser.getAttributeValue(null, "ref") != null ||
                         parser.getAttributeValue(null, "si") != null ||
                         parser.getAttributeValue(null, "ca") != null ||
