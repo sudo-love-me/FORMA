@@ -132,8 +132,7 @@ fun CsvEditorScreen(
     onClose: () -> Unit,
     onSave: (String) -> Unit,
     onReselect: () -> Unit,
-    onDiscard: () -> Unit,
-    initialRows: List<List<String>>? = null
+    onDiscard: () -> Unit
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -154,11 +153,7 @@ fun CsvEditorScreen(
         try {
             val recovered = EditorDraftStore.loadCsv(context, uri.toString())
             recoveredDraft = recovered != null
-            val loadedRows = when {
-                recovered != null -> CsvDocument.parse(recovered)
-                initialRows != null -> initialRows.map { it.toList() }
-                else -> loadCsv(context, uri)
-            }
+            val loadedRows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
             rows = loadedRows
             editHistory = CsvEditHistory(loadedRows)
         } catch (failure: Exception) {
@@ -218,10 +213,7 @@ fun CsvEditorScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                if (initialRows != null) "FORMA Sheets" else "Edit CSV",
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Text("Edit CSV", style = MaterialTheme.typography.headlineSmall)
             Button(onClick = onClose) { Text("Close") }
         }
         Text(
