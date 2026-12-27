@@ -27,6 +27,21 @@ android {
     }
 }
 
+// Keep vulnerable transitive build-tool dependencies on patched releases.
+// These constraints apply to every app configuration, including Android lint tooling.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        when ("${requested.group}:${requested.name}") {
+            "com.google.guava:guava" -> useVersion("33.7.2-android")
+            "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
+            "org.apache.httpcomponents:httpclient" -> useVersion("4.5.13")
+            "org.bouncycastle:bcpkix-jdk18on" -> useVersion("1.85")
+            "org.bouncycastle:bcprov-jdk18on" -> useVersion("1.85")
+            "org.bouncycastle:bcutil-jdk18on" -> useVersion("1.85")
+        }
+    }
+}
+
 dependencies {
     // Keep the Compose train compatible with the available compile SDK baseline.
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
