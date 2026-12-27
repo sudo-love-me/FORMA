@@ -2,6 +2,7 @@ package org.forma.app.sheets
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,19 +40,27 @@ class XlsxCodecRoundTripInstrumentedTest {
     }
 
     @Test
-    fun roundTripsFrozenRowsAndColumns() {
-        val sheet = Worksheet(
-            id = "sheet-frozen",
-            name = "Frozen",
-            frozenRows = 2,
-            frozenColumns = 3
+    fun roundTripsFrozenRowsAndColumnsForEachPaneOrientation() {
+        val cases = listOf(
+            Triple(2, 0, "bottomLeft"),
+            Triple(0, 3, "topRight"),
+            Triple(2, 3, "bottomRight")
         )
-        val workbook = Workbook("workbook-frozen", "Frozen", listOf(sheet), sheet.id)
+        cases.forEachIndexed { index, (rows, columns, expectedPane) ->
+            val sheet = Worksheet(
+                id = "sheet-frozen-$index",
+                name = "Frozen$index",
+                frozenRows = rows,
+                frozenColumns = columns
+            )
+            val workbook = Workbook("workbook-frozen-$index", "Frozen", listOf(sheet), sheet.id)
+            val bytes = XlsxCodec.export(workbook)
+            val imported = XlsxCodec.import(bytes).activeSheet()
 
-        val imported = XlsxCodec.import(XlsxCodec.export(workbook)).activeSheet()
-
-        assertEquals(2, imported.frozenRows)
-        assertEquals(3, imported.frozenColumns)
+            assertEquals(rows, imported.frozenRows)
+            assertEquals(columns, imported.frozenColumns)
+            assertTrue(bytes.toString(Charsets.ISO_8859_1).contains("activePane=\"$expectedPane\""))
+        }
     }
 
     @Test
