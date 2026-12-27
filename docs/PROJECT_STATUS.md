@@ -24,7 +24,7 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge ma
 
 ## Active work and repository reconciliation
 
-- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. The branch was updated after PR #70 merged; exact-head CI run #1171 was queued at the last check.
+- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
 - PR #55/#56 — GridCraft evaluation and isolated build proof only. No production adoption decision.
 - PR #65 and #68 — closed; stale SAF branches superseded by merged PR #70.
 - PR #58 — closed and superseded by PR #71.
