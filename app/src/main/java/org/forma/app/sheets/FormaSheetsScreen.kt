@@ -296,7 +296,7 @@ fun FormaSheetsScreen(
                             detectDragGestures(
                                 onDragEnd = {
                                     val finalWidthDp = columnWidthPreviews[column + 1] ?: columnWidth(column + 1)
-                                    val finalWidthUnits = (finalWidthDp.value / 7.5).coerceIn(2.0, 255.0)
+                                    val finalWidthUnits = (finalWidthDp.value.toDouble() / 7.5).coerceIn(2.0, 255.0)
                                     val updatedSheet = activeSheet.copy(
                                         columnWidths = activeSheet.columnWidths + (column + 1 to finalWidthUnits)
                                     )
@@ -326,7 +326,7 @@ fun FormaSheetsScreen(
                                 detectDragGestures(
                                     onDragEnd = {
                                         val finalHeightDp = rowHeightPreviews[row] ?: rowHeight(row)
-                                        val finalHeightPoints = (finalHeightDp.value / 1.8).coerceIn(8.0, 409.0)
+                                        val finalHeightPoints = (finalHeightDp.value.toDouble() / 1.8).coerceIn(8.0, 409.0)
                                         val updatedSheet = activeSheet.copy(
                                             rowHeights = activeSheet.rowHeights + (row to finalHeightPoints)
                                         )
