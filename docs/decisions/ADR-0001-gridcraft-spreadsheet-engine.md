@@ -62,4 +62,4 @@ Follow the staged gates in [GridCraft evaluation](../sheets/GRIDCRAFT_EVALUATION
 6. Benchmark and resilience-test on Galaxy A33 and A07.
 7. Compare against the current FORMA implementation and record a final go/no-go decision.
 
-No adoption is approved until the POC passes and FORMA's product decision-makers approve the trade-offs.
+No adoption is approved until the POC passes all evaluation gates and the sole founder and maintainer, `sudo-love-me`, approves the trade-offs.
