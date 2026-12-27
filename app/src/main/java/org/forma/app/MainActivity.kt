@@ -297,36 +297,49 @@ private suspend fun renderPdfPage(
     context: Context,
     uri: Uri,
     pageIndex: Int
-): PdfPageResult = withContext(Dispatchers.IO) {
-    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-        ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
-    descriptor.use { fileDescriptor ->
-        val descriptorSize = fileDescriptor.statSize.takeIf { it > 0L }
-        val providerSize = queryPdfSize(context, uri)
-        val verifiedSize = listOfNotNull(descriptorSize, providerSize).maxOrNull()
-        validatePdfInputSize(verifiedSize)
+): PdfPageResult {
+    var bitmapPendingOwnership: Bitmap? = null
+    return try {
+        val result = withContext(Dispatchers.IO) {
+            val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
+            descriptor.use { fileDescriptor ->
+                val descriptorSize = fileDescriptor.statSize.takeIf { it > 0L }
+                val providerSize = queryPdfSize(context, uri)
+                val verifiedSize = listOfNotNull(descriptorSize, providerSize).maxOrNull()
+                validatePdfInputSize(verifiedSize)
 
-        PdfRenderer(fileDescriptor).use { renderer ->
-            validatePdfPageCount(renderer.pageCount)
-            if (pageIndex !in 0 until renderer.pageCount) {
-                throw IndexOutOfBoundsException("That PDF page does not exist.")
-            }
-            renderer.openPage(pageIndex).use { page ->
-                val renderSize = calculatePdfRenderSize(page.width, page.height)
-                val bitmap = Bitmap.createBitmap(
-                    renderSize.width,
-                    renderSize.height,
-                    Bitmap.Config.ARGB_8888
-                )
-                try {
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    PdfPageResult(bitmap, renderer.pageCount)
-                } catch (failure: Exception) {
-                    bitmap.recycle()
-                    throw failure
+                PdfRenderer(fileDescriptor).use { renderer ->
+                    validatePdfPageCount(renderer.pageCount)
+                    if (pageIndex !in 0 until renderer.pageCount) {
+                        throw IndexOutOfBoundsException("That PDF page does not exist.")
+                    }
+                    renderer.openPage(pageIndex).use { page ->
+                        val renderSize = calculatePdfRenderSize(page.width, page.height)
+                        val bitmap = Bitmap.createBitmap(
+                            renderSize.width,
+                            renderSize.height,
+                            Bitmap.Config.ARGB_8888
+                        )
+                        bitmapPendingOwnership = bitmap
+                        try {
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            PdfPageResult(bitmap, renderer.pageCount)
+                        } catch (failure: Throwable) {
+                            bitmap.recycle()
+                            bitmapPendingOwnership = null
+                            throw failure
+                        }
+                    }
                 }
             }
         }
+        // Ownership transfers to PdfReaderScreen, which recycles the bitmap on disposal.
+        bitmapPendingOwnership = null
+        result
+    } catch (failure: Throwable) {
+        bitmapPendingOwnership?.recycle()
+        throw failure
     }
 }
 
