@@ -608,6 +608,9 @@ internal fun PdfSignatureStudio(
 
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val bytes = outputBytes
+        val password = documentPassword ?: ""
+        val expectedEncryption = documentIsEncrypted
+        val expectedPageCount = pageCount
         if (uri == null || bytes == null) {
             status = "Save cancelled. The original PDF remains unchanged."
         } else {
@@ -620,8 +623,19 @@ internal fun PdfSignatureStudio(
                             stream.flush()
                         } ?: error("The selected save location could not be opened.")
                         val written = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES * 2)
-                        require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
-                            "FORMA could not verify the saved PDF. Choose another destination and try again."
+                        try {
+                            require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
+                                "FORMA could not verify the saved PDF. Choose another destination and try again."
+                            }
+                            val verification = inspectPdfForSigning(context, written, password)
+                            require(verification.encrypted == expectedEncryption) {
+                                "The saved copy did not retain the source PDF's password protection. The file was not accepted."
+                            }
+                            require(verification.pageCount == expectedPageCount) {
+                                "The saved PDF page count changed unexpectedly. The file was not accepted."
+                            }
+                        } finally {
+                            written.fill(0)
                         }
                     }
                     RecentDocumentStore.remember(context, uri)
@@ -636,6 +650,9 @@ internal fun PdfSignatureStudio(
                         }
                     }
                     documentUri = null
+                    documentPassword = null
+                    passwordInput = ""
+                    documentIsEncrypted = false
                     bytes.fill(0)
                     outputBytes = null
                     pdfBytes?.fill(0)
@@ -1592,7 +1609,7 @@ private fun validatePdf(bytes: ByteArray) {
 }
 
 internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: String): PdfSigningInspection {
-    require(bytes.size in 8..SIGNATURE_MAX_PDF_BYTES) { "The source PDF exceeds FORMA's supported size limit." }
+    require(bytes.size in 8..(SIGNATURE_MAX_PDF_BYTES * 2)) { "The PDF exceeds FORMA's supported size limit." }
     PDFBoxResourceLoader.init(context)
     PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
         require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT) { "This PDF has an unsupported page count." }
