@@ -162,7 +162,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         }
     }
 
-    LaunchedEffect(uri, rows, loading, error) {
+    LaunchedEffect(uri, rows, loading, error, shouldPersistDraft) {
         if (!loading && error == null && shouldPersistDraft) {
             delay(400)
             EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(rows))
@@ -177,7 +177,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestReady && latestShouldPersist) {
                 draftScope.launch {
-                    EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
+                    if (latestShouldPersist) {
+                        EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
+                    }
                 }
             }
         }
