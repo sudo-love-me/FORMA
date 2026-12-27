@@ -135,6 +135,7 @@ Maintain, as applicable:
 - `docs/FORMA_SHEETS_SPEC.md` and `docs/adr/ADR-0008-forma-sheets-workbook-architecture.md` — spreadsheet product target and architecture decision record.
 - `docs/RELEASE_SECURITY_POLICY.md` — signing and release controls.
 - `docs/MAINTAINER_CONTINUITY.md` — account recovery, incident response, and maintainer succession boundaries.
+- `docs/MAIN_BRANCH_PROTECTION.md` — observed ruleset state and exact owner-only branch-protection changes.
 
 ## 11. Final principles
 
