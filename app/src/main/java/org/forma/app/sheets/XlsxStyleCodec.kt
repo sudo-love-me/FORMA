@@ -61,9 +61,9 @@ internal object XlsxStyleCodec {
             }
         }
         val numFmts = if (customFormats.isEmpty()) "" else
-            "<numFmts count=\"\${customFormats.size}\">" +
+            "<numFmts count=\"${customFormats.size}\">" +
                 customFormats.mapIndexed { index, code ->
-                    "<numFmt numFmtId=\"\${164 + index}\" formatCode=\"\${escape(code)}\"/>"
+                    "<numFmt numFmtId=\"${164 + index}\" formatCode=\"${escape(code)}\"/>"
                 }.joinToString("") + "</numFmts>"
         val xfs = styles.mapIndexed { index, style ->
             val formatId = formatIds[style.numberFormat] ?: builtInFormatId(style.numberFormat)
@@ -80,17 +80,17 @@ internal object XlsxStyleCodec {
                 VerticalAlignment.BOTTOM -> "bottom"
             }
             "<xf numFmtId=\"$formatId\" fontId=\"$index\" fillId=\"$fillId\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyNumberFormat=\"1\">" +
-                "<alignment horizontal=\"$horizontal\" vertical=\"$vertical\" wrapText=\"\${if (style.wrapText) 1 else 0}\"/>" +
+                "<alignment horizontal=\"$horizontal\" vertical=\"$vertical\" wrapText=\"${if (style.wrapText) 1 else 0}\"/>" +
                 "</xf>"
         }.joinToString("")
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 $numFmts
-<fonts count="\${styles.size}">$fonts</fonts>
-<fills count="\${styles.size + 2}">$fills</fills>
+<fonts count="${styles.size}">$fonts</fonts>
+<fills count="${styles.size + 2}">$fills</fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="\${styles.size}">$xfs</cellXfs>
+<cellXfs count="${styles.size}">$xfs</cellXfs>
 </styleSheet>"""
     }
 
