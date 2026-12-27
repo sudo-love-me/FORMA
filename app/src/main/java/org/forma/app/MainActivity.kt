@@ -776,6 +776,8 @@ private fun FormaWorkspace(
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var docxTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var docxText by remember { mutableStateOf<String?>(null) }
+    var docxEditing by rememberSaveable { mutableStateOf(false) }
+    var pendingDocxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingExternalUri by remember { mutableStateOf<Uri?>(null) }
     var pendingExternalName by remember { mutableStateOf<String?>(null) }
@@ -866,7 +868,7 @@ private fun FormaWorkspace(
             galleryOpen -> galleryOpen = false
             pdfUri != null -> { pdfUri = null; openPdfToolkitOnLaunch = false }
             imageUri != null -> imageUri = null
-            docxText != null -> { docxText = null; docxTitle = null }
+            docxText != null -> { docxText = null; docxTitle = null; docxEditing = false }
             csvUri != null -> csvUri = null
             isCreatingPresentation -> isCreatingPresentation = false
             isCreatingNote -> isCreatingNote = false
@@ -917,6 +919,46 @@ private fun FormaWorkspace(
     LaunchedEffect(Unit) {
         if (restoredDraft != null) {
             Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val saveDocx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri: Uri? ->
+        val bytes = pendingDocxBytes
+        if (uri == null) {
+            Toast.makeText(context, "Save cancelled. Your Word edits remain open.", Toast.LENGTH_LONG).show()
+        } else if (bytes != null) {
+            workspaceScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.use { stream ->
+                            stream.write(bytes)
+                            stream.flush()
+                        }
+                        val verification = readDocxText(context, uri)
+                        require(verification.trim() == docxText.orEmpty().trim()) {
+                            "The saved Word copy did not pass content verification."
+                        }
+                    }
+                    recentDocuments = withContext(Dispatchers.IO) {
+                        RecentDocumentStore.remember(context, uri)
+                    }
+                    pendingDocxBytes = null
+                    docxEditing = false
+                    Toast.makeText(context, "Word document saved and verified.", Toast.LENGTH_LONG).show()
+                } catch (failure: Exception) {
+                    Log.w("FormaDocx", "DOCX export failed: " + failure.javaClass.simpleName)
+                    Toast.makeText(
+                        context,
+                        "Word document wasn't saved. Your edits remain open. " +
+                            (failure.message ?: "Choose another location and try again."),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
 
@@ -1347,10 +1389,11 @@ private fun FormaWorkspace(
                             showSheetsHome = false
                             isCreatingSheets = true
                         }
-                        "read_docx" -> {
+                        "read_docx", "edit_docx" -> {
                             val text = withContext(Dispatchers.IO) { readDocxText(context, uri) }
                             docxTitle = displayName
                             docxText = text
+                            docxEditing = action == "edit_docx"
                         }
                         "edit_text" -> {
                             val bytes = withContext(Dispatchers.IO) {
@@ -1389,50 +1432,33 @@ private fun FormaWorkspace(
     if (pendingExternalUri != null) {
         val name = pendingExternalName ?: "Selected file"
         val mime = pendingExternalMime.orEmpty()
+        val isPdf = mime == "application/pdf" || name.endsWith(".pdf", true)
+        val isDocx = mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || name.endsWith(".docx", true)
         val actions = when {
-            mime == "application/pdf" || name.endsWith(".pdf", true) ->
-                listOf("View PDF" to "view_pdf", "File Toolkit" to "file_toolkit")
+            isPdf -> listOf("View PDF" to "view_pdf", "File Toolkit" to "file_toolkit")
             mime.startsWith("image/") || name.endsWith(".jpg", true) || name.endsWith(".jpeg", true) || name.endsWith(".png", true) ->
                 listOf("View image" to "view_image")
             mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || name.endsWith(".xlsx", true) ->
                 listOf("Edit workbook" to "edit_xlsx")
-            mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || name.endsWith(".docx", true) ->
-                listOf("Read Word document" to "read_docx")
-            mime == "text/csv" || name.endsWith(".csv", true) ->
-                listOf("Edit spreadsheet" to "edit_csv")
+            isDocx -> listOf("Edit Word document" to "edit_docx", "Read Word document" to "read_docx")
+            mime == "text/csv" || name.endsWith(".csv", true) -> listOf("Edit spreadsheet" to "edit_csv")
             else -> listOf("Edit text" to "edit_text")
         }
-        AlertDialog(
-            onDismissRequest = {
+        val detail = when {
+            isDocx -> "Choose Edit to change the extracted text and export a new DOCX copy. Original Word formatting and embedded objects are not retained."
+            isPdf -> "View the document or open the PDF File Toolkit for export utilities."
+            else -> "Choose an action to open this file in the appropriate FORMA workspace."
+        }
+        PremiumExternalFileDialog(
+            fileName = name,
+            fileType = name.substringAfterLast('.', "FILE").take(8),
+            detail = detail,
+            actions = actions,
+            onAction = handleExternalFileAction,
+            onDismiss = {
                 pendingExternalUri = null
                 pendingExternalName = null
                 pendingExternalMime = null
-            },
-            title = { Text("What would you like to do?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    actions.forEach { (label, action) ->
-                        TextButton(
-                            onClick = { handleExternalFileAction(action) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(label) }
-                    }
-                    if (mime == "application/pdf" || name.endsWith(".pdf", true)) {
-                        Text(
-                            "File Toolkit includes long-image export, per-page image export, PDF copy export, and on-device AI Spell Check when a verified local model is available.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingExternalUri = null
-                    pendingExternalName = null
-                    pendingExternalMime = null
-                }) { Text("Cancel") }
             }
         )
     }
@@ -1756,37 +1782,59 @@ private fun FormaWorkspace(
                 }
             )
         } else if (docxText != null) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-                    .padding(top = padding.calculateTopPadding())
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Word document", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { docxText = null; docxTitle = null }) { Text("Close") }
-                }
-                Text(docxTitle ?: "DOCX file", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Read-only preview. Text and paragraph breaks are extracted locally. Original Word layout, tables, images, charts, and advanced formatting may not be preserved.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (docxEditing) {
+                DocxEditorScreen(
+                    title = docxTitle ?: "Word document",
+                    text = docxText.orEmpty(),
+                    onTextChange = { docxText = it },
+                    onSave = {
+                        try {
+                            pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
+                            val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
+                                .take(120).ifBlank { "Document" }
+                            saveDocx.launch("$baseName-edited.docx")
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onClose = { docxText = null; docxTitle = null; docxEditing = false }
                 )
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(top = padding.calculateTopPadding())
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Word document", style = MaterialTheme.typography.titleLarge)
+                        Row {
+                            TextButton(onClick = { docxEditing = true }) { Text("Edit") }
+                            TextButton(onClick = { docxText = null; docxTitle = null }) { Text("Close") }
+                        }
+                    }
+                    Text(docxTitle ?: "DOCX file", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        docxText.orEmpty(),
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyLarge
+                        "Read-only preview. Text and paragraph breaks are extracted locally. Original Word layout, tables, images, charts, and advanced formatting may not be preserved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Text(
+                            docxText.orEmpty(),
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
                 }
             }
         } else if (showDocsTutorial) {
