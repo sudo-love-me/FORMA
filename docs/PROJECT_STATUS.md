@@ -1,11 +1,32 @@
 # FORMA project status
 
-**Status date:** 2026-12-25  
-**Overall phase:** Android application foundation and early product validation  
-**Repository:** Public GitHub repository  
-**Project code licence:** Apache-2.0  
-**Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Expanded verification passed in [run 51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822) on commit `acc28e96691bc173ce4d3cc434e84c62cea07cc3`. The run generated dependency locks and SHA-256 verification metadata, verified dependencies in strict mode, built the debug APK, ran unit tests and Android lint, committed generated metadata, uploaded the APK, booted an Android 15 emulator, installed FORMA, and confirmed successful launch without a fatal startup exception. Remaining Phase 1 verification is limited to real-device and provider-specific behaviour. CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
+**Current status date:** 27 December 2026  
+**Project:** Public Apache-2.0 open-source Android productivity application  
+**Maintainer:** One founder and repository owner (sudo-love-me)  
+**Legal status:** Unincorporated project; nonprofit-oriented intention only, not a registered nonprofit or tax-exempt organization  
+**Release status:** No production release; no production signing or distribution setup  
+**Physical devices:** Samsung Galaxy A33 and Samsung Galaxy A07; physical tests remain Not Run
+
+## Current verified work
+
+- PR #60's hardened Android CI branch passed run #788, including strict Gradle dependency verification, build, tests, lint, APK packaging and emulator launch. PR #60 remains open/unmerged, so main is not yet hardened.
+- PR #58 contains the proposed solo-founder governance and release-security documentation, a Philippine legal structure preparation note, and a physical-device test plan. Its latest CI result must be checked against the current head.
+- PR #52 is the consolidated FORMA Sheets implementation. It includes bounded XLSX import/export, formula evaluation, workbook-wide resource limits, hardware-backed encrypted recovery, export read-back verification, explicit recovery restore/discard, and Excel-style UI controls. Its exact-head CI is pending; do not claim it is complete or merge-ready.
+- PR #55 records GridCraft as an evaluation candidate only. PR #56's isolated upstream build POC run #10 and associated Android CI run #803 passed with immutable action pins. This proves build reproducibility only; production adoption is not approved.
+- PRs #50, #51, #53, #54 and #57 were closed as superseded by PR #52. PRs #20 and #45 were closed as superseded by PR #60.
+- No pull request has been merged by this work. Repository-owner authorization remains required.
+
+## Physical-device validation
+
+The test plan is PHYSICAL_DEVICE_TEST_PLAN.md. It covers install/launch, Sheets, PDF Signature Studio, recovery, storage failures, privacy, accessibility and hardware-backed storage. Every test case remains Not Run until executed on the A33 or A07. CI/emulator success is not physical-device evidence.
+
+## Legal and distribution status
+
+FORMA remains unincorporated. No SEC/BIR filing, legal registration, payment, Google developer verification, production signing setup or production release has been initiated. SEC-published requirements mean a non-stock corporation needs at least five trustees; the sole founder cannot establish that structure alone. Non-stock registration does not automatically establish BIR tax exemption. See PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md.
+
+## Historical implementation notes
+
+The sections below preserve earlier implementation records and CI evidence from 25–26 December 2026. Their statements are historical snapshots, not proof that those features remain current or that a current PR is merged. Consult the live repository, current PR head and newest verification entry before relying on a status claim.
 
 ## Lifecycle and navigation restoration
 
@@ -163,3 +184,20 @@ Only hardware/provider-dependent checks remain:
 4. Physical keyboard, clipboard, accessibility, and compact-screen behaviour across device manufacturers and Android versions.
 
 The emulator launch smoke test is automated and is not part of this remaining manual list. A passing emulator smoke test does not constitute release certification.
+
+
+## Governance and engineering reconciliation — 2026-12-25
+
+The repository documentation is being reconciled with the team's uploaded governance policy and Master Design & Engineering Standard. The proposed documentation set is in [ENGINEERING_BASELINE_RECONCILIATION.md](ENGINEERING_BASELINE_RECONCILIATION.md). The source governance policy remains authoritative until the brothers adopt any proposed clarification.
+
+### Current open implementation PRs and CI
+
+| PR | Head commit | Latest Android CI | Status |
+| --- | --- | --- | --- |
+| [#15 Home workspace](https://github.com/sudo-love-me/FORMA/pull/15) | `9316f6136c36e5a13eee8f695e9493b182e6c9f4` | [51775956666 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51775956666) | Draft; physical-device review and known placeholders remain |
+| [#16 PDF memory/navigation](https://github.com/sudo-love-me/FORMA/pull/16) | `0d69ed3651dd847b5320c5c7388d3e99cbb2152d` | [51778364543 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51778364543) | Draft; physical-device and PDF-corpus review remain |
+| [#17 SVG icon system](https://github.com/sudo-love-me/FORMA/pull/17) | `64e6e7e90f040c1a231f2d101c8d24ffa4f83954` | [51779529445 — success](https://github.com/sudo-love-me/FORMA/actions/runs/51779529445) | Draft; depends on #15 and needs post-parent integration review |
+
+All three listed workflow runs completed successfully on the stated heads. This is automated CI evidence only. It does not establish physical-device testing, user acceptance, release readiness, or approval to merge.
+
+Older entries in this status document and verification log are historical snapshots. Where an older paragraph says a check is pending, consult the newest dated verification entry for the same feature before treating that status as current.
