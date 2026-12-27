@@ -40,9 +40,20 @@ internal object FormaSecureStorage {
     }
 
     @Synchronized
-    fun decrypt(encodedPayload: String, purpose: String): String? {
+    fun decrypt(encodedPayload: String, purpose: String): String? =
+        decryptInternal(encodedPayload, purpose)
+
+    /**
+     * Reads ciphertext written by the v1 metadata store before purpose-bound AAD was added.
+     * Callers must immediately re-encrypt successful legacy reads with [encrypt].
+     */
+    @Synchronized
+    fun decryptLegacy(encodedPayload: String): String? =
+        decryptInternal(encodedPayload, null)
+
+    private fun decryptInternal(encodedPayload: String, purpose: String?): String? {
         if (encodedPayload.isBlank() || encodedPayload.length > maxEncodedPayloadChars) return null
-        if (purpose.isBlank() || purpose.length > 128) return null
+        if (purpose != null && (purpose.isBlank() || purpose.length > 128)) return null
         return try {
             val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
             if (payload.size <= ivLengthBytes + 16 ||
@@ -56,10 +67,10 @@ internal object FormaSecureStorage {
                 getOrCreateKey(),
                 GCMParameterSpec(authenticationTagBits, iv)
             )
-            cipher.updateAAD(purpose.toByteArray(Charsets.UTF_8))
+            purpose?.let { cipher.updateAAD(it.toByteArray(Charsets.UTF_8)) }
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (_: Exception) {
-            // Authentication failures and invalidated keys fail closed; callers discard unreadable metadata.
+            // Authentication failures and invalidated keys fail closed.
             null
         }
     }
