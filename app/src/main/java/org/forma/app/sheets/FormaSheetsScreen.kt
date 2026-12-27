@@ -303,7 +303,7 @@ fun FormaSheetsScreen(
             items((1..displayRows).toList(), key = { it }) { row ->
                 Row(Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)) {
                     Box(Modifier.width(48.dp).height(rowHeight(row))) {
-                        GridHeaderCell(row.toString(), 48.dp)
+                        GridHeaderCell(row.toString(), 48.dp, rowHeight(row))
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(10.dp)
                             .pointerInput(row, rowHeights[row]) {
                                 detectDragGestures { change, drag ->
@@ -517,9 +517,13 @@ fun FormaSheetsScreen(
 }
 
 @Composable
-private fun GridHeaderCell(label: String, width: androidx.compose.ui.unit.Dp) {
+private fun GridHeaderCell(
+    label: String,
+    width: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp = 32.dp
+) {
     Box(
-        Modifier.width(width).height(32.dp).background(Color(0xFF262626))
+        Modifier.width(width).height(height).background(Color(0xFF262626))
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant).padding(horizontal = 5.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
