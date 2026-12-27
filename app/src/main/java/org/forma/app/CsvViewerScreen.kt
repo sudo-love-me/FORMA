@@ -221,6 +221,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        draftActionError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
         when {
             loading -> Text("Loading table…")
             error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
