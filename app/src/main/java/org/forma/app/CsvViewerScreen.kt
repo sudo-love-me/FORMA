@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -127,8 +129,9 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 
 
 @Composable
-fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
+fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: suspend () -> Boolean) {
     val context = LocalContext.current
+    val draftScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
@@ -136,6 +139,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var canReselect by remember(uri) { mutableStateOf(false) }
     var pasteMessage by remember(uri) { mutableStateOf<String?>(null) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
+    var draftActionError by remember(uri) { mutableStateOf<String?>(null) }
     var shouldPersistDraft by remember(uri) { mutableStateOf(true) }
     var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
     var editHistory by remember(uri) { mutableStateOf(CsvEditHistory()) }
@@ -145,7 +149,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         error = null
         canReselect = false
         try {
-            val recovered = EditorDraftStore.loadCsv(context, uri.toString())
+            val recovered = EditorDraftStore.loadCsvAsync(context, uri.toString())
             recoveredDraft = recovered != null
             val loadedRows = if (recovered != null) CsvDocument.parse(recovered) else loadCsv(context, uri)
             rows = loadedRows
@@ -158,10 +162,10 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
         }
     }
 
-    LaunchedEffect(uri, rows, loading, error) {
+    LaunchedEffect(uri, rows, loading, error, shouldPersistDraft) {
         if (!loading && error == null && shouldPersistDraft) {
             delay(400)
-            EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(rows))
+            EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(rows))
         }
     }
 
@@ -172,7 +176,11 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     DisposableEffect(lifecycle, uri) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestReady && latestShouldPersist) {
-                EditorDraftStore.saveCsv(context, uri.toString(), CsvDocument.serialize(latestRows))
+                draftScope.launch {
+                    if (latestShouldPersist) {
+                        EditorDraftStore.saveCsvAsync(context, uri.toString(), CsvDocument.serialize(latestRows))
+                    }
+                }
             }
         }
         lifecycle?.addObserver(observer)
@@ -215,6 +223,9 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        draftActionError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
         when {
             loading -> Text("Loading table…")
             error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +251,18 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
-                    Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
+                    Button(onClick = {
+                        shouldPersistDraft = false
+                        draftActionError = null
+                        draftScope.launch {
+                            if (onDiscard()) {
+                                onClose()
+                            } else {
+                                shouldPersistDraft = true
+                                draftActionError = "FORMA could not securely clear this draft. Your content has been retained; try again."
+                            }
+                        }
+                    }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
