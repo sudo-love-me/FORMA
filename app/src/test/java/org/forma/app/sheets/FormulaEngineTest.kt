@@ -116,4 +116,25 @@ class FormulaEngineTest {
             result("A1" to CellValue.Formula("=4>=4"), target = "A1")
         )
     }
+    @Test fun rejectsDeeplyNestedFormulasWithoutStackOverflow() {
+        val formula = "=" + "(".repeat(200) + "1" + ")".repeat(200)
+        assertEquals(
+            CellValue.Error(ErrorCode.NUM),
+            result("A1" to CellValue.Formula(formula), target = "A1")
+        )
+    }
+
+    @Test fun rejectsExcessivelyLongCellReferenceChainsWithoutStackOverflow() {
+        var worksheet = Worksheet("s1", "Sheet1")
+        for (row in 1..150) {
+            val value = if (row == 150) CellValue.Number(1.0)
+            else CellValue.Formula("=A${row + 1}")
+            worksheet = worksheet.withCell(CellAddress(row, 1), CellRecord(value))
+        }
+        assertEquals(
+            CellValue.Error(ErrorCode.NUM),
+            FormulaEngine(worksheet).evaluate(CellAddress(1, 1))
+        )
+    }
+
 }
