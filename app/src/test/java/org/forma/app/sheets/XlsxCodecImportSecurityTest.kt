@@ -49,6 +49,15 @@ class XlsxCodecImportSecurityTest {
         assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
     }
 
+    @Test
+    fun rejectsUnknownPackagePartsInsteadOfSilentlyDroppingThem() {
+        val bytes = mutatePackage { entries ->
+            entries["xl/customExtension.xml"] = "<customExtension/>".toByteArray(Charsets.UTF_8)
+        }
+
+        assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+    }
+
     private fun mutatePackage(mutate: (MutableMap<String, ByteArray>) -> Unit): ByteArray {
         val entries = unzip(XlsxCodec.export(Workbook.blank()))
         mutate(entries)
