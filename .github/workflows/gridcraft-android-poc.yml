@@ -1,0 +1,82 @@
+name: GridCraft Android isolated build POC
+
+on:
+  push:
+    branches:
+      - poc/gridcraft-android-build
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gridcraft-android-poc.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gridcraft-android-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-upstream-android:
+    name: Build pinned upstream GridCraft Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out FORMA workflow
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned GridCraft source
+        uses: actions/checkout@v4
+        with:
+          repository: bearcraft-studios/gridcraft-android
+          ref: 72d5bfc0729d0966e9bd966c2eabaa0312eea3ff
+          path: .poc/gridcraft-android
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android SDK and NDK
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Install pinned Rust toolchain and Android targets
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal \
+            --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          rustup default 1.99.0
+          rustc --version
+          cargo --version
+
+      - name: Install pinned cargo-ndk
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          cargo ndk --version
+
+      - name: Build upstream Android app
+        working-directory: .poc/gridcraft-android/apps/gridcraft-android/android
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Upload upstream APKs for manual evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: gridcraft-android-poc-${{ github.sha }}
+          path: .poc/gridcraft-android/apps/gridcraft-android/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
