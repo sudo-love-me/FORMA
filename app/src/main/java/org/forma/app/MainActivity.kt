@@ -681,23 +681,48 @@ private fun FormaWorkspace(
         } else {
             val content = pendingCsvContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingCsvContent = null
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
-                    csvUri = null
-                    Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
-                    Toast.makeText(
-                        context,
-                        "CSV wasn't saved. Your edits are still open. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                safFolderScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                        }
+                        val updated = try {
+                            recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.remember(context, uri)
+                                    RecentDocumentStore.load(context)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (updated != null) recentDocuments = updated
+                        pendingCsvContent = null
+                        val draftWasCleared = withContext(Dispatchers.IO) {
+                            csvUri?.let { EditorDraftStore.clearCsv(context, it) } ?: true
+                        }
+                        if (draftWasCleared) csvUri = null
+                        Toast.makeText(
+                            context,
+                            if (draftWasCleared && updated != null) {
+                                "CSV copy saved."
+                            } else if (!draftWasCleared) {
+                                "CSV copy saved. The recovery draft was retained because cleanup failed."
+                            } else {
+                                "CSV copy saved, but FORMA could not add it to recent files."
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (failure: Exception) {
+                        val detail = failure.message ?: "The storage provider could not write the file."
+                        Toast.makeText(
+                            context,
+                            "CSV wasn't saved. Your edits are still open. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
