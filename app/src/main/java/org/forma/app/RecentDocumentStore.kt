@@ -487,7 +487,8 @@ object RecentDocumentStore {
         return try {
             val uri = Uri.parse(value)
             uri.scheme.equals("content", ignoreCase = true) &&
-                !uri.authority.isNullOrBlank()
+                !uri.authority.isNullOrBlank() &&
+                !uri.path.isNullOrBlank()
         } catch (_: Exception) {
             false
         }
