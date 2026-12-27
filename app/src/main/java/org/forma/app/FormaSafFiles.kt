@@ -94,8 +94,16 @@ internal object FormaSafFiles {
                     0L
                 }
 
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, safeDocumentId)
+                val childUriValue = childUri.toString()
+                if (childUriValue.length > 8_192 ||
+                    childUriValue.any { Character.isISOControl(it) }
+                ) {
+                    throw IllegalStateException("The document provider returned an invalid child URI.")
+                }
+
                 entries += FormaSafEntry(
-                    uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, safeDocumentId),
+                    uri = childUri,
                     name = name,
                     mimeType = mimeType,
                     isDirectory = isDirectory,
