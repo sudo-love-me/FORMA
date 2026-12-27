@@ -431,7 +431,7 @@ private fun readBoundedUtf8Document(
 
 private fun safeDocumentDisplayName(rawName: String?): String {
     val sanitized = rawName.orEmpty()
-        .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
+        .filterNot { Character.isISOControl(it) || Character.getType(it).toInt() == Character.FORMAT.toInt() }
         .trim()
         .take(255)
     return sanitized.ifBlank { "Untitled file" }
