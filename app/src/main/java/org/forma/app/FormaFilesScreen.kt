@@ -98,6 +98,7 @@ internal fun FormaFilesScreen(
     onOpenRecent: (RecentDocument) -> Unit,
     onShareDocument: (RecentDocument) -> Unit,
     onRemoveRecent: (RecentDocument) -> Unit,
+    isSafTreeLoaded: Boolean,
     selectedSafTreeUri: Uri?,
     onChooseSafFolder: () -> Unit,
     onRemoveSafFolder: () -> Unit,
@@ -453,7 +454,9 @@ internal fun FormaFilesScreen(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (selectedSafTreeUri == null) {
+                        if (!isSafTreeLoaded) {
+                            Text("Restoring selected folder…", style = MaterialTheme.typography.bodyMedium)
+                        } else if (selectedSafTreeUri == null) {
                             Text("Browse a selected folder", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "Choose one folder with Android's folder picker. FORMA can browse it without requesting broad storage access.",
