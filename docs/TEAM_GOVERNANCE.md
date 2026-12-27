@@ -1,6 +1,6 @@
 # FORMA Team Governance & AI-Assisted Development Policy
 
-**Document status:** Adopted by founder decision on 27 December 2026; repository update pending PR #58 merge  
+**Document status:** Adopted by founder decision on 27 December 2026; recorded in the governance documentation PR  
 **Project:** FORMA  
 **Repository:** https://github.com/sudo-love-me/FORMA  
 **Repository owner and sole maintainer:** `sudo-love-me`  
