@@ -788,7 +788,6 @@ private fun FormaWorkspace(
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
             val body = noteBody
-            val title = noteTitle
             safFolderScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
