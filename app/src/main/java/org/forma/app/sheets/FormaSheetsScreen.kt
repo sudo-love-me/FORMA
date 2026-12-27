@@ -605,7 +605,11 @@ fun FormaSheetsScreen(
                     TextButton(onClick = {
                         val next = activeSheet.copy(frozenRows = if (activeSheet.frozenRows == 0) selectedAddress.row else 0)
                         commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) next else it }))
-                    }) { Text(if (activeSheet.frozenRows == 0) "Freeze rows" else "Unfreeze") }
+                    }) { Text(if (activeSheet.frozenRows == 0) "Freeze rows" else "Unfreeze rows") }
+                    TextButton(onClick = {
+                        val next = activeSheet.copy(frozenColumns = if (activeSheet.frozenColumns == 0) selectedAddress.column else 0)
+                        commit(workbook.copy(sheets = workbook.sheets.map { if (it.id == activeSheet.id) next else it }))
+                    }) { Text(if (activeSheet.frozenColumns == 0) "Freeze columns" else "Unfreeze columns") }
                     TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename sheet") }
                 }
             }
