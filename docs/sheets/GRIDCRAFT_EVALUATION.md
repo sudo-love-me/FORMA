@@ -1,0 +1,147 @@
+# GridCraft evaluation for FORMA Sheets
+
+**Date:** 2026-12-27  
+**Status:** Technical assessment; no production dependency approved  
+**Scope:** Public GridCraft Rust engine and GridCraft for Android repository  
+**Decision owner:** FORMA product decision-makers
+
+## Executive recommendation
+
+Evaluate GridCraft as a replaceable spreadsheet-engine candidate behind a FORMA-owned Kotlin/Compose adapter. Do not fork the full Android app as FORMA's UI, replace the current editor, or add its native dependencies to the production build yet.
+
+The current FORMA editor remains the fallback while an isolated proof of concept (POC) verifies Android build compatibility, workbook fidelity, security boundaries, resource use, and API suitability. The existing Sheets PR is not superseded by this assessment.
+
+## Evidence reviewed
+
+### GridCraft Android
+
+The public Android README describes a Kotlin/Jetpack Compose application using the shared Rust GridCraft engine. It advertises XLSX open/save, import of XLSM/XLTX/XLSB/XLS/ODS/CSV, formula functions and dynamic arrays, styles, charts, shapes, pictures, sort/filter, drawing, comments, notes, freeze panes, printing and PDF sharing. It also says untouched content such as pivot caches, rich data and macros is kept as found.
+
+Important qualification: the README lists contextual PivotTable tabs but does not document enough Android-specific create/edit/refresh workflows to establish PivotTable parity. Preservation of untouched parts is not the same as editing those parts.
+
+The Android build instructions currently specify JDK 17+, Android SDK API 37, NDK 29.0.14206865, a pinned Rust toolchain, and cargo-ndk 4.1.2. The README says the Gradle build compiles Rust, generates Kotlin bindings and fetches pinned fonts.
+
+The Android repository's license files are MIT and Apache-2.0; bundled third-party material is separately attributed in NOTICE and ATTRIBUTION.md. These notices and assets must be reviewed before redistributing any copied code or assets.
+
+### Rust engine
+
+The upstream engine describes an engine-first Cargo workspace with separate core, formula, functions, model, calc, xlsx, chart and engine crates. Its README explicitly labels the project alpha and estimates about 50% readiness for real work. It also warns that its function counts are an inventory, not proof of Excel semantic parity.
+
+The upstream architecture and parity documents describe substantial functionality, including dependency-graph recalculation, dynamic arrays, worksheet functions, XLSX structures, charts and PivotTable commands. Those descriptions are useful test targets, not acceptance evidence for FORMA.
+
+### FORMA compatibility baseline
+
+The current FORMA Android app uses Kotlin/Compose, compileSdk 36 and minSdk 26. GridCraft Android's documented API 37 build requirement and minSdk 29 (from its Android Gradle configuration reviewed during research) are not a drop-in match. A dependency decision must explicitly address both build-toolchain and minimum-Android-version consequences. Do not silently raise FORMA's minimum supported Android version.
+
+The current FORMA Sheets implementation is on PR #52, branch `feat/forma-sheets-excel-editor`. Its PR description explicitly identifies unsupported features including charts, tables, comments, data validation, defined names, images, macros, advanced formatting, special/shared/array formulas and cross-sheet references. It rejects unsupported active content or formatting rather than silently stripping it. Preserve that fail-closed behavior.
+
+## Decision matrix
+
+| Area | Current evidence | POC gate |
+| --- | --- | --- |
+| License | MIT OR Apache-2.0; third-party notices separate | Verify exact commit, all dependency licenses, assets, notices and redistribution terms |
+| Android build | Kotlin/Compose shell; Rust compiled with cargo-ndk; API 37 / NDK 29 / JDK 17+ documented | Reproducible clean build in CI and on supported host; measure build time and APK/AAB size |
+| Minimum Android | GridCraft Android configuration reviewed at minSdk 29; FORMA is minSdk 26 | Decide compatibility without unapproved minSdk increase |
+| Engine boundary | Core/model/calc/xlsx/engine layers separated from desktop egui UI | Bind only required Rust crates; no egui/desktop UI dependency in FORMA |
+| Kotlin integration | Android app generates Kotlin bindings and uses JNA/UniFFI integration | Verify stable typed API, lifecycle safety, threading, error mapping and ABI packaging |
+| Formulas | Large function inventory and dynamic-array engine advertised | Golden tests against Excel-compatible expected results; error coercion, locale, dates, references, recalculation and circular cases |
+| XLSX | Broad read/write feature set advertised | Round-trip corpus from real Excel Mobile workbooks; verify unsupported parts are preserved or rejected explicitly |
+| PivotTables | Upstream engine has create/edit command implementation; Android README does not establish full workflow parity | Create, configure, filter, group, refresh, save, reopen and verify in the Android app |
+| Charts | Many chart types advertised | Create/edit/resize/format and XLSX round-trip on Android |
+| Performance | Engine claims virtualized grid and copy-on-write model | Measure A33 and A07 load, scroll, edit, recalc, import/export, peak memory and ANR behaviour |
+| Security | Public architecture and source available | Threat model and adversarial file corpus before opening untrusted documents |
+
+## Proposed integration architecture
+
+FORMA remains the owner of:
+- Workbook Home, Discover navigation and editor navigation.
+- Android lifecycle, accessibility, touch interaction and adaptive layout.
+- Storage Access Framework permissions and import/export orchestration.
+- Encrypted recovery, save state, safe-save and user-facing error handling.
+- A stable FORMA workbook domain boundary and feature capability reporting.
+
+A `SpreadsheetEngine` adapter should isolate GridCraft behind a narrow interface. It must not leak GridCraft-specific Rust types into the rest of the app. The adapter should expose explicit capabilities (formula evaluation, XLSX read/write, charts, PivotTables, validation, filters, etc.) so unsupported functions are disabled or explained rather than presented as working.
+
+Keep the current Kotlin implementation available as a fallback until the POC proves parity for the supported FORMA workflow. Avoid a wholesale fork of the GridCraft Android UI; its Compose UI is a reference implementation, not a requirement to replace FORMA's product design.
+
+## Security and data-integrity requirements
+
+Before any production integration:
+1. Treat every imported workbook and every embedded package part as hostile input.
+2. Bound compressed and decompressed ZIP sizes, entry counts, per-part sizes, compression ratios, XML depth, attributes, text lengths, relationships, cell counts and formula complexity.
+3. Reject or safely preserve external relationships, macros, embedded OLE/ActiveX, external data connections, DDE and unsupported active content. Never execute macros or external formulas.
+4. Disable DTDs and external entities; canonicalize package paths and reject traversal, duplicate entries and ambiguous relationships.
+5. Bound formula parsing, recursion, dependency graph size, dynamic-array spill size, recalculation time and memory.
+6. Never log workbook contents, filenames, formulas, cell values or personal data. Use non-PII diagnostic event identifiers only.
+7. Preserve the original source until a complete safe save/export has been written and verified. Use atomic replacement where the provider supports it.
+8. Keep local recovery data encrypted with Android Keystore-backed keys; do not persist workbook plaintext in ordinary preferences or cache directories.
+9. Run fuzzing and malformed-file tests against the Rust FFI boundary and all parser entry points. Convert panics and native errors into safe typed failures; do not let malformed input crash the app.
+10. Pin upstream revisions and dependencies. Establish a patch/update owner and a process for tracking upstream security fixes.
+
+## POC plan and acceptance criteria
+
+### POC-1: Source, license and dependency audit
+- Pin a specific GridCraft Android commit and matching Rust engine commit.
+- Review AGENTS.md, licenses, NOTICE, ATTRIBUTION.md, Cargo.lock, Gradle version catalog, native dependencies and build scripts.
+- Identify unsafe Rust, FFI ownership, panic paths, file parser limits, filesystem/network access and build-time downloads.
+- Produce an SBOM/dependency inventory and record unresolved license/security issues.
+
+**Pass:** reproducible source provenance, acceptable redistribution terms, no unreviewed asset copying, no unbounded parser or FFI risk left unmitigated.
+
+### POC-2: Isolated Android build
+- Build the upstream Android app unchanged in a dedicated CI job or isolated worktree.
+- Build for the ABIs needed by FORMA devices.
+- Record JDK, SDK, NDK, Rust and cargo-ndk versions, build time, APK/AAB size and native library sizes.
+- Determine whether engine crates can be built without the upstream app UI.
+
+**Pass:** reproducible build, no modifications to FORMA production dependencies, clear minSdk/compileSdk decision, native artifacts load on supported devices.
+
+### POC-3: Engine adapter spike
+- Add only the engine crates required for workbook model, formulas and XLSX.
+- Generate/maintain typed Kotlin bindings.
+- Exercise open, read, write, recalculate, undo/redo, save and close/reopen from Kotlin.
+- Verify thread confinement, cancellation, memory ownership, error conversion and native crash containment.
+
+**Pass:** stable typed API with deterministic cleanup and no native crashes across repeated open/edit/save cycles.
+
+### POC-4: Compatibility corpus
+Build a controlled corpus of XLSX files generated by Excel Mobile and Excel desktop, covering:
+- Values, formulas, formula errors, dates, currencies and locale-sensitive formats.
+- Multiple sheets, hidden sheets, names, structured references and cross-sheet formulas.
+- Styles, themes, borders, conditional formatting and data validation.
+- Tables, filters, slicers, charts, images, comments and hyperlinks.
+- PivotTables with cache definitions, filters, grouping, calculated fields and refresh.
+- Large sparse sheets and edge-case cell/range references.
+- Unsupported active content and malformed/hostile packages.
+
+For each case compare values, formulas, styles, objects, workbook metadata and package-part preservation before and after round-trip. Any dropped or changed content must be surfaced to the user before saving.
+
+**Pass:** all declared-supported cases pass; unsupported content is preserved exactly where safe or rejected with a clear reason. No silent loss.
+
+### POC-5: Device performance and resilience
+- Test on Galaxy A33 and Galaxy A07.
+- Measure cold/warm open, scrolling, editing, formula recalc, chart rendering, import/export, memory, ANRs and crash-free repeated operations.
+- Test low storage, interrupted save, process death, revoked SAF permission and corrupted files.
+
+**Pass:** agreed measurable performance budgets, no data loss, no ANRs/crashes in the test matrix, and safe recovery after interrupted operations.
+
+### POC-6: Product integration decision
+Compare POC results against the existing FORMA editor and user requirements. Record a final ADR with go/no-go, scope, migration plan, fallback plan and remaining gaps. Do not remove the current engine until the product decision-makers approve the trade-off.
+
+## Current status and known gaps
+
+- No GridCraft source has been added to FORMA.
+- No native Rust dependency has been added to the production app.
+- No GridCraft build or device test has been claimed as completed.
+- The current FORMA Sheets PR remains open and unmerged.
+- A UI-only row/column resize implementation in the current PR uses Compose state maps; its dimensions are not yet persisted in the workbook model or XLSX format. This must be corrected or explicitly scoped before production acceptance.
+- The latest PR #52 CI run inspected during this assessment failed at Kotlin compilation due to a missing `androidx.compose.foundation.layout.size` import. A targeted import fix has been committed separately; a passing rerun is still required.
+
+## References
+
+- GridCraft Android: https://github.com/bearcraft-studios/gridcraft-android
+- GridCraft Rust engine: https://github.com/storytold/gridcraft
+- GridCraft Android README and build instructions: https://github.com/artcraft-android/gridcraft-android
+- GridCraft engine architecture: https://github.com/storytold/gridcraft/blob/main/docs/architecture.md
+- GridCraft target-app parity assessment: https://github.com/storytold/gridcraft/blob/main/docs/target-app-parity.md
+- FORMA Sheets implementation: https://github.com/sudo-love-me/FORMA/pull/52
