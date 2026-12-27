@@ -71,6 +71,7 @@ Do not include user documents, personal data, credentials, signing keys or unred
 | REL-004 | Use app offline. | Offline features remain available; network-dependent features explain their requirement. |
 | PRIV-001 | Inspect app behavior during local document operations. | No silent document upload occurs. |
 | PRIV-002 | Review diagnostic logs. | No document contents, secrets or unnecessary personal data are logged. |
+| PRIV-003 | Verify encrypted workbook recovery on the device. | Draft encryption succeeds only with hardware-backed Android Keystore; if hardware-backed storage is unavailable, FORMA fails closed and never falls back to plaintext or software-only secret storage. |
 
 ## 6. Execution status
 
