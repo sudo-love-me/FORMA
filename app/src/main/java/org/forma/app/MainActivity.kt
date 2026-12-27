@@ -1,5 +1,10 @@
 package org.forma.app
 
+import org.forma.app.sheets.FormaSheetsScreen
+import org.forma.app.sheets.Workbook
+import org.forma.app.sheets.XlsxCodec
+import org.forma.app.sheets.XlsxExportVerifier
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -42,6 +47,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +88,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -496,6 +507,7 @@ private fun FormaWorkspace(
     onThemeModeChange: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val workspaceScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -517,6 +529,12 @@ private fun FormaWorkspace(
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf(EditorDraftStore.loadLatestCsvUri(context)) }
+    var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
+    var showSheetsHome by rememberSaveable { mutableStateOf(false) }
+    var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
+    var recoverableWorkbookDraft by remember { mutableStateOf<WorkbookDraftStore.WorkbookDraft?>(null) }
+    var pendingXlsxBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingWorkbookId by remember { mutableStateOf<String?>(null) }
     var isCreatingPresentation by rememberSaveable { mutableStateOf(EditorDraftStore.loadPresentation(context) != null) }
     var showDocsTutorial by rememberSaveable { mutableStateOf(false) }
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
@@ -530,6 +548,27 @@ private fun FormaWorkspace(
     LaunchedEffect(selectedTab, fileAccessChoice) {
         if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
             showFileAccessDialog = true
+        }
+    }
+
+    LaunchedEffect(showSheetsHome) {
+        recoverableWorkbookDraft = if (showSheetsHome) {
+            withContext(Dispatchers.IO) { WorkbookDraftStore.loadLatest(context) }
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(isCreatingSheets, sheetsWorkbook) {
+        if (isCreatingSheets && sheetsWorkbook == null) {
+            // Activity state can restore the editor flag without the in-memory workbook.
+            // Return to Workbook Home and offer the encrypted recovery draft instead
+            // of silently opening a new blank workbook.
+            recoverableWorkbookDraft = withContext(Dispatchers.IO) {
+                WorkbookDraftStore.loadLatest(context)
+            }
+            isCreatingSheets = false
+            showSheetsHome = true
         }
     }
 
@@ -548,11 +587,13 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
-        isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
+        isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
             activeToolName != null -> activeToolName = null
+            isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
+            showSheetsHome -> showSheetsHome = false
             showDocsTutorial -> showDocsTutorial = false
             galleryOpen -> galleryOpen = false
             pdfUri != null -> pdfUri = null
@@ -640,6 +681,55 @@ private fun FormaWorkspace(
         }
     }
 
+    val saveXlsx = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri: Uri? ->
+        val bytes = pendingXlsxBytes
+        if (uri == null) {
+            pendingXlsxBytes = null
+            pendingWorkbookId = null
+            Toast.makeText(context, "Save cancelled. Your workbook remains open.", Toast.LENGTH_LONG).show()
+        } else if (bytes != null) {
+            workspaceScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.use { stream ->
+                            stream.write(bytes)
+                            stream.flush()
+                        }
+
+                        // Keep the encrypted recovery draft until the provider confirms
+                        // the complete exported payload can be read back unchanged.
+                        val verificationInput = context.contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("The exported workbook could not be reopened for verification.")
+                        verificationInput.use { stream ->
+                            XlsxExportVerifier.verify(bytes, stream)
+                        }
+                    }
+                    recentDocuments = RecentDocumentStore.remember(context, uri)
+                    val recoveryCleared = pendingWorkbookId?.let {
+                        WorkbookDraftStore.clear(context, it)
+                    } ?: true
+                    pendingWorkbookId = null
+                    val message = if (recoveryCleared) {
+                        "XLSX workbook exported and verified."
+                    } else {
+                        "XLSX exported and verified; encrypted recovery copy was retained."
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (failure: Exception) {
+                    Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
+                        (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
+                } finally {
+                    pendingXlsxBytes = null
+                    pendingWorkbookId = null
+                }
+            }
+        }
+    }
+
     val savePresentation = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri: Uri? ->
@@ -707,6 +797,37 @@ private fun FormaWorkspace(
                 pdfUri = uri.toString()
             } else if (mimeType.startsWith("image/")) {
                 imageUri = uri.toString()
+            } else if (mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+                uri.lastPathSegment.orEmpty().endsWith(".xlsx", true)
+            ) {
+                workspaceScope.launch {
+                    try {
+                        val imported = withContext(Dispatchers.IO) {
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: throw IllegalStateException("Could not read this workbook.")
+                            val bytes = input.use { stream ->
+                                val output = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val count = stream.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toByteArray()
+                            }
+                            XlsxCodec.import(bytes, "Imported workbook")
+                        }
+                        sheetsWorkbook = imported
+                        showSheetsHome = false
+                        isCreatingSheets = true
+                    } catch (failure: Exception) {
+                        Toast.makeText(context, "Workbook could not be safely opened: " +
+                            (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
+                    }
+                }
             } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
                 csvUri = uri.toString()
             } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
@@ -941,9 +1062,89 @@ private fun FormaWorkspace(
         )
     }
 
+    val openSheets: () -> Unit = {
+        recentDocuments = RecentDocumentStore.load(context)
+        showSheetsHome = true
+    }
+
+    val createSheetsWorkbook: (String?) -> Unit = { templateName ->
+        val workbook = when (templateName) {
+            "Monthly Budget" -> {
+                val base = Workbook.blank("Monthly Budget")
+                val sheet = base.activeSheet()
+                    .withCell(org.forma.app.sheets.CellAddress(1, 1), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Category")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 2), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Budget")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 3), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Actual")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 4), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Difference")))
+                base.copy(sheets = listOf(sheet))
+            }
+            "Invoice" -> {
+                val base = Workbook.blank("Invoice")
+                val sheet = base.activeSheet()
+                    .withCell(org.forma.app.sheets.CellAddress(1, 1), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("INVOICE")))
+                    .withCell(org.forma.app.sheets.CellAddress(3, 1), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Description")))
+                    .withCell(org.forma.app.sheets.CellAddress(3, 2), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Quantity")))
+                    .withCell(org.forma.app.sheets.CellAddress(3, 3), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Unit price")))
+                    .withCell(org.forma.app.sheets.CellAddress(3, 4), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Total")))
+                base.copy(sheets = listOf(sheet))
+            }
+            "Schedule" -> {
+                val base = Workbook.blank("Schedule")
+                val sheet = base.activeSheet()
+                    .withCell(org.forma.app.sheets.CellAddress(1, 1), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Task")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 2), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Start")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 3), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Due")))
+                    .withCell(org.forma.app.sheets.CellAddress(1, 4), org.forma.app.sheets.CellRecord(org.forma.app.sheets.CellValue.Text("Status")))
+                base.copy(sheets = listOf(sheet))
+            }
+            else -> Workbook.blank()
+        }
+        sheetsWorkbook = workbook
+        showSheetsHome = false
+        isCreatingSheets = true
+    }
+
+    val openRecentWorkbook: (RecentDocument) -> Unit = { document ->
+        workspaceScope.launch {
+            try {
+                if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                    throw SecurityException("FORMA no longer has permission to access this workbook. Select it again.")
+                }
+                val bytes = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(Uri.parse(document.uri))
+                        ?: throw java.io.FileNotFoundException("Workbook could not be opened.")
+                    input.use { stream ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total = Math.addExact(total, count)
+                            require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                }
+                val imported = withContext(Dispatchers.Default) {
+                    XlsxCodec.import(bytes, document.displayName.substringBeforeLast('.', document.displayName))
+                }
+                sheetsWorkbook = imported
+                showSheetsHome = false
+                isCreatingSheets = true
+                recentDocuments = RecentDocumentStore.remember(context, Uri.parse(document.uri))
+            } catch (failure: Exception) {
+                Toast.makeText(context, "Workbook could not be safely opened: " +
+                    (failure.message ?: "Unsupported workbook file."), Toast.LENGTH_LONG).show()
+                recentDocuments = RecentDocumentStore.load(context)
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
-            if (activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isCreatingSheets && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 TopAppBar(
                     title = {
                         if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
@@ -972,10 +1173,80 @@ private fun FormaWorkspace(
         },
         bottomBar = {}
     ) { padding ->
-        val navVisible = activeToolName == null && selectedTab != WorkspaceTab.SCAN && !galleryOpen
+        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
-        if (activeToolName != null) {
+        if (showSheetsHome) {
+            FormaSheetsHomeScreen(
+                recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
+                recoverableDraftAvailable = recoverableWorkbookDraft != null,
+                onRecoverDraft = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            try {
+                                val restored = withContext(Dispatchers.Default) {
+                                    XlsxCodec.import(draft.bytes, "Recovered workbook", draft.workbookId)
+                                }
+                                sheetsWorkbook = restored
+                                showSheetsHome = false
+                                isCreatingSheets = true
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Encrypted workbook recovery failed. The recovery copy was retained. " +
+                                        (failure.message ?: "Unsupported workbook data."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
+                onDiscardRecovery = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            val cleared = withContext(Dispatchers.IO) {
+                                WorkbookDraftStore.clear(context, draft.workbookId)
+                            }
+                            if (cleared) {
+                                recoverableWorkbookDraft = null
+                                Toast.makeText(context, "Encrypted recovery copy discarded.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Recovery copy could not be discarded. Try again.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onClose = { showSheetsHome = false },
+                onCreateBlank = { createSheetsWorkbook(null) },
+                onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
+                onOpenRecent = openRecentWorkbook,
+                onCreateTemplate = { template -> createSheetsWorkbook(template) }
+            )
+        } else if (isCreatingSheets) {
+            FormaSheetsScreen(
+                initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
+                onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true; recentDocuments = RecentDocumentStore.load(context) },
+                onOpen = { openDocument.launch(arrayOf(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/octet-stream"
+                )) },
+                onSave = { workbook ->
+                    workspaceScope.launch {
+                        try {
+                            val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
+                            pendingXlsxBytes = bytes
+                            pendingWorkbookId = workbook.id
+                            saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Workbook export failed: " +
+                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            )
+        } else if (activeToolName != null) {
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
                 onClose = { activeToolName = null },
@@ -1164,7 +1435,8 @@ private fun FormaWorkspace(
                 onOpenDocsTutorial = { showDocsTutorial = true },
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) }
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onCreateSheets = openSheets
             )
             WorkspaceTab.FILES -> FormaFilesScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -1491,7 +1763,8 @@ private fun CreateContent(
     onOpenDocsTutorial: () -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
     onScan: () -> Unit,
-    onShareDocument: () -> Unit
+    onShareDocument: () -> Unit,
+    onCreateSheets: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -1559,6 +1832,7 @@ private fun CreateContent(
                 FormaToolActionCard("Browse files", "Open a file from your device") { onOpenDocument() }
                 FormaToolActionCard("PDF Reader", "Open and navigate PDF documents") { onOpenDocument() }
                 FormaToolActionCard("CSV Editor", "Open and edit supported CSV tables") { onOpenDocument() }
+                FormaToolActionCard("Sheets", "Create and edit Excel-compatible workbooks") { onCreateSheets() }
                 FormaToolActionCard("Image Preview", "Open supported image files") { onOpenDocument() }
             }
         }
@@ -2360,5 +2634,186 @@ private fun TutorialStep(title: String, description: String) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+
+@Composable
+private fun FormaSheetsHomeScreen(
+    recentWorkbooks: List<RecentDocument>,
+    recoverableDraftAvailable: Boolean,
+    onRecoverDraft: () -> Unit,
+    onDiscardRecovery: () -> Unit,
+    onClose: () -> Unit,
+    onCreateBlank: () -> Unit,
+    onOpen: () -> Unit,
+    onOpenRecent: (RecentDocument) -> Unit,
+    onCreateTemplate: (String) -> Unit
+) {
+    val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showAllRecent by rememberSaveable { mutableStateOf(false) }
+    var showDiscardRecoveryConfirmation by remember { mutableStateOf(false) }
+    val filteredWorkbooks = recentWorkbooks.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+    if (showDiscardRecoveryConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardRecoveryConfirmation = false },
+            title = { Text("Discard recovery copy?") },
+            text = { Text("This permanently removes the encrypted unsaved workbook copy. Recover it or export it before discarding if you still need the changes.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardRecoveryConfirmation = false
+                    onDiscardRecovery()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardRecoveryConfirmation = false }) { Text("Keep recovery") }
+            }
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
+            .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(42.dp).background(Color(0xFF217346), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Text("▦", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("FORMA Sheets", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = Color.White, fontSize = 23.sp) }
+                TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
+            }
+        }
+        if (searchExpanded) {
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search workbooks") })
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Good morning", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Text("What would you like to work on?", color = Color(0xFFBDBDBD), fontSize = 14.sp)
+        }
+        if (isWide) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.weight(1f))
+                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetsHomeActionCard("▤", "Blank workbook", "Start from scratch", onCreateBlank, Modifier.fillMaxWidth())
+                SheetsHomeActionCard("▱", "Open workbook", "Browse device files", onOpen, Modifier.fillMaxWidth())
+            }
+        }
+        if (recoverableDraftAvailable) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SheetsHomeActionCard(
+                    "↶",
+                    "Recover unsaved workbook",
+                    "Restore your last encrypted session",
+                    onRecoverDraft,
+                    Modifier.fillMaxWidth()
+                )
+                TextButton(
+                    onClick = { showDiscardRecoveryConfirmation = true },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Discard recovery copy", color = Color(0xFFBDBDBD), fontSize = 12.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { showAllRecent = !showAllRecent }) {
+                Text(if (showAllRecent) "Show less" else "See all", color = Color(0xFF65B987), fontSize = 12.sp)
+            }
+        }
+        if (filteredWorkbooks.isEmpty()) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
+                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+        } else {
+            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
+                        .background(Color(0xFF242424)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SheetsWorkbookPreview()
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(document.displayName, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("XLSX · On this device", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                    }
+                    Text("›", color = Color(0xFFAAAAAA), fontSize = 26.sp)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Budget", "Invoice", "Schedule").forEach { template ->
+                SheetsTemplateCard(template, Modifier.weight(1f)) {
+                    onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun SheetsHomeActionCard(
+    symbol: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF242424)).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(Modifier.size(42.dp).background(Color(0xFF263A30), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Text(symbol, color = Color(0xFF65B987), fontSize = 25.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(subtitle, color = Color(0xFFBDBDBD), fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun SheetsWorkbookPreview() {
+    Column(
+        Modifier.size(width = 54.dp, height = 42.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF263A30)).padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        repeat(3) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(3) { index ->
+                    Box(Modifier.weight(1f).fillMaxSize().background(if (index == 0) Color(0xFF65B987) else Color(0xFF52665A)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        SheetsWorkbookPreview()
+        Text(name, color = Color.White, fontSize = 12.sp, maxLines = 1)
     }
 }
