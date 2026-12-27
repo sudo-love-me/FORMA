@@ -41,6 +41,8 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -506,14 +508,17 @@ private fun FormaWorkspace(
     var starredDocumentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var formaCollections by remember { mutableStateOf<List<FormaCollection>>(emptyList()) }
     val safFolderScope = rememberCoroutineScope()
+    val recentStoreMutex = remember { Mutex() }
 
     LaunchedEffect(context) {
-        val restoredState = withContext(Dispatchers.IO) {
+        val restoredState = recentStoreMutex.withLock {
+            withContext(Dispatchers.IO) {
             Triple(
                 RecentDocumentStore.load(context),
                 RecentDocumentStore.loadStarred(context),
                 FormaCollectionStore.load(context)
             ) to SafTreeStore.load(context)
+            }
         }
         recentDocuments = restoredState.first.first
         starredDocumentUris = restoredState.first.second
@@ -799,7 +804,9 @@ private fun FormaWorkspace(
     ) { uri: Uri? ->
         if (uri != null) {
             safFolderScope.launch {
-                val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                val saved = recentStoreMutex.withLock {
+                    withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                }
                 if (saved) {
                     selectedSafTreeUri = uri
                     Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
@@ -1151,12 +1158,14 @@ private fun FormaWorkspace(
                 starredDocuments = starredDocumentUris,
                 onToggleStar = { document ->
                     safFolderScope.launch {
-                        val updated = withContext(Dispatchers.IO) {
-                            RecentDocumentStore.setStarred(
+                        val updated = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.setStarred(
                                 context,
                                 document.uri,
                                 document.uri !in starredDocumentUris
-                            )
+                                )
+                            }
                         }
                         starredDocumentUris = updated
                     }
@@ -1297,8 +1306,14 @@ private fun FormaWorkspace(
                 onShareDocument = { document -> shareRecentDocument(context, document) },
                 onRemoveRecent = { document ->
                     safFolderScope.launch {
-                        val updatedRecent = withContext(Dispatchers.IO) {
-                            RecentDocumentStore.remove(context, document)
+                        val (updatedRecent, updatedStarred) = recentStoreMutex.withLock {
+                            val updated = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.remove(context, document)
+                            }
+                            val starred = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.loadStarred(context)
+                            }
+                            updated to starred
                         }
                         val updatedCollections = withContext(Dispatchers.IO) {
                             var result = formaCollections
@@ -1309,9 +1324,7 @@ private fun FormaWorkspace(
                         }
                         recentDocuments = updatedRecent
                         formaCollections = updatedCollections
-                        starredDocumentUris = withContext(Dispatchers.IO) {
-                            RecentDocumentStore.loadStarred(context)
-                        }
+                        starredDocumentUris = updatedStarred
                     }
                 },
                 isSafTreeLoaded = safTreeLoaded,
@@ -1319,7 +1332,9 @@ private fun FormaWorkspace(
                 onChooseSafFolder = { chooseSafFolder.launch(null) },
                 onRemoveSafFolder = {
                     safFolderScope.launch {
-                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        val cleared = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        }
                         if (cleared) {
                             selectedSafTreeUri = null
                         } else {
@@ -1334,8 +1349,10 @@ private fun FormaWorkspace(
                 onOpenSafFile = { uri, displayName, _ ->
                     safFolderScope.launch {
                         try {
-                            recentDocuments = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                            recentDocuments = recentStoreMutex.withLock {
+                                withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.rememberRestored(context, uri, displayName)
+                                }
                             }
                             openRecentDocument(RecentDocument(uri.toString(), displayName))
                         } catch (failure: Exception) {
