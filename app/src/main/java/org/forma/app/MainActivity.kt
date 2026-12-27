@@ -915,15 +915,25 @@ private fun FormaWorkspace(
                 }
             } catch (failure: Exception) {
                 if (isRecoverableDocumentAccessFailure(failure)) {
-                    val updated = recentStoreMutex.withLock {
+                    val updatedState = recentStoreMutex.withLock {
                         withContext(Dispatchers.IO) {
-                            RecentDocumentStore.remove(context, document)
+                            val updatedRecent = RecentDocumentStore.remove(context, document)
+                            var updatedCollections = formaCollections
+                            formaCollections.forEach { collection ->
+                                updatedCollections = FormaCollectionStore.removeDocument(
+                                    context,
+                                    collection.id,
+                                    document.uri
+                                )
+                            }
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                            val updatedStarred = RecentDocumentStore.loadStarred(context)
+                            Triple(updatedRecent, updatedStarred, updatedCollections)
                         }
                     }
-                    recentDocuments = updated
-                    starredDocumentUris = withContext(Dispatchers.IO) {
-                        RecentDocumentStore.loadStarred(context)
-                    }
+                    recentDocuments = updatedState.first
+                    starredDocumentUris = updatedState.second
+                    formaCollections = updatedState.third
                     Toast.makeText(
                         context,
                         "FORMA can no longer access " + document.displayName + ". Select the file again to restore access.",
@@ -944,7 +954,27 @@ private fun FormaWorkspace(
     val recoverRecentDocument: (String?) -> Unit = { failedUri ->
         failedUri?.let { value ->
             recentDocuments.firstOrNull { it.uri == value }?.let { document ->
-                recentDocuments = RecentDocumentStore.remove(context, document)
+                safFolderScope.launch {
+                    val updatedState = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val updatedRecent = RecentDocumentStore.remove(context, document)
+                            var updatedCollections = formaCollections
+                            formaCollections.forEach { collection ->
+                                updatedCollections = FormaCollectionStore.removeDocument(
+                                    context,
+                                    collection.id,
+                                    document.uri
+                                )
+                            }
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                            val updatedStarred = RecentDocumentStore.loadStarred(context)
+                            Triple(updatedRecent, updatedStarred, updatedCollections)
+                        }
+                    }
+                    recentDocuments = updatedState.first
+                    starredDocumentUris = updatedState.second
+                    formaCollections = updatedState.third
+                }
             }
         }
         pdfUri = null
