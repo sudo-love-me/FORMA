@@ -5,6 +5,8 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Crash recovery for CSV and slide editors.
@@ -12,6 +14,8 @@ import kotlinx.coroutines.withContext
  * hardware-backed Android Keystore key. Legacy plaintext drafts are migrated or discarded.
  */
 object EditorDraftStore {
+    // Serialize recovery operations so a delayed autosave cannot race a discard or newer save.
+    private val ioMutex = Mutex()
     private const val PREFERENCES = "forma_editor_drafts"
     private const val PRESENTATION_KEY = "presentation_encrypted_v1"
     private const val LEGACY_PRESENTATION_KEY = "presentation"
@@ -218,28 +222,28 @@ object EditorDraftStore {
     }
 
     suspend fun loadCsvAsync(context: Context, documentUri: String): String? =
-        withContext(Dispatchers.IO) { loadCsv(context, documentUri) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { loadCsv(context, documentUri) } }
 
     suspend fun saveCsvAsync(context: Context, documentUri: String, content: String): Boolean =
-        withContext(Dispatchers.IO) { saveCsv(context, documentUri, content) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { saveCsv(context, documentUri, content) } }
 
     suspend fun loadLatestCsvUriAsync(context: Context): String? =
         withContext(Dispatchers.IO) { loadLatestCsvUri(context) }
 
     suspend fun clearCsvAsync(context: Context, documentUri: String): Boolean =
-        withContext(Dispatchers.IO) { clearCsv(context, documentUri) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { clearCsv(context, documentUri) } }
 
     suspend fun loadPresentationAsync(context: Context): String? =
         withContext(Dispatchers.IO) { loadPresentation(context) }
 
     suspend fun savePresentationAsync(context: Context, content: String): Boolean =
-        withContext(Dispatchers.IO) { savePresentation(context, content) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { savePresentation(context, content) } }
 
     suspend fun clearPresentationAsync(context: Context): Boolean =
         withContext(Dispatchers.IO) { clearPresentation(context) }
 
     suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
-        withContext(Dispatchers.IO) { hasCsvDraft(context, documentUri) }
+        withContext(Dispatchers.IO) { ioMutex.withLock { hasCsvDraft(context, documentUri) } }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
         val legacyKeys = prefs.all.keys.filter {
