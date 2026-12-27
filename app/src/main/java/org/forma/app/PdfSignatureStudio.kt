@@ -756,13 +756,14 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    LaunchedEffect(pdfBytes, pageIndex, documentUri) {
+    LaunchedEffect(pdfBytes, pageIndex, documentUri, documentPassword) {
         val source = pdfBytes ?: return@LaunchedEffect
-        val sourceUri = documentUri?.let(Uri::parse) ?: return@LaunchedEffect
+        val password = documentPassword ?: return@LaunchedEffect
+        if (documentUri == null) return@LaunchedEffect
         previewLoading = true
         try {
             val rendered = withContext(Dispatchers.IO) {
-                renderSignaturePage(context, sourceUri, source, pageIndex)
+                renderSignaturePage(context, source, password, pageIndex)
             }
             // Do not recycle a bitmap while a Compose Image may still reference it.
             previewBitmap = rendered.bitmap
@@ -1589,53 +1590,70 @@ private fun validatePdf(bytes: ByteArray) {
     }
 }
 
-private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
+internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: String): PdfSigningInspection {
+    require(bytes.size in 8..SIGNATURE_MAX_PDF_BYTES) { "The source PDF exceeds FORMA's supported size limit." }
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
-        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
         require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT) { "This PDF has an unsupported page count." }
-        return document.numberOfPages
+        return PdfSigningInspection(
+            pageCount = document.numberOfPages,
+            encrypted = document.isEncrypted,
+            canModify = document.currentAccessPermission.canModify()
+        )
     }
 }
 
 private fun renderSignaturePage(
     context: Context,
-    sourceUri: Uri,
     bytes: ByteArray,
+    password: String,
     pageIndex: Int
 ): SignaturePagePreview {
-    val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
-        ?: error("The selected PDF provider cannot open a seekable document for preview.")
-    return descriptor.use { fileDescriptor ->
-        PdfRenderer(fileDescriptor).use { renderer ->
-            require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
-            renderer.openPage(pageIndex).use { page ->
-                require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
-                    "This page has dimensions FORMA cannot safely preview."
-                }
-                val targetWidth = minOf(900, page.width)
-                val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
-                require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
-                    "This page exceeds FORMA's preview memory limit."
-                }
-                val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.eraseColor(AndroidColor.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val rotation = inspectPageRotation(context, bytes, pageIndex)
-                    SignaturePagePreview(bitmap, renderer.pageCount, rotation)
-                } catch (failure: Exception) {
-                    bitmap.recycle()
-                    throw failure
-                }
-            }
+    PDFBoxResourceLoader.init(context)
+    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
+        require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
+        val page = document.getPage(pageIndex)
+        val box = page.cropBox
+        require(
+            box.width > 0f && box.height > 0f &&
+                box.width <= SIGNATURE_MAX_PAGE_DIMENSION &&
+                box.height <= SIGNATURE_MAX_PAGE_DIMENSION
+        ) { "This page has dimensions FORMA cannot safely preview." }
+
+        val rotated = page.rotation % 180 != 0
+        val renderWidth = if (rotated) box.height else box.width
+        val renderHeight = if (rotated) box.width else box.height
+        val scaleForWidth = 900.0 / renderWidth.toDouble()
+        val scaleForPixels = kotlin.math.sqrt(
+            1_500_000.0 / (renderWidth.toDouble() * renderHeight.toDouble())
+        )
+        val scale = minOf(scaleForWidth, scaleForPixels).coerceAtMost(4.0)
+        require(scale.isFinite() && scale > 0.0) { "This PDF page cannot be safely previewed." }
+
+        val bitmap = try {
+            PDFRenderer(document).renderImage(pageIndex, scale.toFloat(), ImageType.RGB)
+        } catch (failure: OutOfMemoryError) {
+            throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
+        }
+        try {
+            val pixelCount = bitmap.width.toLong() * bitmap.height.toLong()
+            require(
+                bitmap.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                    bitmap.height in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                    pixelCount in 1..1_500_000L
+            ) { "This page exceeds FORMA's preview memory limit." }
+            SignaturePagePreview(bitmap, document.numberOfPages, page.rotation)
+        } catch (failure: Exception) {
+            bitmap.recycle()
+            throw failure
         }
     }
 }
 
-private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: Int): Int {
+private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: Int, password: String): Int {
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
+        require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
         return document.getPage(pageIndex).rotation
     }
 }
