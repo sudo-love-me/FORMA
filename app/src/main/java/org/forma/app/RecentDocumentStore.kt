@@ -118,11 +118,12 @@ object RecentDocumentStore {
         var newlyAcquiredGrant: Uri? = null
         if (!hasPersistedReadAccess(context, uri)) {
             try {
+                val grantUri = persistedGrantUri(uri)
                 context.contentResolver.takePersistableUriPermission(
-                    uri,
+                    grantUri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-                newlyAcquiredGrant = uri
+                newlyAcquiredGrant = grantUri
             } catch (_: SecurityException) {
                 return load(context)
             } catch (_: IllegalArgumentException) {
