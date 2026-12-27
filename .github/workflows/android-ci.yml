@@ -242,8 +242,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  dependency-review-prerequisite:
+    if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')
+    name: Dependency review prerequisite
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Explain dependency graph prerequisite
+        run: |
+          echo "::notice title=Dependency review skipped::Enable and verify the repository Dependency graph, then set both FORMA_DEPENDENCY_GRAPH_ENABLED=true and FORMA_DEPENDENCY_REVIEW_ENABLED=true to activate vulnerability review."
+          echo "The dependency review action is intentionally skipped until the repository feature is available and the maintainer explicitly opts in."
+
   dependency-review:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true' && vars.FORMA_DEPENDENCY_REVIEW_ENABLED == 'true'
     name: Dependency vulnerability review
     runs-on: ubuntu-latest
     permissions:
@@ -254,3 +266,16 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
+
+  osv-vulnerability-scan:
+    if: github.event_name == 'pull_request'
+    name: OSV dependency vulnerability scan
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    with:
+      scan-args: |-
+        --lockfile=./app/gradle.lockfile
+        --lockfile=./gradle/verification-metadata.xml
+      upload-sarif: false
+      fail-on-vuln: true
+    permissions:
+      contents: read
