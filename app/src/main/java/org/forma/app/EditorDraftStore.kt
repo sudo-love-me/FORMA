@@ -63,7 +63,6 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [saveCsvAsync]. */
-    /** Blocking storage operation. UI code should use [saveCsvAsync]. */
     fun saveCsv(context: Context, documentUri: String, content: String): Boolean {
         val legacyKey = if (isValidUri(documentUri)) legacyCsvKey(documentUri) else null
         return try {
@@ -78,22 +77,10 @@ object EditorDraftStore {
                 .remove(LEGACY_LAST_CSV_URI_KEY)
                 .remove(legacyKey!!)
                 .commit()
-            if (!committed) {
-                // Preserve any previous encrypted CSV draft and last-document reference.
-                // Remove only legacy plaintext remnants after a failed secure write.
-                prefs.edit()
-                    .remove(legacyKey)
-                    .remove(LEGACY_LAST_CSV_URI_KEY)
-                    .commit()
-            }
+            // The encrypted draft and legacy cleanup are committed atomically.
+            // On failure, preserve all previous recovery state for retry.
             committed
         } catch (_: Exception) {
-            try {
-                preferences(context).edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-                legacyKey?.let { preferences(context).edit().remove(it).commit() }
-            } catch (_: Exception) {
-                // Keep the failure result; never replace the original error with cleanup failure.
-            }
             false
         }
     }
@@ -142,18 +129,18 @@ object EditorDraftStore {
             val editor = prefs.edit()
                 .remove(csvEncryptedKey(documentUri))
                 .remove(legacyCsvKey(documentUri))
-                .remove(LEGACY_LAST_CSV_URI_KEY)
-            val lastUri = prefs.getString(LAST_CSV_URI_KEY, null)
-            if (lastUri != null) {
-                val shouldClear = try {
-                    RecentDocumentCrypto.decrypt(lastUri, LAST_CSV_URI_PURPOSE) == documentUri
+            val encryptedLastUri = prefs.getString(LAST_CSV_URI_KEY, null)
+            if (encryptedLastUri != null) {
+                val shouldClearEncryptedPointer = try {
+                    RecentDocumentCrypto.decrypt(encryptedLastUri, LAST_CSV_URI_PURPOSE) == documentUri
                 } catch (_: Exception) {
-                    // Do not discard the encrypted recovery pointer when the Keystore is
-                    // temporarily unavailable; the URI may still be recoverable on retry.
+                    // A Keystore failure must not erase a pointer that may be recoverable later.
                     false
                 }
-                if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
+                if (shouldClearEncryptedPointer) editor.remove(LAST_CSV_URI_KEY)
             }
+            val legacyLastUri = prefs.getString(LEGACY_LAST_CSV_URI_KEY, null)
+            if (legacyLastUri == documentUri) editor.remove(LEGACY_LAST_CSV_URI_KEY)
             editor.commit()
         } catch (_: Exception) {
             false
@@ -195,24 +182,17 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [savePresentationAsync]. */
-    /** Blocking storage operation. UI code should use [savePresentationAsync]. */
     fun savePresentation(context: Context, content: String): Boolean {
         return try {
             val prefs = preferences(context)
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
-            val committed = prefs.edit()
+            // Persist encrypted data and legacy cleanup atomically. Preserve prior state on failure.
+            prefs.edit()
                 .putString(PRESENTATION_KEY, ciphertext)
                 .remove(LEGACY_PRESENTATION_KEY)
                 .commit()
-            if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            committed
         } catch (_: Exception) {
-            try {
-                preferences(context).edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            } catch (_: Exception) {
-                // Keep the failure result; never replace the original error with cleanup failure.
-            }
             false
         }
     }
