@@ -57,4 +57,24 @@ class DocxReaderInstrumentedTest {
             fixture.delete()
         }
     }
+
+    @Test
+    fun generatedDocxRoundTripsTextAndUnicodeSafely() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expected = "Title & notes\nLess than < greater than > and quotes \"ok\"\nEmoji: 😀"
+        val fixture = File.createTempFile("forma-docx-export-", ".docx", context.cacheDir)
+        try {
+            fixture.writeBytes(createDocxFromPlainText(expected))
+            assertEquals(expected, readDocxText(context, Uri.fromFile(fixture)))
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun generatedDocxRejectsOversizedText() {
+        val oversized = "x".repeat(250_001)
+        val failure = runCatching { createDocxFromPlainText(oversized) }.exceptionOrNull()
+        assertTrue(failure?.message.orEmpty().contains("250,000-character limit"))
+    }
 }
