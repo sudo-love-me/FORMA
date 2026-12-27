@@ -1,89 +1,104 @@
 # Official Release and Signing Security Policy
 
-**Status:** Proposed operational policy; requires governance approval and completion of the release-readiness checklist.
-**Applies to:** Official FORMA Android builds and future official distribution channels.
+**Status:** Proposed operational policy; requires governance approval.
+**Applies to:** FORMA development previews and any future official production distribution.
 
 ## 1. Purpose
 
-Protect users from counterfeit or tampered official builds while allowing broad open-source participation. Source contribution, repository governance, production signing and distribution identity are separate responsibilities.
+Protect users from counterfeit or tampered builds while allowing broad open-source participation. Source contribution, project governance, production signing and distribution identity are separate responsibilities.
 
-## 2. Authority
+## 2. Current legal and financial status
+
+- FORMA currently operates as an unincorporated open-source project.
+- FORMA is not currently an SEC-registered corporation, foundation or legally incorporated nonprofit.
+- No legal distributor, official Google developer-account representative or production signing authority has been designated.
+- The current project phase has a zero-spending constraint. This policy does not authorize incorporation, paid registration, paid accounts, paid services, fundraising or financial commitments.
+- Do not claim SEC registration, BIR tax exemption, charitable status, donee institution status or donor tax deductibility.
+- Development previews may use available free infrastructure subject to quotas, expiry, provider terms and security review. A development-preview APK is not an official production release.
+
+## 3. Authority
 
 - The three brothers retain equal product decision-making authority under the Team Governance Policy.
 - `sudo-love-me` retains final authority to merge into `main` under the current governance policy.
-- A designated release authority operates official release credentials only after the team has documented who is legally authorized to distribute FORMA.
-- No contributor obtains production signing or Google developer-account access merely by contributing code.
+- No corporate membership, shareholding, trusteeship or officer role is created by these project arrangements.
+- No contributor obtains production signing or developer-account access merely by contributing code.
+- A future official release authority and legally responsible distributor must be explicitly designated before production distribution.
 
 Any change to these authority boundaries must be documented and approved under the team's governance process.
 
-## 3. Credential and key custody
+## 4. Credential and key custody
 
-- Production private signing keys, keystores, passwords, upload keys, Google account recovery codes and access tokens MUST NOT be stored in Git, issue trackers, pull-request comments, public artifacts, app resources or ordinary logs.
-- Production secrets MUST be stored in an approved secret manager or protected CI environment with least-privilege access and auditability.
+- Production private signing keys, keystores, passwords, upload keys, account recovery codes and access tokens MUST NOT be stored in Git, issue trackers, pull-request comments, public artifacts, app resources or ordinary logs.
+- Production secrets MUST be stored in an approved secret manager or protected CI environment with least-privilege access and auditability before production release.
 - Debug keys MUST be distinct from production keys.
 - Access MUST be limited to named, authorized release operators and reviewed periodically.
-- Key backups MUST be encrypted, access-controlled, recoverable and tested. A backup that cannot be restored is not a recovery plan.
-- The public repository may contain the public certificate fingerprint and package identifier after verification; it must never contain private key material.
-- Rotate credentials after suspected exposure, personnel changes affecting access, or provider-required events. Assess whether signing-key rotation is supported and its effect on app-update continuity before acting.
+- Key backups MUST be encrypted, access-controlled, recoverable and tested.
+- The public repository may contain a verified public certificate fingerprint and package identifier; it must never contain private key material.
+- Do not create or purchase production signing infrastructure under the current zero-spending constraint.
 
-## 4. Pull-request and CI trust boundaries
+## 5. Pull-request and CI trust boundaries
 
 - Fork pull requests and other untrusted changes MUST run without production signing secrets.
-- Release jobs MUST run only from reviewed protected revisions and protected environments.
+- Any future release jobs MUST run only from reviewed protected revisions and protected environments.
 - Workflow changes, third-party actions, build plugins and dependencies are part of the trusted computing base and require review.
 - Pin CI actions to immutable commit SHAs and review version changes.
 - Use least-privilege GitHub permissions; read-only permissions are the default for validation jobs.
 - Do not execute untrusted pull-request artifacts in a privileged release job.
 - Do not publish a release merely because a CI workflow is green; release approval and artifact verification are separate gates.
+- Review the existing dependency-metadata job that writes directly to `main`; replace it with a reviewed PR or document a narrowly controlled exception approved under project governance.
 
-## 5. Release evidence
+## 6. Development-preview evidence
 
-Each official release record MUST include:
-- Version and release date.
-- Source commit SHA and protected branch/tag.
-- Workflow run reference and build environment.
-- Dependency/SBOM or dependency inventory where available.
+Each available development-preview build should retain, where supported by free infrastructure:
+- Version or workflow run identifier.
+- Source commit SHA and branch.
+- Workflow reference and build environment.
 - Test results and explicitly skipped checks.
 - Artifact SHA-256 digest.
-- Android application ID and signing certificate fingerprint.
-- Distribution channel and official download location.
-- Known issues, rollback/withdrawal guidance and release approver.
+- Expiry/retention limitations.
+- Known issues and a clear statement that the artifact is a development preview.
 
-Logs and release records MUST NOT contain private signing material, user documents, credentials or unnecessary personal data.
+Logs and records MUST NOT contain private signing material, user documents, credentials or unnecessary personal data.
 
-## 6. Android identity and distribution
+## 7. Future official Android identity and distribution
 
-- The official distributor must use its real legal identity and complete the then-current Google verification and app-registration process.
-- The project must verify package name and signing-certificate ownership before registering an application.
+Before any official production distribution:
+- The legally responsible distributor and authorized representative must be documented.
+- The distributor must complete applicable verification and app-registration requirements for the chosen channel.
+- The project must verify permanent package identity and signing-certificate ownership.
+- Production signing credentials must be protected and recovery-tested.
 - No contributor should be asked for identity documents as a condition of submitting code.
 - Independent forks must use their own package/signing/distribution identity and must not represent themselves as official FORMA builds.
-- Google requirements must be checked against current official documentation and the actual developer console; this policy does not promise any particular fee, deadline, eligibility or exemption.
+- Current Google requirements, fees, deadlines and eligibility must be checked against official documentation and the actual authorized developer console at that time.
 
-## 7. Incident response
+These are deferred release gates, not current spending instructions.
+
+## 8. Incident response
 
 If a signing credential, developer account or release workflow is suspected compromised:
-
-1. Pause official releases and disable affected privileged workflows.
+1. Pause affected releases and disable affected privileged workflows.
 2. Revoke exposed tokens and sessions; preserve non-sensitive audit evidence.
 3. Determine affected repositories, commits, artifacts, versions and distribution channels.
 4. Contact the distribution provider and follow its recovery or key-upgrade process.
 5. Publish a clear security advisory and user action only after confirming impact.
-6. Restore release operations only after credential rotation/recovery, workflow review and a verified clean release.
+6. Restore release operations only after credential recovery, workflow review and a verified clean release.
 7. Add regression controls and record the incident and residual risk.
 
 Never delete evidence or silently replace a compromised release.
 
-## 8. Pre-release gate
+## 9. Release gate
 
 An official production release is blocked until all are true:
-- Legal distributor and authorized representative are documented.
-- Google/app registration status is verified for the intended distribution path.
-- Package ID and signing certificate match the release inventory.
+- A legally responsible distributor and authorized representative are documented.
+- Applicable developer verification and app registration are verified.
+- Permanent package ID and signing certificate match the release inventory.
 - Production signing credentials are protected and recovery is tested.
 - Untrusted PR jobs cannot access production secrets.
 - Required tests, security review and artifact digest checks pass.
-- Release notes and rollback/incident contacts are prepared.
+- Release notes, rollback guidance and incident contacts are prepared.
 
-## 9. Review
+Until these conditions are met, only clearly labelled development previews may be produced using available project infrastructure.
 
-Review at least every six months and after changes to project ownership, developer account, package identity, signing keys, CI provider or distribution channels.
+## 10. Review
+
+Review at least every six months and after changes to project governance, legal status, package identity, signing keys, CI provider or distribution channels.
