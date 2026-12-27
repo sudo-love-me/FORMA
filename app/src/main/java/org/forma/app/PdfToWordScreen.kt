@@ -204,29 +204,28 @@ internal fun PdfToWordScreen(
                 }
             }
 
-            if (analysis != null) {
-                val report = analysis!!
-                Text("Conversion overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PdfToWordMetric("Pages", report.pageCount.toString(), Modifier.weight(1f))
-                    PdfToWordMetric("Text pages", "${report.pagesWithText}", Modifier.weight(1f))
-                    PdfToWordMetric("Characters", report.characterCount.toString(), Modifier.weight(1f))
-                }
+            val report = analysis
+            Text("Conversion overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PdfToWordMetric("Pages", report?.pageCount?.toString() ?: "—", Modifier.weight(1f))
+                PdfToWordMetric("Text pages", report?.pagesWithText?.toString() ?: "—", Modifier.weight(1f))
+                PdfToWordMetric("Characters", report?.characterCount?.toString() ?: "—", Modifier.weight(1f))
+            }
                 Card(
                     Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Text preview", style = MaterialTheme.typography.titleMedium)
-                        val preview = report.pageText.joinToString("\n\n") { it }.take(PDF_TO_WORD_PREVIEW_CHARS)
+                        val preview = report?.pageText?.joinToString("\n\n") { it }?.take(PDF_TO_WORD_PREVIEW_CHARS)
                         Text(
-                            preview.ifBlank { "No selectable text was found." },
+                            preview?.ifBlank { "No selectable text was found." } ?: "Choose a PDF to preview its extracted text.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 8,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
+                        if ((report?.characterCount ?: 0) > PDF_TO_WORD_PREVIEW_CHARS) {
                             Text("Preview shortened. The complete extracted text will be included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
