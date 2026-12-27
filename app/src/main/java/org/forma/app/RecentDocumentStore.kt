@@ -115,12 +115,14 @@ object RecentDocumentStore {
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
         // Child document URIs inside a selected tree inherit the tree grant and are not
         // independently persistable. Only request a new grant when no existing tree grant covers it.
+        var newlyAcquiredGrant: Uri? = null
         if (!hasPersistedReadAccess(context, uri)) {
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
+                newlyAcquiredGrant = uri
             } catch (_: SecurityException) {
                 return load(context)
             } catch (_: IllegalArgumentException) {
@@ -132,7 +134,11 @@ object RecentDocumentStore {
         val current = load(context)
         val updated = (listOf(document) + current.filterNot { it.uri == document.uri })
             .take(maximumRecentDocuments)
-        return if (save(context, updated)) updated else current
+        if (save(context, updated)) return updated
+
+        // Do not retain a new persistent URI grant if the encrypted recent entry was not saved.
+        newlyAcquiredGrant?.let { releaseReadGrant(context, it) }
+        return current
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
@@ -140,9 +146,34 @@ object RecentDocumentStore {
         val updated = current.filterNot { it.uri == document.uri }
         if (!save(context, updated)) return current
         setStarred(context, document.uri, false)
+        val removedGrant = persistedGrantUri(Uri.parse(document.uri))
+        val grantStillUsed = updated.any { item ->
+            persistedGrantUri(Uri.parse(item.uri)) == removedGrant
+        }
+        if (!grantStillUsed) releaseReadGrant(context, removedGrant)
+        return updated
+    }
+
+    private fun persistedGrantUri(uri: Uri): Uri {
+        return try {
+            if (DocumentsContract.isTreeUri(uri)) {
+                val authority = uri.authority ?: return uri
+                DocumentsContract.buildTreeDocumentUri(
+                    authority,
+                    DocumentsContract.getTreeDocumentId(uri)
+                )
+            } else {
+                uri
+            }
+        } catch (_: Exception) {
+            uri
+        }
+    }
+
+    private fun releaseReadGrant(context: Context, uri: Uri) {
         try {
             context.contentResolver.releasePersistableUriPermission(
-                Uri.parse(document.uri),
+                uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
@@ -150,7 +181,6 @@ object RecentDocumentStore {
         } catch (_: IllegalArgumentException) {
             // The URI may no longer have a persisted grant.
         }
-        return updated
     }
 
     private fun save(context: Context, documents: List<RecentDocument>): Boolean {
