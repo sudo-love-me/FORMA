@@ -276,31 +276,70 @@ private data class PdfPageResult(
     val pageCount: Int
 )
 
+private fun queryPdfSize(context: Context, uri: Uri): Long? {
+    return context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.SIZE),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+        if (!cursor.moveToFirst() || sizeColumn < 0 || cursor.isNull(sizeColumn)) {
+            null
+        } else {
+            cursor.getLong(sizeColumn).takeIf { it > 0L }
+        }
+    }
+}
+
 private suspend fun renderPdfPage(
     context: Context,
     uri: Uri,
     pageIndex: Int
-): PdfPageResult = withContext(Dispatchers.IO) {
-    val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-        ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
-    descriptor.use { fileDescriptor ->
-        PdfRenderer(fileDescriptor).use { renderer ->
-            if (pageIndex !in 0 until renderer.pageCount) {
-                throw IndexOutOfBoundsException("That PDF page does not exist.")
-            }
-            renderer.openPage(pageIndex).use { page ->
-                val targetWidth = 1400
-                val targetHeight = (targetWidth.toFloat() * page.height / page.width)
-                    .toInt().coerceAtLeast(1)
-                val bitmap = Bitmap.createBitmap(
-                    targetWidth,
-                    targetHeight,
-                    Bitmap.Config.ARGB_8888
-                )
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                PdfPageResult(bitmap, renderer.pageCount)
+): PdfPageResult {
+    var bitmapPendingOwnership: Bitmap? = null
+    return try {
+        val result = withContext(Dispatchers.IO) {
+            val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+                ?: throw java.io.FileNotFoundException("FORMA could not find this PDF.")
+            descriptor.use { fileDescriptor ->
+                val descriptorSize = fileDescriptor.statSize.takeIf { it > 0L }
+                val providerSize = queryPdfSize(context, uri)
+                val verifiedSize = listOfNotNull(descriptorSize, providerSize).maxOrNull()
+                validatePdfInputSize(verifiedSize)
+
+                PdfRenderer(fileDescriptor).use { renderer ->
+                    validatePdfPageCount(renderer.pageCount)
+                    if (pageIndex !in 0 until renderer.pageCount) {
+                        throw IndexOutOfBoundsException("That PDF page does not exist.")
+                    }
+                    renderer.openPage(pageIndex).use { page ->
+                        val renderSize = calculatePdfRenderSize(page.width, page.height)
+                        val bitmap = Bitmap.createBitmap(
+                            renderSize.width,
+                            renderSize.height,
+                            Bitmap.Config.ARGB_8888
+                        )
+                        bitmapPendingOwnership = bitmap
+                        try {
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            PdfPageResult(bitmap, renderer.pageCount)
+                        } catch (failure: Throwable) {
+                            bitmap.recycle()
+                            bitmapPendingOwnership = null
+                            throw failure
+                        }
+                    }
+                }
             }
         }
+        // Ownership transfers to PdfReaderScreen, which recycles the bitmap on disposal.
+        bitmapPendingOwnership = null
+        result
+    } catch (failure: Throwable) {
+        bitmapPendingOwnership?.recycle()
+        throw failure
     }
 }
 
@@ -316,6 +355,10 @@ private fun PdfReaderScreen(
     var pageCount by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageInput by rememberSaveable(uri.toString()) { mutableStateOf("1") }
     var pageBitmap by remember(uri.toString(), pageIndex) { mutableStateOf<Bitmap?>(null) }
+    DisposableEffect(pageBitmap) {
+        val bitmapToRelease = pageBitmap
+        onDispose { bitmapToRelease?.recycle() }
+    }
     var errorMessage by remember(uri.toString(), pageIndex) { mutableStateOf<String?>(null) }
     var isLoading by remember(uri.toString(), pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri.toString(), pageIndex) { mutableStateOf(false) }
@@ -373,7 +416,7 @@ private fun PdfReaderScreen(
             }
             OutlinedTextField(
                 value = pageInput,
-                onValueChange = { pageInput = it.filter(Char::isDigit).take(5) },
+                onValueChange = { pageInput = it.filter { character -> character in '0'..'9' }.take(10) },
                 modifier = Modifier.width(76.dp),
                 label = { Text("Page") },
                 singleLine = true,
@@ -381,8 +424,16 @@ private fun PdfReaderScreen(
             )
             Button(
                 onClick = {
-                    val requested = pageInput.toIntOrNull()
-                    if (requested != null && pageCount > 0) pageIndex = (requested - 1).coerceIn(0, pageCount - 1)
+                    val requestedIndex = parsePdfPageNumber(pageInput, pageCount)
+                    if (requestedIndex != null) {
+                        pageIndex = requestedIndex
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Enter a page between 1 and $pageCount.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 },
                 enabled = pageCount > 0 && pageInput.isNotBlank()
             ) { Text("Go") }
