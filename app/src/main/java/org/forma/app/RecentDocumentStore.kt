@@ -212,9 +212,8 @@ object RecentDocumentStore {
                 val serialized = RecentDocumentCrypto.decrypt(it, encryptedStarredKey)
                 if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
             }
-            val prefix = treeUri.toString().trimEnd('/') + "/document/"
-            load(context).any { it.uri.startsWith(prefix) } ||
-                loadStarred(context).any { it.startsWith(prefix) }
+            load(context).any { documentBelongsToTree(it.uri, treeUri) } ||
+                loadStarred(context).any { documentBelongsToTree(it, treeUri) }
         } catch (_: Exception) {
             // Unknown means preserve the grant; a Keystore failure must not revoke access to data.
             null
@@ -340,11 +339,17 @@ object RecentDocumentStore {
         uri: Uri,
         displayName: String
     ): List<RecentDocument> {
-        if (uri.scheme != "content" || uri.authority.isNullOrBlank()) return load(context)
-        val persistedUris = context.contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .map { it.uri.toString() }
-            .toSet()
+        if (uri.scheme != "content" || uri.authority.isNullOrBlank() ||
+            !DocumentsContract.isDocumentUri(context, uri)
+        ) return load(context)
+        val persistedUris = try {
+            context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+        } catch (_: Exception) {
+            return load(context)
+        }
         if (!hasPersistedTreeAccess(uri.toString(), persistedUris)) return load(context)
 
         val safeName = sanitizeDisplayName(displayName)
@@ -357,9 +362,33 @@ object RecentDocumentStore {
     }
 
     private fun hasPersistedTreeAccess(uri: String, persistedUris: Set<String>): Boolean =
-        persistedUris.any { treeUri ->
-            uri.startsWith(treeUri.trimEnd('/') + "/document/")
+        persistedUris.any { treeUriValue ->
+            val treeUri = try {
+                Uri.parse(treeUriValue)
+            } catch (_: Exception) {
+                return@any false
+            }
+            documentBelongsToTree(uri, treeUri)
         }
+
+    internal fun documentBelongsToTree(uriValue: String, treeUri: Uri): Boolean {
+        if (!isValidDocumentUri(uriValue) || !DocumentsContract.isTreeUri(treeUri)) return false
+        val documentUri = try {
+            Uri.parse(uriValue)
+        } catch (_: Exception) {
+            return false
+        }
+        if (!documentUri.scheme.equals("content", ignoreCase = true) ||
+            documentUri.authority != treeUri.authority
+        ) return false
+        return try {
+            DocumentsContract.getDocumentId(documentUri).isNotBlank() &&
+                DocumentsContract.getTreeDocumentId(documentUri) ==
+                DocumentsContract.getTreeDocumentId(treeUri)
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
 
     fun remember(context: Context, uri: Uri): List<RecentDocument> {
         val uriValue = uri.toString()
