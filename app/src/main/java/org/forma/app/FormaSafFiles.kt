@@ -135,8 +135,7 @@ internal object FormaSafFiles {
     }
 
     fun delete(context: Context, uri: Uri) {
-        val item = DocumentFile.fromTreeUri(context, uri)
-            ?: throw IllegalArgumentException("This item is no longer available.")
+        val item = requireDocument(context, uri)
         if (!item.canWrite()) throw SecurityException("The provider does not allow deleting this item.")
         if (!item.delete()) throw IllegalStateException("The provider could not delete this item.")
     }
@@ -156,8 +155,7 @@ internal object FormaSafFiles {
         sourceParentUri: Uri,
         targetParentUri: Uri
     ) {
-        val source = DocumentFile.fromTreeUri(context, sourceUri)
-            ?: throw IllegalArgumentException("The source item is no longer available.")
+        val source = requireDocument(context, sourceUri)
         val sourceParent = requireWritableDirectory(context, sourceParentUri)
         val targetParent = requireWritableDirectory(context, targetParentUri)
         if (source.isDirectory) {
