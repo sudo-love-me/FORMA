@@ -188,7 +188,7 @@ The emulator launch smoke test is automated and is not part of this remaining ma
 
 ## Governance and engineering reconciliation — 2026-12-25
 
-The repository documentation is being reconciled with the team's uploaded governance policy and Master Design & Engineering Standard. The proposed documentation set is in [ENGINEERING_BASELINE_RECONCILIATION.md](ENGINEERING_BASELINE_RECONCILIATION.md). The source governance policy remains authoritative until the brothers adopt any proposed clarification.
+The repository documentation is being reconciled with the team's uploaded governance policy and Master Design & Engineering Standard. The proposed documentation set is in [ENGINEERING_BASELINE_RECONCILIATION.md](ENGINEERING_BASELINE_RECONCILIATION.md). The solo-founder governance decision and proposed MDES addendum supersede the uploaded policy's former three-person provisions once adopted.
 
 ### Current open implementation PRs and CI
 
