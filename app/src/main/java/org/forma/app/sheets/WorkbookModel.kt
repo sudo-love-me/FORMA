@@ -14,6 +14,8 @@ object WorkbookLimits {
     const val MAX_COLUMNS = 16_384
     const val MAX_SHEETS = 255
     const val MAX_STORED_CELLS_PER_SHEET = 100_000
+    const val MAX_STORED_CELLS_PER_WORKBOOK = 250_000
+    const val MAX_STORED_DIMENSIONS_PER_WORKBOOK = 100_000
     const val MAX_STORED_ROW_DIMENSIONS = 100_000
     const val MAX_CELL_TEXT_LENGTH = 32_767
     const val MAX_FORMULA_LENGTH = 8_192
