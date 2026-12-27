@@ -19,8 +19,12 @@ internal object SafTreeStore {
 
     fun load(context: Context): Uri? {
         val uri = decryptStoredTreeUri(context) ?: return null
-        val hasReadGrant = context.contentResolver.persistedUriPermissions.any {
-            it.uri == uri && it.isReadPermission
+        val hasReadGrant = try {
+            context.contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission
+            }
+        } catch (_: Exception) {
+            return null
         }
         return uri.takeIf { hasReadGrant }
     }
@@ -40,8 +44,12 @@ internal object SafTreeStore {
         if (!isValidTreeUri(uri)) return false
         val resolver = context.contentResolver
         val previousUri = decryptStoredTreeUri(context)
-        val alreadyPersisted = resolver.persistedUriPermissions.any {
-            it.uri == uri && it.isReadPermission
+        val alreadyPersisted = try {
+            resolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission
+            }
+        } catch (_: Exception) {
+            return false
         }
         var acquiredNewGrant = false
 
@@ -126,8 +134,11 @@ internal object SafTreeStore {
     }
 
     private fun releaseGrant(context: Context, uri: Uri) {
-        val permission = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
-            ?: return
+        val permission = try {
+            context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+        } catch (_: Exception) {
+            return
+        } ?: return
         val flags = (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
             (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
         if (flags == 0) return
