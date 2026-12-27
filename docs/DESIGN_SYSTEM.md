@@ -210,7 +210,7 @@ Use shape consistently. Do not put every control in a pill or every content regi
 - Keep the full wordmark, app mark, launcher icon, and small in-app brand mark as separately composed assets where their shapes and legibility requirements differ.
 - Do not crop a wide repository banner into a launcher icon without a dedicated composition and review.
 - Avoid redrawing the logo with text glyphs when an approved vector asset is available.
-- Final logo color and in-app placement require team approval.
+- Final logo color and in-app placement require sole-founder approval.
 
 ## 8. Navigation and information architecture
 
@@ -362,7 +362,7 @@ Accessibility acceptance is not complete based on code inspection alone. Record 
 
 ## 15. Design tokens and implementation mapping
 
-When the team approves this proposal, implement tokens centrally in the existing Kotlin/Jetpack Compose theme rather than scattering literal values across screens.
+When the sole founder adopts this proposal, implement tokens centrally in the existing Kotlin/Jetpack Compose theme rather than scattering literal values across screens.
 
 Suggested mapping:
 
@@ -411,7 +411,7 @@ At minimum, record results for:
 - Light, Dark, and System theme.
 - Default and enlarged system text.
 - Portrait and landscape where supported.
-- Compact width and larger window configurations available to the team.
+- Compact width and larger window configurations available to contributors and the founder.
 - TalkBack and keyboard/focus navigation for major workflows.
 
 Record screenshots with non-private test content. Do not include real user documents or personal information in evidence.
@@ -450,7 +450,7 @@ Record screenshots with non-private test content. Do not include real user docum
 
 | ID | Risk or decision | Required resolution |
 |---|---|---|
-| DS-R-001 | Rust values differ across supplied logo and earlier UI work. | Team selects one brand direction and approves accessible variants. |
+| DS-R-001 | Rust values differ across supplied logo and earlier UI work. | Founder selects one brand direction and approves accessible variants. |
 | DS-R-002 | Open home-screen PR changes navigation and uses some placeholder routes. | Review/reconcile before adopting its UI as the baseline. |
 | DS-R-003 | SVG icon PR is stacked on the home-screen PR. | Review icon implementation, licensing, accessibility, and branch strategy independently. |
 | DS-R-004 | Existing theme is defined inside `MainActivity.kt`. | Refactor only after the design tokens are agreed; avoid a broad rewrite in the specification PR. |
