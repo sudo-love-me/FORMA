@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,7 +63,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.Writer
@@ -562,10 +560,27 @@ private class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Write
         require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {
             "Invalid text extraction buffer bounds."
         }
+        ensureCapacity(length)
+        content.append(buffer, offset, length)
+    }
+
+    override fun write(value: String, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= value.length - length) {
+            "Invalid text extraction string bounds."
+        }
+        ensureCapacity(length)
+        content.append(value, offset, offset + length)
+    }
+
+    override fun write(value: Int) {
+        ensureCapacity(1)
+        content.append(value.toChar())
+    }
+
+    private fun ensureCapacity(length: Int) {
         if (length > maximumCharacters - content.length) {
             throw IOException("Extracted text exceeds the 2-million-character safety limit.")
         }
-        content.append(buffer, offset, length)
     }
 
     override fun flush() = Unit
