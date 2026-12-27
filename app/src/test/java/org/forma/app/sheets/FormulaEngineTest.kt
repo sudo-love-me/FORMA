@@ -283,4 +283,32 @@ class FormulaEngineTest {
         )
     }
 
+    @Test
+    fun countIfEmptyCriteriaMatchesOnlyBlankAndEmptyTextCells() {
+        val worksheet = sheet(
+            "A1" to CellValue.Blank,
+            "A2" to CellValue.Text(""),
+            "A3" to CellValue.Number(0.0),
+            "B1" to CellValue.Formula("=COUNTIF(A1:A3,\"\")"),
+            "B2" to CellValue.Formula("=COUNTIF(A1:A3,\"<>\")")
+        )
+        val engine = FormulaEngine(worksheet)
+        assertEquals(CellValue.Number(2.0), engine.evaluate(CellAddress.parse("B1")))
+        assertEquals(CellValue.Number(1.0), engine.evaluate(CellAddress.parse("B2")))
+    }
+
+    @Test
+    fun conditionalFunctionsRequireMatchingRangeDimensionsNotOnlyCellCounts() {
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            result(
+                "A1" to CellValue.Number(1.0),
+                "B1" to CellValue.Number(10.0),
+                "A2" to CellValue.Number(2.0),
+                "C1" to CellValue.Formula("=SUMIF(A1:B1,\">0\",A1:A2)"),
+                target = "C1"
+            )
+        )
+    }
+
 }

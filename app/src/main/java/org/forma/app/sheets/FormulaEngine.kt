@@ -575,18 +575,18 @@ class FormulaEngine(
 
         private fun evaluateCountBlank(node: Node.Function): CellValue {
             if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
-            val values = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
-            val count = values.count { it == CellValue.Blank || (it is CellValue.Text && it.value.isEmpty()) }
+            val range = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val count = range.values.count { it == CellValue.Blank || (it is CellValue.Text && it.value.isEmpty()) }
             return number(count.toDouble())
         }
 
         private fun evaluateCountIf(node: Node.Function): CellValue {
             if (node.arguments.size != 2) return CellValue.Error(ErrorCode.VALUE)
-            val values = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val range = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
             val rawCriteria = evaluateNode(node.arguments[1])
             if (rawCriteria is CellValue.Error) return rawCriteria
             val criteria = parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
-            val count = values.count { matchesCriteria(it, criteria) }
+            val count = range.values.count { matchesCriteria(it, criteria) }
             return number(count.toDouble())
         }
 
@@ -595,22 +595,24 @@ class FormulaEngine(
             average: Boolean
         ): CellValue {
             if (node.arguments.size !in 2..3) return CellValue.Error(ErrorCode.VALUE)
-            val criteriaValues = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val criteriaRange = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
             val rawCriteria = evaluateNode(node.arguments[1])
             if (rawCriteria is CellValue.Error) return rawCriteria
             val criteria = parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
-            val aggregateValues = if (node.arguments.size == 3) {
+            val aggregateRange = if (node.arguments.size == 3) {
                 collectRangeValues(node.arguments[2]) ?: return CellValue.Error(ErrorCode.VALUE)
             } else {
-                criteriaValues
+                criteriaRange
             }
-            if (aggregateValues.size != criteriaValues.size) return CellValue.Error(ErrorCode.VALUE)
+            if (aggregateRange.rowCount != criteriaRange.rowCount ||
+                aggregateRange.columnCount != criteriaRange.columnCount
+            ) return CellValue.Error(ErrorCode.VALUE)
 
             var sum = 0.0
             var numericCount = 0
-            for (index in criteriaValues.indices) {
-                if (!matchesCriteria(criteriaValues[index], criteria)) continue
-                when (val value = aggregateValues[index]) {
+            for (index in criteriaRange.values.indices) {
+                if (!matchesCriteria(criteriaRange.values[index], criteria)) continue
+                when (val value = aggregateRange.values[index]) {
                     is CellValue.Error -> return value
                     is CellValue.Number -> {
                         sum += value.value
@@ -632,7 +634,7 @@ class FormulaEngine(
             if (node.arguments.size < 2 || node.arguments.size % 2 != 0) {
                 return CellValue.Error(ErrorCode.VALUE)
             }
-            val ranges = ArrayList<List<CellValue>>(node.arguments.size / 2)
+            val ranges = ArrayList<RangeValues>(node.arguments.size / 2)
             val criteria = ArrayList<Criteria>(node.arguments.size / 2)
             for (index in node.arguments.indices step 2) {
                 val range = collectRangeValues(node.arguments[index]) ?: return CellValue.Error(ErrorCode.VALUE)
@@ -641,14 +643,17 @@ class FormulaEngine(
                 ranges += range
                 criteria += parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
             }
-            val expectedSize = ranges.first().size
-            if (ranges.any { it.size != expectedSize }) return CellValue.Error(ErrorCode.VALUE)
+            val expectedRows = ranges.first().rowCount
+            val expectedColumns = ranges.first().columnCount
+            if (ranges.any { it.rowCount != expectedRows || it.columnCount != expectedColumns }) {
+                return CellValue.Error(ErrorCode.VALUE)
+            }
 
             var count = 0
-            for (index in 0 until expectedSize) {
+            for (index in ranges.first().values.indices) {
                 var matchesAll = true
                 for (rangeIndex in ranges.indices) {
-                    if (!matchesCriteria(ranges[rangeIndex][index], criteria[rangeIndex])) {
+                    if (!matchesCriteria(ranges[rangeIndex].values[index], criteria[rangeIndex])) {
                         matchesAll = false
                         break
                     }
@@ -665,8 +670,8 @@ class FormulaEngine(
             if (node.arguments.size < 3 || (node.arguments.size - 1) % 2 != 0) {
                 return CellValue.Error(ErrorCode.VALUE)
             }
-            val aggregateValues = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
-            val ranges = ArrayList<List<CellValue>>((node.arguments.size - 1) / 2)
+            val aggregateRange = collectRangeValues(node.arguments[0]) ?: return CellValue.Error(ErrorCode.VALUE)
+            val ranges = ArrayList<RangeValues>((node.arguments.size - 1) / 2)
             val criteria = ArrayList<Criteria>((node.arguments.size - 1) / 2)
             for (index in 1 until node.arguments.size step 2) {
                 val range = collectRangeValues(node.arguments[index]) ?: return CellValue.Error(ErrorCode.VALUE)
@@ -675,20 +680,24 @@ class FormulaEngine(
                 ranges += range
                 criteria += parseCriteria(rawCriteria) ?: return CellValue.Error(ErrorCode.VALUE)
             }
-            if (ranges.any { it.size != aggregateValues.size }) return CellValue.Error(ErrorCode.VALUE)
+            if (ranges.any {
+                    it.rowCount != aggregateRange.rowCount ||
+                        it.columnCount != aggregateRange.columnCount
+                }
+            ) return CellValue.Error(ErrorCode.VALUE)
 
             var sum = 0.0
             var numericCount = 0
-            for (index in aggregateValues.indices) {
+            for (index in aggregateRange.values.indices) {
                 var matchesAll = true
                 for (rangeIndex in ranges.indices) {
-                    if (!matchesCriteria(ranges[rangeIndex][index], criteria[rangeIndex])) {
+                    if (!matchesCriteria(ranges[rangeIndex].values[index], criteria[rangeIndex])) {
                         matchesAll = false
                         break
                     }
                 }
                 if (!matchesAll) continue
-                when (val value = aggregateValues[index]) {
+                when (val value = aggregateRange.values[index]) {
                     is CellValue.Error -> return value
                     is CellValue.Number -> {
                         sum += value.value
@@ -706,7 +715,13 @@ class FormulaEngine(
             }
         }
 
-        private fun collectRangeValues(node: Node): List<CellValue>? {
+        private data class RangeValues(
+            val rowCount: Int,
+            val columnCount: Int,
+            val values: List<CellValue>
+        )
+
+        private fun collectRangeValues(node: Node): RangeValues? {
             val start: CellAddress
             val end: CellAddress
             when (node) {
@@ -733,7 +748,7 @@ class FormulaEngine(
                     result += resolveCell(CellAddress(row, column), visiting, budget)
                 }
             }
-            return result
+            return RangeValues(lastRow - firstRow + 1, lastColumn - firstColumn + 1, result)
         }
 
         private fun parseCriteria(value: CellValue): Criteria? {
@@ -816,15 +831,15 @@ class FormulaEngine(
 
         private fun matchesCriteria(value: CellValue, criteria: Criteria): Boolean {
             if (value is CellValue.Error) return false
+            if (criteria.expected == CellValue.Blank &&
+                (criteria.operator == "=" || criteria.operator == "<>")
+            ) {
+                val isBlank = value == CellValue.Blank || (value is CellValue.Text && value.value.isEmpty())
+                return if (criteria.operator == "=") isBlank else !isBlank
+            }
             val wildcardTokens = criteria.wildcardTokens
             if (wildcardTokens != null) {
-                val text = when (value) {
-                    is CellValue.Text -> value.value
-                    is CellValue.Number -> value.value.toString()
-                    is CellValue.BooleanValue -> if (value.value) "TRUE" else "FALSE"
-                    CellValue.Blank -> ""
-                    else -> return false
-                }
+                val text = (value as? CellValue.Text)?.value ?: return false
                 val matched = wildcardMatches(text, wildcardTokens)
                 return if (criteria.operator == "<>") !matched else matched
             }
