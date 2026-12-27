@@ -1,0 +1,94 @@
+name: Dependency Metadata Preview
+
+on:
+  pull_request:
+    paths:
+      - "app/build.gradle.kts"
+      - "app/gradle.lockfile"
+      - "gradle/verification-metadata.xml"
+      - ".github/workflows/dependency-metadata-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event.pull_request.number == 52
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out pull request source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+
+      - name: Generate dependency locks and verification checksums
+        run: ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest lintDebug
+
+      - name: Print complete dependency metadata diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== LOCKFILE DIFF ==="
+          git diff --unified=0 HEAD -- app/gradle.lockfile
+          echo "=== NEW OR CHANGED VERIFICATION ARTIFACTS ==="
+          python3 - <<'PY'
+          import subprocess
+          import xml.etree.ElementTree as ET
+
+          namespace = "https://schema.gradle.org/dependency-verification"
+          ns = {"g": namespace}
+          old_text = subprocess.check_output(
+              ["git", "show", "HEAD:gradle/verification-metadata.xml"], text=True
+          )
+          new_text = open("gradle/verification-metadata.xml", encoding="utf-8").read()
+          old_root = ET.fromstring(old_text)
+          new_root = ET.fromstring(new_text)
+
+          def component_map(root):
+              result = {}
+              for component in root.findall(".//g:component", ns):
+                  key = (component.get("group"), component.get("name"), component.get("version"))
+                  result[key] = {
+                      artifact.get("name")
+                      for artifact in component.findall("g:artifact", ns)
+                  }
+              return result
+
+          old_map = component_map(old_root)
+          for component in new_root.findall(".//g:component", ns):
+              key = (component.get("group"), component.get("name"), component.get("version"))
+              old_artifacts = old_map.get(key, set())
+              added = [
+                  artifact for artifact in component.findall("g:artifact", ns)
+                  if artifact.get("name") not in old_artifacts
+              ]
+              if added:
+                  partial = ET.Element(
+                      "component",
+                      {"group": key[0], "name": key[1], "version": key[2]}
+                  )
+                  for artifact in added:
+                      partial.append(artifact)
+                  print(ET.tostring(partial, encoding="unicode"))
+          PY
