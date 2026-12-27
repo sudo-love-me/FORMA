@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "=== PATCHED DEPENDENCY LOCK ENTRIES ==="
-          grep -E '^(com\\.google\\.guava:guava|org\\.apache\\.commons:commons-lang3|org\\.apache\\.httpcomponents:httpclient|org\\.bouncycastle:(bcpkix|bcprov|bcutil)-jdk18on):' app/gradle.lockfile || true
+          grep -E '^(com\.google\.guava:guava|org\.apache\.commons:commons-lang3|org\.apache\.httpcomponents:httpclient|org\.bouncycastle:(bcpkix|bcprov|bcutil)-jdk18on):' app/gradle.lockfile || true
           echo "=== PATCHED DEPENDENCY VERIFICATION COMPONENTS ==="
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
