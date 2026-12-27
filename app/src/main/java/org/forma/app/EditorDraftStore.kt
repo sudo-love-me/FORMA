@@ -11,6 +11,7 @@ import java.util.Base64
  */
 object EditorDraftStore {
     data class WorkbookDraft(val workbookId: String, val bytes: ByteArray)
+    enum class WorkbookDraftSaveResult { SAVED, EXISTING_RECOVERY, FAILED }
 
     private const val PREFERENCES = "forma_editor_drafts"
     private const val PRESENTATION_KEY = "presentation_encrypted_v1"
@@ -204,18 +205,29 @@ object EditorDraftStore {
             .commit()
     }
 
-    fun saveWorkbookDraft(context: Context, workbookId: String, bytes: ByteArray): Boolean {
-        if (!isValidWorkbookId(workbookId) || bytes.isEmpty() || bytes.size > MAX_WORKBOOK_DRAFT_BYTES) return false
+    fun saveWorkbookDraft(context: Context, workbookId: String, bytes: ByteArray): WorkbookDraftSaveResult {
+        if (!isValidWorkbookId(workbookId) || bytes.isEmpty() || bytes.size > MAX_WORKBOOK_DRAFT_BYTES) {
+            return WorkbookDraftSaveResult.FAILED
+        }
         return try {
+            val prefs = preferences(context)
+            val existingEncryptedId = prefs.getString(LAST_WORKBOOK_KEY, null)
+            if (existingEncryptedId != null) {
+                val existingId = RecentDocumentCrypto.decrypt(existingEncryptedId, LAST_WORKBOOK_PURPOSE)
+                if (!isValidWorkbookId(existingId)) return WorkbookDraftSaveResult.FAILED
+                if (existingId != workbookId) return WorkbookDraftSaveResult.EXISTING_RECOVERY
+            }
+
             val encoded = Base64.getEncoder().encodeToString(bytes)
             val encryptedDraft = RecentDocumentCrypto.encrypt(encoded, workbookPurpose(workbookId))
             val encryptedId = RecentDocumentCrypto.encrypt(workbookId, LAST_WORKBOOK_PURPOSE)
-            preferences(context).edit()
-                .putString(workbookEncryptedKey(workbookId), encryptedDraft)
-                .putString(LAST_WORKBOOK_KEY, encryptedId)
-                .commit()
+            if (prefs.edit()
+                    .putString(workbookEncryptedKey(workbookId), encryptedDraft)
+                    .putString(LAST_WORKBOOK_KEY, encryptedId)
+                    .commit()
+            ) WorkbookDraftSaveResult.SAVED else WorkbookDraftSaveResult.FAILED
         } catch (_: Exception) {
-            false
+            WorkbookDraftSaveResult.FAILED
         }
     }
 
@@ -238,8 +250,8 @@ object EditorDraftStore {
         }
     }
 
-    fun clearWorkbookDraft(context: Context, workbookId: String) {
-        if (!isValidWorkbookId(workbookId)) return
+    fun clearWorkbookDraft(context: Context, workbookId: String): Boolean {
+        if (!isValidWorkbookId(workbookId)) return false
         val prefs = preferences(context)
         val editor = prefs.edit().remove(workbookEncryptedKey(workbookId))
         val encryptedId = prefs.getString(LAST_WORKBOOK_KEY, null)
@@ -251,7 +263,7 @@ object EditorDraftStore {
             }
             if (isLatest) editor.remove(LAST_WORKBOOK_KEY)
         }
-        editor.commit()
+        return editor.commit()
     }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
