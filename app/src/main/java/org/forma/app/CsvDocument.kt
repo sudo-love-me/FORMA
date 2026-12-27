@@ -9,6 +9,7 @@ import java.nio.charset.CodingErrorAction
  * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
  */
 object CsvDocument {
+    const val MAX_CSV_BYTES = 1_048_576
     const val MAX_CSV_CHARACTERS = 1_048_576
     const val MAX_CELL_CHARACTERS = 32_767
 
@@ -24,7 +25,7 @@ object CsvDocument {
         maxColumns: Int = 100,
         delimiter: Char = ','
     ): List<List<String>> {
-        require(source.size <= MAX_CSV_CHARACTERS) {
+        require(source.size <= MAX_CSV_BYTES) {
             "This CSV or clipboard table exceeds the 1 MB byte limit."
         }
         val decoder = Charsets.UTF_8.newDecoder()
@@ -247,7 +248,7 @@ object CsvDocument {
                 } else value
             }
         } + "\n"
-        require(serialized.toByteArray(Charsets.UTF_8).size <= MAX_CSV_CHARACTERS) {
+        require(serialized.toByteArray(Charsets.UTF_8).size <= MAX_CSV_BYTES) {
             "This CSV exceeds the 1 MB UTF-8 export limit."
         }
         return serialized

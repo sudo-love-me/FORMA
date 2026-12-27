@@ -205,7 +205,7 @@ class CsvDocumentTest {
     }
 
     @Test fun parseUtf8RejectsPayloadAboveByteLimit() {
-        val oversized = ByteArray(CsvDocument.MAX_CSV_CHARACTERS + 1) { 'x'.code.toByte() }
+        val oversized = ByteArray(CsvDocument.MAX_CSV_BYTES + 1) { 'x'.code.toByte() }
         assertThrows(IllegalArgumentException::class.java) {
             CsvDocument.parseUtf8(oversized)
         }
