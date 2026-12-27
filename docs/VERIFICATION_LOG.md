@@ -46,7 +46,7 @@ This log distinguishes exact commit verification from historical runs. A queued,
 ## Documentation PRs
 
 - **PR #71 — governance and current project documentation:** exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation, app launch and OSV; merged.
-- **PR #74 — Signature Studio documentation:** draft branch is stale after PRs #75–#77 and PR #56. It is superseded by the current-main documentation reconciliation; do not merge its stale snapshot.
+- **PR #74 — Signature Studio documentation:** closed as superseded by current-main documentation PR #78; its stale snapshot was not merged.
 
 ## Dependency coverage limitation
 
