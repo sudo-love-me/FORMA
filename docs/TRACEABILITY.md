@@ -36,6 +36,7 @@ States distinguish implementation from verification:
 | FRM-044 | Workspace personalization | Recent-files show/hide control exists on main. | Physical-device and accessibility acceptance pending. | Implemented |
 | FRM-045 | In-app guidance | Some tutorial/guidance work exists; module-wide coverage is not established. | Audit each module and add revisit/dismiss acceptance tests. | Partial |
 | FRM-046 | Presentation module | Sample templates, preview/use flow and unit tests exist on main. | Physical-device and full workflow acceptance pending. | Implemented |
+| FRM-065 | Signature Studio | Drawn and typed PDF signatures, undo/redo, erase, preview/placement and four locally bundled licensed script fonts are present on main (PR #73). | Verify visual distinction, glyph coverage, rendering, PDF placement, save/reopen and permission recovery on physical devices. | Implemented |
 | FRM-057 | PDF Document Studio plan; ADR-0009 | Selecting a recent PDF opens the in-app reader. | Verify direct-open, permission recovery and error states on devices. | Implemented |
 | FRM-058 | PDF Document Studio plan | Bounded page-number navigation and previous/next controls exist. | Page thumbnails/overview are not implemented; device and large-document tests pending. | Partial |
 | FRM-059 | PDF Document Studio plan; ADR-0009 | Source-preserving Save As patterns exist elsewhere in FORMA. | PDF annotation/edit export workflow is not yet implemented. | Partial |
