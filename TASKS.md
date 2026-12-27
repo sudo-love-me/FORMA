@@ -22,7 +22,7 @@ This is the operational register. GitHub PR status and workflow runs must be che
 | [#23](https://github.com/sudo-love-me/FORMA/pull/23) | Office UX and navigation design documentation | Open, draft; reconcile with MDES and current navigation | Consolidate docs and remove contradictory guidance |
 | [#22](https://github.com/sudo-love-me/FORMA/pull/22) | User-facing UX and visual design audit | Open, draft; reconcile with MDES and current implementation | Consolidate docs and record accepted findings |
 | [#17](https://github.com/sudo-love-me/FORMA/pull/17) | SVG icon system | Open, draft; inspect current icon implementation | Review security, accessibility and design consistency |
-| [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bounds | Its bounded renderer and page-navigation helpers have been ported into PR #28; do not merge both independently | Use PR #28 integrated implementation after exact-head CI passes |
+| [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bounds | Closed as superseded after verifying its renderer/navigation source and tests are byte-identical in PR #28 | Continue with PR #28 after it is rebased and exact-head CI passes |
 | [#15](https://github.com/sudo-love-me/FORMA/pull/15) | Home screen and navigation | Open, draft; inspect against merged navigation/branding work | Triage for supersession and conflicts |
 | [#11](https://github.com/sudo-love-me/FORMA/pull/11) | Shared editor header | Open, non-draft; inspect integration with current editor shell | Triage and compatibility review |
 | [#10](https://github.com/sudo-love-me/FORMA/pull/10) | Unified creation centre | Open, non-draft; inspect current creation flows | Triage and compatibility review |
@@ -33,6 +33,7 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 - PRs #50, #51, #53 and #54: earlier workbook/editor/style implementations superseded by consolidated PR #52.
 - PR #57: toolbar/formula/search refinements integrated into PR #52.
+- PR #16: bounded PDF renderer/navigation helpers and tests verified identical in PR #28; closed to avoid duplicate integration.
 - PRs #20 and #45: earlier CI permission and dependency metadata automation superseded by PR #60.
 - PR #61: temporary read-only dependency diagnostic; closed, never merged.
 
