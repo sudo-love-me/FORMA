@@ -124,13 +124,13 @@ The public repository and CI system are not trusted to hold production private k
 ## Required follow-up
 
 ### Current phase — no-spend project controls
-- [ ] The sole founder reviews and adopts this ADR.
-- [ ] Keep the project unincorporated and do not incur registration or professional-service costs.
-- [ ] Review the dependency-metadata automation that currently writes directly to `main`.
-- [ ] Pin third-party CI actions to immutable commit SHAs as a separately reviewed hardening change.
-- [ ] Verify repository rulesets/branch protection through repository-owner access.
-- [ ] Keep untrusted PR workflows isolated from any future production secrets.
-- [ ] Document the current development-preview artifact limitations and provenance.
+- [ ] The sole founder reviews and adopts this ADR; it remains Proposed until explicit adoption.
+- [x] Keep the project unincorporated and do not incur registration or professional-service costs.
+- [x] Inspect the dependency-metadata automation and remove its direct-write behavior in PR #60. The `main` branch remains on the legacy workflow until the owner authorizes the PR #60 merge.
+- [x] Pin third-party CI actions to immutable commit SHAs in PR #60. The `main` branch remains unchanged until the owner authorizes the PR #60 merge.
+- [x] Read and document the active repository ruleset in `docs/MAIN_BRANCH_PROTECTION.md`. Owner-only ruleset edits remain pending.
+- [x] Keep untrusted pull-request validation read-only and separate from future production signing credentials; no production secrets are introduced by the current validation workflow.
+- [x] Document development-preview artifact limitations and provenance in `docs/RELEASE_SECURITY_POLICY.md`.
 
 ### Deferred — only after a separately approved and funded decision
 - [ ] Decide whether incorporation is actually necessary and which legal structure fits the real operating model.
