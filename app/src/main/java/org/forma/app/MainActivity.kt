@@ -1381,17 +1381,18 @@ private fun FormaWorkspace(
                                         null
                                     } else {
                                         val updated = FormaCollectionStore.setDocuments(context, id, documents)
-                                        (updated to (existingUris - documents.keys))
+                                        val removedUris = existingUris - documents.keys
+                                        removedUris.forEach {
+                                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it))
+                                        }
+                                        (updated to removedUris)
                                     }
                                 }
                             }
                             if (result == null) {
                                 Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
                             } else {
-                                val (updated, removedUris) = result
-                                withContext(Dispatchers.IO) {
-                                    removedUris.forEach { SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it)) }
-                                }
+                                val (updated, _) = result
                                 if (updated != formaCollections) formaCollections = updated
                                 else Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
                             }
