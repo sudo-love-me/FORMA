@@ -25,7 +25,8 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge ma
 ## Active work and repository reconciliation
 
 - PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
-- PR #55/#56 — GridCraft evaluation and isolated build proof only. No production adoption decision.
+- PR #55 — closed; its GridCraft evaluation and ADR are consolidated here in PR #71.
+- PR #56 — isolated GridCraft Android build P.O.C. remains open/draft; its build artifact is not physical-device validation or production integration. No production adoption decision.
 - PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
 - PR #11 — closed as stale. Its reusable editor-header component may be reconsidered on a fresh current-main branch, but its older CSV/presentation screen changes were not merged.
 - PR #10 — closed; its creation-centre proposal is superseded by the current Discover destination and its supported Create workflows.
