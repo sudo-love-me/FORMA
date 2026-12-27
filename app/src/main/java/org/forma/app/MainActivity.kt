@@ -101,6 +101,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -114,6 +116,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -122,6 +125,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -353,6 +357,47 @@ private object FormaMotion {
     const val PRESSED_SCALE = 0.975f
     const val PRESS_SPRING_DAMPING = 0.72f
     const val PRESS_SPRING_STIFFNESS = 700f
+    const val DESTINATION_FADE_DURATION_MS = 180
+    const val DESTINATION_START_ALPHA = 0.88f
+    const val DESTINATION_START_SCALE = 0.985f
+}
+
+@Composable
+private fun rememberFormaDestinationTransition(destinationKey: String): Modifier {
+    val alpha = remember { Animatable(1f) }
+    val scale = remember { Animatable(1f) }
+
+    LaunchedEffect(destinationKey) {
+        alpha.snapTo(FormaMotion.DESTINATION_START_ALPHA)
+        scale.snapTo(FormaMotion.DESTINATION_START_SCALE)
+
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = FormaMotion.DESTINATION_FADE_DURATION_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+            launch {
+                scale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = 600f
+                    )
+                )
+            }
+        }
+    }
+
+    return Modifier.graphicsLayer {
+        this.alpha = alpha.value
+        scaleX = scale.value
+        scaleY = scale.value
+    }
 }
 
 private data class FormaPressState(
@@ -860,6 +905,8 @@ private fun FormaWorkspace(
     onExternalOpenHandled: () -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val workspaceScope = rememberCoroutineScope()
     val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
@@ -1745,91 +1792,114 @@ private fun FormaWorkspace(
         }
     }
 
+    val destinationKey = when {
+        showSheetsHome -> "sheets-home"
+        isCreatingSheets -> "sheets-editor"
+        activeToolName != null -> "document-tool:$activeToolName"
+        pdfUri != null -> "pdf-reader"
+        imageUri != null -> "image-viewer"
+        csvUri != null -> "csv-editor"
+        isCreatingPresentation -> "presentation-editor"
+        docxText != null && docxEditing -> "docx-editor"
+        docxText != null -> "docx-preview"
+        showDocsTutorial -> "docs-tutorial"
+        isCreatingNote -> "text-note-editor"
+        galleryOpen -> "gallery"
+        else -> "workspace:${selectedTab.name}"
+    }
+    val destinationTransition = rememberFormaDestinationTransition(destinationKey)
+
     Scaffold(
         topBar = {
             if (!isCreatingSheets && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
-                CenterAlignedTopAppBar(
-                    title = {
-                        if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
-                            OutlinedTextField(
-                                value = fileSearchQuery,
-                                onValueChange = { value ->
-                                    if (!isSearchClearing) fileSearchQuery = value.take(120)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .onFocusChanged { searchFocused = it.isFocused },
-                                enabled = true,
-                                readOnly = isSearchClearing,
-                                singleLine = true,
-                                shape = RoundedCornerShape(18.dp),
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = searchTextAlpha)
-                                ),
-                                placeholder = {
-                                    FormaSearchPlaceholder(
-                                        text = if (selectedTab == WorkspaceTab.HOME) {
-                                            "Search recent files and actions"
-                                        } else {
-                                            "Search recent files"
-                                        },
-                                        animate = !searchFocused && fileSearchQuery.isBlank()
-                                    )
-                                },
-                                leadingIcon = {
-                                    FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                },
-                                trailingIcon = if (fileSearchQuery.isNotEmpty()) {
-                                    {
-                                        AnimatedVisibility(
-                                            visible = !isSearchClearing,
-                                            enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                                                scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
-                                            exit = fadeOut(animationSpec = tween(110)) +
-                                                scaleOut(targetScale = 0.88f, animationSpec = tween(110))
-                                        ) {
-                                            androidx.compose.material3.IconButton(
-                                                onClick = {
-                                                    if (!isSearchClearing) {
-                                                        isSearchClearing = true
-                                                        workspaceScope.launch {
-                                                            delay(FormaMotion.SEARCH_CLEAR_DURATION_MS.toLong())
-                                                            fileSearchQuery = ""
-                                                            delay(FormaMotion.SEARCH_RESET_DELAY_MS.toLong())
-                                                            isSearchClearing = false
-                                                        }
+                if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OutlinedTextField(
+                            value = fileSearchQuery,
+                            onValueChange = { value ->
+                                if (!isSearchClearing) fileSearchQuery = value.take(120)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .onFocusChanged { searchFocused = it.isFocused },
+                            enabled = true,
+                            readOnly = isSearchClearing,
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = searchTextAlpha)
+                            ),
+                            placeholder = {
+                                FormaSearchPlaceholder(
+                                    text = if (selectedTab == WorkspaceTab.HOME) {
+                                        "Search recent files and actions"
+                                    } else {
+                                        "Search recent files"
+                                    },
+                                    animate = !searchFocused && fileSearchQuery.isBlank()
+                                )
+                            },
+                            leadingIcon = {
+                                FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingIcon = if (fileSearchQuery.isNotEmpty()) {
+                                {
+                                    AnimatedVisibility(
+                                        visible = !isSearchClearing,
+                                        enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                                            scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
+                                        exit = fadeOut(animationSpec = tween(110)) +
+                                            scaleOut(targetScale = 0.88f, animationSpec = tween(110))
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                if (!isSearchClearing) {
+                                                    isSearchClearing = true
+                                                    workspaceScope.launch {
+                                                        delay(FormaMotion.SEARCH_CLEAR_DURATION_MS.toLong())
+                                                        fileSearchQuery = ""
+                                                        delay(FormaMotion.SEARCH_RESET_DELAY_MS.toLong())
+                                                        isSearchClearing = false
                                                     }
-                                                },
-                                                modifier = Modifier.semantics {
-                                                    contentDescription = "Clear search"
                                                 }
-                                            ) {
-                                                Text(
-                                                    "×",
-                                                    fontSize = 24.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                                            },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Clear search"
                                             }
+                                        ) {
+                                            Text(
+                                                "×",
+                                                fontSize = 24.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
-                                } else {
-                                    null
                                 }
-                            )
-                        } else {
-                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
-                        }
+                            } else {
+                                null
+                            }
+                        )
                     }
-                )
+                } else {
+                    CenterAlignedTopAppBar(
+                        title = { Text("FORMA", style = MaterialTheme.typography.titleLarge) }
+                    )
+                }
             }
         },
         bottomBar = {}
     ) { padding ->
         val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote;
-        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument
+        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(destinationTransition)) {
         if (showSheetsHome) {
             FormaSheetsHomeScreen(
                 recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
@@ -2410,7 +2480,7 @@ private fun FormaWorkspace(
                         )
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffset, y = 4.dp)
+                                .offset(x = pillOffset, y = 13.dp)
                                 .size(38.dp)
                                 .background(Color.White, CircleShape)
                         )
