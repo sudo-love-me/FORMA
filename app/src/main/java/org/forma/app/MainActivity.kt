@@ -762,6 +762,8 @@ private fun FormaWorkspace(
     var pdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var imageUri by rememberSaveable { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
+    var safTreeLoaded by remember { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -782,6 +784,14 @@ private fun FormaWorkspace(
         val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
         if (recoveredCsvUri != null) csvUri = recoveredCsvUri
         if (EditorDraftStore.loadPresentationAsync(context) != null) isCreatingPresentation = true
+        try {
+            selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+        } catch (failure: Exception) {
+            selectedSafTreeUri = null
+            Log.w("FORMA_SAF", "Could not restore the selected folder permission.", failure)
+        } finally {
+            safTreeLoaded = true
+        }
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
@@ -1160,6 +1170,26 @@ private fun FormaWorkspace(
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
                 Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val chooseSafFolder = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            workspaceScope.launch {
+                val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
+                if (saved) {
+                    selectedSafTreeUri = uri
+                    Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "FORMA could not securely save access to this folder. No folder data was changed.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
