@@ -8,10 +8,10 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 | PR | Scope | Current evidence | Remaining gate |
 |---|---|---|---|
-| [#52](https://github.com/sudo-love-me/FORMA/pull/52) | FORMA Sheets Excel-style workbook editor, XLSX import/export, formula engine and encrypted recovery | Exact-head run #890 in progress. Run #876 compiled but three new XML-rejection tests failed; #883 had one stale assertion; #885 still failed the rejection-chain assertions. Added full test diagnostics. | Resolve XML rejection tests, obtain green exact-head CI, full security/diff review, physical A33/A07 testing |
+| [#52](https://github.com/sudo-love-me/FORMA/pull/52) | FORMA Sheets Excel-style workbook editor, XLSX import/export, formula engine and encrypted recovery | Exact-head run #892 failed only two assertion-message checks in `XlsxCodecImportSecurityTest`; parser rejected both inputs as intended. Updated those expected messages in commit `360e5dd8f6f6d05a96ef78a08dea66c71ab809d4`; a fresh exact-head CI run is pending. | Verify fresh exact-head CI, complete parser/security review and workbook corpus, then physical A33/A07 testing |
 | [#55](https://github.com/sudo-love-me/FORMA/pull/55) | GridCraft evaluation and proposed ADR | Documentation CI run #884 passed; branch inherits legacy CI from main. Pinned upstream revision declares MIT OR Apache-2.0; Lucide ISC and fonts OFL; ArtCraft brand assets are proprietary. Full transitive licence inventory remains outstanding. | Complete fidelity/security/FFI/storage/performance/device evaluation; founder go/no-go |
 | [#56](https://github.com/sudo-love-me/FORMA/pull/56) | Isolated GridCraft upstream Android build POC | POC run #10 and Android CI run #803 passed with immutable action pins | Inspect artifact and complete evaluation; no production adoption yet |
-| [#58](https://github.com/sudo-love-me/FORMA/pull/58) | Solo-founder governance, legal preparation, release security and test-plan documentation | Documentation CI run #886 passed on current head; this branch inherits legacy CI from main and is not evidence of PR #60 strict verification | Review final docs and founder policy adoption; owner-only ruleset changes remain unapplied |
+| [#58](https://github.com/sudo-love-me/FORMA/pull/58) | Solo-founder governance, legal preparation, release security and test-plan documentation | Exact-head Android CI run #891 passed on `74b85acf3190850e1231d1f68a610a5b4a055c2a`; this branch inherits legacy CI from main and is not evidence of PR #60 strict verification | Review final docs and founder policy adoption; owner-only ruleset changes remain unapplied |
 | [#60](https://github.com/sudo-love-me/FORMA/pull/60) | Android CI least privilege and strict dependency verification | Android CI run #788 passed on the hardened branch head | Review and explicit merge authorization; main remains unchanged until merged |
 
 | [#48](https://github.com/sudo-love-me/FORMA/pull/48) | Add FORMA Sheets to Discover | Open, non-draft; inspect overlap with #52 and current Discover navigation | Consolidate without duplicating the Sheets entry point |
@@ -49,7 +49,8 @@ This is the operational register. GitHub PR status and workflow runs must be che
 ## P1 — FORMA Sheets
 
 - [x] Fix the `WorkbookLimits.MAX_SHEETS` compile defect in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head run #876 compiled the app and reached unit tests.
-- [ ] Resolve the three fail-closed OOXML rejection tests. Run #890 is the current diagnostic run; do not weaken the rejection behavior merely to obtain a green build.
+- [x] Diagnose run #892: two OOXML rejection tests failed because they expected `cannot preserve` while the parser correctly reported `unsupported feature that cannot be preserved`; rejection behavior itself remained fail-closed.
+- [x] Correct the two stale expected-message assertions in commit `360e5dd8f6f6d05a96ef78a08dea66c71ab809d4` without weakening parser validation.
 - [ ] Obtain a passing Android CI result on the exact current PR #52 head.
 - [ ] Complete XLSX parser review, including default OOXML metadata compatibility, formula recursion/output bounds, export read-back verification, encrypted recovery restore/discard and no-overwrite behavior. Current parser rejects known unsupported workbook/worksheet features and unknown package parts rather than silently discarding them.
 - [ ] Verify supported formulas and XLSX round-trip behavior with a representative workbook corpus.
