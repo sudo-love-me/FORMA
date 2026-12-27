@@ -57,14 +57,18 @@ internal object FormaSafFiles {
                 }
 
                 val childDocumentId = result.getString(idIndex)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("The document provider returned an invalid item identifier.")
-                if (!seenDocumentIds.add(childDocumentId)) {
+                val rawName = result.getString(nameIndex)
+                val rawMimeType = result.getString(mimeIndex)
+                if (!isSafeProviderMetadata(childDocumentId, rawName, rawMimeType)) {
+                    throw IllegalStateException("The document provider returned invalid or oversized item metadata.")
+                }
+                val safeDocumentId = childDocumentId!!
+                if (!seenDocumentIds.add(safeDocumentId)) {
                     throw IllegalStateException("The document provider returned a duplicate item identifier.")
                 }
 
-                val name = result.getString(nameIndex)?.takeIf { it.isNotBlank() } ?: "Untitled"
-                val mimeType = result.getString(mimeIndex).orEmpty()
+                val name = rawName?.takeIf { it.isNotBlank() } ?: "Untitled"
+                val mimeType = rawMimeType.orEmpty()
                 val isDirectory = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
                 val flags = if (flagsIndex >= 0 && !result.isNull(flagsIndex)) result.getInt(flagsIndex) else 0
                 val writableFlags = DocumentsContract.Document.FLAG_SUPPORTS_WRITE or
@@ -84,7 +88,7 @@ internal object FormaSafFiles {
                 }
 
                 entries += FormaSafEntry(
-                    uri = DocumentsContract.buildDocumentUriUsingTree(directory.uri, childDocumentId),
+                    uri = DocumentsContract.buildDocumentUriUsingTree(directory.uri, safeDocumentId),
                     name = name,
                     mimeType = mimeType,
                     isDirectory = isDirectory,
@@ -99,6 +103,20 @@ internal object FormaSafFiles {
         return entries.sortedWith(
             compareByDescending<FormaSafEntry> { it.isDirectory }.thenBy { it.name.lowercase() }
         )
+    }
+
+    internal fun isSafeProviderMetadata(
+        documentId: String?,
+        displayName: String?,
+        mimeType: String?
+    ): Boolean {
+        if (documentId.isNullOrBlank() || documentId.length > 4_096) return false
+        if (documentId.any { Character.isISOControl(it) }) return false
+        if (displayName != null && displayName.length > 255) return false
+        if (displayName != null && displayName.any { Character.isISOControl(it) }) return false
+        if (mimeType != null && mimeType.length > 255) return false
+        if (mimeType != null && mimeType.any { Character.isISOControl(it) }) return false
+        return true
     }
 
     fun createFolder(context: Context, parentUri: Uri, rawName: String): Uri {

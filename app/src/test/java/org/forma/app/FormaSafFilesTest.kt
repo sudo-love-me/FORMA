@@ -42,6 +42,25 @@ class FormaSafFilesTest {
     }
 
     @Test
+    fun acceptsBoundedProviderMetadata() {
+        assertTrue(
+            FormaSafFiles.isSafeProviderMetadata(
+                "document-id",
+                "Annual Report.pdf",
+                "application/pdf"
+            )
+        )
+    }
+
+    @Test
+    fun rejectsOversizedOrControlCharacterProviderMetadata() {
+        assertFalse(FormaSafFiles.isSafeProviderMetadata("x".repeat(4_097), "file.pdf", "application/pdf"))
+        assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "x".repeat(256), "application/pdf"))
+        assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "bad\\nname", "application/pdf"))
+        assertFalse(FormaSafFiles.isSafeProviderMetadata("id", "file.pdf", "x".repeat(256)))
+    }
+
+    @Test
     fun rejectsMovingFolderIntoItself() {
         val source = "content://provider/tree/root/document/root"
         assertThrows(IllegalArgumentException::class.java) {
