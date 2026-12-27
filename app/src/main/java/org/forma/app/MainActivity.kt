@@ -1786,6 +1786,7 @@ private fun FormaWorkspace(
             if (docxEditing) {
                 DocxEditorScreen(
                     title = docxTitle ?: "Word document",
+                    modifier = Modifier.padding(top = padding.calculateTopPadding()),
                     text = docxText.orEmpty(),
                     onTextChange = { docxText = it },
                     onSave = {
