@@ -8,9 +8,9 @@
 
 FORMA is a public open-source software project. It is not currently incorporated as a Philippine stock corporation, non-stock corporation, foundation or other legal entity.
 
-The founders have expressed a nonprofit-oriented intention. That intention does not itself create a legal nonprofit organization or confer corporate, tax, charitable or donee status.
+The founder has expressed a nonprofit-oriented intention. That intention does not itself create a legal nonprofit organization or confer corporate, tax, charitable or donee status.
 
-The founders have not decided any founder ownership allocation. No shareholding, equity percentage, corporate membership, trustee appointment or officer appointment is created by this project status document.
+No legal entity, shareholding, corporate membership, trustee appointment or officer appointment has been established. This project status document does not assign ownership of existing intellectual property or other assets.
 
 ## 2. Zero-spending constraint
 
@@ -56,10 +56,10 @@ Do not describe FORMA as:
 
 Revisit legal incorporation only when one or more of the following is true and the founder separately approves the expenditure:
 - A grant, donation, contract or institutional partnership requires a legal entity.
-- A distribution channel requires a verified legal publisher and the founders decide to pursue it.
+- A distribution channel requires a verified legal publisher and the founder decides to pursue it.
 - The project needs to employ people, lease premises, hold substantial assets or assume contractual obligations.
 - A material legal, tax, liability or governance need makes incorporation proportionate.
-- The founders have agreed on the actual public-benefit purpose, membership/trustee model, asset ownership and sustainable compliance budget.
+- The founder has defined the actual public-benefit purpose, suitable governance model, asset ownership and sustainable compliance budget.
 
 At that point, compare the available Philippine legal structures with qualified local counsel and a CPA. Do not assume a foundation is necessary or that nonprofit incorporation automatically confers tax exemption.
 
