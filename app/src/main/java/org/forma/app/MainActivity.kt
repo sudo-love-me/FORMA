@@ -1298,7 +1298,7 @@ private fun FormaWorkspace(
                     safFolderScope.launch {
                         try {
                             recentDocuments = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.remember(context, uri)
+                                RecentDocumentStore.rememberRestored(context, uri, displayName)
                             }
                             openRecentDocument(RecentDocument(uri.toString(), displayName))
                         } catch (failure: Exception) {
