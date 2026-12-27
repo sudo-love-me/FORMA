@@ -242,3 +242,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    name: Dependency vulnerability review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1 (Node 24)
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
