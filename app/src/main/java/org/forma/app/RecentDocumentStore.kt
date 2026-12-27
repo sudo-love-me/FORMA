@@ -49,7 +49,13 @@ object RecentDocumentStore {
         if (encrypted != null) {
             // Keep ciphertext if the keystore is temporarily unavailable. Never replace it
             // with plaintext or destroy it merely because decryption could not run now.
-            val plaintext = FormaSecureStorage.decrypt(encrypted, starredPurpose) ?: return emptySet()
+            val plaintext = FormaSecureStorage.decrypt(encrypted, starredPurpose) ?: run {
+                val legacyPlaintext = FormaSecureStorage.decryptLegacy(encrypted) ?: return emptySet()
+                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
+                val migrated = decodeStringSet(legacyPlaintext)
+                if (!saveStarred(context, migrated)) return emptySet()
+                return migrated
+            }
             if (plaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
             return decodeStringSet(plaintext)
         }
@@ -83,8 +89,13 @@ object RecentDocumentStore {
         val encrypted = preferences.getString(encryptedDocumentsKey, null)
         val serialized = if (encrypted != null) {
             // Preserve ciphertext if the keystore is temporarily unavailable or the key is
-            // locked. A failed decrypt must not destroy the only recoverable copy.
-            FormaSecureStorage.decrypt(encrypted, documentsPurpose) ?: return emptyList()
+            // locked. Migrate v1 ciphertext only after a successful authenticated legacy read.
+            FormaSecureStorage.decrypt(encrypted, documentsPurpose) ?: run {
+                val legacyPlaintext = FormaSecureStorage.decryptLegacy(encrypted) ?: return emptyList()
+                if (legacyPlaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
+                if (!persistEncryptedDocuments(context, legacyPlaintext)) return emptyList()
+                legacyPlaintext
+            }
         } else {
             // Migrate legacy plaintext only when the encrypted replacement is committed.
             val legacy = preferences.getString(legacyDocumentsKey, null) ?: return emptyList()
