@@ -3,10 +3,6 @@ package org.forma.app
 import android.content.Context
 import java.security.MessageDigest
 import java.util.Base64
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Crash recovery for CSV and slide editors.
@@ -14,8 +10,6 @@ import kotlinx.coroutines.sync.withLock
  * hardware-backed Android Keystore key. Legacy plaintext drafts are migrated or discarded.
  */
 object EditorDraftStore {
-    // Serialize recovery operations so a delayed autosave cannot race a discard or newer save.
-    private val ioMutex = Mutex()
     private const val PREFERENCES = "forma_editor_drafts"
     private const val PRESENTATION_KEY = "presentation_encrypted_v1"
     private const val LEGACY_PRESENTATION_KEY = "presentation"
@@ -27,7 +21,6 @@ object EditorDraftStore {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    /** Blocking storage operation. UI code should use [loadCsvAsync]. */
     fun loadCsv(context: Context, documentUri: String): String? {
         if (!isValidUri(documentUri)) return null
         val prefs = preferences(context)
@@ -66,11 +59,10 @@ object EditorDraftStore {
         }
     }
 
-    /** Blocking storage operation. UI code should use [saveCsvAsync]. */
-    fun saveCsv(context: Context, documentUri: String, content: String): Boolean {
+    fun saveCsv(context: Context, documentUri: String, content: String) {
+        val prefs = preferences(context)
         val legacyKey = if (isValidUri(documentUri)) legacyCsvKey(documentUri) else null
-        return try {
-            val prefs = preferences(context)
+        try {
             require(isValidUri(documentUri)) { "CSV recovery reference is invalid." }
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, csvPurpose(documentUri))
@@ -82,25 +74,19 @@ object EditorDraftStore {
                 .remove(legacyKey!!)
                 .commit()
             if (!committed) {
-                // Never leave a legacy plaintext draft or URI pointer after a failed secure write.
+                // Preserve any previous encrypted CSV draft and last-document reference.
+                // Remove only legacy plaintext remnants after a failed secure write.
                 prefs.edit()
+                    .remove(legacyKey)
                     .remove(LEGACY_LAST_CSV_URI_KEY)
-                    .remove(legacyKey!!)
                     .commit()
             }
-            committed
         } catch (_: Exception) {
-            try {
-                val cleanup = preferences(context).edit().remove(LEGACY_LAST_CSV_URI_KEY)
-                legacyKey?.let(cleanup::remove)
-                cleanup.commit()
-            } catch (_: Exception) {
-                // Preserve the original failure result; never log document content or URI values.
-            }
-            false
+            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+            legacyKey?.let { prefs.edit().remove(it).commit() }
         }
     }
-    /** Blocking storage operation. UI code should use [loadLatestCsvUriAsync]. */
+
     fun loadLatestCsvUri(context: Context): String? {
         val prefs = preferences(context)
         val encrypted = prefs.getString(LAST_CSV_URI_KEY, null)
@@ -111,7 +97,7 @@ object EditorDraftStore {
                 RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
                     .takeIf(::isValidUri)
             } catch (_: Exception) {
-                // Keep encrypted recovery state, but do not retain a plaintext URI fallback.
+                // A transient Keystore failure must not erase the encrypted recovery pointer.
                 prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
                 null
             }
@@ -136,32 +122,27 @@ object EditorDraftStore {
         }
     }
 
-    /** Blocking storage operation. UI code should use [clearCsvAsync]. */
-    fun clearCsv(context: Context, documentUri: String): Boolean {
-        if (!isValidUri(documentUri)) return false
-        return try {
-            val prefs = preferences(context)
-            val editor = prefs.edit()
-                .remove(csvEncryptedKey(documentUri))
-                .remove(legacyCsvKey(documentUri))
-            val encryptedLastUri = prefs.getString(LAST_CSV_URI_KEY, null)
-            if (encryptedLastUri != null) {
-                val shouldClearEncryptedPointer = try {
-                    RecentDocumentCrypto.decrypt(encryptedLastUri, LAST_CSV_URI_PURPOSE) == documentUri
-                } catch (_: Exception) {
-                    // A Keystore failure must not erase a pointer that may be recoverable later.
-                    false
-                }
-                if (shouldClearEncryptedPointer) editor.remove(LAST_CSV_URI_KEY)
+    fun clearCsv(context: Context, documentUri: String) {
+        if (!isValidUri(documentUri)) return
+        val prefs = preferences(context)
+        val editor = prefs.edit()
+            .remove(csvEncryptedKey(documentUri))
+            .remove(legacyCsvKey(documentUri))
+            .remove(LEGACY_LAST_CSV_URI_KEY)
+        val lastUri = prefs.getString(LAST_CSV_URI_KEY, null)
+        if (lastUri != null) {
+            val shouldClear = try {
+                RecentDocumentCrypto.decrypt(lastUri, LAST_CSV_URI_PURPOSE) == documentUri
+            } catch (_: Exception) {
+                // Do not discard the encrypted recovery pointer when the Keystore is
+                // temporarily unavailable; the URI may still be recoverable on retry.
+                false
             }
-            val legacyLastUri = prefs.getString(LEGACY_LAST_CSV_URI_KEY, null)
-            if (legacyLastUri == documentUri) editor.remove(LEGACY_LAST_CSV_URI_KEY)
-            editor.commit()
-        } catch (_: Exception) {
-            false
+            if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
         }
+        editor.commit()
     }
-    /** Blocking storage operation. UI code should use [loadPresentationAsync]. */
+
     fun loadPresentation(context: Context): String? {
         val prefs = preferences(context)
         val encrypted = prefs.getString(PRESENTATION_KEY, null)
@@ -196,68 +177,29 @@ object EditorDraftStore {
         }
     }
 
-    /** Blocking storage operation. UI code should use [savePresentationAsync]. */
-    fun savePresentation(context: Context, content: String): Boolean {
-        return try {
-            val prefs = preferences(context)
+    fun savePresentation(context: Context, content: String) {
+        val prefs = preferences(context)
+        try {
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
-            val committed = prefs.edit()
-                .putString(PRESENTATION_KEY, ciphertext)
-                .remove(LEGACY_PRESENTATION_KEY)
-                .commit()
-            if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            committed
-        } catch (_: Exception) {
-            try {
-                preferences(context).edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            } catch (_: Exception) {
-                // Preserve the original failure result; never log draft content.
+            if (!prefs.edit()
+                    .putString(PRESENTATION_KEY, ciphertext)
+                    .remove(LEGACY_PRESENTATION_KEY)
+                    .commit()
+            ) {
+                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
             }
-            false
-        }
-    }
-    /** Blocking storage operation. UI code should use [clearPresentationAsync]. */
-    fun clearPresentation(context: Context): Boolean {
-        return try {
-            preferences(context).edit()
-                .remove(PRESENTATION_KEY)
-                .remove(LEGACY_PRESENTATION_KEY)
-                .commit()
         } catch (_: Exception) {
-            false
+            prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
         }
     }
 
-    fun hasCsvDraft(context: Context, documentUri: String): Boolean {
-        if (!isValidUri(documentUri)) return false
-        val prefs = preferences(context)
-        return prefs.contains(csvEncryptedKey(documentUri)) || prefs.contains(legacyCsvKey(documentUri))
+    fun clearPresentation(context: Context) {
+        preferences(context).edit()
+            .remove(PRESENTATION_KEY)
+            .remove(LEGACY_PRESENTATION_KEY)
+            .commit()
     }
-
-    suspend fun loadCsvAsync(context: Context, documentUri: String): String? =
-        withContext(Dispatchers.IO) { ioMutex.withLock { loadCsv(context, documentUri) } }
-
-    suspend fun saveCsvAsync(context: Context, documentUri: String, content: String): Boolean =
-        withContext(Dispatchers.IO) { ioMutex.withLock { saveCsv(context, documentUri, content) } }
-
-    suspend fun loadLatestCsvUriAsync(context: Context): String? =
-        withContext(Dispatchers.IO) { ioMutex.withLock { loadLatestCsvUri(context) } }
-
-    suspend fun clearCsvAsync(context: Context, documentUri: String): Boolean =
-        withContext(Dispatchers.IO) { ioMutex.withLock { clearCsv(context, documentUri) } }
-
-    suspend fun loadPresentationAsync(context: Context): String? =
-        withContext(Dispatchers.IO) { ioMutex.withLock { loadPresentation(context) } }
-
-    suspend fun savePresentationAsync(context: Context, content: String): Boolean =
-        withContext(Dispatchers.IO) { ioMutex.withLock { savePresentation(context, content) } }
-
-    suspend fun clearPresentationAsync(context: Context): Boolean =
-        withContext(Dispatchers.IO) { ioMutex.withLock { clearPresentation(context) } }
-
-    suspend fun hasCsvDraftAsync(context: Context, documentUri: String): Boolean =
-        withContext(Dispatchers.IO) { ioMutex.withLock { hasCsvDraft(context, documentUri) } }
 
     private fun migrateLegacyCsvEntries(prefs: android.content.SharedPreferences) {
         val legacyKeys = prefs.all.keys.filter {
@@ -275,7 +217,6 @@ object EditorDraftStore {
                     prefs.edit().remove(legacyKey).commit()
                 }
             } catch (_: Exception) {
-                // Legacy plaintext is never retained when it cannot be migrated securely.
                 prefs.edit().remove(legacyKey).commit()
             }
         }
