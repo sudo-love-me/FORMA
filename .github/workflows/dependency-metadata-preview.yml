@@ -66,11 +66,12 @@ jobs:
 
           print("=== SHA-256 verification metadata ===")
           root = ET.parse("gradle/verification-metadata.xml").getroot()
-          components = root.find("components")
+          namespace = root.tag.split("}")[0] + "}" if "}" in root.tag else ""
+          components = root.find(f"{namespace}components")
           if components is None:
-              raise SystemExit("Verification metadata has no components element")
+              raise SystemExit(f"Verification metadata has no components element; root tag={root.tag!r}")
           found = set()
-          for component in components.findall("component"):
+          for component in components.findall(f"{namespace}component"):
               key = (component.attrib.get("group", ""), component.attrib.get("name", ""))
               if key in wanted:
                   found.add(key)
