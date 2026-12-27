@@ -47,7 +47,7 @@ FORMA continues to own Workbook Home, navigation, accessibility, SAF file access
 
 ## Security, privacy and accessibility impact
 
-Imported workbooks are untrusted. Before adoption, the engine and adapter must be tested for ZIP bombs, XML entity/DTD attacks, path traversal, malicious relationships, macros/OLE/DDE, external connections, formula resource exhaustion, parser panics, FFI ownership errors and native crashes. Workbook data must remain local unless the user explicitly invokes a disclosed cloud feature. Recovery data must remain encrypted using Android Keystore-backed keys. No workbook content may enter logs.
+Imported workbooks are untrusted. Before adoption, the engine and adapter must be tested for ZIP bombs, XML entity/DTD attacks, path traversal, malicious relationships, macros/OLE/DDE, external connections, formula resource exhaustion, parser panics, FFI ownership errors and native crashes. A source review of the Android wrapper found unbounded plaintext workbook staging in app cache and direct writes to provider URIs; FORMA must not inherit those behaviours. Workbook data must remain local unless the user explicitly invokes a disclosed cloud feature. Temporary/recovery data must be bounded, encrypted using Android Keystore-backed keys, and cleaned up on all terminal paths. Saves must preserve the original until a complete replacement is verified; where SAF cannot provide atomic replacement, the UI must use a safe new-document workflow. No workbook content may enter logs.
 
 The engine does not own UI accessibility. FORMA must retain accessible Compose controls, scalable text, touch targets, screen-reader labels, keyboard support and adaptive layouts.
 
