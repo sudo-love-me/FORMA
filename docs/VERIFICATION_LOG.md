@@ -6,7 +6,7 @@ This log distinguishes exact commit verification from historical runs. A queued,
 
 - **Workflow:** [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826)
 - **Commit:** `04cd27204171b345f3191d5664eeca65855d1905`
-- **Result:** queued at the last check; no post-merge result claimed yet.
+- **Result:** successful.
 
 ## Merged PR verification
 
