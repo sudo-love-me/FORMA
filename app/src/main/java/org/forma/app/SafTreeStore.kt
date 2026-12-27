@@ -18,6 +18,14 @@ internal object SafTreeStore {
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun load(context: Context): Uri? {
+        val uri = decryptStoredTreeUri(context) ?: return null
+        val hasReadGrant = context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+        return uri.takeIf { hasReadGrant }
+    }
+
+    private fun decryptStoredTreeUri(context: Context): Uri? {
         val encrypted = preferences(context).getString(encryptedTreeUriKey, null) ?: return null
         val uri = try {
             Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
@@ -25,16 +33,13 @@ internal object SafTreeStore {
             // Keep encrypted state intact if the Keystore is temporarily unavailable.
             return null
         }
-        if (!isValidTreeUri(uri)) return null
-        val hasReadGrant = context.contentResolver.persistedUriPermissions.any {
-            it.uri == uri && it.isReadPermission
-        }
-        return uri.takeIf { hasReadGrant }
+        return uri.takeIf(::isValidTreeUri)
     }
 
     fun save(context: Context, uri: Uri): Boolean {
         if (!isValidTreeUri(uri)) return false
         val resolver = context.contentResolver
+        val previousUri = decryptStoredTreeUri(context)
         val alreadyPersisted = resolver.persistedUriPermissions.any {
             it.uri == uri && it.isReadPermission
         }
@@ -74,18 +79,15 @@ internal object SafTreeStore {
             false
         }
         if (!saved && acquiredNewGrant) releaseGrant(context, uri)
+        if (saved && previousUri != null && previousUri != uri) releaseGrant(context, previousUri)
         return saved
     }
 
     fun clear(context: Context): Boolean {
         val prefs = preferences(context)
         val encrypted = prefs.getString(encryptedTreeUriKey, null) ?: return true
-        val uri = try {
-            Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
-        } catch (_: Exception) {
-            // Do not clear the only encrypted reference if secure storage is unavailable.
-            return false
-        }
+        val uri = decryptStoredTreeUri(context)
+            ?: return false // Do not clear the only encrypted reference if secure storage is unavailable.
         val removed = try {
             prefs.edit().remove(encryptedTreeUriKey).commit()
         } catch (_: Exception) {
