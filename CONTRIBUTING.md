@@ -4,6 +4,10 @@ Thank you for considering a contribution.
 
 FORMA welcomes code, documentation, research, design feedback, accessibility testing, reproducible bug reports, and test cases. You do not need to be a Google-verified Android developer to contribute source code.
 
+## Project status
+
+FORMA is currently an unincorporated, open-source software project. It is not an SEC-registered corporation or foundation. The founders' nonprofit-oriented intention does not create a legal nonprofit entity or tax-exempt status. The project currently operates under a zero-spending constraint; free tools and CI may have quotas or expiry limits.
+
 ## Before contributing
 
 1. Read the README and current project status.
@@ -28,13 +32,13 @@ Do not commit directly to `main`. Do not assume that a green build substitutes f
 ## What contributors can and cannot access
 
 Contributors can inspect, fork, modify and build the source under the project licence and submit proposed changes. Routine contribution does not require:
-- Access to the official Google Play or Android Developer Console account.
+- Access to an official Google Play or Android Developer Console account.
 - Government-issued identity documents or proof of address.
 - Production signing keys, keystores or release passwords.
 - Production distribution tokens or release-environment secrets.
 - Repository administrator or owner privileges.
 
-These controls protect the official application identity; they do not restrict the right to contribute or fork under the licence.
+These controls protect any future official application identity; they do not restrict the right to contribute or fork under the licence.
 
 ## Pull requests
 
@@ -49,15 +53,17 @@ A pull request should explain:
 
 Be clear when something is a prototype, incomplete, or unverified. Never include secrets, personal data, user documents or private signing material in a PR.
 
-## Governance and official releases
+## Governance and releases
 
 The three brothers have equal standing in product decisions. Under the current Team Governance Policy, `sudo-love-me` retains exclusive final authority to merge changes into `main`.
 
-Only the designated, authorized release operators may create official production releases using the official signing and distribution infrastructure. A contributor's successful pull request does not grant production release authority.
+FORMA currently produces development previews only when the available CI workflow succeeds. Such APKs are not production-signed or official store releases. No legal distributor or official Google developer-account representative has been designated.
 
-Independent forks are welcome. Fork maintainers are responsible for their own package identity, signing credentials, developer verification and distribution. Do not imply that a fork or independently signed APK is an official FORMA release.
+No contributor is required to pay project fees, submit identity documents, join a developer account, or access production signing credentials to contribute. The project does not currently accept contributions as tax-deductible donations or represent itself as a registered nonprofit.
 
-See [ADR-0002: Open-Source Governance and Official Release Integrity](docs/decisions/ADR-0002-open-source-governance-and-release-integrity.md) and [Official Release and Signing Security Policy](docs/RELEASE_SECURITY_POLICY.md).
+Independent forks are welcome. Fork maintainers are responsible for their own package identity, signing credentials, developer verification and distribution. Do not imply that a fork or independently signed APK is an official FORMA production release.
+
+See [Project Legal and Organizational Status](docs/PROJECT_LEGAL_STATUS.md), [ADR-0002: Open-Source Governance and Official Release Integrity](docs/decisions/ADR-0002-open-source-governance-and-release-integrity.md), and [Official Release and Signing Security Policy](docs/RELEASE_SECURITY_POLICY.md).
 
 ## Licensing
 
