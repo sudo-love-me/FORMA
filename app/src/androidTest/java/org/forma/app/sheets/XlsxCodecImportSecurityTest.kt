@@ -37,7 +37,7 @@ class XlsxCodecImportSecurityTest {
             ).toByteArray(Charsets.UTF_8)
         }
 
-        assertImportRejected(bytes, "cannot preserve")
+        assertImportRejected(bytes, "unsupported feature")
     }
 
     @Test
@@ -50,7 +50,7 @@ class XlsxCodecImportSecurityTest {
             ).toByteArray(Charsets.UTF_8)
         }
 
-        assertImportRejected(bytes, "cannot preserve")
+        assertImportRejected(bytes, "unsupported feature")
     }
 
     @Test
