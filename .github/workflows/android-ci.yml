@@ -285,13 +285,38 @@ jobs:
   osv-vulnerability-scan:
     if: github.event_name == 'pull_request'
     name: OSV dependency vulnerability scan
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
-    with:
-      scan-args: |-
-        --lockfile=./app/gradle.lockfile
-      upload-sarif: false
-      fail-on-vuln: true
+    runs-on: ubuntu-latest
     permissions:
-      actions: read
       contents: read
-      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Scan Gradle dependency lockfile
+        id: scan
+        uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
+        with:
+          scan-args: |-
+            --output-file=results.json
+            --format=json
+            --lockfile=./app/gradle.lockfile
+        continue-on-error: true
+
+      - name: Fail if the scanner did not produce results
+        if: steps.scan.outcome == 'failure'
+        run: |
+          if [ ! -s results.json ]; then
+            echo "::error::OSV-Scanner failed without producing a results file; vulnerability status is unknown."
+            exit 1
+          fi
+
+      - name: Report vulnerabilities and enforce severity gate
+        uses: google/osv-scanner-action/osv-reporter-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
+        with:
+          scan-args: |-
+            --output=results.sarif
+            --new=results.json
+            --gh-annotations=false
+            --fail-on-vuln=true
