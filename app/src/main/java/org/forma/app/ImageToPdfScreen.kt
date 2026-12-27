@@ -106,9 +106,9 @@ private data class ImagePdfItem(
     val uri: Uri,
     val name: String,
     val thumbnail: Bitmap,
+    val sourcePixelCount: Long,
     val rotationDegrees: Int = 0,
-    val persistedReadPermission: Boolean = false,
-    val sourcePixelCount: Long
+    val persistedReadPermission: Boolean = false
 )
 
 @Composable
@@ -431,25 +431,25 @@ internal fun ImageToPdfScreen(
                     if (settingsExpanded) {
                         Divider(Modifier.padding(vertical = 8.dp))
                         ImagePdfSettingRow("Page size") {
-                            ImagePdfDropdown(pageSize.label, ImagePdfPageSize.entries.map { it.label }) { value ->
+                            ImagePdfDropdown(pageSize.label, ImagePdfPageSize.values().map { it.label }) { value ->
                                 pageSize = ImagePdfPageSize.entries.first { it.label == value }
                                 pendingPdf?.delete(); pendingPdf = null
                             }
                         }
                         ImagePdfSettingRow("Orientation") {
-                            ImagePdfDropdown(orientation.label, ImagePdfOrientation.entries.map { it.label }) { value ->
+                            ImagePdfDropdown(orientation.label, ImagePdfOrientation.values().map { it.label }) { value ->
                                 orientation = ImagePdfOrientation.entries.first { it.label == value }
                                 pendingPdf?.delete(); pendingPdf = null
                             }
                         }
                         ImagePdfSettingRow("Margins") {
-                            ImagePdfDropdown(margins.label, ImagePdfMargins.entries.map { it.label }) { value ->
+                            ImagePdfDropdown(margins.label, ImagePdfMargins.values().map { it.label }) { value ->
                                 margins = ImagePdfMargins.entries.first { it.label == value }
                                 pendingPdf?.delete(); pendingPdf = null
                             }
                         }
                         ImagePdfSettingRow("Image fitting") {
-                            ImagePdfDropdown(fit.label, ImagePdfFit.entries.map { it.label }) { value ->
+                            ImagePdfDropdown(fit.label, ImagePdfFit.values().map { it.label }) { value ->
                                 fit = ImagePdfFit.entries.first { it.label == value }
                                 pendingPdf?.delete(); pendingPdf = null
                             }
@@ -631,7 +631,7 @@ private fun readImagePdfItem(context: Context, uri: Uri): ImagePdfItem {
             val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
             if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
                 val size = cursor.getLong(sizeIndex)
-                require(size in 1..IMAGE_PDF_MAX_SOURCE_BYTES) { "Image files must be 30 MB or smaller." }
+                require(size > 0L && size <= IMAGE_PDF_MAX_SOURCE_BYTES) { "Image files must be 30 MB or smaller." }
             }
         }
     }
@@ -665,7 +665,7 @@ private fun readImagePdfItem(context: Context, uri: Uri): ImagePdfItem {
             if (it !== decoded) decoded.recycle()
         }
     } else decoded
-    return ImagePdfItem(uri, name, bitmap, sourcePixelCount = sourcePixelCount)
+    return ImagePdfItem(uri, name, bitmap, sourcePixelCount)
 }
 
 private fun imageExifMatrix(orientation: Int): Matrix = Matrix().apply {
