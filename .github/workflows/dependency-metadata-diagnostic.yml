@@ -1,6 +1,8 @@
 name: Temporary dependency metadata diagnostic
 
 on:
+  push:
+    branches: [ci/validate-sheets-current-head]
   pull_request:
     branches: [main]
     paths:
