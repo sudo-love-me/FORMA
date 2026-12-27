@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out pinned GridCraft source
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: bearcraft-studios/gridcraft-android
           ref: 72d5bfc0729d0966e9bd966c2eabaa0312eea3ff
