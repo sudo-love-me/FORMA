@@ -24,6 +24,7 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 | FORMA Sheets | Spreadsheets, formulas, and data | Workbook home/editor, bounded formulas and XLSX foundation are merged; advanced Excel Mobile parity remains in development |
 | FORMA Slides | Presentation authoring | Presentation templates and recovery foundation; full presentation-engine parity remains pending |
 | FORMA PDF | PDF viewing, annotation, and professional document workflows | PDF preview has resource limits; broader Document Studio work remains planned |
+| FORMA Scan | Capture paper pages and create PDFs | Scan workflow exists; physical-device acceptance remains pending |
 | FORMA Files | User-controlled file management and navigation | Shared-storage browsing and read-only SAF folder browsing are merged; physical provider tests remain pending |
 | FORMA Signature Studio | Signature creation and document placement | Core workflow exists; end-to-end physical-device acceptance remains pending |
 | FORMA Image Studio | Raster image editing | Roadmap |
