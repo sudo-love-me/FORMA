@@ -1195,6 +1195,22 @@ private fun FormaWorkspace(
                         }
                     }
                 },
+                onDiscardRecovery = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            val cleared = withContext(Dispatchers.IO) {
+                                EditorDraftStore.clearWorkbookDraft(context, draft.workbookId)
+                            }
+                            if (cleared) {
+                                recoverableWorkbookDraft = null
+                                Toast.makeText(context, "Encrypted recovery copy discarded.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Recovery copy could not be discarded. Try again.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
                 onClose = { showSheetsHome = false },
                 onCreateBlank = { createSheetsWorkbook(null) },
                 onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
@@ -2620,6 +2636,7 @@ private fun FormaSheetsHomeScreen(
     recentWorkbooks: List<RecentDocument>,
     recoverableDraftAvailable: Boolean,
     onRecoverDraft: () -> Unit,
+    onDiscardRecovery: () -> Unit,
     onClose: () -> Unit,
     onCreateBlank: () -> Unit,
     onOpen: () -> Unit,
@@ -2630,7 +2647,24 @@ private fun FormaSheetsHomeScreen(
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showAllRecent by rememberSaveable { mutableStateOf(false) }
+    var showDiscardRecoveryConfirmation by remember { mutableStateOf(false) }
     val filteredWorkbooks = recentWorkbooks.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+    if (showDiscardRecoveryConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardRecoveryConfirmation = false },
+            title = { Text("Discard recovery copy?") },
+            text = { Text("This permanently removes the encrypted unsaved workbook copy. Recover it or export it before discarding if you still need the changes.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardRecoveryConfirmation = false
+                    onDiscardRecovery()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardRecoveryConfirmation = false }) { Text("Keep recovery") }
+            }
+        )
+    }
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
             .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
@@ -2667,13 +2701,21 @@ private fun FormaSheetsHomeScreen(
             }
         }
         if (recoverableDraftAvailable) {
-            SheetsHomeActionCard(
-                "↶",
-                "Recover unsaved workbook",
-                "Restore your last encrypted session",
-                onRecoverDraft,
-                Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SheetsHomeActionCard(
+                    "↶",
+                    "Recover unsaved workbook",
+                    "Restore your last encrypted session",
+                    onRecoverDraft,
+                    Modifier.fillMaxWidth()
+                )
+                TextButton(
+                    onClick = { showDiscardRecoveryConfirmation = true },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Discard recovery copy", color = Color(0xFFBDBDBD), fontSize = 12.sp)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
