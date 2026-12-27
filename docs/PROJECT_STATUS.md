@@ -1,8 +1,8 @@
 # FORMA — Current Project Status
 
 **Status date:** 27 December 2026  
-**Current main commit:** `04cd27204171b345f3191d5664eeca65855d1905`  
-**Latest post-merge main run:** #1166 — successful  
+**Current main commit:** `698ef0b9e808715442c87196963cad96e55ae178`  
+**Latest post-merge main run:** #1196 — queued after PR #72  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only  
@@ -19,12 +19,13 @@
 | #66 | Strict UTF-8 CSV parsing, bounded processing and formula-injection mitigation | #1143 | Passed |
 | #69 | FORMA Sheets foundation and XLSX import/export | #1148 | Passed, including Android instrumentation tests |
 | #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
+| #72 | Strict recent-document URI validation and display-name sanitization | #1190 | Passed, including unit tests, lint, emulator instrumentation and OSV |
 
-PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge main run #1166 completed successfully after PR #70.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 is queued.
 
 ## Active work and repository reconciliation
 
-- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
+- PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. Its base is the earlier main commit; its docs-only changes remain mergeable. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
 - PR #55 — closed; its GridCraft evaluation and ADR are consolidated here in PR #71.
 - PR #56 — isolated GridCraft Android build P.O.C. remains open/draft; its build artifact is not physical-device validation or production integration. No production adoption decision.
 - PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
