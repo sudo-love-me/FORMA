@@ -10,7 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,7 +121,7 @@ internal data class SignatureStroke(
     val width: Float
 )
 
-private data class SignaturePagePreview(
+internal data class SignaturePagePreview(
     val bitmap: Bitmap,
     val pageCount: Int,
     val rotation: Int
@@ -1668,7 +1667,7 @@ internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: 
     }
 }
 
-private fun renderSignaturePage(
+internal fun renderSignaturePage(
     context: Context,
     bytes: ByteArray,
     password: String,
@@ -1712,14 +1711,6 @@ private fun renderSignaturePage(
             bitmap.recycle()
             throw failure
         }
-    }
-}
-
-private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: Int, password: String): Int {
-    PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
-        require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
-        return document.getPage(pageIndex).rotation
     }
 }
 
@@ -1868,7 +1859,7 @@ private fun cropTransparentBitmap(source: Bitmap): Bitmap {
     return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
 }
 
-private fun applyVisibleSignature(
+internal fun applyVisibleSignature(
     context: Context,
     pdfBytes: ByteArray,
     signaturePng: ByteArray,
