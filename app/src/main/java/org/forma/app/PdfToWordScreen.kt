@@ -346,9 +346,25 @@ internal fun PdfToWordScreen(
                         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("Conversion Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = { settingsOpen = false }, Modifier.align(Alignment.CenterEnd)) { Text("Done") }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Conversion Settings",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            TextButton(
+                                onClick = { settingsOpen = false },
+                                modifier = Modifier.semantics { contentDescription = "Close Conversion Settings" }
+                            ) {
+                                Text("Done", maxLines = 1)
+                            }
                         }
                         Divider()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -363,7 +379,6 @@ internal fun PdfToWordScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(onClick = { settingsOpen = false }, Modifier.fillMaxWidth().height(48.dp)) { Text("Done") }
                     }
                 }
             }
