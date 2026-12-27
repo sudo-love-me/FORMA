@@ -146,10 +146,10 @@ Compare POC results against the existing FORMA editor and user requirements. Rec
 
 - No GridCraft source has been added to FORMA.
 - No native Rust dependency has been added to the production app.
-- No GridCraft build or device test has been claimed as completed.
-- The current FORMA Sheets PR remains open and unmerged.
+- The isolated upstream Android application build completed successfully in POC run #10 against the pinned upstream revision. The run uploaded a 16,169,972-byte APK artifact for manual evaluation; this is CI build evidence only, not physical-device validation or a production integration pass.
+- PR #56's associated FORMA Android CI run #803 also completed successfully. The POC remains isolated and unmerged.
+- The current FORMA Sheets PR #52 remains open and unmerged. Its latest inspected run #849 failed Kotlin compilation at `XlsxCodec.kt:172` because `MAX_SHEETS` was referenced without the `WorkbookLimits.` qualifier. The exact reference was corrected in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head CI run #856 is in progress. No passing result is claimed until that run completes.
 - A UI-only row/column resize implementation in the current PR uses Compose state maps; its dimensions are not yet persisted in the workbook model or XLSX format. This must be corrected or explicitly scoped before production acceptance.
-- The latest PR #52 CI run inspected during this assessment failed at Kotlin compilation due to a missing `androidx.compose.foundation.layout.size` import. A targeted import fix has been committed separately; a passing rerun is still required.
 
 ## References
 
