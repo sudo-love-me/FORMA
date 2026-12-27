@@ -14,6 +14,7 @@ object WorkbookLimits {
     const val MAX_COLUMNS = 16_384
     const val MAX_SHEETS = 255
     const val MAX_STORED_CELLS_PER_SHEET = 100_000
+    const val MAX_STORED_ROW_DIMENSIONS = 100_000
     const val MAX_CELL_TEXT_LENGTH = 32_767
     const val MAX_FORMULA_LENGTH = 8_192
     const val MAX_SHEET_NAME_LENGTH = 31
@@ -123,8 +124,10 @@ data class Worksheet(
         require(id.isNotBlank() && id.length <= 128) { "Invalid worksheet identifier." }
         validateSheetName(name)
         require(cells.size <= WorkbookLimits.MAX_STORED_CELLS_PER_SHEET) { "Worksheet cell limit exceeded." }
+        require(columnWidths.size <= WorkbookLimits.MAX_COLUMNS) { "Worksheet has too many custom column widths." }
         require(columnWidths.keys.all { it in 1..WorkbookLimits.MAX_COLUMNS })
         require(columnWidths.values.all { it.isFinite() && it in 2.0..255.0 })
+        require(rowHeights.size <= WorkbookLimits.MAX_STORED_ROW_DIMENSIONS) { "Worksheet has too many custom row heights." }
         require(rowHeights.keys.all { it in 1..WorkbookLimits.MAX_ROWS })
         require(rowHeights.values.all { it.isFinite() && it in 8.0..409.0 })
         require(frozenRows in 0 until WorkbookLimits.MAX_ROWS)
