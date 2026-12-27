@@ -99,7 +99,7 @@ object WorkbookDraftStore {
             .digest(id.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-    private fun isValidWorkbookId(id: String): Boolean =
+    internal fun isValidWorkbookId(id: String): Boolean =
         id.isNotBlank() && id.length <= MAX_WORKBOOK_ID_LENGTH && id.all {
             it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_'
         }
