@@ -31,7 +31,7 @@ This log records actual build, test, and device evidence. A workflow being queue
 - The run executed `--write-locks --write-verification-metadata sha256` before the verification/build step. It proves the build passed using metadata generated in that run, not that committed metadata passed strict verification. Treat as build evidence only, not an authoritative strict pass.
 
 ### PR #62 shared encrypted editor draft store
-- Current head: `ccfaab6533eeb7fd19cd284390ceb5ebd2fb0c02`.
+- Current head: `80af0fa3a91a86f06d39a06a8412d4c297d32f64`.
 - Adds async I/O wrappers and explicit save/clear results; encryption format is unchanged.
 - No exact-head CI run is recorded. PR #46 and PR #48 still need to adopt the async APIs after this shared change is validated and merged.
 
