@@ -21,12 +21,12 @@ This log distinguishes exact commit verification from older historical runs. A q
 | #63 PDF resource hardening | `3611cd4f391925a3592e0465d1952ae8f330e45f` | PR Android CI passed; combined main verification later passed |
 | #66 CSV hardening and draft recovery | `03dc44452ec223e7726ddad365711bbbf7750ab4` | Android build/tests/lint/emulator and OSV checks passed on PR head |
 
-## Open or superseded work
+## Open or superseded work\n\n- PR #71 documentation reconciliation: current head `a1007d8fc1b0187933013c3b14d2e1523b80e1ab`; exact-head run #1156 is in progress. The branch is based on current main and contains documentation only.
 
-- PR #68 SAF browser: exact-head run [#1136](https://github.com/sudo-love-me/FORMA/actions/runs/52094431556) passed, but branch is stale/conflicting against current main. Reconciliation and a new exact-head run are required.
-- PR #65 SAF browser: stale/conflicting; not mergeable as-is.
-- PR #58 governance docs: current branch is stale/conflicting; older green workflow runs are not current evidence.
-- PR #46 presentation templates: template source/test files already match main; branch editor/store changes are stale.
+- PR #68 SAF browser: exact-head run [#1136](https://github.com/sudo-love-me/FORMA/actions/runs/52094431556) passed, but branch is stale/conflicting against current main. Reconciliation and a new exact-head run are required.\n- PR #29 PDF planning: closed after its plan, requirements baseline and ADR-0009 were incorporated into PR #71.
+- PR #65 SAF browser: closed as superseded; not merged.
+- PR #58 governance docs: closed as superseded by PR #71.
+- PR #46 presentation templates: closed as duplicate; current main already contains template source/tests and the preview/use flow.
 - PR #67 Sheets: closed without merge; do not count its old run as main evidence.
 
 ## Dependency coverage limitation
