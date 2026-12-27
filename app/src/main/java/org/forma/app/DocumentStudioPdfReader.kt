@@ -80,7 +80,8 @@ internal fun DocumentStudioPdfReader(
     uri: Uri,
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
-    onReselect: () -> Unit
+    onReselect: () -> Unit,
+    openToolkitOnLaunch: Boolean = false
 ) {
     val context = LocalContext.current
     var documentName by remember(uri) { mutableStateOf("PDF document") }
@@ -93,7 +94,7 @@ internal fun DocumentStudioPdfReader(
     var isLoading by remember(uri, pageIndex) { mutableStateOf(true) }
     var canReselect by remember(uri, pageIndex) { mutableStateOf(false) }
 
-    var fileToolkitOpen by rememberSaveable(uri.toString()) { mutableStateOf(false) }
+    var fileToolkitOpen by rememberSaveable(uri.toString()) { mutableStateOf(openToolkitOnLaunch) }
     var exportStatus by remember(uri) { mutableStateOf<String?>(null) }
     val exportScope = rememberCoroutineScope()
 
