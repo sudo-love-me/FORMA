@@ -5,6 +5,9 @@ package org.forma.app
  * Supports quoted fields, escaped quotes, commas and newlines inside quotes.
  */
 object CsvDocument {
+    const val MAX_CSV_CHARACTERS = 1_048_576
+    const val MAX_CELL_CHARACTERS = 32_767
+
     fun parse(
         source: String,
         maxRows: Int = 5000,
@@ -12,6 +15,7 @@ object CsvDocument {
         delimiter: Char = ','
     ): List<List<String>> {
         require(maxRows > 0 && maxColumns > 0) { "CSV limits must be positive." }
+        require(source.length <= MAX_CSV_CHARACTERS) { "This CSV or clipboard table exceeds the 1 MB character limit." }
         val rows = mutableListOf<List<String>>()
         val row = mutableListOf<String>()
         val field = StringBuilder()
@@ -20,6 +24,7 @@ object CsvDocument {
         var i = 0
 
         fun finishField() {
+            require(field.length <= MAX_CELL_CHARACTERS) { "A CSV cell exceeds the 32,767 character limit." }
             require(row.size < maxColumns) { "This CSV has more than $maxColumns columns." }
             row.add(field.toString())
             field.setLength(0)
@@ -113,6 +118,9 @@ object CsvDocument {
         require(pastedRows.isNotEmpty() && pastedRows.any { it.isNotEmpty() }) {
             "The clipboard does not contain a table to paste."
         }
+        require(pastedRows.all { row -> row.all { it.length <= MAX_CELL_CHARACTERS } }) {
+            "A pasted cell exceeds the 32,767 character limit."
+        }
         val pastedHeight = pastedRows.size
         val pastedWidth = pastedRows.maxOfOrNull { it.size } ?: 0
         val requiredRows = startRow + pastedHeight
@@ -186,12 +194,32 @@ object CsvDocument {
 
     fun serialize(rows: List<List<String>>): String {
         if (rows.isEmpty()) return ""
-        return rows.joinToString("\n") { row ->
+        var estimatedCharacters = 0L
+        rows.forEach { row ->
+            estimatedCharacters += row.size.toLong() + 1L
+            row.forEach { value ->
+                require(value.length <= MAX_CELL_CHARACTERS) {
+                    "A CSV cell exceeds the 32,767 character limit."
+                }
+                val needsQuotes = value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
+                estimatedCharacters += value.length.toLong()
+                estimatedCharacters += value.count { it == '"' }.toLong()
+                if (needsQuotes) estimatedCharacters += 2L
+                require(estimatedCharacters <= MAX_CSV_CHARACTERS.toLong()) {
+                    "This CSV exceeds the 1 MB export limit."
+                }
+            }
+        }
+        val serialized = rows.joinToString("\n") { row ->
             row.joinToString(",") { value ->
                 if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
                     "\"" + value.replace("\"", "\"\"") + "\""
                 } else value
             }
         } + "\n"
+        require(serialized.toByteArray(Charsets.UTF_8).size <= MAX_CSV_CHARACTERS) {
+            "This CSV exceeds the 1 MB UTF-8 export limit."
+        }
+        return serialized
     }
 }
