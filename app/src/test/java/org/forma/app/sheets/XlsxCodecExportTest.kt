@@ -54,6 +54,27 @@ class XlsxCodecExportTest {
         assertEquals(2, entries.keys.count { it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml") })
     }
 
+    @Test
+    fun roundTripsCustomColumnWidthsAndRowHeights() {
+        val sheet = Worksheet(
+            id = "sheet-dimensions",
+            name = "Dimensions",
+            columnWidths = mapOf(1 to 12.5, 3 to 24.0),
+            rowHeights = mapOf(2 to 30.0, 7 to 42.5)
+        ).withCell(
+            CellAddress.parse("A2"),
+            CellRecord(CellValue.Text("Resized"))
+        )
+        val workbook = Workbook("workbook-dimensions", "Dimensions", listOf(sheet), sheet.id)
+
+        val imported = XlsxCodec.import(XlsxCodec.export(workbook))
+        val importedSheet = imported.activeSheet()
+
+        assertEquals(mapOf(1 to 12.5, 3 to 24.0), importedSheet.columnWidths)
+        assertEquals(mapOf(2 to 30.0, 7 to 42.5), importedSheet.rowHeights)
+        assertEquals(CellValue.Text("Resized"), importedSheet.cell(CellAddress.parse("A2")).value)
+    }
+
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
