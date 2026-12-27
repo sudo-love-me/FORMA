@@ -242,47 +242,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-
-  dependency-metadata-diagnostic:
-    if: github.event_name == 'pull_request'
+  dependency-review-prerequisite:
+    if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')
+    name: Dependency review prerequisite
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - name: Check out source
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-
-      - name: Set up JDK
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4 (Node 24)
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK 36
+      - name: Explain dependency graph prerequisite
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          echo "::notice title=Dependency review skipped::Enable and verify the repository Dependency graph, then set both FORMA_DEPENDENCY_GRAPH_ENABLED=true and FORMA_DEPENDENCY_REVIEW_ENABLED=true to activate vulnerability review."
+          echo "The dependency review action is intentionally skipped until the repository feature is available and the maintainer explicitly opts in."
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
+  dependency-review:
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true' && vars.FORMA_DEPENDENCY_REVIEW_ENABLED == 'true'
+    name: Dependency vulnerability review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1 (Node 24)
         with:
-          cache-read-only: true
+          fail-on-severity: high
+          comment-summary-in-pr: never
 
-      - name: Generate dependency metadata in an isolated read-only diagnostic job
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest lintDebug
-
-      - name: Print generated metadata for maintainer review
-        if: always()
-        run: |
-          echo "===== app/gradle.lockfile ====="
-          if [ -f app/gradle.lockfile ]; then cat app/gradle.lockfile; else echo "MISSING"; fi
-          echo "===== gradle/verification-metadata.xml ====="
-          if [ -f gradle/verification-metadata.xml ]; then cat gradle/verification-metadata.xml; else echo "MISSING"; fi
+  osv-vulnerability-scan:
+    if: github.event_name == 'pull_request'
+    name: OSV dependency vulnerability scan
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    with:
+      # Verification metadata is a historical checksum catalog, not a resolved dependency graph.
+      scan-args: |-
+        --lockfile=./app/gradle.lockfile
+      upload-sarif: false
+      fail-on-vuln: true
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
