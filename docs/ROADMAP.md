@@ -16,14 +16,14 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [x] Initial Android Storage Access Framework picker flow.
 - [x] GitHub Actions Android build workflow.
 - [x] Establish Android CI build, unit-test, and debug-APK artifact workflow.
-- [ ] Add reproducible Gradle wrapper.
+- [x] Add reproducible Gradle wrapper (Gradle 9.6.0 pinned; wrapper-based CI verified).
 - [x] Persist SAF URI read permissions for selected files.
 - [x] Implement local recent-file metadata, open/reopen, and remove actions (prototype; provider/device validation pending).
 - [x] Implement initial text-note Save As and text-file Save As editing.
-- [x] Implement limited CSV editing and Save As prototype with parser tests (CI verification pending).
-- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; CI verification pending).
-- [ ] Complete reliable save, import/export, recovery, and error-state handling across modules.
-- [ ] Add autosave/recovery design and tests.
+- [x] Implement limited CSV editing and Save As prototype with parser tests (automated CI verified; physical-device checks pending).
+- [x] Implement basic slide-outline authoring and Markdown export (not PPTX; automated CI verified; physical-device checks pending).
+- [ ] Complete reliable save, import/export, recovery, and error-state handling across all modules (partially implemented; provider/device validation and unimplemented modules remain).
+- [x] Implement autosave/recovery for current text, CSV, and presentation draft workflows (automated CI verified; physical-device/process-reclaim validation pending).
 - [ ] Add adaptive layouts, accessibility, and device verification.
 
 ## Stage 2 — PDF flagship
