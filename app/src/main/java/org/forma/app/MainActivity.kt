@@ -787,22 +787,42 @@ private fun FormaWorkspace(
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
-            try {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("The selected location could not be opened.")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                recentDocuments = RecentDocumentStore.remember(context, uri)
-                noteUri = uri.toString()
-                TextDraftStore.clear(context)
-                Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
-                isCreatingNote = false
-            } catch (failure: Exception) {
-                val detail = failure.message ?: "The storage provider could not write the file."
-                Toast.makeText(
-                    context,
-                    "Note wasn't saved. Your draft is still available. $detail",
-                    Toast.LENGTH_LONG
-                ).show()
+            val body = noteBody
+            val title = noteTitle
+            safFolderScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                        TextDraftStore.clear(context)
+                    }
+                    val updated = try {
+                        recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                RecentDocumentStore.remember(context, uri)
+                                RecentDocumentStore.load(context)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (updated != null) recentDocuments = updated
+                    noteUri = uri.toString()
+                    isCreatingNote = false
+                    Toast.makeText(
+                        context,
+                        if (updated != null) "Text note saved." else "Text note saved, but FORMA could not add it to recent files.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (failure: Exception) {
+                    val detail = failure.message ?: "The storage provider could not write the file."
+                    Toast.makeText(
+                        context,
+                        "Note wasn't saved. Your draft is still available. $detail",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
