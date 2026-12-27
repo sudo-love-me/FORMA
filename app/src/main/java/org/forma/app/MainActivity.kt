@@ -28,6 +28,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +114,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
@@ -343,6 +347,36 @@ private fun FormaSheetsHomeScreen(
 }
 
 @Composable
+private object FormaMotion {
+    const val MICRO_DURATION_MS = 120
+    const val SEARCH_CLEAR_DURATION_MS = 145
+    const val SEARCH_RESET_DELAY_MS = 45
+    const val PRESSED_SCALE = 0.975f
+    const val PRESS_SPRING_DAMPING = 0.72f
+    const val PRESS_SPRING_STIFFNESS = 700f
+}
+
+private data class FormaPressState(
+    val interactionSource: MutableInteractionSource,
+    val scale: Float
+)
+
+@Composable
+private fun rememberFormaPressState(): FormaPressState {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) FormaMotion.PRESSED_SCALE else 1f,
+        animationSpec = spring(
+            dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
+            stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
+        ),
+        label = "forma-press-feedback"
+    )
+    return FormaPressState(interactionSource, scale)
+}
+
+@Composable
 private fun SheetsHomeActionCard(
     symbol: String,
     title: String,
@@ -350,8 +384,17 @@ private fun SheetsHomeActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pressState = rememberFormaPressState()
     Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF242424)).clickable(onClick = onClick).padding(16.dp),
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF242424))
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -383,8 +426,17 @@ private fun SheetsWorkbookPreview() {
 
 @Composable
 private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pressState = rememberFormaPressState()
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        modifier.clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF292929))
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -1743,9 +1795,9 @@ private fun FormaWorkspace(
                                                     if (!isSearchClearing) {
                                                         workspaceScope.launch {
                                                             isSearchClearing = true
-                                                            delay(145)
+                                                            delay(FormaMotion.SEARCH_CLEAR_DURATION_MS.toLong())
                                                             fileSearchQuery = ""
-                                                            delay(45)
+                                                            delay(FormaMotion.SEARCH_RESET_DELAY_MS.toLong())
                                                             isSearchClearing = false
                                                         }
                                                     }
@@ -2370,9 +2422,14 @@ private fun FormaWorkspace(
                         ) {
                             WorkspaceTab.entries.forEach { tab ->
                                 val isSelected = selectedTab == tab
+                                val pressState = rememberFormaPressState()
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxSize()
-                                        .clickable { selectedTab = tab }
+                                        .scale(pressState.scale)
+                                        .clickable(
+                                            interactionSource = pressState.interactionSource,
+                                            indication = LocalIndication.current
+                                        ) { selectedTab = tab }
                                         .padding(horizontal = 1.dp, vertical = 3.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
@@ -3282,8 +3339,15 @@ private data class SettingsCategory(
 
 @Composable
 private fun SettingsCategoryRow(category: SettingsCategory, onClick: () -> Unit) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth()
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
