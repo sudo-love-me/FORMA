@@ -1,7 +1,6 @@
 package org.forma.app
 
 import org.junit.Assert.assertEquals
-import android.net.Uri
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -44,7 +43,7 @@ class FormaSafFilesTest {
 
     @Test
     fun rejectsMovingFolderIntoItself() {
-        val source = Uri.parse("content://provider/tree/root/document/root")
+        val source = "content://provider/tree/root/document/root"
         assertThrows(IllegalArgumentException::class.java) {
             FormaSafFiles.validateMoveTarget(source, source, true, false)
         }
@@ -53,7 +52,7 @@ class FormaSafFilesTest {
     @Test
     fun rejectsMovingFolderIntoDescendant() {
         val source = Uri.parse("content://provider/tree/root/document/root")
-        val descendant = Uri.parse("content://provider/tree/root/document/root%2Fchild")
+        val descendant = "content://provider/tree/root/document/root%2Fchild"
         assertThrows(IllegalArgumentException::class.java) {
             FormaSafFiles.validateMoveTarget(source, descendant, true, true)
         }
@@ -61,8 +60,8 @@ class FormaSafFilesTest {
 
     @Test
     fun allowsMovingFolderToUnrelatedDirectory() {
-        val source = Uri.parse("content://provider/tree/root/document/source")
-        val target = Uri.parse("content://provider/tree/root/document/target")
+        val source = "content://provider/tree/root/document/source"
+        val target = "content://provider/tree/root/document/target"
         FormaSafFiles.validateMoveTarget(source, target, true, false)
     }
 }
