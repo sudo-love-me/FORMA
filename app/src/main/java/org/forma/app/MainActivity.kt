@@ -708,10 +708,13 @@ private fun FormaWorkspace(
                             XlsxExportVerifier.verify(bytes, stream)
                         }
                     }
-                    recentDocuments = RecentDocumentStore.remember(context, uri)
-                    val recoveryCleared = pendingWorkbookId?.let {
-                        WorkbookDraftStore.clear(context, it)
-                    } ?: true
+                    val workbookIdToClear = pendingWorkbookId
+                    val (updatedRecentDocuments, recoveryCleared) = withContext(Dispatchers.IO) {
+                        val updated = RecentDocumentStore.remember(context, uri)
+                        val cleared = workbookIdToClear?.let { WorkbookDraftStore.clear(context, it) } ?: true
+                        updated to cleared
+                    }
+                    recentDocuments = updatedRecentDocuments
                     pendingWorkbookId = null
                     val message = if (recoveryCleared) {
                         "XLSX workbook exported and verified."
@@ -1063,7 +1066,6 @@ private fun FormaWorkspace(
     }
 
     val openSheets: () -> Unit = {
-        recentDocuments = RecentDocumentStore.load(context)
         showSheetsHome = true
     }
 
@@ -1107,10 +1109,10 @@ private fun FormaWorkspace(
     val openRecentWorkbook: (RecentDocument) -> Unit = { document ->
         workspaceScope.launch {
             try {
-                if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-                    throw SecurityException("FORMA no longer has permission to access this workbook. Select it again.")
-                }
                 val bytes = withContext(Dispatchers.IO) {
+                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                        throw SecurityException("FORMA no longer has permission to access this workbook. Select it again.")
+                    }
                     val input = context.contentResolver.openInputStream(Uri.parse(document.uri))
                         ?: throw java.io.FileNotFoundException("Workbook could not be opened.")
                     input.use { stream ->
@@ -1133,11 +1135,13 @@ private fun FormaWorkspace(
                 sheetsWorkbook = imported
                 showSheetsHome = false
                 isCreatingSheets = true
-                recentDocuments = RecentDocumentStore.remember(context, Uri.parse(document.uri))
+                recentDocuments = withContext(Dispatchers.IO) {
+                    RecentDocumentStore.remember(context, Uri.parse(document.uri))
+                }
             } catch (failure: Exception) {
                 Toast.makeText(context, "Workbook could not be safely opened: " +
                     (failure.message ?: "Unsupported workbook file."), Toast.LENGTH_LONG).show()
-                recentDocuments = RecentDocumentStore.load(context)
+                recentDocuments = withContext(Dispatchers.IO) { RecentDocumentStore.load(context) }
             }
         }
     }
@@ -1227,7 +1231,7 @@ private fun FormaWorkspace(
         } else if (isCreatingSheets) {
             FormaSheetsScreen(
                 initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
-                onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true; recentDocuments = RecentDocumentStore.load(context) },
+                onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true },
                 onOpen = { openDocument.launch(arrayOf(
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     "application/octet-stream"
