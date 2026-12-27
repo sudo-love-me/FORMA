@@ -110,3 +110,5 @@ FORMA separates open-source contribution from project governance, production sig
 - [Release security policy](docs/RELEASE_SECURITY_POLICY.md)
 - [Philippine legal structure preparation](docs/PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md)
 - [Physical-device test plan](docs/PHYSICAL_DEVICE_TEST_PLAN.md)
+- [FORMA Sheets product specification](docs/FORMA_SHEETS_SPEC.md)
+- [FORMA Sheets architecture ADR](docs/adr/ADR-0008-forma-sheets-workbook-architecture.md)
