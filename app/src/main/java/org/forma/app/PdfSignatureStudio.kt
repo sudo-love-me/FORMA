@@ -1677,7 +1677,7 @@ internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: 
 
 internal fun renderSignaturePage(
     context: Context,
-    sourceUri: Uri,
+    sourceUri: Uri?,
     bytes: ByteArray,
     password: String,
     pageIndex: Int
@@ -1691,7 +1691,9 @@ internal fun renderSignaturePage(
         if (!document.isEncrypted) {
             // Retain Android's native renderer for ordinary PDFs to avoid changing
             // existing image/font rendering behaviour for unprotected documents.
-            val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
+            val unencryptedUri = sourceUri
+                ?: error("The selected PDF location is unavailable for native preview.")
+            val descriptor = context.contentResolver.openFileDescriptor(unencryptedUri, "r")
                 ?: error("The selected PDF provider cannot open this document for preview.")
             descriptor.use { fileDescriptor ->
                 PdfRenderer(fileDescriptor).use { renderer ->
