@@ -2,39 +2,69 @@
 
 **Current status date:** 27 December 2026  
 **Project:** Public Apache-2.0 open-source Android productivity application  
-**Maintainer:** One founder and repository owner (sudo-love-me)  
+**Maintainer:** One founder and repository owner (`sudo-love-me`)  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only, not a registered nonprofit or tax-exempt organization  
-**Release status:** No production release; no production signing or distribution setup  
-**Physical devices:** Samsung Galaxy A33 and Samsung Galaxy A07; physical tests remain Not Run
+**Release status:** No production release, production signing or distribution setup  
+**Physical devices:** Samsung Galaxy A33 and Samsung Galaxy A07; physical tests remain **Not Run**
 
-## Live repository reconciliation — 27 December 2026 (updated after run #1012)
+## Live repository reconciliation — 27 December 2026
 
-The following state was checked against GitHub after the latest PR #60 exact-head run. It supersedes older pending/success statements below where commit SHAs differ.
+The current repository state was reconciled against GitHub PR heads, exact-head check runs, merge results, the active ruleset and the latest main-branch CI run.
 
-- **Governance:** The founder explicitly adopted one founder, one product decision-maker and one maintainer, with no second human reviewer, on 27 December 2026. `TEAM_GOVERNANCE.md`, ADR-0002 and `docs/MASTER_DESIGN_ENGINEERING_STANDARD_SOLO_MAINTAINER_ADDENDUM.md` record that decision; PR #58 remains unmerged.
-- **PR #60:** current head `a0f2baff158478039b98375e14c3034cf9efbfaf`. Exact-head run #1012 passed strict Gradle dependency verification, Android build, unit tests, lint, APK packaging, emulator boot/install/launch and OSV scan of `app/gradle.lockfile`. The workflow uses read-only permissions, immutable SHA-pinned Node 24 actions, and no longer generates dependency metadata in normal CI or pushes directly to `main`. PR remains draft/unmerged.
-- **PR #58:** the latest revision is documentation-only; no exact-head run is recorded for it. Run #1005 passed on earlier head `8a1da1470d133b837d678c91e0c022a3bd76f0ee`, but that workflow generated lock/checksum metadata before verification; it is build evidence only, not authoritative committed-metadata verification. No exact-head run is recorded for the current docs-only head.
-- **PR #52:** current head `78dd24e83e55b7a3cb82f40f85f7a9a04fac3f0d`. Run #985's Android build/test/lint/emulator job passed, but its OSV scan failed under the old workflow that also scanned historical verification metadata. Sync the validated PR #60 workflow and dependency baseline after PR #60 merges, then rerun exact-head CI/OSV.
-- **PR #62:** current head `80af0fa3a91a86f06d39a06a8412d4c297d32f64`. Adds shared async encrypted draft-store APIs and explicit save/clear results; no exact-head CI run is recorded. It is a prerequisite for the CSV and Slides editor recovery fixes.
-- **PR #48:** current head `2b01de3d774fabf70dbc55404e907a4966c01fa4`. Strict UTF-8 import validation and tests were added; the latest legacy run predates these commits. No exact-head run is recorded.
-- **PR #28:** current head `c7ef08f639646eff56b09b827034e69ee429ca5a`. PDF size/page bounds, bitmap disposal, encrypted metadata limits and SAF provider metadata bounds were added. Branch remains diverged/unmergeable; no exact-head CI run.
-- **PR #46:** exact-head legacy CI run #889 passed; shared encrypted draft-store synchronous writes and silent failure reporting remain review findings.
-- **PR #55:** exact-head Android CI run #974 passed; GridCraft remains evaluation-only.
-- **PR #56:** isolated POC run #10 and Android CI #803 passed; this is build proof only, not production adoption evidence.
-- **PR #57:** closed as superseded by #52.
-- **Branch protection:** live ruleset `Protect main` (ID `30490710`) still requires one approving review and latest-push approval, requires resolved review threads, blocks deletion and non-fast-forward updates, and has no required CI check. Owner must remove unavailable second-person approval requirements and require the exact CI checks. The connected GitHub controls provide ruleset reads but no ruleset-write operation.
-- **Dependency coverage:** the lockfile-only OSV scan passes on PR #60. The optional GitHub Dependency Review job is skipped because the repository dependency graph prerequisite is not enabled. Plugin/buildscript dependencies outside `app/gradle.lockfile` need a separate resolved-dependency/SBOM scan; do not claim full dependency coverage from the app lockfile alone.
-- **Physical devices:** all Samsung Galaxy A33 and A07 acceptance cases remain Not Run.
-- No PR has been merged. No legal filing, incorporation, payment, developer verification, production signing setup or production release has been initiated.
+### Merged and verified
 
-## Current verified work
+| Change | Result | Exact-head verification |
+|---|---|---|
+| PR #60 — Android CI security hardening | Merged | Run #1012 passed |
+| PR #63 — PDF preview resource hardening | Merged | Run #1062 passed |
+| PR #62 — encrypted asynchronous editor drafts and presentation recovery | Merged | Run #1135 passed |
+| PR #66 — strict CSV parsing and formula-injection mitigation | Merged | Run #1143 passed |
+| PR #69 — FORMA Sheets foundation and XLSX import/export | Merged | Run #1148 passed, including instrumentation tests |
 
-- PR #60's hardened Android CI branch passed exact-head run #1012, including strict Gradle dependency verification, build, tests, lint, APK packaging, emulator launch and lockfile-only OSV scan. PR #60 remains open/unmerged, so `main` is not yet hardened.
-- PR #58 contains the founder-adopted solo-maintainer governance and release-security documentation, a Philippine legal structure preparation note, and a physical-device test plan. Run #1005 was green on an earlier head but generated dependency metadata before verification, so it is not authoritative strict-verification evidence.
-- PR #52 is the consolidated FORMA Sheets implementation. It includes bounded XLSX import/export, formula evaluation, workbook-wide resource limits, hardware-backed encrypted recovery, export read-back verification, explicit recovery restore/discard, and Excel-style UI controls. Its last Android job passed but its old OSV scan failed; it still needs the PR #60 dependency/workflow baseline and exact-head rerun.
-- PR #55 records GridCraft as an evaluation candidate only. PR #56's isolated upstream build POC run #10 and associated Android CI run #803 passed with immutable action pins. This proves build reproducibility only; production adoption is not approved.
-- PRs #50, #51, #53, #54 and #57 were closed as superseded by PR #52. PRs #20 and #45 were closed as superseded by PR #60.
-- No pull request has been merged by this work. Repository-owner authorization remains required.
+Post-merge main run #1149 completed successfully after PR #69. The merged workflow uses strict dependency verification, read-only permissions, immutable action pins, an OSV lockfile scan, unit tests, Android instrumentation tests, lint and emulator smoke testing.
+
+### In progress
+
+- **PR #70 — read-only SAF folder browsing:** current head `e012085dc82549747dff2503b70965ba674669b0`; run #1154 was queued/in progress at this reconciliation. It adds a bounded folder browser, read-only persisted tree grants and encrypted recent-document references. No passing result is claimed yet.
+- **PR #58 — governance and project documentation:** documentation update in progress; its live branch-protection and status records are being reconciled with current repository state.
+- **PR #55 and PR #56 — GridCraft evaluation:** evaluation documentation and isolated build proof only. Neither authorizes production adoption or a runtime dependency.
+
+### Superseded or stale work
+
+- PR #67 was closed and superseded by the current-main Sheets PR #69.
+- PR #52 was closed after PR #69 replaced the older Sheets implementation.
+- PR #48 was closed after PR #66 replaced the older CSV implementation.
+- PR #65 and PR #68 are older/stale SAF branches. PR #70 is the clean current-main read-only replacement; close the stale branches after PR #70 passes its exact-head checks.
+- Do not revive older PRs or duplicate completed implementations without a fresh diff and dependency review.
+
+## Branch protection and supply-chain status
+
+The active `Protect main` ruleset (ID `30490710`) now has zero required approvals, stale-approval dismissal enabled, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. This matches the solo-maintainer model.
+
+**Required CI status checks are still not configured in the ruleset.** The owner must add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**. Until then, CI is manually checked on the exact PR head and is not an enforced merge gate.
+
+The optional GitHub Dependency Review job is skipped because the repository dependency graph prerequisite is not enabled. OSV currently scans `app/gradle.lockfile`; plugin/buildscript dependencies outside that lockfile require separate resolved-dependency/SBOM coverage before claiming full supply-chain coverage.
+
+## Current product scope and limitations
+
+- FORMA Sheets is an implemented Excel-style foundation: workbook home, multi-sheet model, bounded formula engine/function catalogue, formatting controls, XLSX import/export, encrypted recovery and export read-back verification.
+- Sheets is **not** full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and several advanced OOXML features remain unimplemented; unsupported workbook content is rejected rather than silently discarded.
+- CSV parsing now uses strict UTF-8 decoding, bounded processing and spreadsheet formula-injection mitigation.
+- PDF preview applies input-size, page-count and bitmap-memory bounds.
+- SAF folder browsing is read-only in PR #70; actual provider compatibility and permission-revocation behavior still require physical-device testing.
+
+## Current unverified work
+
+- Physical-device testing on Samsung Galaxy A33 and A07 remains **Not Run**.
+- Real Excel Mobile/Google Sheets XLSX compatibility testing has not been completed.
+- SAF provider behavior, persisted grants, revoked permissions and process-restart recovery have not been physically tested.
+- Signature Studio acceptance tests and end-to-end PDF signing/recovery need physical verification.
+- Full Sheets parity features remain pending.
+- Required CI status checks and complete plugin/buildscript dependency scanning remain pending.
+
+## Legal and distribution status
+
+FORMA remains unincorporated. No SEC/BIR filing, legal registration, payment, Google developer verification, production signing setup or production release has been initiated. The nonprofit-oriented legal preparation is non-filing research only. No paid service or registration is authorized under the current zero-spending constraint.
 
 ## Physical-device validation
 
