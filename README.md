@@ -91,3 +91,10 @@ Contributions, research, documentation improvements, testing, accessibility feed
 ## Project governance
 
 See [Code of Conduct](CODE_OF_CONDUCT.md), [Security Policy](SECURITY.md), and [Contributing Guide](CONTRIBUTING.md).
+
+## Governance and official releases
+
+FORMA separates open-source contribution from project governance, production signing and official distribution identity. Contributors do not need Google developer verification or access to production signing credentials to submit code. Official production releases are restricted to authorized release operators and the legally responsible distributor. Independent forks use their own identity and signing arrangements.
+
+- [Open-source governance and release integrity (ADR-0002)](docs/decisions/ADR-0002-open-source-governance-and-release-integrity.md)
+- [Official release and signing security policy](docs/RELEASE_SECURITY_POLICY.md)
