@@ -14,8 +14,8 @@
 | Encrypted asynchronous editor drafts | PR #62; exact-head run #1135 passed | Merged |
 | CSV strict UTF-8, bounded parsing and formula-injection mitigation | PR #66; exact-head run #1143 passed | Merged |
 | FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
-| Main build and emulator verification | Main commit `e35c76667624e91ca19218101681ded59fd14a91`; run #1149 passed | Passed |
-| Solo-maintainer governance and current project documentation | PR #71, current-main branch | In review; exact-head CI pending |
+| Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
+| Current-main verification | PR #70 merge commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 queued at last check | Pending post-merge result |
 
 ## P0 — repository security and governance
 
@@ -31,8 +31,8 @@ The ruleset already has zero required approvals, latest-push approval disabled, 
 
 ## P1 — SAF folder browser
 
-- [ ] Obtain exact-head CI success for PR #70 (run #1154 was in progress at last check).
-- [ ] Close stale PR #68 after PR #70 passes and its final diff is reviewed.
+- [x] Merge read-only SAF folder browsing in PR #70.
+- [x] Exact-head Android build, unit tests, lint, emulator smoke test, OSV scan and Android instrumentation tests passed in run #1154.
 - [ ] Physically test folder selection, restart restoration, nested browsing, file opening, revoked permissions, folder switching, recent-entry removal and grant cleanup on Samsung Galaxy A33 and A07.
 - [ ] Keep the browser read-only. Do not add create/rename/delete/copy/move until a separate write-grant workflow is designed and reviewed.
 
