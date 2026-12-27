@@ -49,6 +49,19 @@ The Android wrapper was inspected beyond its README and build files:
 
 These are concrete integration blockers for FORMA's privacy and data-integrity baseline. A FORMA adapter must not inherit unbounded plaintext workbook staging or direct destructive writes. The POC must demonstrate bounded streaming, encrypted app-private staging (or a design that avoids plaintext staging), cleanup on every terminal path, and verified safe-save semantics. Where SAF providers do not support atomic replacement, write to a new document and only then let the user replace the old one, or clearly preserve the original and report the limitation.
 
+## Licensing and attribution review
+
+The pinned upstream revision used by PR #56 is `72d5bfc0729d0966e9bd966c2eabaa0312eea3ff` in `bearcraft-studios/gridcraft-android`.
+
+Verified from that exact revision:
+
+- The workspace declares `MIT OR Apache-2.0`; both `LICENSE-MIT` and `LICENSE-APACHE` are present.
+- `NOTICE` identifies Lucide icons under ISC and bundled typefaces under SIL Open Font License 1.1. It states that Rust crates from crates.io retain their own licences.
+- `ATTRIBUTION.md` identifies ArtCraft brand assets as proprietary trademarks, not open source. FORMA must not copy those brand files, names, or artwork. The upstream README also states that GridCraft is not affiliated with Microsoft.
+- The app build includes more than the core engine. A complete dependency and asset licence inventory has not yet been produced for the pinned Cargo.lock and Android dependencies.
+
+**Assessment:** The upstream project-level dual licence is compatible in principle with an open-source FORMA integration, subject to preserving the applicable licence texts and notices. This is not a completed third-party licence audit. Before adoption, generate and review an SBOM and a complete licence report for all direct/transitive Rust and Android dependencies, confirm each asset's redistribution terms, and exclude all ArtCraft proprietary brand assets.
+
 ## Decision matrix
 
 | Area | Current evidence | POC gate |
