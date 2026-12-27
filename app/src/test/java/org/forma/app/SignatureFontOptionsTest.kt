@@ -21,6 +21,12 @@ class SignatureFontOptionsTest {
     }
 
     @Test
+    fun cursiveAndDancingScriptAreSeparateBundledFontOptions() {
+        assertEquals("cursive", normalizeSignatureFontFamily("cursive"))
+        assertEquals("dancing_script", normalizeSignatureFontFamily("dancing_script"))
+    }
+
+    @Test
     fun unknownOrUntrustedDraftFontIdsFallBackToCursive() {
         assertEquals("cursive", normalizeSignatureFontFamily(""))
         assertEquals("cursive", normalizeSignatureFontFamily("unknown-font"))
