@@ -13,6 +13,15 @@ import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +34,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +46,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -66,6 +77,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -132,6 +144,10 @@ internal fun ImageToPdfScreen(
     var margins by remember { mutableStateOf(ImagePdfMargins.NORMAL) }
     var fit by remember { mutableStateOf(ImagePdfFit.FIT) }
     var settingsExpanded by remember { mutableStateOf(false) }
+    val settingsDialogTransition = remember { MutableTransitionState(false) }
+    LaunchedEffect(settingsExpanded) {
+        settingsDialogTransition.targetState = settingsExpanded
+    }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("Add images to create your PDF.") }
@@ -426,50 +442,116 @@ internal fun ImageToPdfScreen(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { settingsExpanded = !settingsExpanded },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .clickable(enabled = !busy) { settingsExpanded = true }
+                        .semantics { contentDescription = "Open Page Settings" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    FormaSvgIcon(
+                        "settings",
+                        null,
+                        Modifier.align(Alignment.CenterStart).padding(start = 18.dp).size(20.dp),
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        "Page Settings",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                Text(
+                    "${pageSize.label} · ${orientation.label} · ${margins.label} margins · ${fit.label}",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            if (settingsExpanded || settingsDialogTransition.currentState || settingsDialogTransition.targetState) {
+                Dialog(onDismissRequest = { settingsExpanded = false }) {
+                    AnimatedVisibility(
+                        visibleState = settingsDialogTransition,
+                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.94f,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            ),
+                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing)) +
+                            scaleOut(
+                                targetScale = 0.96f,
+                                animationSpec = tween(160, easing = FastOutSlowInEasing)
+                            )
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Page settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("${pageSize.label} · ${orientation.label} · ${fit.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        FormaSvgIcon(if (settingsExpanded) "expand_less" else "expand_more", if (settingsExpanded) "Collapse settings" else "Expand settings", Modifier.size(24.dp))
-                    }
-                    if (settingsExpanded) {
-                        Divider(Modifier.padding(vertical = 8.dp))
-                        ImagePdfSettingRow("Page size") {
-                            ImagePdfDropdown(pageSize.label, ImagePdfPageSize.values().map { it.label }) { value ->
-                                pageSize = ImagePdfPageSize.entries.first { it.label == value }
-                                pendingPdf?.delete(); pendingPdf = null
+                        Card(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        "Page Settings",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    TextButton(
+                                        onClick = { settingsExpanded = false },
+                                        modifier = Modifier.align(Alignment.CenterEnd)
+                                    ) { Text("Done") }
+                                }
+                                Text(
+                                    "Choose how your pages will look in the PDF.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Divider()
+                                ImagePdfSettingRow("Page size") {
+                                    ImagePdfDropdown(pageSize.label, ImagePdfPageSize.values().map { it.label }) { value ->
+                                        pageSize = ImagePdfPageSize.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Orientation") {
+                                    ImagePdfDropdown(orientation.label, ImagePdfOrientation.values().map { it.label }) { value ->
+                                        orientation = ImagePdfOrientation.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Margins") {
+                                    ImagePdfDropdown(margins.label, ImagePdfMargins.values().map { it.label }) { value ->
+                                        margins = ImagePdfMargins.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                ImagePdfSettingRow("Image fitting") {
+                                    ImagePdfDropdown(fit.label, ImagePdfFit.values().map { it.label }) { value ->
+                                        fit = ImagePdfFit.values().first { it.label == value }
+                                        pendingPdf?.delete(); pendingPdf = null
+                                    }
+                                }
+                                Text(
+                                    "Fit preserves the full image. Fill crops the edges to cover the page.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = { settingsExpanded = false },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) { Text("Done") }
                             }
                         }
-                        ImagePdfSettingRow("Orientation") {
-                            ImagePdfDropdown(orientation.label, ImagePdfOrientation.values().map { it.label }) { value ->
-                                orientation = ImagePdfOrientation.entries.first { it.label == value }
-                                pendingPdf?.delete(); pendingPdf = null
-                            }
-                        }
-                        ImagePdfSettingRow("Margins") {
-                            ImagePdfDropdown(margins.label, ImagePdfMargins.values().map { it.label }) { value ->
-                                margins = ImagePdfMargins.entries.first { it.label == value }
-                                pendingPdf?.delete(); pendingPdf = null
-                            }
-                        }
-                        ImagePdfSettingRow("Image fitting") {
-                            ImagePdfDropdown(fit.label, ImagePdfFit.values().map { it.label }) { value ->
-                                fit = ImagePdfFit.entries.first { it.label == value }
-                                pendingPdf?.delete(); pendingPdf = null
-                            }
-                        }
-                        Text("Fit preserves the full image. Fill crops the edges to cover the page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
