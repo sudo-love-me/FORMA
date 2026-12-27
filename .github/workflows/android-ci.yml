@@ -266,3 +266,16 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
+
+  osv-vulnerability-scan:
+    if: github.event_name == 'pull_request'
+    name: OSV dependency vulnerability scan
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    with:
+      scan-args: |-
+        --lockfile=./app/gradle.lockfile
+        --lockfile=./gradle/verification-metadata.xml
+      upload-sarif: false
+      fail-on-vuln: true
+    permissions:
+      contents: read
