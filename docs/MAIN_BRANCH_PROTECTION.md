@@ -1,78 +1,63 @@
 # Protect main — Repository Ruleset Configuration Record
 
-**Status:** Observed configuration and required owner action  
+**Status:** Active ruleset verified; CI merge-gate configuration remains incomplete  
 **Repository:** sudo-love-me/FORMA  
 **Branch target:** refs/heads/main  
 **Last inspected:** 27 December 2026  
 **Active ruleset ID:** 30490710 (Protect main)
 
-## 1. Observed configuration
+## 1. Current observed configuration
 
-The active repository ruleset was read through the GitHub API. The relevant observed rules are:
+The active ruleset was re-read after the founder updated the solo-maintainer review settings.
 
-| Control | Observed state |
+| Control | Current state |
 |---|---|
 | Ruleset enforcement | Active |
 | Target | refs/heads/main |
 | Pull request required | Yes |
-| Required approving reviews | 1 |
-| Dismiss stale approvals after pushes | Yes |
-| Require approval of latest push | Yes |
-| Require review-thread resolution | Yes |
-| Block branch deletion | Yes |
-| Block non-fast-forward updates | Yes |
-| Update rule | Present |
+| Required approving reviews | 0 |
+| Dismiss stale approvals after pushes | Enabled |
+| Require approval of latest reviewable push | Disabled |
+| Require conversation resolution | Enabled |
+| Restrict updates | Enabled |
+| Restrict deletions | Enabled |
+| Block force pushes | Enabled |
+| Allowed merge methods | Merge, Squash, Rebase |
 | Required CI status checks | None configured |
 | Bypass actor | Repository role ID 5, pull-request-only bypass mode |
 
-The one-approval and latest-push-approval requirements cannot be satisfied by the current solo-maintainer model. The ruleset also lacks a required CI status check, so a green workflow is not currently a merge gate on main.
+The zero-approval configuration matches the current governance model: one founder, one decision-maker and no second human reviewer. Conversation resolution and branch lifecycle protections remain enabled.
 
-## 2. Required target configuration
+## 2. Remaining required configuration
 
-The repository owner should edit the existing ruleset rather than create a second overlapping ruleset.
+**The ruleset still does not require CI checks.** Until status checks are added, successful CI is manually verified evidence, not an enforced merge gate.
 
-| Control | Required target |
-|---|---|
-| Pull request required | Keep enabled |
-| Required approving reviews | Set to 0 |
-| Dismiss stale approvals | Not required when approvals are 0; may remain enabled |
-| Require approval of latest push | Disable |
-| Require review-thread resolution | Keep enabled |
-| Block branch deletion | Keep enabled |
-| Block non-fast-forward updates | Keep enabled |
-| Update rule | Keep enabled so direct branch updates remain restricted |
-| Required status checks | Add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan** |
-| Status-check source | GitHub Actions |
-| Require branch to be up to date | Enable, if available in the ruleset UI |
-| Bypass actor | Prefer no bypass actors. Remove repository role ID 5 if the ruleset UI permits; if an emergency bypass is retained, restrict it to pull requests and document it as a residual risk. Never use it to bypass failed CI. |
+Add these exact GitHub Actions status-check contexts:
 
-The exact status-check contexts were read from successful PR #60 run #1012 check-runs: **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**, both from GitHub Actions. Do not substitute the workflow display name **Android CI** or the skipped **Dependency vulnerability review** job.
+1. **Build, test, and emulator smoke test**
+2. **OSV dependency vulnerability scan**
 
-## 3. Owner-only manual action
+Do not select the skipped **Dependency vulnerability review** job or the workflow display name **Android CI**. The two named jobs above are the checks that have completed successfully on the validated PR heads.
 
-The connected repository integration can read the ruleset but does not expose a ruleset-write operation. No settings change has been made.
+If the ruleset UI offers it, require the branch to be up to date before merging. Keep the existing pull-request, conversation-resolution, update, deletion and force-push protections.
 
-The owner must:
+The bypass actor remains repository role ID 5 with pull-request-only mode. Prefer removing bypass actors if the UI permits. If an emergency bypass is retained, document it as residual risk and never use it to bypass failed or missing CI.
 
-1. Open the FORMA repository on GitHub.
-2. Open **Settings → Rules → Rulesets**.
-3. Open the active **Protect main** ruleset (ID 30490710).
-4. In the pull-request rule, set required approving reviews to **0** and disable **Require approval of the most recent reviewable push**.
-5. Keep **Require conversation resolution before merging** enabled.
-6. Add the required status check **Build, test, and emulator smoke test** from **GitHub Actions**.
-7. Add the required status check **OSV dependency vulnerability scan** from **GitHub Actions**.
-8. Enable the option requiring the branch to be up to date before merging, if offered.
-9. Keep deletion and non-fast-forward protections enabled, and keep the update restriction that requires changes to go through a pull request.
-10. Remove the existing repository-role bypass actor if the UI permits. If GitHub requires an emergency bypass actor, keep it pull-request-only and record that it can weaken enforcement; never use it to merge a failing check.
-11. Save the ruleset.
-12. Re-read the ruleset and verify the saved JSON shows zero required approvals, latest-push approval disabled, the exact CI status check configured, the retained protections, and the intended bypass configuration.
+## 3. Owner-only action
 
-Do not use a bypass to merge a failing or unverified change. Do not weaken protections merely to clear a blocked PR.
+The connected GitHub integration can read this ruleset but does not expose a ruleset-write operation. The owner must add the two required status checks in **Settings → Rules → Rulesets → Protect main**, save, then re-read the ruleset to verify that both exact contexts are required.
+
+No further approval-count change is needed. Do not re-enable a second-person approval requirement while the project has no second human reviewer.
 
 ## 4. Verification evidence and limitations
 
-- Android CI run #1012 completed successfully on PR #60 head `a0f2baff158478039b98375e14c3034cf9efbfaf`.
-- The check-run names were verified as **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**; both concluded success.
-- PR #60's workflow uses contents: read, immutable action SHA pins, persist-credentials: false, and contains no direct push or dependency-metadata generation step.
-- A required check configured in the ruleset only protects commits after the ruleset is saved. It does not retroactively make PR #60's current checks a merge gate.
-- This document is evidence and an instruction for the owner; it is not evidence that the ruleset has already been changed.
+- PR #60 exact-head run #1012 passed strict Gradle dependency verification, Android build, unit tests, lint, APK packaging, emulator launch and OSV scanning of `app/gradle.lockfile`.
+- PR #63 exact-head run #1062 passed.
+- PR #62 exact-head run #1135 passed.
+- PR #66 exact-head run #1143 passed.
+- PR #69 exact-head run #1148 passed, including Android instrumentation tests.
+- Post-merge main run #1149 passed after PR #69.
+- PR #70 SAF folder-browser run #1154 was queued/in progress at the time of this update; no pass is claimed for it.
+- The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. The OSV workflow scans the Gradle app lockfile; it does not prove complete coverage of all plugin/buildscript dependencies.
+
+A required status check only protects commits after the ruleset is saved. Until then, each merge must be gated by manual verification of the exact PR head and its successful check runs.
