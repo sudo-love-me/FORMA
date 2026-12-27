@@ -13,7 +13,7 @@ data class RecentDocument(
     val displayName: String
 ) {
     fun hasPersistedReadAccess(persistedReadUris: Set<String>): Boolean {
-        if (uri.isBlank()) return false
+        if (!RecentDocumentStore.isValidDocumentUri(uri)) return false
         if (uri in persistedReadUris) return true
         return try {
             val documentUri = Uri.parse(uri)
