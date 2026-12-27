@@ -75,6 +75,7 @@ private const val PDF_TO_WORD_MAX_SOURCE_BYTES = 15L * 1024L * 1024L
 private const val PDF_TO_WORD_MAX_PAGES = 500
 private const val PDF_TO_WORD_MAX_TEXT_CHARS = 2_000_000
 private const val PDF_TO_WORD_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+private const val PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PDF_TO_WORD_PREVIEW_CHARS = 900
 private const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -422,7 +423,10 @@ internal fun extractPdfTextFromFile(
     sourceName: String
 ): PdfToWordAnalysis {
     PDFBoxResourceLoader.init(context.applicationContext)
-    PDDocument.load(pdfFile, MemoryUsageSetting.setupTempFileOnly()).use { document ->
+    PDDocument.load(
+        pdfFile,
+        MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
+    ).use { document ->
         require(!document.isEncrypted) {
             "This PDF is password-protected. Unlocking is not available in this conversion workflow yet."
         }
@@ -431,6 +435,7 @@ internal fun extractPdfTextFromFile(
             "This PDF must contain between 1 and 500 pages."
         }
         val pageText = ArrayList<String>(pageCount)
+        var totalRawCharacters = 0
         var totalCharacters = 0
         var pagesWithText = 0
         for (pageIndex in 1..pageCount) {
@@ -439,9 +444,11 @@ internal fun extractPdfTextFromFile(
                 startPage = pageIndex
                 endPage = pageIndex
             }
-            val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalCharacters)
+            val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalRawCharacters)
             stripper.writeText(document, boundedWriter)
-            val text = boundedWriter.toString().replace("\u0000", "").trim()
+            val rawText = boundedWriter.toString()
+            totalRawCharacters = Math.addExact(totalRawCharacters, rawText.length)
+            val text = rawText.replace("\u0000", "").trim()
             totalCharacters = Math.addExact(totalCharacters, text.length)
             if (text.isNotBlank()) pagesWithText += 1
             pageText += text
