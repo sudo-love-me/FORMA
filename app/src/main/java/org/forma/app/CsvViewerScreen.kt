@@ -129,7 +129,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 
 
 @Composable
-fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: () -> Unit) {
+fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: suspend () -> Boolean) {
     val context = LocalContext.current
     val draftScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
@@ -139,6 +139,7 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
     var canReselect by remember(uri) { mutableStateOf(false) }
     var pasteMessage by remember(uri) { mutableStateOf<String?>(null) }
     var recoveredDraft by remember(uri) { mutableStateOf(false) }
+    var draftActionError by remember(uri) { mutableStateOf<String?>(null) }
     var shouldPersistDraft by remember(uri) { mutableStateOf(true) }
     var selectedCell by remember(uri) { mutableStateOf<Pair<Int, Int>?>(null) }
     var editHistory by remember(uri) { mutableStateOf(CsvEditHistory()) }
@@ -245,7 +246,18 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                         }
                     }, enabled = rows.all { it.size < 100 }) { Text("Add column") }
                     Button(onClick = { onSave(CsvDocument.serializeForSpreadsheet(rows)) }) { Text("Save as…") }
-                    Button(onClick = { shouldPersistDraft = false; onDiscard() }) { Text("Discard draft") }
+                    Button(onClick = {
+                        shouldPersistDraft = false
+                        draftActionError = null
+                        draftScope.launch {
+                            if (onDiscard()) {
+                                onClose()
+                            } else {
+                                shouldPersistDraft = true
+                                draftActionError = "FORMA could not securely clear this draft. Your content has been retained; try again."
+                            }
+                        }
+                    }) { Text("Discard draft") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
