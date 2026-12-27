@@ -243,7 +243,7 @@ jobs:
           retention-days: 7
 
   dependency-review-prerequisite:
-    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true'
+    if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')
     name: Dependency review prerequisite
     runs-on: ubuntu-latest
     permissions:
@@ -251,11 +251,11 @@ jobs:
     steps:
       - name: Explain dependency graph prerequisite
         run: |
-          echo "::notice title=Dependency review skipped::Enable the repository Dependency graph and set FORMA_DEPENDENCY_GRAPH_ENABLED=true to activate vulnerability review."
-          echo "The dependency review action is intentionally skipped until GitHub Dependency Graph is enabled."
+          echo "::notice title=Dependency review skipped::Enable and verify the repository Dependency graph, then set both FORMA_DEPENDENCY_GRAPH_ENABLED=true and FORMA_DEPENDENCY_REVIEW_ENABLED=true to activate vulnerability review."
+          echo "The dependency review action is intentionally skipped until the repository feature is available and the maintainer explicitly opts in."
 
   dependency-review:
-    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true'
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true' && vars.FORMA_DEPENDENCY_REVIEW_ENABLED == 'true'
     name: Dependency vulnerability review
     runs-on: ubuntu-latest
     permissions:
@@ -278,4 +278,6 @@ jobs:
       upload-sarif: false
       fail-on-vuln: true
     permissions:
+      actions: read
       contents: read
+      security-events: write
