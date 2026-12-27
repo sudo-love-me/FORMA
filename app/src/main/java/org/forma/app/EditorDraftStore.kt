@@ -81,10 +81,22 @@ object EditorDraftStore {
                 .remove(LEGACY_LAST_CSV_URI_KEY)
                 .remove(legacyKey!!)
                 .commit()
-            // The encrypted draft and legacy cleanup are committed atomically.
-            // On failure, preserve all previous recovery state for retry.
+            if (!committed) {
+                // Never leave a legacy plaintext draft or URI pointer after a failed secure write.
+                prefs.edit()
+                    .remove(LEGACY_LAST_CSV_URI_KEY)
+                    .remove(legacyKey!!)
+                    .commit()
+            }
             committed
         } catch (_: Exception) {
+            try {
+                val cleanup = preferences(context).edit().remove(LEGACY_LAST_CSV_URI_KEY)
+                legacyKey?.let(cleanup::remove)
+                cleanup.commit()
+            } catch (_: Exception) {
+                // Preserve the original failure result; never log document content or URI values.
+            }
             false
         }
     }
@@ -190,12 +202,18 @@ object EditorDraftStore {
             val prefs = preferences(context)
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
-            // Persist encrypted data and legacy cleanup atomically. Preserve prior state on failure.
-            prefs.edit()
+            val committed = prefs.edit()
                 .putString(PRESENTATION_KEY, ciphertext)
                 .remove(LEGACY_PRESENTATION_KEY)
                 .commit()
+            if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            committed
         } catch (_: Exception) {
+            try {
+                preferences(context).edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            } catch (_: Exception) {
+                // Preserve the original failure result; never log draft content.
+            }
             false
         }
     }
