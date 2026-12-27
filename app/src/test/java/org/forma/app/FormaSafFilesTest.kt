@@ -3,7 +3,6 @@ package org.forma.app
 import org.junit.Assert.assertEquals
 import android.net.Uri
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FormaSafFilesTest {
@@ -65,6 +64,5 @@ class FormaSafFilesTest {
         val source = Uri.parse("content://provider/tree/root/document/source")
         val target = Uri.parse("content://provider/tree/root/document/target")
         FormaSafFiles.validateMoveTarget(source, target, true, false)
-        assertTrue(true)
     }
 }
