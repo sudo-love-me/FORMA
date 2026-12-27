@@ -16,8 +16,10 @@
 | FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
 | Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
 | Strict recent-document URI validation | PR #72; exact-head run #1190 passed, including unit tests, lint, emulator instrumentation and OSV | Merged |
+| Licensed Signature Studio script fonts | PR #73; exact-head run #1202 passed, including unit tests, lint, emulator instrumentation and OSV | Merged |
 | Post-PR70 main verification | Commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 attempt 2 passed | Verified |
-| Current-main verification after PR #72 | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 passed | Verified |
+| Post-PR72 main verification | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 passed | Verified |
+| Current-main verification after PR #73 | Merge commit `97d8d93a8fe300239483baaa5c20663851da35d3`; run #1204 in progress | Pending post-merge result |
 
 ## P0 — repository security and governance
 
@@ -27,6 +29,7 @@
 - [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
 - [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
 - [x] Strict recent-document URI authority/path/control-character validation and display-name sanitization merged in PR #72.
+- [x] Add four locally bundled, licensed script fonts to Signature Studio (Dancing Script, Homemade Apple, Great Vibes, Alex Brush) in PR #73; retain existing font IDs and offline behavior.
 - [ ] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main`.
 - [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
@@ -73,7 +76,7 @@ Unsupported workbook features must continue to be rejected explicitly rather tha
 
 - [x] PDF preview input-size, page-count and bitmap-memory bounds.
 - [ ] Physically test PDF opening, large files, page navigation, rotation, memory pressure and process recreation.
-- [ ] Complete Signature Studio end-to-end acceptance: draw, erase, font selection, preview, place, undo/redo, save, reopen and permission recovery.
+- [ ] Complete Signature Studio end-to-end acceptance on physical devices: draw, erase, distinguish the system Cursive/Casual and four bundled script fonts, preview, place, undo/redo, save, reopen and permission recovery.
 - [ ] Verify exported PDF integrity using real documents.
 - [ ] Keep private signing material and user documents out of logs and unencrypted storage.
 
