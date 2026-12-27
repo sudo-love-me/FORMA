@@ -1,69 +1,115 @@
 # FORMA — Outstanding Work Register
 
 **Status date:** 27 December 2026  
-**Source of truth:** GitHub repository state on `main`, pull-request heads, and exact workflow runs.  
+**Source of truth:** Current `main`, live PR heads and exact workflow runs.  
 **Maintainer model:** One founder and sole maintainer. No second human reviewer.  
 **Cost constraint:** Zero-spending project phase. No paid services or legal filings are authorized.
 
 ## Completed and verified
 
-| Workstream | Current evidence | Status |
+| Workstream | Evidence | Status |
 |---|---|---|
-| Android CI security hardening | PR #60 merged as `9a5ce499d6742002302e8b68a857b8669d9549aa` | Complete |
-| Encrypted asynchronous editor drafts | PR #62 merged as `d063fcfd32fe43ed0c6b1f3d0b45d58fdb2da4cc` | Complete |
-| PDF preview resource hardening | PR #63 merged as `3611cd4f391925a3592e0465d1952ae8f330e45f` | Complete |
-| CSV strict UTF-8 and draft recovery reconciliation | PR #66 merged as `03dc44452ec223e7726ddad365711bbbf7750ab4` | Complete |
-| Combined main build, unit tests, lint and emulator smoke test | Main commit `e35c76667624e91ca19218101681ded59fd14a91`, run [#1149](https://github.com/sudo-love-me/FORMA/actions/runs/52096374232) | Passed |
-| Sheets code baseline | Workbook, formula, XLSX codec, draft store and test files are present on `main` | Present; product parity is not certified |
-| Presentation sample templates | Template source and unit test files are present on `main` | Present; full presentation workflow still needs verification |
-| Main branch ruleset | `Protect main`, ID 30490710, active; 0 required approvals; PR required; stale approval dismissal and thread resolution retained; deletion/force-push protections retained | Verified |
+| Android CI security hardening | PR #60; exact-head run #1012 passed | Merged |
+| PDF preview resource hardening | PR #63; exact-head run #1062 passed | Merged |
+| Encrypted asynchronous editor drafts | PR #62; exact-head run #1135 passed | Merged |
+| CSV strict UTF-8, bounded parsing and formula-injection mitigation | PR #66; exact-head run #1143 passed | Merged |
+| FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
+| Main build and emulator verification | Main commit `e35c76667624e91ca19218101681ded59fd14a91`; run #1149 passed | Passed |
+| Solo-maintainer governance and current project documentation | PR #71, current-main branch | In review; exact-head CI pending |
 
-## Pending — implementation or repository work
+## P0 — repository security and governance
 
-### P1 — SAF folder browser
-- PR #68 contains the newer SAF folder browser implementation and passed its exact-head CI run [#1136](https://github.com/sudo-love-me/FORMA/actions/runs/52094431556).
-- Its branch is based on an older main commit and currently reports merge conflicts (`dirty`). It must be reconciled onto current `main`, with the current CSV/PDF/draft-recovery changes preserved.
-- PR #65 is the older, stacked SAF implementation and is not a safe merge target.
-- Do not merge either SAF PR until the reconciled branch has a clean diff, exact-head CI, and a reviewed URI-permission lifecycle.
+- [ ] Add required GitHub Actions status checks to active ruleset #30490710:
+  - `Build, test, and emulator smoke test`
+  - `OSV dependency vulnerability scan`
+- [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
+- [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
+- [ ] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main`.
+- [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
-### P1 — Merge-gate configuration
-- The active ruleset currently has **no required CI status checks**.
-- Add the exact GitHub Actions contexts only after verifying they are present on a PR run: `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan`.
-- The current main push run passed the Android job, but OSV and dependency review were skipped on push. The PR #60 OSV scan passed only for `app/gradle.lockfile`; it is not a full dependency inventory.
-- The GitHub integration used for this audit can read the ruleset but does not expose a ruleset-write operation.
+The ruleset already has zero required approvals, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. Only the required CI contexts remain unconfigured. The connected GitHub integration can read rulesets but does not expose a ruleset-write operation.
 
-### P1 — Physical-device validation
-- Execute the physical-device plan on Samsung Galaxy A33 and Samsung Galaxy A07.
-- Test launch, navigation, SAF folder selection/revocation, recent files, editor recovery, CSV import/export, Sheets workbook workflows, PDF rendering/navigation, accessibility, rotation/background/foreground, and low-storage/error handling.
-- Record device model, Android version, app commit, steps, results, and defects. Emulator results must not be relabelled as physical-device tests.
+## P1 — SAF folder browser
 
-### P2 — Documentation reconciliation
-- Fresh documentation PR #71 (`docs/solo-maintainer-governance-reconciled`) is open from current `main`. It now includes governance, status, verification, PDF Document Studio planning, requirements baseline and ADR-0009.
-- Verify the project status, task register, verification log, ruleset record, and governance documents against the current repository before opening/merging the replacement PR.
+- [ ] Obtain exact-head CI success for PR #70 (run #1154 was in progress at last check).
+- [ ] Close stale PR #68 after PR #70 passes and its final diff is reviewed.
+- [ ] Physically test folder selection, restart restoration, nested browsing, file opening, revoked permissions, folder switching, recent-entry removal and grant cleanup on Samsung Galaxy A33 and A07.
+- [ ] Keep the browser read-only. Do not add create/rename/delete/copy/move until a separate write-grant workflow is designed and reviewed.
 
-### P2 — Stale pull-request cleanup
-- PR #65: closed as superseded; PR #68 remains the newer SAF proposal but is stale/conflicting.
-- PR #46: closed as duplicate; presentation templates and preview/use workflow are already on `main`.
-- PR #28: PDF helper files overlap the merged PDF hardening; Files workspace changes require a separate diff review.
-- PR #67: closed without merging; do not reopen as a duplicate Sheets implementation.
-- PR #10 and #11: old stacked workspace/editor branches; compare against current screens before any reuse.
-- PR #55 and #56: GridCraft evaluation/P.O.C. only; no production adoption decision has been made.
-- PR #29: closed; PDF plan, requirements baseline and ADR-0009 are incorporated in PR #71. PRs #22 and #23 remain proposed UX/design documentation and need a current-baseline review.
+## P1 — FORMA Sheets parity
 
-## Not started / not authorized
+Completed baseline:
+- [x] Workbook Home and editor entry.
+- [x] Multi-sheet workbook model.
+- [x] Bounded formula parser/evaluator and function catalogue.
+- [x] XLSX import/export, package limits and export read-back verification.
+- [x] Encrypted hardware-backed workbook recovery.
+- [x] Unit and Android instrumentation coverage for core workbook/XLSX paths.
 
-- Physical-device acceptance testing: not run.
-- Production signing, release automation, official distribution and Play publishing: not started.
-- Full Excel Mobile parity for Sheets (advanced formulas, data validation, pivot tables, slicers, charts, import/export compatibility): not certified; track against `docs/FORMA_SHEETS_SPEC.md`.
-- Nonprofit incorporation or Philippine legal registration: not started and not authorized. Current status is an unincorporated open-source project with nonprofit-oriented intent only.
-- Paid developer accounts, paid hosting, paid APIs, paid CI, or paid legal services: not authorized under the zero-spending constraint.
-- iOS version: not started unless separately prioritized.
+Remaining:
+- [ ] Data validation and validation UI.
+- [ ] Merged-cell behavior and safe import/export round-trip.
+- [ ] Pivot tables and pivot-table UI.
+- [ ] Slicers and filter connections.
+- [ ] Charts and chart editing.
+- [ ] Named ranges, conditional formatting and expanded formula coverage.
+- [ ] Compatibility testing with real Excel Mobile and Google Sheets workbooks, including large, malformed and feature-rich files.
+- [ ] Accessibility, performance and physical-device acceptance.
 
-## Operating rules
+Unsupported workbook features must continue to be rejected explicitly rather than silently discarded. The current implementation is not full Excel Mobile parity.
 
-1. Re-check current `main`, PR heads, changed files, dependencies, and exact-head CI before every merge.
-2. Do not duplicate a feature already present on `main`; close or supersede stale PRs with a written reason.
-3. Do not merge dirty/conflicting branches or treat a stale green run as current verification.
-4. Do not claim physical-device, full dependency, production or legal completion without evidence.
-5. Keep changes on dedicated branches and preserve branch protections.
-6. Escalate only actions that require the founder's physical device, account-level settings, identity, signature, legal judgment or explicit spending approval.
+## P1 — CSV and editor reliability
+
+- [x] Strict UTF-8 decoding and malformed-byte rejection.
+- [x] Bounded row, column, cell and byte processing.
+- [x] Spreadsheet formula-injection mitigation on export.
+- [x] Encrypted asynchronous CSV/presentation draft recovery.
+- [ ] Physically test import/export, Save As cancellation, malformed/large files, process termination and recovery.
+
+## P1 — PDF and Signature Studio
+
+- [x] PDF preview input-size, page-count and bitmap-memory bounds.
+- [ ] Physically test PDF opening, large files, page navigation, rotation, memory pressure and process recreation.
+- [ ] Complete Signature Studio end-to-end acceptance: draw, erase, font selection, preview, place, undo/redo, save, reopen and permission recovery.
+- [ ] Verify exported PDF integrity using real documents.
+- [ ] Keep private signing material and user documents out of logs and unencrypted storage.
+
+## P2 — GridCraft evaluation
+
+- [x] PR #55 evaluation documentation and PR #56 isolated build proof exist.
+- [ ] Review maintenance, licence, performance, binary size, Android compatibility, security and migration cost.
+- [ ] Do not add GridCraft as a production dependency until a written decision and compatibility evidence exist.
+
+## P1 — physical-device validation (owner participation required)
+
+Target devices: Samsung Galaxy A33 and Samsung Galaxy A07.
+
+- [ ] Install and upgrade from the current debug APK.
+- [ ] Test launch, navigation, theme, accessibility and process recreation.
+- [ ] Test SAF folder selection/restoration, nested browsing, revoked permission and recent-file reopening.
+- [ ] Test Sheets workbook creation, formulas, XLSX import/export, recovery and unsupported-feature rejection.
+- [ ] Test CSV import/export, formula-injection-safe export, clipboard, undo/redo and recovery.
+- [ ] Test PDF preview and Signature Studio end to end.
+- [ ] Record device model, Android version/build, app commit, exact steps/results and defects. Remove PII from logs.
+
+Emulator results are not physical-device evidence.
+
+## P2 — legal, distribution and zero-spend constraints
+
+- [x] Philippine legal-structure comparison and incorporation preparation drafted as non-filing research.
+- [ ] Decide whether/when to pursue a Philippine non-stock nonprofit structure. The sole founder cannot alone satisfy the usual minimum trustee count; no registration or filing is authorized.
+- [ ] Monitor official Google Play/Android developer-verification requirements before official distribution.
+- [ ] Design release signing, key custody, provenance, SBOM, privacy disclosures and update strategy.
+- [ ] Do not pay for services, registrations, developer accounts or legal filings without explicit approval.
+- [ ] No incorporation, tax-exemption claim, production signing setup or production release is currently complete.
+
+## Non-negotiable controls
+
+1. Never commit API keys, tokens, signing keys, database credentials or private environment values.
+2. Use Android Keystore-backed encryption for sensitive local data; never store sensitive values in ordinary preferences or logs.
+3. Treat the client, files, providers, PRs, dependencies and CI artifacts as untrusted.
+4. Validate all inputs, file sizes, parser boundaries, numerical ranges and state transitions.
+5. Preserve user data on failed saves, cancelled exports and unavailable secure storage.
+6. Run tests and review the complete diff before merge; record skipped checks explicitly.
+7. Do not merge failing/unverified changes or bypass branch protections.
+8. Keep work on dedicated branches and reconcile against current main before merging.
