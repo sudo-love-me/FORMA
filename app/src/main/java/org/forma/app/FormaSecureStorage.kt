@@ -42,7 +42,9 @@ internal object FormaSecureStorage {
         if (encodedPayload.isBlank() || encodedPayload.length > maxEncodedPayloadChars) return null
         return try {
             val payload = Base64.decode(encodedPayload, Base64.NO_WRAP)
-            if (payload.size <= ivLengthBytes + 16) return null
+            if (payload.size <= ivLengthBytes + 16 ||
+                payload.size > maxPlaintextBytes + ivLengthBytes + 16
+            ) return null
             val iv = payload.copyOfRange(0, ivLengthBytes)
             val ciphertext = payload.copyOfRange(ivLengthBytes, payload.size)
             val cipher = Cipher.getInstance(transformation)
