@@ -62,12 +62,34 @@ jobs:
           after = children("gradle/verification-metadata.xml")
           def key(node):
               return (node.attrib.get("group"), node.attrib.get("name"), node.attrib.get("version"))
+          def artifacts(node):
+              return {
+                  artifact.attrib.get("name"): {
+                      checksum.attrib.get("value")
+                      for checksum in artifact
+                      if checksum.tag.rsplit("}", 1)[-1] in ("sha256", "sha512", "sha1", "md5")
+                  }
+                  for artifact in node
+                  if artifact.tag.rsplit("}", 1)[-1] == "artifact"
+              }
 
-          known = {key(node) for node in before}
-          print("=== NEW VERIFICATION COMPONENTS (review before committing) ===")
+          before_by_key = {key(node): artifacts(node) for node in before}
+          print("=== NEW OR CHANGED VERIFICATION COMPONENTS / ARTIFACTS ===")
           for node in after:
-              if key(node) not in known:
-                  print(ET.tostring(node, encoding="unicode"))
+              old_artifacts = before_by_key.get(key(node), {})
+              new_artifacts = artifacts(node)
+              changed = []
+              for artifact in node:
+                  if artifact.tag.rsplit("}", 1)[-1] != "artifact":
+                      continue
+                  name = artifact.attrib.get("name")
+                  current_hashes = artifacts(node).get(name, set())
+                  if name not in old_artifacts or current_hashes != old_artifacts[name]:
+                      changed.append(artifact)
+              if key(node) not in before_by_key or changed:
+                  print(f"COMPONENT {key(node)}")
+                  for artifact in changed:
+                      print(ET.tostring(artifact, encoding="unicode"))
 
           before_lock = set(open("/tmp/lock-before", encoding="utf-8").read().splitlines())
           print("=== NEW OR UPDATED ANDROID TEST LOCK ENTRIES ===")
