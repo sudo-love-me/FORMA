@@ -1,6 +1,6 @@
 # ADR-0002: Open-Source Governance and Official Release Integrity
 
-- **Status:** Proposed — requires approval by the three product decision-makers.
+- **Status:** Proposed — awaiting the sole founder's adoption.
 - **Date:** 27 December 2026
 - **Scope:** Source contributions, project governance, official application identity, signing, build and distribution.
 - **Organizational status:** FORMA is currently an unincorporated open-source project. No corporation, foundation, nonprofit legal entity, or official Google developer-account holder has been designated.
@@ -9,7 +9,7 @@
 
 FORMA is an open-source Android-first project licensed under Apache-2.0. The project expects contributions from developers outside the founding team. Android developer verification and app-registration requirements make it important to distinguish the identity of an official distributor from the identities of people who contribute source code.
 
-The existing Team Governance Policy establishes three equal product decision-makers and reserves final merge authority to the repository owner, `sudo-love-me`. The Master Design & Engineering Standard requires signing and deployment configuration to be controlled outside public source control.
+The current governance model has one founder and sole product decision-maker, `sudo-love-me`, who also retains final repository merge authority. The Master Design & Engineering Standard requires signing and deployment configuration to be controlled outside public source control.
 
 The founders have stated that FORMA is intended to be nonprofit-oriented but have not selected any legal ownership allocation. They also require a zero-spending approach at this stage. Accordingly, FORMA will remain an unincorporated open-source project for now. No incorporation, paid registration, paid professional service, or paid developer account is authorized by this ADR.
 
@@ -20,7 +20,7 @@ A contributor should not need to provide government identification to FORMA, joi
 Adopt four separate control planes:
 
 1. **Source-code contribution:** Open to the public under the project's published licence and contribution rules. Contributors use forks or authorized feature branches and submit pull requests. Contributions are reviewed and tested before inclusion.
-2. **Project governance:** Product direction remains with the three brothers as equal product decision-makers. Repository merge authority remains with `sudo-love-me` under the current policy. Community maintainers may be delegated scoped review or maintenance tasks only through a documented governance change; delegation does not silently transfer final merge or product authority.
+2. **Project governance:** Product direction and repository merge authority remain with the sole founder and maintainer, `sudo-love-me`. External contributors may submit proposals and pull requests. Any future delegation of maintainership must be explicit, scoped, documented and revocable; it does not occur merely through contribution.
 3. **Official application signing:** Production signing credentials are controlled by a designated release authority only when an official release process is established. They are never distributed to contributors, committed to source control, embedded in the application, or placed in ordinary CI logs/artifacts. Debug signing is separate from production signing.
 4. **Official distribution identity:** No legal distributor or official Google developer-account representative is designated at present. Before a future official store/production release, the project must identify the legally responsible publisher and verify the then-current distribution requirements. This is deferred; it is not a current incorporation task and does not prevent source development or community contributions.
 
@@ -30,12 +30,12 @@ Independent forks remain independent projects. Fork maintainers are responsible 
 
 - FORMA remains a public, unincorporated open-source project.
 - No founder shareholding, equity percentages, legal membership, trusteeship or corporate officer roles are created by this project policy.
-- The three brothers retain equal product-decision standing under the existing Team Governance Policy.
+- The founder, `sudo-love-me`, is the sole current product decision-maker and maintainer.
 - `sudo-love-me` retains exclusive final authority to merge changes into `main`.
 - No project funds, paid services, paid registrations, incorporation expenses, or paid account subscriptions are authorized by this ADR.
 - Development previews may be built and shared through available free project infrastructure, subject to its terms, quotas, expiry limits and security review. Such artifacts are not represented as official store releases or production-signed builds.
 - Do not solicit funds as a registered nonprofit, issue tax-deductible donation representations, claim SEC registration, or claim BIR tax exemption.
-- Any future donation, grant, sponsorship, paid service, or incorporation proposal requires a separate decision by the three brothers before any commitment or representation is made.
+- Any future donation, grant, sponsorship, paid service, or incorporation proposal requires a separate explicit decision by the founder before any commitment or representation is made.
 - Project assets and intellectual property remain with their actual existing rights holders unless a separate written licence or assignment is knowingly approved. This ADR does not transfer ownership.
 
 ## Release trust model
@@ -47,7 +47,7 @@ Public contributors
 Fork / pull request
        |
        v
-Automated checks + human review
+Automated checks + documented solo-maintainer self-review
        |
        v
 Approved main branch (repository governance)
@@ -69,7 +69,7 @@ The public repository and CI system are not trusted to hold production private k
 
 ### Contribution and review
 - Keep contribution instructions, licence terms, code of conduct and security reporting instructions public and consistent.
-- Require focused pull requests, review, tests and dependency/licence review.
+- Require focused pull requests, documented solo-maintainer diff review, tests and dependency/licence review. Do not fabricate a second human approval.
 - Do not grant write, maintain or admin access merely to enable contributions.
 - Use least privilege and periodically review collaborators and GitHub App permissions.
 - Treat all pull-request code, workflow changes, actions, dependencies and artifacts as untrusted until reviewed.
@@ -83,7 +83,7 @@ The public repository and CI system are not trusted to hold production private k
 
 ### Release pipeline
 - Keep development-preview workflows separate from any future privileged release workflow.
-- Pin third-party CI actions to immutable commit SHAs when the workflow is next hardened; review updates.
+- Pin third-party CI actions to immutable commit SHAs and review updates.
 - Separate untrusted PR validation from privileged release jobs.
 - Do not expose signing credentials to fork-originated workflows or untrusted code.
 - Preserve source commit, build workflow reference, dependency inventory, artifact digest and test evidence for preview builds where practical.
@@ -110,9 +110,9 @@ The public repository and CI system are not trusted to hold production private k
 ### Positive
 - Anyone can contribute without becoming a verified Android publisher.
 - No incorporation or paid developer-account commitment is made now.
-- Product governance and repository authority remain as already documented.
+- Product governance and repository authority are consolidated in the solo-maintainer policy.
 - Production signing authority remains separate from community contribution.
-- The project can revisit legal structure only when there is an agreed and funded need.
+- The founder can revisit legal structure only when there is an approved and funded need.
 
 ### Costs and limitations
 - FORMA is not a registered corporation, foundation or legally incorporated nonprofit.
@@ -124,7 +124,7 @@ The public repository and CI system are not trusted to hold production private k
 ## Required follow-up
 
 ### Current phase — no-spend project controls
-- [ ] The three brothers review and approve this ADR.
+- [ ] The sole founder reviews and adopts this ADR.
 - [ ] Keep the project unincorporated and do not incur registration or professional-service costs.
 - [ ] Review the dependency-metadata automation that currently writes directly to `main`.
 - [ ] Pin third-party CI actions to immutable commit SHAs as a separately reviewed hardening change.
@@ -142,7 +142,7 @@ The public repository and CI system are not trusted to hold production private k
 
 ## Verification
 
-This ADR is considered operational only after the three brothers approve it and current-phase controls have evidence. It does not certify legal nonprofit status, tax exemption, production signing, Google registration or production-release readiness.
+This ADR is considered operational only after the sole founder adopts it and current-phase controls have evidence. It does not certify legal nonprofit status, tax exemption, production signing, Google registration or production-release readiness.
 
 ## Repository baseline inspected on 27 December 2026
 
@@ -152,6 +152,6 @@ The following observations were verified against the repository during preparati
 - The checked-in Android workflow builds and uploads a debug APK. The inspected `app/build.gradle.kts` contains no production signing configuration. No official production signing/release pipeline was identified in the inspected workflow.
 - The Android CI workflow's separate dependency-metadata job runs on pushes to `main` with `contents: write` and pushes generated metadata directly to `main`. This is an existing automation exception to the documented pull-request workflow and must be reviewed.
 - The inspected workflow references GitHub Actions by version tags (for example, `actions/checkout@v5`) rather than immutable commit SHAs.
-- The repository has an active branch ruleset named `Protect main` targeting `refs/heads/main`. It requires one approving review, dismisses stale approvals after new pushes, requires approval of the latest push, requires review-thread resolution, and blocks branch deletion and non-fast-forward updates. Its bypass actor is the repository role with pull-request-only bypass. The ruleset does not currently require any CI status check. The legacy branch-protection endpoint reports protection disabled; the active ruleset is the relevant control observed in the API. The current workflow hardening PR separately removes CI write access and direct pushes to `main`.
+- The repository has an active branch ruleset named `Protect main` targeting `refs/heads/main`. It requires one approving review, dismisses stale approvals after new pushes, requires approval of the latest push, requires review-thread resolution, and blocks branch deletion and non-fast-forward updates. Its bypass actor is the repository role with pull-request-only bypass. The ruleset does not currently require any CI status check. The legacy branch-protection endpoint reports protection disabled; the active ruleset is the relevant control observed in the API. PR #60 proposes to remove CI write access and direct pushes to `main`; its final branch state and checks must be verified before merge.
 
 These findings are not release approval. No production release or legal registration is being undertaken in this phase.
