@@ -7,7 +7,7 @@
 
 ## Context
 
-FORMA is an open-source Android-first project licensed under Apache-2.0. The project expects contributions from developers outside the founding team. Android developer verification and app-registration requirements make it important to distinguish the identity of an official distributor from the identities of people who contribute source code.
+FORMA is an open-source Android-first project licensed under Apache-2.0. The project welcomes contributions from developers outside the founder-led maintainer role. Android developer verification and app-registration requirements make it important to distinguish the identity of an official distributor from the identities of people who contribute source code.
 
 The current governance model has one founder and sole product decision-maker, `sudo-love-me`, who also retains final repository merge authority. The Master Design & Engineering Standard requires signing and deployment configuration to be controlled outside public source control.
 
