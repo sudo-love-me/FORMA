@@ -1,0 +1,55 @@
+name: Temporary Dependency Metadata Diagnostic
+
+on:
+  push:
+    branches:
+      - security/harden-android-ci-no-direct-main-writes
+
+permissions:
+  contents: read
+
+jobs:
+  regenerate-candidate-metadata:
+    name: Generate candidate dependency lock and checksum metadata
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools;platforms;android-36;build-tools;36.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: true
+
+      - name: Generate candidate locks and checksums in disposable runner workspace
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --dependency-verification strict \
+            --update-locks com.google.guava:guava,org.apache.commons:commons-lang3,org.apache.httpcomponents:httpclient,org.bouncycastle:bcpkix-jdk18on,org.bouncycastle:bcprov-jdk18on,org.bouncycastle:bcutil-jdk18on \
+            --write-locks --write-verification-metadata sha256 \
+            assembleDebug testDebugUnitTest lintDebug
+
+      - name: Print candidate Gradle lock changes
+        run: |
+          set -euo pipefail
+          echo '=== app/gradle.lockfile diff ==='
+          git diff -- app/gradle.lockfile
+          echo '=== verification-metadata.xml component diff ==='
+          git diff -- gradle/verification-metadata.xml
+          echo '=== generated file status ==='
+          git status --short
