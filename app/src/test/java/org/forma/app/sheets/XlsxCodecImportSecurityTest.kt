@@ -16,7 +16,7 @@ class XlsxCodecImportSecurityTest {
             val workbook = entries.getValue("xl/workbook.xml").toString(Charsets.UTF_8)
             entries["xl/workbook.xml"] = workbook.replace(
                 "</workbook>",
-                "<definedNames><definedName name=\"BudgetRange\">Sheet1!$A$1</definedName></definedNames></workbook>"
+                "<definedNames><definedName name=\"BudgetRange\">Sheet1!\$A\$1</definedName></definedNames></workbook>"
             ).toByteArray(Charsets.UTF_8)
         }
 
