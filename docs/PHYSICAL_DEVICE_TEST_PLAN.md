@@ -368,3 +368,23 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 ## 10. Result status for current devices
 
 No physical-device execution is claimed by this plan. All cases remain Not Run until completed on the actual Galaxy A33 and Galaxy A07. Record emulator/CI results separately.
+
+
+## SAF folder-browser acceptance — PR #70
+
+Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder containing only synthetic, non-sensitive files.
+
+| Case | Steps | Expected result |
+|---|---|---|
+| Select a folder | Open FORMA Files, choose a folder through Android's folder picker, grant read access | Selected folder appears; no broad storage permission is requested; write access is not retained |
+| Restart restoration | Force-stop and relaunch FORMA | Selected folder is restored only while the persisted read grant remains valid |
+| Nested browsing | Open several nested folders, then navigate back to the root | Correct folder contents and breadcrumb/path are shown; navigation remains bounded |
+| Open supported files | Open a synthetic PDF, image, CSV and text file from the selected tree | Existing document workflows open the correct file; recent entry is stored without exposing document content in logs |
+| Provider metadata bounds | Use a test provider/folder with many children or unusually long names where available | Listing stops at the configured child limit and rejects invalid metadata without crashing |
+| Permission revoked | Revoke FORMA's folder access in Android settings or remove the grant through the provider | Access fails closed with reselection guidance; no stale file content is shown as current |
+| Switch selected folder | Choose a different test folder while recent files still reference the first | New selection is restored; old tree grant remains only while recent/collection references require it |
+| Remove recent references | Remove recent items and collection references from the old tree | The old tree grant is released only after all references are removed |
+| Remove selected folder | Use the folder removal control | Selected-tree metadata is removed; referenced recent files remain usable only while their persisted read grant remains |
+
+Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
+
