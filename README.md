@@ -114,3 +114,5 @@ FORMA separates open-source contribution from project governance, production sig
 - [Physical-device test plan](docs/PHYSICAL_DEVICE_TEST_PLAN.md)
 - [FORMA Sheets product specification](docs/FORMA_SHEETS_SPEC.md)
 - [FORMA Sheets architecture ADR](docs/adr/ADR-0008-forma-sheets-workbook-architecture.md)
+- [FORMA design system](docs/DESIGN_SYSTEM.md)
+- [User-facing UX design audit](docs/UX_DESIGN_AUDIT.md)
