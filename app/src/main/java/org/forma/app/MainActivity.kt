@@ -2601,9 +2601,11 @@ private fun FormaSheetsHomeScreen(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("${recentWorkbooks.size} files", color = Color(0xFF65B987), fontSize = 12.sp)
+            TextButton(onClick = { showAllRecent = !showAllRecent }) {
+                Text(if (showAllRecent) "Show less" else "See all", color = Color(0xFF65B987), fontSize = 12.sp)
+            }
         }
-        if (recentWorkbooks.isEmpty()) {
+        if (filteredWorkbooks.isEmpty()) {
             Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
                 Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
@@ -2627,7 +2629,7 @@ private fun FormaSheetsHomeScreen(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("Browse all", color = Color(0xFF65B987), fontSize = 12.sp)
+            Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Budget", "Invoice", "Schedule").forEach { template ->
