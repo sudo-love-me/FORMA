@@ -1284,6 +1284,7 @@ internal fun PdfSignatureStudio(
                                     contentDescription = if (passwordVisible) "Hide password" else "Show password"
                                 }
                             ) {
+                                val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 Canvas(modifier = Modifier.size(24.dp)) {
                                     val scale = size.width / 24f
                                     val eye = Path().apply {
@@ -1294,7 +1295,6 @@ internal fun PdfSignatureStudio(
                                         cubicTo(9f * scale, 20f * scale, 5.2f * scale, 17.3f * scale, 2f * scale, 12f * scale)
                                         close()
                                     }
-                                    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     drawPath(eye, iconColor, style = Stroke(width = 1.8f * scale))
                                     drawCircle(iconColor, radius = 3f * scale, center = Offset(12f * scale, 12f * scale))
                                     if (!passwordVisible) {
