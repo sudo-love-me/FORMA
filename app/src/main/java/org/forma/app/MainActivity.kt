@@ -7,6 +7,7 @@ import org.forma.app.sheets.XlsxExportVerifier
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.view.ViewTreeObserver
 import android.content.Intent
 import android.content.ClipData
 import android.graphics.Bitmap
@@ -82,7 +83,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,7 +131,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -409,6 +411,36 @@ private data class FormaPressState(
     val interactionSource: MutableInteractionSource,
     val scale: Float
 )
+
+@Composable
+private fun rememberFormaImeVisibility(): Boolean {
+    val context = LocalContext.current
+    val rootView = (context as? ComponentActivity)?.window?.decorView
+    val imeVisibleState = remember(rootView) { mutableStateOf(false) }
+
+    DisposableEffect(rootView) {
+        if (rootView != null) {
+            val listener = ViewTreeObserver.OnGlobalLayoutListener {
+                val visible = ViewCompat.getRootWindowInsets(rootView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                if (imeVisibleState.value != visible) {
+                    imeVisibleState.value = visible
+                }
+            }
+            rootView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+            ViewCompat.requestApplyInsets(rootView)
+            onDispose {
+                if (rootView.viewTreeObserver.isAlive) {
+                    rootView.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+                }
+            }
+        } else {
+            onDispose {}
+        }
+    }
+
+    return imeVisibleState.value
+}
 
 @Composable
 private fun rememberFormaPressState(): FormaPressState {
@@ -910,8 +942,7 @@ private fun FormaWorkspace(
     onExternalOpenHandled: () -> Unit
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val isImeVisible = rememberFormaImeVisibility()
     val workspaceScope = rememberCoroutineScope()
     val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
