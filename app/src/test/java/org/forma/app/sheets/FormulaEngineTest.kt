@@ -83,15 +83,15 @@ class FormulaEngineTest {
     @Test fun evaluatesLogicalAndTextFunctions() {
         assertEquals(CellValue.BooleanValue(true), result("A1" to CellValue.Formula("=AND(1=1,NOT(FALSE))"), target = "A1"))
         assertEquals(CellValue.BooleanValue(false), result("A1" to CellValue.Formula("=OR(FALSE,NOT(TRUE))"), target = "A1"))
-        assertEquals(CellValue.Text("FORMA"), result("A1" to CellValue.Formula("=CONCATENATE(\\\"FOR\\\",\\\"MA\\\")"), target = "A1"))
-        assertEquals(CellValue.Text("FOR"), result("A1" to CellValue.Formula("=LEFT(\\\"FORMA\\\",3)"), target = "A1"))
-        assertEquals(CellValue.Text("MA"), result("A1" to CellValue.Formula("=RIGHT(\\\"FORMA\\\",2)"), target = "A1"))
-        assertEquals(CellValue.Text("ORM"), result("A1" to CellValue.Formula("=MID(\\\"FORMA\\\",2,3)"), target = "A1"))
-        assertEquals(CellValue.Number(5.0), result("A1" to CellValue.Formula("=LEN(\\\"FORMA\\\")"), target = "A1"))
+        assertEquals(CellValue.Text("FORMA"), result("A1" to CellValue.Formula("=CONCATENATE(\"FOR\",\"MA\")"), target = "A1"))
+        assertEquals(CellValue.Text("FOR"), result("A1" to CellValue.Formula("=LEFT(\"FORMA\",3)"), target = "A1"))
+        assertEquals(CellValue.Text("MA"), result("A1" to CellValue.Formula("=RIGHT(\"FORMA\",2)"), target = "A1"))
+        assertEquals(CellValue.Text("ORM"), result("A1" to CellValue.Formula("=MID(\"FORMA\",2,3)"), target = "A1"))
+        assertEquals(CellValue.Number(5.0), result("A1" to CellValue.Formula("=LEN(\"FORMA\")"), target = "A1"))
     }
 
     @Test fun usesIfErrorFallbackOnlyForErrorValues() {
-        assertEquals(CellValue.Text("safe"), result("A1" to CellValue.Formula("=IFERROR(1/0,\\\"safe\\\")"), target = "A1"))
+        assertEquals(CellValue.Text("safe"), result("A1" to CellValue.Formula("=IFERROR(1/0,\"safe\")"), target = "A1"))
         assertEquals(CellValue.Number(4.0), result("A1" to CellValue.Formula("=IFERROR(2+2,0)"), target = "A1"))
     }
 
