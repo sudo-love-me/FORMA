@@ -72,7 +72,7 @@ class FormaSafFilesTest {
 
     @Test
     fun rejectsMovingFolderIntoDescendant() {
-        val source = Uri.parse("content://provider/tree/root/document/root")
+        val source = "content://provider/tree/root/document/root"
         val descendant = "content://provider/tree/root/document/root%2Fchild"
         assertThrows(IllegalArgumentException::class.java) {
             FormaSafFiles.validateMoveTarget(source, descendant, true, true)
