@@ -406,9 +406,19 @@ class FormulaEngine(
             if (node.name == "CONCAT" || node.name == "CONCATENATE") {
                 val values = node.arguments.flatMap { collectArgumentValues(it) ?: return CellValue.Error(ErrorCode.VALUE) }
                 values.firstOrNull { it is CellValue.Error }?.let { return it }
-                val result = values.joinToString("") { asText(it) }
-                return if (result.length <= WorkbookLimits.MAX_CELL_TEXT_LENGTH) CellValue.Text(result)
-                else CellValue.Error(ErrorCode.VALUE)
+
+                // Enforce the cell text limit while appending. Building the full
+                // concatenation before checking its length can allocate hundreds
+                // of megabytes from a bounded range of large imported cells.
+                val result = StringBuilder()
+                for (value in values) {
+                    val part = asText(value)
+                    if (part.length > WorkbookLimits.MAX_CELL_TEXT_LENGTH - result.length) {
+                        return CellValue.Error(ErrorCode.VALUE)
+                    }
+                    result.append(part)
+                }
+                return CellValue.Text(result.toString())
             }
             if (node.name == "ABS") {
                 if (node.arguments.size != 1) return CellValue.Error(ErrorCode.VALUE)
