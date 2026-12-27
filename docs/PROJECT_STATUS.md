@@ -1,165 +1,45 @@
-# FORMA project status
+# FORMA — Current Project Status
 
-**Status date:** 2026-12-25  
-**Overall phase:** Android application foundation and early product validation  
-**Repository:** Public GitHub repository  
-**Project code licence:** Apache-2.0  
-**Release status:** No production release; temporary CI debug APK available for development preview  
-**Latest verified passing CI:** Expanded verification passed in [run 51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822) on commit `acc28e96691bc173ce4d3cc434e84c62cea07cc3`. The run generated dependency locks and SHA-256 verification metadata, verified dependencies in strict mode, built the debug APK, ran unit tests and Android lint, committed generated metadata, uploaded the APK, booted an Android 15 emulator, installed FORMA, and confirmed successful launch without a fatal startup exception. Remaining Phase 1 verification is limited to real-device and provider-specific behaviour. CSV and presentation editor restart recovery is now implemented in commits `07755308d4ba4df43715862b9fd1063a6b6174ae`, `d37594aa1d294da2bfd4093538ff5971072c90d1`, `7239a22ccdc22eefaaf0d13b1346eee7389c3a84`, `fd30dd00aea78f5d2f92ef33118ccf83af857823`, `060adea6bcaf96e3661c621d7ba66d3f06bca044`, `31b1d9a95d51c365ff8405a6146db929a16f6e57`, `1600c55524aadca651ca3f5878ede5826f0bfec4`, `7667998aea36b209877bd606c4c4574ad9f16eb2`, `4d3ce3e2a02d602a792a71687ea5baa8da4ae49c`, and `36b4ac2f9d2a8c9d13876f5322b4450dbc29aa1d`; CI is pending.
+**Status date:** 27 December 2026  
+**Main commit:** `e35c76667624e91ca19218101681ded59fd14a91`  
+**Latest main verification:** [Android CI run #1149](https://github.com/sudo-love-me/FORMA/actions/runs/52096374232) — successful  
+**Project model:** Public Apache-2.0 Android open-source productivity application  
+**Maintainer:** One founder and repository owner  
+**Legal status:** Unincorporated project; nonprofit-oriented intent only; no registered nonprofit or tax-exempt status  
+**Release status:** No production release, production signing or official distribution setup  
+**Cost status:** Zero-spending constraint
 
-## Lifecycle and navigation restoration
+## Verified merged work
 
-- Workspace destination, active document URI, PDF page, note editor fields, and presentation-editor visibility use saveable Compose state so Android can restore the visible workspace after activity recreation.
-- CSV and presentation content continue to use app-private draft storage rather than placing document contents in the activity saved-state Bundle.
-- Plain-text note drafts now flush immediately on the activity's `ON_STOP` lifecycle event in addition to the existing 500 ms autosave debounce. This reduces the chance that the final edits are lost when Android backgrounds the app and reclaims its process.
-- Restored document URIs still pass through the existing persisted-permission and recovery handling; saved navigation state does not grant file access by itself.
+- PR #60 — hardened Android CI and removed direct dependency-metadata writes to `main`.
+- PR #62 — encrypted asynchronous editor draft storage.
+- PR #63 — PDF preview input/page limits, bounded rendering and bitmap lifecycle handling.
+- PR #66 — CSV strict UTF-8 handling and editor draft recovery reconciliation.
+- The current `main` Android build, unit tests, lint and emulator smoke test passed on run #1149.
+- Sheets source, formula engine, XLSX codec, workbook draft store and related tests are present on `main`.
+- Presentation template source and tests are present on `main`.
 
-## Repository work completed
+## Verification limits
 
-The public repository contains:
-- [Download and installation guide](INSTALLATION.md) for the temporary CI-generated Android debug APK.
-- Product direction, staged roadmap, requirements, architecture, and product-quality documentation.
-- Apache-2.0 licence for project-owned code and a third-party licensing review policy.
-- Contribution guide, Code of Conduct, security policy, and issue/PR templates.
-- Initial Kotlin/Jetpack Compose Android workspace with Home, Files, and Settings destinations, including persisted System/Light/Dark appearance selection.
-- Android Storage Access Framework (SAF) file picker.
-- Persistable read access for user-selected files and a local recent-files list (up to 15 entries), including open/reopen and remove actions.
-- Plain-text note creation with a user-selected local save destination.
-- Native, offline PDF page rendering with previous/next navigation and direct page-number navigation (prototype; page-jump CI pending, physical-device testing pending).
-- Native local image preview for supported Android-decoded image formats, with downsampling for large images (prototype; CI passed).
-- Native CSV table editing prototype with quoted-field parsing, editable cells, add-row/add-column actions, Save As, and bounded file/row/column sizes (CI pending).
-- Unit tests for CSV quoting, escaped quotes, embedded newlines, round-trip serialization, malformed fields, and parser limits (CI pending).
-- Basic multi-slide presentation outline editor with slide navigation, add/delete, and Markdown export (not PowerPoint; CI pending).
-- Initial in-app plain-text editing for selected text files up to 1 MB; saving an edited existing file creates a new file rather than overwriting the source.
-- On-device text-draft autosave and recovery for the plain-text editor; drafts remain in app-private preferences and are cleared after successful save or explicit discard.
-- Recent-file recovery: checks persisted read access before reopening; revoked permissions are removed from Recents and the file picker is offered again. PDF, image, and CSV viewers offer a reselection action when the provider reports a missing file or access denial. Recovery classification deliberately excludes file-size and format errors.
-- Save As resilience: CSV and presentation export content remains in the active editor after picker cancellation or a write failure, and pending save data is cleared only after a successful write. Text-note cancellation and write failures explicitly confirm that the on-device draft remains available. This change passed Android CI in run [51724842477](https://github.com/sudo-love-me/FORMA/actions/runs/51724842477).
-- On-device CSV and presentation draft recovery: CSV edits autosave locally and are associated with the source document URI; presentation slide titles and bodies autosave locally. Both restore after app relaunch: the latest unsaved CSV editor reopens automatically, and an unsaved presentation reopens automatically. CSV drafts clear only after a successful Save As or explicit discard; presentation drafts clear after successful export or explicit discard. The editors identify recovered drafts. Codec tests cover multiple slides, empty fields, punctuation, newlines, Unicode, and malformed recovery data. Latest Android CI is pending.
-- GitHub Actions Android build and unit-test workflow.
-- Product differentiation, cross-module workflow, device-experience, and compatibility-test specifications.
-- Local-AI-first architecture, model governance, and runtime evaluation documentation.
+- Run #1149's Android build/test/lint/emulator job passed.
+- OSV dependency scanning and GitHub Dependency Review were skipped on the main push. The PR #60 OSV scan passed for `app/gradle.lockfile` only; this does not prove all plugin/buildscript/transitive dependencies are free of vulnerabilities.
+- The active `Protect main` ruleset is verified with zero required approvals and pull-request-only changes, but it currently has no required CI status-check contexts. CI is therefore not yet a mandatory ruleset merge gate.
+- Physical-device testing on Samsung Galaxy A33 and A07 is **Not Run**.
+- Sheets is an implemented baseline, not certified Excel Mobile parity. Advanced feature coverage and real workbook compatibility still require testing.
 
-Specifications describe intended behaviour; they are not evidence that the corresponding features are implemented.
+## Active repository reconciliation
 
-## Latest CI evidence
+- PR #68: newer SAF folder browser; exact-head CI passed, but branch is behind/diverged from current `main` and reports merge conflicts. Keep unmerged until rebased/reconciled and reverified.
+- PR #65: older SAF branch; stale and conflicting.
+- PR #58: original governance/docs branch; stale/conflicting and contains old status snapshots. A fresh documentation branch is being prepared.
+- PR #67: closed without merge; its implementation is not to be merged again.
+- PR #46: presentation templates already exist on `main`; old editor/store changes need no duplicate merge.
+- PR #28: PDF helper files overlap merged PDF hardening; remaining Files workspace changes need review.
+- PR #10/#11: old stacked UI branches; no merge without a current-main diff review.
+- PR #55/#56: GridCraft evaluation and isolated build P.O.C.; no production adoption decision.
 
-The plain-text editor passed Android CI in run [51719454865](https://github.com/sudo-love-me/FORMA/actions/runs/51719454865). The native PDF reader and recent-PDF reopening passed in runs [51719795354](https://github.com/sudo-love-me/FORMA/actions/runs/51719795354) and [51719816528](https://github.com/sudo-love-me/FORMA/actions/runs/51719816528). The native image viewer passed in run [51720084830](https://github.com/sudo-love-me/FORMA/actions/runs/51720084830). The CSV editor, parser tests, presentation editor, and PDF page-number navigation passed in [run 51721490325](https://github.com/sudo-love-me/FORMA/actions/runs/51721490325). The recent-text routing update also passed in [run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). CI success is not physical-device verification or release certification. The workflow artifact is temporary and expires after 14 days.
+## Product and legal boundaries
 
-## What remains unverified or unimplemented
+FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. The nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising or paid service has been initiated or authorized.
 
-- Automated verification is green, including recovery classification and editor unit tests, debug build, lint, and Android 15 emulator installation/launch. Still requires physical-device checks across real storage providers: persisted SAF permission after process/device restart, permission revocation, provider-side file removal, and provider-specific Save As failures/cancellation.
-- PDF reading is implemented as an early prototype; annotation, form filling, and editing are not implemented. Physical-device rendering and a representative document-corpus review remain outstanding.
-- No DOCX/XLSX/PPTX/ODF editing engine, raster-image editor, or vector-editing engine is integrated. CSV editing is a limited prototype, not an Excel-compatible workbook editor. The presentation tool exports Markdown outlines, not PPTX slides.
-- No file-format compatibility claims have been validated.
-- llama.cpp is selected only for an isolated local LLM prototype by ADR-001. No runtime is integrated, no model is selected or approved, and no AI feature is implemented. ONNX Runtime remains a candidate for specialist models.
-- No Windows or Linux application has been built.
-- The CI debug APK has not been certified for production distribution.
-
-## Milestone register
-
-| ID | Milestone | Status | Exit evidence |
-| --- | --- | --- | --- |
-| M0 | Repository and governance baseline | Established | Licence and governance files committed |
-| M1 | Product and architecture baseline | Specifications committed; review ongoing | Approved requirements, ADRs, risk and dependency audits |
-| M2 | Android workspace foundation | Initial scaffold and CI workflow established | Reproducible build, tests, and physical-device verification |
-| M3 | File management and SAF | Persistable access and recent-file prototype implemented; provider validation pending | Persisted URI permissions, recent-file recovery, provider and revocation tests |
-| M4 | PDF reader foundation | Design direction established | Working reader prototype and device/corpus verification |
-| M5 | Office engine feasibility | Not started | Prototype, licence review, performance and fidelity evidence |
-| M6 | Creative modules | Not started | Reviewed module plans and working prototypes |
-| M7 | Desktop expansion | Not started | Platform-specific architecture and release verification |
-| M8 | FORMA Local Intelligence | Local-AI-first architecture committed; llama.cpp isolated prototype selected | Model governance, runtime/device benchmarks, offline pilot, privacy and licence tests |
-
-## Working rules
-
-1. Drafted source is not implemented source.
-2. Implemented source is not a passing build.
-3. A passing build is not device verification.
-4. A dependency is not approved until licence, security, maintenance, and distribution conditions are reviewed.
-5. A milestone cannot be complete without recorded acceptance evidence.
-6. Core workflows must remain useful without accounts, cloud services, or AI.
-7. Local AI is preferred; cloud AI must be opt-in, require explicit per-request consent, and never silently receive documents.
-8. Material architecture, cost, licence, and security decisions require documented review.
-
-## Immediate priorities
-
-1. Validate SAF permission persistence/revocation, missing-file recovery, and Save As behaviour on physical Android devices and multiple storage providers.
-2. Verify background/force-stop recovery, PDF and image rendering, clipboard/keyboard behaviour, accessibility, and compact layouts on physical devices.
-3. Implement a synthetic benchmark harness for local AI and specialist inference.
-4. Evaluate office-engine candidates before integration.
-
-## Local AI evaluation status
-
-The runtime and model evaluation framework is documented in [the evaluation plan](18-local-ai-runtime-evaluation-plan.md). llama.cpp is selected for an isolated prototype by [ADR-001](19-adr-local-ai-runtime-prototype.md); production approval and model selection remain deferred pending evidence for suitable on-device language-model workloads. ONNX Runtime remains under consideration for specialist models. Physical-device benchmarks, model licence/provenance review, offline verification, and a recorded go/no-go decision are required before a production dependency is introduced.
-
-
-## CSV editor progress — 2026-12-25
-
-The CSV editing prototype now includes selected-cell/row/column highlighting, row and column insertion and deletion, spreadsheet-safe CSV export, and bounded undo/redo history. The undo/redo integration and its unit tests passed Android CI in [run 51729005837](https://github.com/sudo-love-me/FORMA/actions/runs/51729005837). The verification log records the exact scope and evidence.
-
-These improvements do not make FORMA a full spreadsheet application: formulas, formatting, multi-sheet workbooks, XLSX compatibility, and advanced spreadsheet workflows are not implemented. Physical-device layout and input checks remain outstanding.
-
-
-## CSV clipboard workflow — 2026-12-25
-
-The editor now supports pasting tab-separated clipboard tables from the selected cell. Quoted cells (including tabs inside quoted values) are parsed, the table expands when necessary, and existing cells outside the pasted area are retained. Paste is included in undo/redo history and respects the existing row and column limits. Android CI passed in [run 51729960367](https://github.com/sudo-love-me/FORMA/actions/runs/51729960367).
-
-Clipboard-provider integration, physical-device keyboard behaviour, and narrow-screen layout still require device testing.
-
-
-## Background recovery reliability — 2026-12-25
-
-CSV and presentation editors now flush their latest app-private drafts when the Android activity enters `ON_STOP`, in addition to their existing debounced autosave. Explicit discard suppresses the flush so a discarded draft is not recreated. The implementation passed Android CI in [run 51730392161](https://github.com/sudo-love-me/FORMA/actions/runs/51730392161). Physical-device process-reclaim and background/restore checks remain outstanding.
-
-
-## CSV clipboard copy — 2026-12-25
-
-The CSV editor can now copy the selected cell's plain text to the Android clipboard, complementing tab-separated table paste. The copy action passed Android CI in [run 51730768404](https://github.com/sudo-love-me/FORMA/actions/runs/51730768404). Physical-device clipboard checks remain outstanding.
-
-
-## Reproducible Gradle builds — implementation added, CI pending
-
-The repository now includes the upstream Gradle 9.6.0 wrapper scripts and JAR, with the official wrapper JAR SHA-256 recorded in Gradle's release checksum catalogue. The wrapper distribution URL is pinned to the official Gradle host and its binary ZIP SHA-256 is configured. Android CI now builds and tests through the checked-in wrapper rather than a separately installed Gradle executable. The setup-gradle action's built-in wrapper validation is enabled. Source and documentation are committed; the wrapper-based CI result is pending. Physical developer-machine builds have not yet been exercised.
-
-
-## Reproducible Gradle wrapper — 2026-12-25
-
-The repository now includes the official Gradle 9.6.0 wrapper for Linux/macOS and Windows. The distribution URL is pinned with its published SHA-256 checksum, and Android CI uses the checked-in wrapper for both APK assembly and unit tests. The wrapper-based workflow passed in [run 51733057582](https://github.com/sudo-love-me/FORMA/actions/runs/51733057582). This verifies the CI build path; it does not yet lock every dependency or certify a release build.
-
-
-## Phase 1 execution update — 2026-12-25
-
-- Gradle dependency locking is enabled for all subprojects.
-- Android CI now generates dependency lock state and SHA-256 verification metadata from the resolved build/test graph, then reruns the build, unit tests, and Android lint with strict dependency verification.
-- On successful pushes to main, CI records generated lock/checksum metadata in a dedicated bot commit. Pull-request runs validate the generated metadata without pushing.
-- Android CI now provisions an Android 15 emulator, installs the debug APK, launches FORMA, and checks for a fatal startup crash.
-- The expanded workflow is pending its first result. Until it passes, dependency locking, strict verification, lint, and emulator smoke testing are implementation-in-progress, not verified milestones.
-- A CI emulator smoke test does not replace physical-device/provider testing. Real-device installation, permission revocation, file-provider edge cases, lifecycle recovery, PDF/image rendering, and accessibility/layout review remain open.
-
-
-## Expanded automated verification — passed 2026-12-25
-
-The expanded Android CI pipeline passed in [run 51737741822](https://github.com/sudo-love-me/FORMA/actions/runs/51737741822) on commit `acc28e96691bc173ce4d3cc434e84c62cea07cc3`.
-
-Verified automatically:
-- Checked-in Gradle wrapper validation and pinned Gradle distribution.
-- Dependency lock generation and SHA-256 verification metadata generation.
-- Strict dependency verification.
-- Android debug APK assembly.
-- Android unit tests.
-- Android lint.
-- Generated dependency metadata commit.
-- Debug APK artifact upload.
-- Android 15 emulator provisioning and boot.
-- APK installation and FORMA launch, with a fatal-startup-exception check.
-
-The CI workflow also now serializes main-branch runs and rebases generated metadata before pushing, avoiding races between overlapping CI runs. Emulator provisioning uses an explicit AVD home and enables the runner's KVM device where available.
-
-### Remaining Phase 1 physical-device validation
-
-Only hardware/provider-dependent checks remain:
-1. SAF permissions and file operations across real document providers, including persisted access, revocation, provider-side deletion, and write failures.
-2. Backgrounding, process reclamation, force-stop/restart, and recovery on physical Android devices.
-3. PDF and image rendering on representative physical devices and varied real files.
-4. Physical keyboard, clipboard, accessibility, and compact-screen behaviour across device manufacturers and Android versions.
-
-The emulator launch smoke test is automated and is not part of this remaining manual list. A passing emulator smoke test does not constitute release certification.
+Current development previews are not production releases. Production signing credentials and official distribution identity remain unconfigured.
