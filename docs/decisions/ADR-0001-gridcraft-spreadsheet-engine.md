@@ -6,7 +6,7 @@
 
 ## Context
 
-FORMA Sheets needs a substantially more capable spreadsheet calculation and workbook engine while retaining FORMA's native product experience. The current implementation is a Kotlin/Compose editor with a deliberately bounded XLSX codec and a limited formula evaluator. Its PR explicitly documents unsupported Excel features and rejects unsupported content rather than silently dropping it.
+FORMA Sheets needs a substantially more capable spreadsheet calculation and workbook engine while retaining FORMA's native product experience. The current implementation is a Kotlin/Compose editor with a deliberately bounded XLSX codec and a limited formula evaluator. PR #69 merged this Kotlin/Compose baseline with bounded formula evaluation, XLSX import/export, encrypted recovery and explicit rejection of unsupported content rather than silent data loss.
 
 GridCraft provides a Rust spreadsheet engine with a Kotlin/Compose Android application. Public documentation advertises a broad formula library, dynamic arrays, XLSX support, charts, data features and PivotTable commands. The upstream engine explicitly identifies itself as alpha and estimates approximately 50% readiness for real-world work. The Android app README does not, by itself, prove full PivotTable create/edit/refresh parity.
 
@@ -20,7 +20,7 @@ Do not:
 - Fork or adopt GridCraft's complete Android application as FORMA's UI.
 - Add GridCraft's Rust/native dependencies to the production application yet.
 - Raise FORMA's minimum Android version without an explicit product decision.
-- Remove the current Sheets engine or change PR #52's target architecture based only on README claims.
+- Remove the current Sheets engine or change PR #69's merged baseline based only on README claims.
 
 FORMA continues to own Workbook Home, navigation, accessibility, SAF file access, lifecycle, encrypted recovery, save/export semantics and user-facing capability states.
 
