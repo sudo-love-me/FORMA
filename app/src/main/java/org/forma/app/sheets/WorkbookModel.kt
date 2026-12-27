@@ -9,6 +9,30 @@ import java.util.UUID
  * Empty cells are absent from the worksheet map, so large blank areas do not
  * allocate a rectangular matrix.
  */
+internal fun isValidXml10Text(value: String): Boolean {
+    var index = 0
+    while (index < value.length) {
+        val current = value[index]
+        val codePoint = when {
+            Character.isHighSurrogate(current) -> {
+                if (index + 1 >= value.length || !Character.isLowSurrogate(value[index + 1])) return false
+                index += 2
+                Character.toCodePoint(current, value[index - 1])
+            }
+            Character.isLowSurrogate(current) -> return false
+            else -> {
+                index++
+                current.code
+            }
+        }
+        val valid = codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
+            codePoint in 0x20..0xD7FF || codePoint in 0xE000..0xFFFD ||
+            codePoint in 0x10000..0x10FFFF
+        if (!valid) return false
+    }
+    return true
+}
+
 object WorkbookLimits {
     const val MAX_ROWS = 1_048_576
     const val MAX_COLUMNS = 16_384
@@ -65,7 +89,10 @@ data class CellAddress(val row: Int, val column: Int) : Comparable<CellAddress> 
 sealed interface CellValue {
     data object Blank : CellValue
     data class Text(val value: String) : CellValue {
-        init { require(value.length <= WorkbookLimits.MAX_CELL_TEXT_LENGTH) { "Cell text exceeds the supported limit." } }
+        init {
+            require(value.length <= WorkbookLimits.MAX_CELL_TEXT_LENGTH) { "Cell text exceeds the supported limit." }
+            require(isValidXml10Text(value)) { "Cell text contains characters that cannot be represented in XML." }
+        }
     }
     data class Number(val value: Double) : CellValue {
         init { require(value.isFinite()) { "Cell numbers must be finite." } }
@@ -75,6 +102,7 @@ sealed interface CellValue {
         init {
             require(expression.startsWith("=")) { "A formula must begin with '='." }
             require(expression.length <= WorkbookLimits.MAX_FORMULA_LENGTH) { "Formula exceeds the supported length." }
+            require(isValidXml10Text(expression)) { "Formula contains characters that cannot be represented in XML." }
         }
     }
     data class Error(val code: ErrorCode) : CellValue
@@ -103,8 +131,8 @@ data class CellStyle(
 ) {
     init {
         require(fontSizeSp in 6..72) { "Font size must be between 6 and 72 points." }
-        require(fontFamily == null || fontFamily.length <= 64) { "Font family name is too long." }
-        require(numberFormat.length <= 128) { "Number format is too long." }
+        require(fontFamily == null || (fontFamily.length <= 64 && isValidXml10Text(fontFamily))) { "Font family name is invalid or too long." }
+        require(numberFormat.length <= 128 && isValidXml10Text(numberFormat)) { "Number format is invalid or too long." }
         require(textColorArgb == null || textColorArgb in 0L..0xFFFFFFFFL)
         require(fillColorArgb == null || fillColorArgb in 0L..0xFFFFFFFFL)
     }
@@ -156,6 +184,7 @@ data class Worksheet(
             require(name.isNotBlank() && name.length <= WorkbookLimits.MAX_SHEET_NAME_LENGTH) {
                 "Worksheet names must contain 1–31 characters."
             }
+            require(isValidXml10Text(name)) { "Worksheet names must contain XML-compatible characters." }
             require(name.none { it in "[]:*?/\\\\'".toCharArray() }) {
                 "Worksheet name contains a character Excel does not allow."
             }
