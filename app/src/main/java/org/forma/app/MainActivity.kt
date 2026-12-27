@@ -868,7 +868,7 @@ private fun FormaWorkspace(
             galleryOpen -> galleryOpen = false
             pdfUri != null -> { pdfUri = null; openPdfToolkitOnLaunch = false }
             imageUri != null -> imageUri = null
-            docxText != null -> { docxText = null; docxTitle = null; docxEditing = false }
+            docxText != null -> { if (docxEditing) docxEditing = false else { docxText = null; docxTitle = null } }
             csvUri != null -> csvUri = null
             isCreatingPresentation -> isCreatingPresentation = false
             isCreatingNote -> isCreatingNote = false
