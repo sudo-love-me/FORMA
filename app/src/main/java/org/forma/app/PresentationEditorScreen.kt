@@ -121,12 +121,14 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 !latestRecoveryUnavailable
             ) {
                 draftScope.launch {
-                    val saved = EditorDraftStore.savePresentationAsync(
-                        context,
-                        PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
-                    )
-                    if (!saved) {
-                        draftActionError = "FORMA could not securely save the recovery draft. Your previous saved draft was retained."
+                    if (latestShouldPersist && latestHasStartedPresentation && !latestRecoveryUnavailable) {
+                        val saved = EditorDraftStore.savePresentationAsync(
+                            context,
+                            PresentationDraftCodec.encode(latestSlides.map { it.title to it.body })
+                        )
+                        if (!saved) {
+                            draftActionError = "FORMA could not securely save the recovery draft. Your previous saved draft was retained."
+                        }
                     }
                 }
             }
