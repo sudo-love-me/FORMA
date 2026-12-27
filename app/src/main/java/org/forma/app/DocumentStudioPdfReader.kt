@@ -617,14 +617,15 @@ private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri
             }
             var bitmap: Bitmap? = null
             try {
-                bitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(AndroidColor.WHITE)
+                val outputBitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+                bitmap = outputBitmap
+                outputBitmap.eraseColor(AndroidColor.WHITE)
                 var top = 0
                 pageSizes.forEachIndexed { index, size ->
                     renderer.openPage(index).use { page ->
                         val left = (canvasWidth - size.first) / 2
                         val target = Rect(left, top, left + size.first, top + size.second)
-                        page.render(bitmap, target, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        page.render(outputBitmap, target, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         top = Math.addExact(top, size.second)
                     }
                 }
