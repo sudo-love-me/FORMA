@@ -265,6 +265,7 @@ object XlsxCodec {
                     currentRowIndex = row
                     val rawHeight = parser.getAttributeValue(null, "ht")
                     if (rawHeight != null) {
+                        if (rawRow == null) throw IOException("Custom row height requires an explicit row reference.")
                         val height = rawHeight.toDoubleOrNull()
                         if (height == null || !height.isFinite() || height !in 8.0..409.0) {
                             throw IOException("Row height is outside the supported range.")
