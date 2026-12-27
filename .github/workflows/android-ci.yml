@@ -63,6 +63,21 @@ jobs:
             echo "::endgroup::"
           done
 
+      # TEMPORARY: generate candidate lock/checksum changes for review, then restore the checked-in files.
+      - name: Diagnose updated dependency locks and checksums
+        continue-on-error: true
+        run: |
+          set +e
+          ./gradlew --no-daemon \
+            --update-locks com.google.guava:guava,org.apache.commons:commons-lang3,org.apache.httpcomponents:httpclient,org.bouncycastle:bcpkix-jdk18on,org.bouncycastle:bcprov-jdk18on,org.bouncycastle:bcutil-jdk18on \
+            --write-locks --write-verification-metadata sha256 \
+            assembleDebug testDebugUnitTest lintDebug
+          status=$?
+          echo "=== Candidate Gradle lock and verification metadata diff (review only) ==="
+          git diff -- app/gradle.lockfile gradle/verification-metadata.xml
+          git checkout -- app/gradle.lockfile gradle/verification-metadata.xml
+          exit $status
+
       - name: Verify locked dependencies, build, tests, and Android lint
         run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
 
