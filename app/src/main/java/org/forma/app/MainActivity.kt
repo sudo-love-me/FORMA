@@ -502,10 +502,12 @@ private fun FormaWorkspace(
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
+    var safTreeLoaded by remember { mutableStateOf(false) }
     val safFolderScope = rememberCoroutineScope()
 
     LaunchedEffect(context) {
         selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+        safTreeLoaded = true
     }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1278,6 +1280,7 @@ private fun FormaWorkspace(
                         formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
                     }
                 },
+                isSafTreeLoaded = safTreeLoaded,
                 selectedSafTreeUri = selectedSafTreeUri,
                 onChooseSafFolder = { chooseSafFolder.launch(null) },
                 onRemoveSafFolder = {
