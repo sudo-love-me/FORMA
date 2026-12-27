@@ -2,11 +2,11 @@
 
 This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
 
-## Current main — queued
+## Current main — passed
 
 - **Workflow:** [Android CI run #1196](https://github.com/sudo-love-me/FORMA/actions/runs/52100500305)
 - **Commit:** `698ef0b9e808715442c87196963cad96e55ae178` (PR #72 merge)
-- **Result:** queued at the last check; do not claim post-PR72 main verification until it completes.
+- **Result:** passed. Dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch succeeded. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
 
 ## Previous main — passed
 
