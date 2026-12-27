@@ -55,7 +55,7 @@ import org.forma.app.EditorDraftStore
 import org.forma.app.sheets.XlsxCodec
 
 private enum class RibbonTab(val label: String) {
-    HOME("Home"), INSERT("Insert"), FORMULAS("Formulas"),
+    HOME("Home"), INSERT("Insert"), DRAW("Draw"), FORMULAS("Formulas"),
     DATA("Data"), REVIEW("Review"), VIEW("View")
 }
 
@@ -232,25 +232,7 @@ fun FormaSheetsScreen(
             Button(onClick = { onSave(workbook) }) { Text("Save") }
         }
 
-        Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text("fx", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                Text(selectedAddress.toString(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
-            }
-            OutlinedTextField(
-                value = formulaInput,
-                onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Enter value or formula") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
-            )
-            TextButton(onClick = { updateSelected(formulaInput) }) { Text("✓") }
-        }
+
 
         val formulaEngine = remember(activeSheet) { FormulaEngine(activeSheet) }
         val displayRows = 500
@@ -314,6 +296,27 @@ fun FormaSheetsScreen(
                     }
                 }
             }
+        }
+
+
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = if (isLandscape) 2.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("fx", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
+                Text(selectedAddress.toString(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedTextField(
+                value = formulaInput,
+                onValueChange = { formulaInput = it.take(WorkbookLimits.MAX_FORMULA_LENGTH) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { Text("Enter value or formula") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            TextButton(onClick = { updateSelected(formulaInput) }) { Text("✓") }
         }
 
         Row(
@@ -392,6 +395,11 @@ fun FormaSheetsScreen(
                     TextButton(onClick = { showNewSheet = true }) { Text("New sheet") }
                     TextButton(onClick = { status = "Charts are planned for a later compatibility milestone" }) { Text("Chart") }
                     TextButton(onClick = { status = "Table formatting is not available yet" }) { Text("Table") }
+                }
+                RibbonTab.DRAW -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
+                    TextButton(onClick = { status = "Drawing tools are not available yet" }) { Text("Pen") }
+                    TextButton(onClick = { status = "Drawing tools are not available yet" }) { Text("Highlighter") }
+                    TextButton(onClick = { status = "Drawing tools are not available yet" }) { Text("Eraser") }
                 }
                 RibbonTab.FORMULAS -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = if (isLandscape) 1.dp else 6.dp)) {
                     listOf("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "IF").forEach { function ->
