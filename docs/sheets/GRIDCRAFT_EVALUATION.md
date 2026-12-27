@@ -3,7 +3,7 @@
 **Date:** 2026-12-27  
 **Status:** Technical assessment; no production dependency approved  
 **Scope:** Public GridCraft Rust engine and GridCraft for Android repository  
-**Decision owner:** FORMA product decision-makers
+**Decision owner:** FORMA's sole founder and maintainer
 
 ## Executive recommendation
 
@@ -140,7 +140,7 @@ For each case compare values, formulas, styles, objects, workbook metadata and p
 **Pass:** agreed measurable performance budgets, no data loss, no ANRs/crashes in the test matrix, and safe recovery after interrupted operations.
 
 ### POC-6: Product integration decision
-Compare POC results against the existing FORMA editor and user requirements. Record a final ADR with go/no-go, scope, migration plan, fallback plan and remaining gaps. Do not remove the current engine until the product decision-makers approve the trade-off.
+Compare POC results against the existing FORMA editor and user requirements. Record a final ADR with go/no-go, scope, migration plan, fallback plan and remaining gaps. Do not remove the current engine until the the sole founder approves the trade-off.
 
 ## Current status and known gaps
 
