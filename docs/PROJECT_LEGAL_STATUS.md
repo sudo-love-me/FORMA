@@ -69,3 +69,10 @@ At that point, compare the available Philippine legal structures with qualified 
 - [Contributing Guide](../CONTRIBUTING.md)
 - [ADR-0002: Open-Source Governance and Official Release Integrity](decisions/ADR-0002-open-source-governance-and-release-integrity.md)
 - [Official Release and Signing Security Policy](RELEASE_SECURITY_POLICY.md)
+
+
+## Solo-founder and nonprofit-structure constraint
+
+The SEC's published FAQ states that a non-stock corporation must have at least five trustees. SEC eSPARC describes regular registration for domestic corporations with two or more incorporators and lists One Person Corporations under stock corporations. Therefore, the current sole founder cannot form a non-stock corporation alone. This does not prevent the project from remaining unincorporated and open source while it has no budget.
+
+The founder's nonprofit-oriented intention is not a legal status. SEC registration as a non-stock corporation does not automatically establish BIR income-tax exemption; applicable organizational and operational tests must be satisfied. See `docs/PHILIPPINE_LEGAL_STRUCTURE_PREPARATION.md` for the comparison and official references.
