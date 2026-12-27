@@ -39,6 +39,22 @@ class XlsxCodecRoundTripInstrumentedTest {
     }
 
     @Test
+    fun roundTripsFrozenRowsAndColumns() {
+        val sheet = Worksheet(
+            id = "sheet-frozen",
+            name = "Frozen",
+            frozenRows = 2,
+            frozenColumns = 3
+        )
+        val workbook = Workbook("workbook-frozen", "Frozen", listOf(sheet), sheet.id)
+
+        val imported = XlsxCodec.import(XlsxCodec.export(workbook)).activeSheet()
+
+        assertEquals(2, imported.frozenRows)
+        assertEquals(3, imported.frozenColumns)
+    }
+
+    @Test
     fun rejectsHiddenRowsAndColumnsInsteadOfSilentlyChangingTheirVisibility() {
         val original = unzip(XlsxCodec.export(Workbook.blank()))
         val sheetPath = "xl/worksheets/sheet1.xml"
