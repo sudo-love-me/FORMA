@@ -23,11 +23,11 @@ This is the operational register. GitHub PR status and workflow runs must be che
 | [#22](https://github.com/sudo-love-me/FORMA/pull/22) | User-facing UX and visual design audit | Open, draft; reconcile with MDES and current implementation | Consolidate docs and record accepted findings |
 | [#17](https://github.com/sudo-love-me/FORMA/pull/17) | SVG icon system | Open, draft; inspect current icon implementation | Review security, accessibility and design consistency |
 | [#16](https://github.com/sudo-love-me/FORMA/pull/16) | PDF preview memory bounds | Closed as superseded after verifying its renderer/navigation source and tests are byte-identical in PR #28 | Continue with PR #28 after it is rebased and exact-head CI passes |
-| [#15](https://github.com/sudo-love-me/FORMA/pull/15) | Home screen and navigation | Open, draft; inspect against merged navigation/branding work | Triage for supersession and conflicts |
+| [#15](https://github.com/sudo-love-me/FORMA/pull/15) | Home screen and navigation | Open, draft; later comprehensive alternative to #8, not yet device-tested | Select one home/navigation baseline after CI and product-scope review; do not merge both |
 | [#11](https://github.com/sudo-love-me/FORMA/pull/11) | Shared editor header | Open, non-draft; inspect integration with current editor shell | Triage and compatibility review |
-| [#10](https://github.com/sudo-love-me/FORMA/pull/10) | Unified creation centre | Open, non-draft; inspect current creation flows | Triage and compatibility review |
-| [#9](https://github.com/sudo-love-me/FORMA/pull/9) | Files workspace redesign | Open, non-draft; compare with #28 and current Files implementation | Triage duplicate work and choose one baseline |
-| [#8](https://github.com/sudo-love-me/FORMA/pull/8) | WPS-inspired workspace home | Open, non-draft; compare with #15 and merged home work | Triage duplicate work and choose one baseline |
+| [#10](https://github.com/sudo-love-me/FORMA/pull/10) | Unified creation centre | Converted to draft; stacked on #9, which is stacked on #8 and does not target `main` | Rebase onto selected current Home/Files baseline; verify back-stack/navigation and CI |
+| [#9](https://github.com/sudo-love-me/FORMA/pull/9) | Files workspace redesign | Converted to draft; stacked on #8 and overlaps broader SAF Files work in #28 | Port only missing tested behavior after #28 is updated to current `main` |
+| [#8](https://github.com/sudo-love-me/FORMA/pull/8) | WPS-inspired workspace home | Converted to draft; competing alternative to #15 | Choose one home/navigation design; do not merge both |
 
 ## Closed as superseded
 
