@@ -1012,8 +1012,8 @@ private fun FormaWorkspace(
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
-                    csvUri?.let { EditorDraftStore.clearCsv(context, it) }
-                    csvUri = null
+                    val documentUri = csvUri ?: return@CsvEditorScreen false
+                    EditorDraftStore.clearCsvAsync(context, documentUri)
                 }
             )
         } else if (isCreatingPresentation) {
