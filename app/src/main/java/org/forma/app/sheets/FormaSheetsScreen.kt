@@ -523,6 +523,7 @@ fun FormaSheetsScreen(
                 }
             }
         }
+        }
 
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp),
@@ -533,7 +534,6 @@ fun FormaSheetsScreen(
                 Text(if (showRibbon) "⌄ Hide toolbar" else "⌃ Toolbar", fontWeight = FontWeight.SemiBold)
             }
             if (!showRibbon) Text(ribbon.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         }
         Text(
             status,
