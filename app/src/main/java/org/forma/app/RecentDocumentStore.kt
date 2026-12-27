@@ -3,6 +3,7 @@ package org.forma.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -166,6 +167,28 @@ object RecentDocumentStore {
         }
     }
 
+    /**
+     * Returns null when encrypted metadata cannot be authenticated or parsed.
+     * Unknown is treated as referenced so a Keystore failure never revokes a user's grant.
+     */
+    internal fun hasReferencesToTree(context: Context, treeUri: Uri): Boolean? {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
+        return try {
+            prefs.getString(encryptedDocumentsKey, null)?.let {
+                RecentDocumentCrypto.decrypt(it, encryptedDocumentsKey)
+            }
+            prefs.getString(encryptedStarredKey, null)?.let {
+                RecentDocumentCrypto.decrypt(it, encryptedStarredKey)
+            }
+            val prefix = treeUri.toString().trimEnd('/') + "/document/"
+            load(context).any { it.uri.startsWith(prefix) } ||
+                loadStarred(context).any { it.startsWith(prefix) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val updated = loadStarred(context).toMutableSet().apply {
@@ -321,15 +344,30 @@ object RecentDocumentStore {
         val updated = load(context).filterNot { it.uri == document.uri }
         if (!save(context, updated)) return load(context)
 
-        try {
-            context.contentResolver.releasePersistableUriPermission(
-                Uri.parse(document.uri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: SecurityException) {
-            // The encrypted recent entry is removed even if the provider has revoked access.
-        } catch (_: IllegalArgumentException) {
-            // The URI may no longer have a persisted grant.
+        val uri = Uri.parse(document.uri)
+        val persistedUris = try {
+            context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+        if (hasPersistedTreeAccess(document.uri, persistedUris)) {
+            // Tree grants belong to the selected root. Release only after checking
+            // recent files, starred items and collections for remaining references.
+            SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        } else {
+            try {
+                context.contentResolver.releasePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // The encrypted recent entry is removed even if the provider has revoked access.
+            } catch (_: IllegalArgumentException) {
+                // The URI may no longer have a persisted grant.
+            }
         }
         return updated
     }
