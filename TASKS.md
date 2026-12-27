@@ -46,9 +46,9 @@ The connected GitHub controls expose ruleset reads but no ruleset-write operatio
 
 ## 3. FORMA Sheets — P1
 
-PR [#52 — Sheets editor](https://github.com/sudo-love-me/FORMA/pull/52) is open, draft and unmerged at head `57a32bd8651dd1b992a257a6bc400a1eec588bbe`.
+PR [#52 — Sheets editor](https://github.com/sudo-love-me/FORMA/pull/52) is open, draft and unmerged at head `78dd24e83e55b7a3cb82f40f85f7a9a04fac3f0d`.
 
-**Run #985 (historical):** the Android build, strict dependency verification, tests, lint, APK packaging and emulator launch passed, but the OSV job failed under the old workflow, which scanned verification metadata as a lockfile. Current head `57a32bd8651dd1b992a257a6bc400a1eec588bbe` adds `COUNTIF`, `SUMIF`, `AVERAGEIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `COUNTBLANK`, criteria comparisons and bounded wildcards with tests. No exact-head CI is recorded for these formula changes. PR #60 passes exact-head strict CI and lockfile-only OSV on run #1012; sync that baseline after PR #60 merges, then rerun exact-head CI/OSV.
+**Run #985 (historical):** the Android build, strict dependency verification, tests, lint, APK packaging and emulator launch passed, but the OSV job failed under the old workflow, which scanned verification metadata as a lockfile. Current head `78dd24e83e55b7a3cb82f40f85f7a9a04fac3f0d` adds `COUNTIF`, `SUMIF`, `AVERAGEIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `COUNTBLANK`, criteria comparisons and bounded wildcards with tests. No exact-head CI is recorded for these formula changes. PR #60 passes exact-head strict CI and lockfile-only OSV on run #1012; sync that baseline after PR #60 merges, then rerun exact-head CI/OSV.
 
 Additional formula coverage has been added to the bounded AST evaluator: `PRODUCT`, `MOD`, `SQRT`, `POWER`, `INT`, `TRUNC`, `UPPER`, `LOWER` and `TRIM`, with unit tests for numeric boundaries, error cases and text behavior. Do not claim Excel parity.
 
