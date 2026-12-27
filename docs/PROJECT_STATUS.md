@@ -26,8 +26,8 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`. Post-merge ma
 
 - PR #71 — current-main documentation reconciliation, including governance, requirements, PDF Document Studio planning, verification, physical-device acceptance and risk records. The branch was updated after PR #70 merged; exact-head CI for the latest documentation commit is pending (see live PR #71).
 - PR #55/#56 — GridCraft evaluation and isolated build proof only. No production adoption decision.
-- PR #28 — still open as a draft Files workspace/PDF-reader redesign. Its branch is stale and includes broader SAF write operations; do not merge as-is. Any write capability needs a separate explicit write-grant design and current-main review.
-- PR #11 — still open as a draft shared editor-header proposal. Its CSV/presentation changes predate the merged encrypted draft and CSV hardening work; reconcile against current main before deciding whether to port the reusable header.
+- PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
+- PR #11 — closed as stale. Its reusable editor-header component may be reconsidered on a fresh current-main branch, but its older CSV/presentation screen changes were not merged.
 - PR #10 — closed; its creation-centre proposal is superseded by the current Discover destination and its supported Create workflows.
 - PR #22/#23 — closed; the UX audit and design system are consolidated into PR #71.
 - PR #65 and #68 — closed; stale SAF branches superseded by merged PR #70.
