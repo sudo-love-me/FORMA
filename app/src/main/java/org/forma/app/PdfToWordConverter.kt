@@ -32,7 +32,7 @@ internal data class PdfToWordAnalysis(
     val pageText: List<String>
 )
 
-internal fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
+internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
     val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
     try {
         val sourceName = queryPdfDisplayName(context, uri)
@@ -61,7 +61,7 @@ internal fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
                 output.fd.sync()
             }
         } ?: error("FORMA could not read the selected PDF.")
-        return extractPdfTextFromFile(context, temporaryPdf, sourceName)
+        return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
     } finally {
         temporaryPdf.delete()
     }
@@ -70,16 +70,15 @@ internal fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
 internal fun extractPdfTextFromFile(
     context: Context,
     pdfFile: File,
-    sourceName: String
+    sourceName: String,
+    password: String = ""
 ): PdfToWordAnalysis {
     PDFBoxResourceLoader.init(context.applicationContext)
     PDDocument.load(
         pdfFile,
+        password,
         MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
     ).use { document ->
-        require(!document.isEncrypted) {
-            "This PDF is password-protected. Unlocking is not available in this conversion workflow yet."
-        }
         val pageCount = document.numberOfPages
         require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) {
             "This PDF must contain between 1 and 500 pages."
@@ -262,7 +261,7 @@ internal fun pdfToWordSafeError(failure: Exception): String {
     return when {
         failure is SecurityException -> "FORMA cannot access this PDF. Choose it again and grant access."
         message.contains("password", ignoreCase = true) || message.contains("encrypted", ignoreCase = true) ->
-            "This PDF is password-protected. Unlocking is not available in this conversion workflow yet."
+            "The PDF could not be unlocked. Check the password and try again."
         message.contains("No selectable text", ignoreCase = true) || message.contains("OCR", ignoreCase = true) ->
             "No selectable text was found. This may be a scanned PDF; OCR is not included."
         message.contains("15 MB", ignoreCase = true) ||
