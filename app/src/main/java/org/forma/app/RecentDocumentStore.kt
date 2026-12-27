@@ -485,10 +485,12 @@ object RecentDocumentStore {
         if (value.any { Character.isISOControl(it) }) return false
 
         return try {
-            val uri = Uri.parse(value)
+            // java.net.URI is available in local JVM tests; Android Uri is a platform
+            // type and is not reliably executable in the plain unit-test runtime.
+            val uri = java.net.URI(value)
             uri.scheme.equals("content", ignoreCase = true) &&
-                !uri.authority.isNullOrBlank() &&
-                !uri.path.isNullOrBlank()
+                !uri.rawAuthority.isNullOrBlank() &&
+                !uri.rawPath.isNullOrBlank()
         } catch (_: Exception) {
             false
         }
