@@ -1800,6 +1800,44 @@ private fun FormaWorkspace(
                     formaCollections.forEach { collection ->
                         formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
                     }
+                    workspaceScope.launch(Dispatchers.IO) {
+                        SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                    }
+                },
+                isSafTreeLoaded = safTreeLoaded,
+                selectedSafTreeUri = selectedSafTreeUri,
+                onChooseSafFolder = { chooseSafFolder.launch(null) },
+                onRemoveSafFolder = {
+                    workspaceScope.launch {
+                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        if (cleared) {
+                            selectedSafTreeUri = null
+                            Toast.makeText(context, "Selected folder removed.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not safely remove this folder reference. Secure storage was left intact.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    workspaceScope.launch {
+                        try {
+                            val updated = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                            }
+                            recentDocuments = updated
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this folder item.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 }
             )
             WorkspaceTab.SETTINGS -> SettingsContent(
