@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
+          import subprocess
 
           wanted = {
               ("com.google.guava", "guava"),
@@ -81,4 +82,31 @@ jobs:
           missing = wanted - found
           if missing:
               raise SystemExit(f"Missing metadata for: {sorted(missing)}")
+
+          print("=== New component checksum records relative to committed metadata ===")
+          baseline_xml = subprocess.check_output(
+              ["git", "show", "HEAD:gradle/verification-metadata.xml"],
+              text=True,
+          )
+          baseline_root = ET.fromstring(baseline_xml)
+          baseline_namespace = baseline_root.tag.split("}")[0] + "}" if "}" in baseline_root.tag else ""
+          baseline_components = baseline_root.find(f"{baseline_namespace}components")
+          if baseline_components is None:
+              raise SystemExit("Committed verification metadata has no components element")
+          baseline_keys = {
+              (
+                  component.attrib.get("group", ""),
+                  component.attrib.get("name", ""),
+                  component.attrib.get("version", ""),
+              )
+              for component in baseline_components.findall(f"{baseline_namespace}component")
+          }
+          for component in components.findall(f"{namespace}component"):
+              key = (
+                  component.attrib.get("group", ""),
+                  component.attrib.get("name", ""),
+                  component.attrib.get("version", ""),
+              )
+              if key not in baseline_keys:
+                  print(ET.tostring(component, encoding="unicode"))
           PY
