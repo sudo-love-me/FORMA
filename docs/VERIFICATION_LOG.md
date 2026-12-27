@@ -21,7 +21,7 @@ This log distinguishes exact commit verification from historical runs. A queued,
 
 ## Documentation PR
 
-- **PR #71 — governance and current project documentation:** updated after PR #70 merged; latest exact-head run #1171 was queued at the last check. Any further documentation commit requires its own exact-head run.
+- **PR #71 — governance and current project documentation:** updated after PR #70 merged; exact-head CI for the latest documentation commit is pending. Check the live PR for its current SHA and run. Any further documentation commit requires its own exact-head run.
 
 ## Dependency coverage limitation
 
