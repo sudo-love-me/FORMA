@@ -664,6 +664,8 @@ private fun FormaWorkspace(
     ) { uri: Uri? ->
         val bytes = pendingXlsxBytes
         if (uri == null) {
+            pendingXlsxBytes = null
+            pendingWorkbookId = null
             Toast.makeText(context, "Save cancelled. Your workbook remains open.", Toast.LENGTH_LONG).show()
         } else if (bytes != null) {
             workspaceScope.launch {
@@ -693,6 +695,7 @@ private fun FormaWorkspace(
                         (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
                 } finally {
                     pendingXlsxBytes = null
+                    pendingWorkbookId = null
                 }
             }
         }
