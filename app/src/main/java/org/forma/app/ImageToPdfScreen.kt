@@ -119,6 +119,7 @@ internal fun ImageToPdfScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
+    var pendingPdf by remember { mutableStateOf<File?>(null) }
     val latestImages by rememberUpdatedState(images.toList())
     val latestPendingPdf by rememberUpdatedState(pendingPdf)
     var selectedPage by remember { mutableIntStateOf(0) }
@@ -131,7 +132,6 @@ internal fun ImageToPdfScreen(
     var progress by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("Add images to create your PDF.") }
     var fileName by remember { mutableStateOf("My document") }
-    var pendingPdf by remember { mutableStateOf<File?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
     val saveDocument = rememberLauncherForActivityResult(
@@ -199,16 +199,24 @@ internal fun ImageToPdfScreen(
                             val item = withContext(Dispatchers.IO) {
                                 readImagePdfItem(context, uri)
                             }
-                            val permissionFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                             val currentPixels = images.sumOf { it.sourcePixelCount }
-                            require(currentPixels <= IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS - item.sourcePixelCount) {
-                                "The selected images exceed the combined processing limit. Create a PDF with fewer or smaller images."
+                            try {
+                                require(currentPixels <= IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS - item.sourcePixelCount) {
+                                    "The selected images exceed the combined processing limit. Create a PDF with fewer or smaller images."
+                                }
+                            } catch (failure: Exception) {
+                                if (!item.thumbnail.isRecycled) item.thumbnail.recycle()
+                                throw failure
                             }
-                            val persistedPermission = runCatching {
+                            val permissionFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            val alreadyPersisted = context.contentResolver.persistedUriPermissions.any {
+                                it.uri == uri && it.isReadPermission
+                            }
+                            val ownsPersistedPermission = !alreadyPersisted && runCatching {
                                 context.contentResolver.takePersistableUriPermission(uri, permissionFlags)
                                 true
                             }.getOrDefault(false)
-                            images.add(item.copy(persistedReadPermission = persistedPermission))
+                            images.add(item.copy(persistedReadPermission = ownsPersistedPermission))
                             added++
                         } catch (failure: Exception) {
                             rejected++
