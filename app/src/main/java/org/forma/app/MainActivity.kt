@@ -755,54 +755,56 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            val updated = RecentDocumentStore.remember(context, uri)
-            recentDocuments = updated
-            val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (mimeType == "application/pdf" || uri.lastPathSegment.orEmpty().endsWith(".pdf", true)) {
-                pdfUri = uri.toString()
-            } else if (mimeType.startsWith("image/")) {
-                imageUri = uri.toString()
-            } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
-                csvUri = uri.toString()
-            } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
+            safFolderScope.launch {
                 try {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Could not read this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > 1_048_576) {
-                                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
-                            }
-                            output.write(buffer, 0, count)
+                    val opened = recentStoreMutex.withLock {
+                        withContext(Dispatchers.IO) {
+                            val updated = RecentDocumentStore.remember(context, uri)
+                            val mimeType = context.contentResolver.getType(uri).orEmpty()
+                            val displayName = context.contentResolver.query(
+                                uri,
+                                arrayOf(OpenableColumns.DISPLAY_NAME),
+                                null,
+                                null,
+                                null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }?.takeIf { it.isNotBlank() }
+                                ?: uri.lastPathSegment?.take(255)
+                                ?: "Untitled file"
+                            val text = if (
+                                mimeType == "text/plain" ||
+                                displayName.endsWith(".txt", true)
+                            ) readBoundedUtf8Document(context, uri) else null
+                            Triple(updated, mimeType, displayName to text)
                         }
-                        output.toByteArray()
                     }
-                    val displayName = context.contentResolver.query(
-                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    } ?: "Text file"
-                    noteTitle = displayName.substringBeforeLast('.', displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
-                } catch (error: Exception) {
+                    recentDocuments = opened.first
+                    val mimeType = opened.second
+                    val displayName = opened.third.first
+                    when {
+                        mimeType == "application/pdf" || displayName.endsWith(".pdf", true) ->
+                            pdfUri = uri.toString()
+                        mimeType.startsWith("image/") -> imageUri = uri.toString()
+                        mimeType == "text/csv" || displayName.endsWith(".csv", true) ->
+                            csvUri = uri.toString()
+                        mimeType == "text/plain" || displayName.endsWith(".txt", true) -> {
+                            noteTitle = displayName.substringBeforeLast('.', displayName)
+                            noteBody = opened.third.second.orEmpty()
+                            noteUri = uri.toString()
+                            editorHeading = "Edit text file"
+                            saveButtonLabel = "Save"
+                            isCreatingNote = true
+                        }
+                        else -> openWithInstalledApp(context, RecentDocument(uri.toString(), displayName))
+                    }
+                } catch (failure: Exception) {
                     Toast.makeText(
                         context,
-                        error.message ?: "FORMA could not read this text file.",
+                        failure.message ?: "FORMA could not open this file.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
-            } else {
-                updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
             }
         }
     }
