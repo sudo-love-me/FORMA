@@ -51,6 +51,63 @@ jobs:
       - name: Verify locked dependencies, build, tests, and Android lint
         run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
 
+      # Temporary diagnostic: reveal metadata that strict verification reports missing.
+      # This runs only after a failed strict check and has no write-capable token.
+      - name: Diagnose missing dependency lock and checksum records
+        if: failure()
+        continue-on-error: true
+        run: |
+          cp app/gradle.lockfile /tmp/forma-gradle-lock.before
+          cp gradle/verification-metadata.xml /tmp/forma-verification.before
+          set +e
+          ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest
+          GENERATION_STATUS=$?
+          set -e
+          echo "Dependency metadata generation exit code: $GENERATION_STATUS"
+          if [ "$GENERATION_STATUS" -ne 0 ]; then
+            echo "Generation did not complete; no metadata changes will be proposed."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          before_lock = set(open("/tmp/forma-gradle-lock.before", encoding="utf-8").read().splitlines())
+          after_lock = set(open("app/gradle.lockfile", encoding="utf-8").read().splitlines())
+          print("=== New or changed dependency lock entries ===")
+          for line in sorted(after_lock - before_lock):
+              if line and not line.startswith("#"):
+                  print(line)
+
+          ns = {"m": "https://schema.gradle.org/dependency-verification"}
+          before_root = ET.parse("/tmp/forma-verification.before").getroot()
+          after_root = ET.parse("gradle/verification-metadata.xml").getroot()
+
+          def components(root):
+              result = {}
+              for item in root.findall(".//m:component", ns):
+                  key = (item.get("group"), item.get("name"), item.get("version"))
+                  artifacts = []
+                  for artifact in item.findall("m:artifact", ns):
+                      hashes = []
+                      for digest in list(artifact):
+                          if digest.tag.endswith("sha256"):
+                              hashes.append(digest.get("value"))
+                      artifacts.append((artifact.get("name"), tuple(sorted(hashes))))
+                  result[key] = tuple(sorted(artifacts))
+              return result
+
+          old = components(before_root)
+          new = components(after_root)
+          print("=== New or changed verification components ===")
+          for key in sorted(new):
+              if old.get(key) != new[key]:
+                  print(f"{key[0]}:{key[1]}:{key[2]}")
+                  for artifact, hashes in new[key]:
+                      print(f"  {artifact}: {', '.join(hashes)}")
+          PY
+          echo "=== Metadata diff summary ==="
+          git diff --stat -- app/gradle.lockfile gradle/verification-metadata.xml
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
