@@ -250,6 +250,11 @@ object XlsxCodec {
                     if (parser.getAttributeValue(null, "hidden").isTruthyXmlBoolean()) {
                         throw IOException("Hidden rows are not supported yet.")
                     }
+                    if (parser.getAttributeValue(null, "s") != null ||
+                        parser.getAttributeValue(null, "customFormat").isTruthyXmlBoolean()
+                    ) {
+                        throw IOException("Custom row styles are not supported yet.")
+                    }
                     val rawHeight = parser.getAttributeValue(null, "ht")
                     if (rawHeight != null) {
                         val row = parser.getAttributeValue(null, "r")?.toIntOrNull()
@@ -258,6 +263,9 @@ object XlsxCodec {
                         if (row !in 1..WorkbookLimits.MAX_ROWS || height == null || !height.isFinite() ||
                             height !in 8.0..409.0
                         ) throw IOException("Row height is outside the supported range.")
+                        if (row !in rowHeights && rowHeights.size >= WorkbookLimits.MAX_STORED_ROW_DIMENSIONS) {
+                            throw IOException("Worksheet has too many custom row heights.")
+                        }
                         if (rowHeights.put(row, height) != null) {
                             throw IOException("Workbook contains duplicate row dimensions.")
                         }
