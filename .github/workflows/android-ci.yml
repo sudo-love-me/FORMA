@@ -310,28 +310,8 @@ jobs:
           persist-credentials: false
 
       - name: Scan Gradle dependency lockfile
-        id: scan
         uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
         with:
           scan-args: |-
-            --output-file=results.json
-            --format=json
             --lockfile=./app/gradle.lockfile
-        continue-on-error: true
-
-      - name: Fail if the scanner did not produce results
-        if: steps.scan.outcome == 'failure'
-        run: |
-          if [ ! -s results.json ]; then
-            echo "::error::OSV-Scanner failed without producing a results file; vulnerability status is unknown."
-            exit 1
-          fi
-
-      - name: Report vulnerabilities and enforce severity gate
-        uses: google/osv-scanner-action/osv-reporter-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
-        with:
-          scan-args: |-
-            --output=results.sarif
-            --new=results.json
-            --gh-annotations=false
-            --fail-on-vuln=true
+            --format=table
