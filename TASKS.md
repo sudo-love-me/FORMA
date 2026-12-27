@@ -38,17 +38,17 @@
 - Record device model, Android version, app commit, steps, results, and defects. Emulator results must not be relabelled as physical-device tests.
 
 ### P2 — Documentation reconciliation
-- A fresh documentation branch `docs/solo-maintainer-governance-reconciled` is being prepared from current `main` to replace the stale, conflicting governance PR #58.
+- Fresh documentation PR #71 (`docs/solo-maintainer-governance-reconciled`) is open from current `main`. It now includes governance, status, verification, PDF Document Studio planning, requirements baseline and ADR-0009.
 - Verify the project status, task register, verification log, ruleset record, and governance documents against the current repository before opening/merging the replacement PR.
 
 ### P2 — Stale pull-request cleanup
-- PR #65: superseded SAF branch; close after documenting the replacement.
-- PR #46: presentation template source/tests are already identical to `main`; its old editor/store changes are stale relative to current draft recovery. Reconcile only if a distinct user-visible feature is missing.
+- PR #65: closed as superseded; PR #68 remains the newer SAF proposal but is stale/conflicting.
+- PR #46: closed as duplicate; presentation templates and preview/use workflow are already on `main`.
 - PR #28: PDF helper files overlap the merged PDF hardening; Files workspace changes require a separate diff review.
 - PR #67: closed without merging; do not reopen as a duplicate Sheets implementation.
 - PR #10 and #11: old stacked workspace/editor branches; compare against current screens before any reuse.
 - PR #55 and #56: GridCraft evaluation/P.O.C. only; no production adoption decision has been made.
-- PR #29, #22 and #23: documentation proposals; consolidate only after checking their content against current requirements and roadmap.
+- PR #29: closed; PDF plan, requirements baseline and ADR-0009 are incorporated in PR #71. PRs #22 and #23 remain proposed UX/design documentation and need a current-baseline review.
 
 ## Not started / not authorized
 
