@@ -48,8 +48,11 @@ class PresentationDraftCodecTest {
 
     @Test
     fun rejectsTotalEncodedDraftAboveStorageLimit() {
+        // Supplementary-plane characters use two UTF-16 code units and four UTF-8 bytes.
+        // This reaches the total encoded-size limit without violating the per-field character cap.
+        val largestUtf8Text = "😀".repeat(PresentationDraftCodec.MAX_SLIDE_TEXT_CHARS / 2)
         val slides = List(PresentationDraftCodec.MAX_SLIDES) {
-            "Title" to "x".repeat(PresentationDraftCodec.MAX_SLIDE_TEXT_CHARS)
+            largestUtf8Text to largestUtf8Text
         }
         assertTrue(runCatching { PresentationDraftCodec.encode(slides) }.isFailure)
     }
