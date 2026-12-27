@@ -177,6 +177,7 @@ internal object FormaSafFiles {
             ?: throw IllegalStateException("This provider does not support copying.")
     }
 
+    @androidx.annotation.RequiresApi(29)
     fun moveToFolder(
         context: Context,
         treeUri: Uri,
