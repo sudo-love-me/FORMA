@@ -179,6 +179,18 @@ internal object FormaSafFiles {
         val source = requireTreeDocument(context, treeUri, sourceUri)
         val sourceParent = requireWritableDirectory(context, treeUri, sourceParentUri)
         val targetParent = requireWritableDirectory(context, treeUri, targetParentUri)
+        val sourceIsChildOfExpectedParent = try {
+            DocumentsContract.isChildDocument(
+                context.contentResolver,
+                sourceParent.uri,
+                source.uri
+            )
+        } catch (failure: Exception) {
+            throw IllegalStateException("FORMA could not verify the source folder relationship.", failure)
+        }
+        require(sourceIsChildOfExpectedParent) {
+            "The source item is not inside the selected source folder."
+        }
         if (source.isDirectory) {
             val targetIsDescendant = try {
                 DocumentsContract.isChildDocument(
