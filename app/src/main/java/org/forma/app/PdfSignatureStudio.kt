@@ -1205,6 +1205,50 @@ internal fun PdfSignatureStudio(
         }
     }
 
+    if (showPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) cancelPdfPasswordPrompt() },
+            title = { Text("Unlock protected PDF") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter the password for \"$pdfName\" to continue signing.")
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { value ->
+                            if (value.length <= 256) {
+                                passwordInput = value
+                                passwordError = null
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("PDF password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = passwordError != null,
+                        supportingText = {
+                            Text(passwordError ?: "The password stays in memory only and is not saved in your signing draft.")
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { submitPdfPassword() },
+                    enabled = !busy && passwordInput.isNotEmpty()
+                ) {
+                    Text(if (busy) "Unlocking…" else "Unlock PDF")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { cancelPdfPasswordPrompt() },
+                    enabled = !busy
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showApplyConfirmation) {
         AlertDialog(
             onDismissRequest = { showApplyConfirmation = false },
