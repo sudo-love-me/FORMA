@@ -9,7 +9,7 @@ Merged and CI-verified foundations:
 - Strict UTF-8 CSV parsing, bounded processing and formula-injection mitigation (PR #66).
 - FORMA Sheets workbook home/editor foundation, bounded formulas, XLSX import/export, encrypted recovery and Android instrumentation tests (PR #69).
 
-Read-only SAF folder browsing is in PR #70 and awaits exact-head CI and physical-device acceptance. Physical-device tests remain Not Run on the Samsung Galaxy A33 and A07.
+Read-only SAF folder browsing merged in PR #70 after exact-head build, unit tests, lint, emulator, OSV and Android instrumentation tests passed. Physical-device provider/permission acceptance remains Not Run on the Samsung Galaxy A33 and A07.
 
 Sheets is not full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and advanced OOXML support remain roadmap work; unsupported content is rejected rather than silently discarded.
 
