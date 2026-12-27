@@ -3,6 +3,7 @@ package org.forma.app
 import org.forma.app.sheets.FormaSheetsScreen
 import org.forma.app.sheets.Workbook
 import org.forma.app.sheets.XlsxCodec
+import org.forma.app.sheets.XlsxExportVerifier
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -670,14 +671,25 @@ private fun FormaWorkspace(
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(uri, "wt")
                             ?: throw IllegalStateException("The selected location could not be opened.")
-                        output.use { it.write(bytes) }
+                        output.use { stream ->
+                            stream.write(bytes)
+                            stream.flush()
+                        }
+
+                        // Keep the encrypted recovery draft until the provider confirms
+                        // the complete exported payload can be read back unchanged.
+                        val verificationInput = context.contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("The exported workbook could not be reopened for verification.")
+                        verificationInput.use { stream ->
+                            XlsxExportVerifier.verify(bytes, stream)
+                        }
                     }
                     recentDocuments = RecentDocumentStore.remember(context, uri)
                     pendingWorkbookId?.let { EditorDraftStore.clearWorkbookDraft(context, it) }
                     pendingWorkbookId = null
-                    Toast.makeText(context, "XLSX workbook exported.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "XLSX workbook exported and verified.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
-                    Toast.makeText(context, "Workbook export failed. Your work remains open. " +
+                    Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
                         (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
                 } finally {
                     pendingXlsxBytes = null
