@@ -428,17 +428,20 @@ internal fun PdfSignatureStudio(
                     )
                 }
             }
-            pdfBytes?.fill(0)
-            pdfBytes = null
-            documentUri = null
-            documentIsEncrypted = false
-            pageCount = 0
-            pageIndex = 0
-            stage = SignatureStage.DOCUMENT.name
-            status = "PDF selection cancelled. The previous signing draft, if any, was retained."
-        } else {
-            status = "This signing draft remains locked. Enter the PDF password to continue."
         }
+        // For a restored draft, retain the encrypted recovery record and its URI grant.
+        // For a newly selected PDF, leave any earlier draft untouched until unlock succeeds.
+        pdfBytes?.fill(0)
+        pdfBytes = null
+        documentUri = null
+        documentIsEncrypted = false
+        pageCount = 0
+        pageIndex = 0
+        signaturePng?.fill(0)
+        signaturePng = null
+        stage = SignatureStage.DOCUMENT.name
+        status = passwordPromptForDraft
+            .let { wasDraft -> if (wasDraft) "The saved signing draft was retained. Unlock its PDF when you are ready to continue." else "PDF selection cancelled. Any previous signing draft was retained." }
         passwordPromptForDraft = false
     }
 
