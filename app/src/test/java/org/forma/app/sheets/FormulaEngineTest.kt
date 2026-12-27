@@ -117,6 +117,27 @@ class FormulaEngineTest {
         )
     }
 
+    @Test fun evaluatesAdditionalBoundedMathAndTextFunctions() {
+        assertEquals(CellValue.Number(24.0), result("A1" to CellValue.Formula("=PRODUCT(2,3,4)"), target = "A1"))
+        assertEquals(CellValue.Number(1.0), result("A1" to CellValue.Formula("=MOD(-5,2)"), target = "A1"))
+        assertEquals(CellValue.Number(-1.0), result("A1" to CellValue.Formula("=MOD(5,-2)"), target = "A1"))
+        assertEquals(CellValue.Number(3.0), result("A1" to CellValue.Formula("=SQRT(9)"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.NUM), result("A1" to CellValue.Formula("=SQRT(-1)"), target = "A1"))
+        assertEquals(CellValue.Number(8.0), result("A1" to CellValue.Formula("=POWER(2,3)"), target = "A1"))
+        assertEquals(CellValue.Number(-3.0), result("A1" to CellValue.Formula("=INT(-2.1)"), target = "A1"))
+        assertEquals(CellValue.Number(-2.45), result("A1" to CellValue.Formula("=TRUNC(-2.456,2)"), target = "A1"))
+        assertEquals(CellValue.Text("FORMA"), result("A1" to CellValue.Formula("=UPPER(\"forma\")"), target = "A1"))
+        assertEquals(CellValue.Text("forma"), result("A1" to CellValue.Formula("=LOWER(\"FORMA\")"), target = "A1"))
+        assertEquals(CellValue.Text("FORMA sheets"), result("A1" to CellValue.Formula("=TRIM(\"  FORMA   sheets  \")"), target = "A1"))
+    }
+
+    @Test fun rejectsInvalidArgumentsForAdditionalFunctions() {
+        assertEquals(CellValue.Error(ErrorCode.DIV_ZERO), result("A1" to CellValue.Formula("=MOD(1,0)"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.NUM), result("A1" to CellValue.Formula("=POWER(10,10000)"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.VALUE), result("A1" to CellValue.Formula("=SQRT(\"text\")"), target = "A1"))
+        assertEquals(CellValue.Error(ErrorCode.NUM), result("A1" to CellValue.Formula("=TRUNC(1,16)"), target = "A1"))
+    }
+
     @Test fun boundsConcatenatedRangeOutputBeforeLargeAllocation() {
         val oversizedText = "x".repeat(WorkbookLimits.MAX_CELL_TEXT_LENGTH)
         val worksheet = sheet(
