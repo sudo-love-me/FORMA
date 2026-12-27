@@ -36,32 +36,53 @@ internal object RecentDocumentCrypto {
     private const val tagLengthBits = 128
     private const val ivLengthBytes = 12
     private const val payloadVersion = 1
+    private const val maximumPlaintextBytes = 8 * 1024 * 1024
+    private const val maximumEncodedPayloadCharacters = 11_200_000
+    private const val authenticationTagBytes = tagLengthBits / 8
     private val lock = Any()
 
     fun encrypt(plainText: String, purpose: String): String = synchronized(lock) {
+        val plaintext = plainText.toByteArray(Charsets.UTF_8)
+        if (plaintext.size > maximumPlaintextBytes) {
+            throw GeneralSecurityException("Stored secure data exceeds the supported size limit.")
+        }
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         cipher.updateAAD(aad(purpose))
-        val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(plaintext)
         val payload = byteArrayOf(payloadVersion.toByte()) + cipher.iv + encrypted
-        Base64.encodeToString(payload, Base64.NO_WRAP)
+        val encoded = Base64.encodeToString(payload, Base64.NO_WRAP)
+        if (encoded.length > maximumEncodedPayloadCharacters) {
+            throw GeneralSecurityException("Stored secure data exceeds the supported encoded size limit.")
+        }
+        encoded
     }
 
     fun decrypt(encodedPayload: String, purpose: String): String = synchronized(lock) {
+        if (encodedPayload.isBlank() || encodedPayload.length > maximumEncodedPayloadCharacters) {
+            throw GeneralSecurityException("Stored secure data exceeds the supported encoded size limit.")
+        }
         val payload = try {
             Base64.decode(encodedPayload, Base64.NO_WRAP)
         } catch (failure: IllegalArgumentException) {
             throw GeneralSecurityException("Stored secure data is malformed.", failure)
         }
-        if (payload.size <= 1 + ivLengthBytes || payload[0].toInt() != payloadVersion) {
-            throw GeneralSecurityException("Stored secure data has an unsupported format.")
+        if (payload.size <= 1 + ivLengthBytes + authenticationTagBytes ||
+            payload.size > 1 + ivLengthBytes + maximumPlaintextBytes + authenticationTagBytes ||
+            payload[0].toInt() != payloadVersion
+        ) {
+            throw GeneralSecurityException("Stored secure data has an unsupported or oversized format.")
         }
         val iv = payload.copyOfRange(1, 1 + ivLengthBytes)
         val encrypted = payload.copyOfRange(1 + ivLengthBytes, payload.size)
         val cipher = Cipher.getInstance(transformation)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
         cipher.updateAAD(aad(purpose))
-        String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        val plaintext = cipher.doFinal(encrypted)
+        if (plaintext.size > maximumPlaintextBytes) {
+            throw GeneralSecurityException("Stored secure data exceeds the supported plaintext size limit.")
+        }
+        String(plaintext, Charsets.UTF_8)
     }
 
     private fun getOrCreateKey(): SecretKey {
