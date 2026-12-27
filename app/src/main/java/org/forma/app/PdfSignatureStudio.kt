@@ -534,7 +534,7 @@ internal fun PdfSignatureStudio(
                     activeColor = recovered.activeColor
                     strokeWidth = recovered.strokeWidth
                     typedSignature = recovered.typedText
-                    selectedFontFamily = recovered.fontFamily
+                    selectedFontFamily = normalizeSignatureFontFamily(recovered.fontFamily)
                     pageIndex = recovered.pageIndex.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
                     signatureX = recovered.signatureX
                     signatureY = recovered.signatureY
@@ -546,7 +546,7 @@ internal fun PdfSignatureStudio(
                             when (SignatureMode.valueOf(mode)) {
                                 SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
                                 SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
-                                    renderTypedSignature(it, selectedFontFamily)
+                                    renderTypedSignature(it, selectedFontFamily, context)
                                 }
                                 SignatureMode.IMPORT -> importedSignature?.copyOf()
                             }
@@ -620,7 +620,7 @@ internal fun PdfSignatureStudio(
     fun createCurrentSignature(): ByteArray? {
         return when (SignatureMode.valueOf(mode)) {
             SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
-            SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let { renderTypedSignature(it, selectedFontFamily) }
+            SignatureMode.TYPE -> typedSignature.trim().takeIf { it.isNotEmpty() }?.let { renderTypedSignature(it, selectedFontFamily, context) }
             SignatureMode.IMPORT -> importedSignature?.copyOf()
         }
     }
@@ -827,7 +827,7 @@ internal fun PdfSignatureStudio(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                                     color = premiumNavy,
                                     fontSize = 32.sp,
-                                    fontFamily = FontFamily(signatureTypeface(selectedFontFamily)),
+                                    fontFamily = FontFamily(signatureTypeface(selectedFontFamily, context)),
                                     fontStyle = FontStyle.Normal
                                 )
                                 Text("FONT STYLE", color = premiumGold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
@@ -837,6 +837,10 @@ internal fun PdfSignatureStudio(
                                 ) {
                                     listOf(
                                         "cursive" to "Cursive",
+                                        "dancing_script" to "Dancing Script",
+                                        "homemade_apple" to "Homemade Apple",
+                                        "great_vibes" to "Great Vibes",
+                                        "alex_brush" to "Alex Brush",
                                         "handwritten" to "Handwritten",
                                         "serif" to "Serif",
                                         "simple" to "Simple",
@@ -1528,19 +1532,29 @@ private fun renderSignatureStrokes(
     }
 }
 
-private fun signatureTypeface(fontFamily: String): android.graphics.Typeface {
-    return when (fontFamily) {
+internal fun normalizeSignatureFontFamily(value: String): String = when (value) {
+    "cursive", "handwritten", "casual", "serif", "simple", "mono", "classic",
+    "dancing_script", "homemade_apple", "great_vibes", "alex_brush" -> value
+    else -> "cursive"
+}
+
+private fun signatureTypeface(fontFamily: String, context: Context): android.graphics.Typeface {
+    return when (normalizeSignatureFontFamily(fontFamily)) {
+        "dancing_script" -> context.resources.getFont(R.font.dancing_script)
+        "homemade_apple" -> context.resources.getFont(R.font.homemade_apple)
+        "great_vibes" -> context.resources.getFont(R.font.great_vibes)
+        "alex_brush" -> context.resources.getFont(R.font.alex_brush)
         "cursive" -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
         "handwritten", "casual" -> android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
         "serif" -> android.graphics.Typeface.SERIF
         "simple" -> android.graphics.Typeface.SANS_SERIF
         "mono" -> android.graphics.Typeface.MONOSPACE
         "classic" -> android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD_ITALIC)
-        else -> android.graphics.Typeface.SANS_SERIF
+        else -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
     }
 }
 
-private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
+private fun renderTypedSignature(value: String, fontFamily: String, context: Context): ByteArray {
     require(value.length <= 80 && value.isNotBlank()) { "Enter a valid signature." }
     val bitmap = Bitmap.createBitmap(1_600, 560, Bitmap.Config.ARGB_8888)
     try {
@@ -1548,7 +1562,7 @@ private fun renderTypedSignature(value: String, fontFamily: String): ByteArray {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.BLACK
             textSize = 118f
-            typeface = signatureTypeface(fontFamily)
+            typeface = signatureTypeface(fontFamily, context)
         }
         val measured = paint.measureText(value)
         require(measured <= bitmap.width - 100) { "This signature is too long. Use fewer characters." }
