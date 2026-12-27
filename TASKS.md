@@ -84,7 +84,7 @@ This is the operational register. GitHub PR status and workflow runs must be che
 
 - [ ] Confirm permanent package ID and official distributor identity when a release is planned.
 - [ ] Keep FORMA unincorporated while no-spend remains the requirement.
-- [ ] Revisit non-stock incorporation only if at least five genuine trustees are willing to serve and compliance funding exists; the sole founder cannot meet the SEC-published minimum alone.
+- [ ] Revisit non-stock incorporation only if at least five genuine trustees/members, at least two eligible incorporators, a lawful member/trustee governance model and compliance funding exist. This legal board would exercise corporate powers; it is not the same as software code review.
 - [ ] Verify then-current Google developer verification requirements before distribution.
 - [ ] Establish hardware-backed production signing key custody, backup, recovery and release provenance.
 - [ ] No SEC/BIR registration, legal filing, developer verification, payment or production release has been initiated.
