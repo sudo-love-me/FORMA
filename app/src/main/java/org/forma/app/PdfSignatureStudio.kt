@@ -11,7 +11,6 @@ import android.graphics.Path as AndroidPath
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,11 +84,16 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.rendering.ImageType
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -117,10 +122,16 @@ internal data class SignatureStroke(
     val width: Float
 )
 
-private data class SignaturePagePreview(
+internal data class SignaturePagePreview(
     val bitmap: Bitmap,
     val pageCount: Int,
     val rotation: Int
+)
+
+internal data class PdfSigningInspection(
+    val pageCount: Int,
+    val encrypted: Boolean,
+    val canModify: Boolean
 )
 
 @Composable
@@ -134,7 +145,15 @@ internal fun PdfSignatureStudio(
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
     var mode by rememberSaveable { mutableStateOf(SignatureMode.DRAW.name) }
     var pdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    // PDF passwords are held only in Compose memory; they are never saved in drafts or preferences.
+    var documentPassword by remember { mutableStateOf<String?>(null) }
+    var documentIsEncrypted by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var passwordPromptForDraft by remember { mutableStateOf(false) }
     var documentUri by remember { mutableStateOf<String?>(null) }
+    var previousDraftUri by remember { mutableStateOf<String?>(null) }
     var restoringDraft by remember { mutableStateOf(true) }
     var pdfName by remember { mutableStateOf("PDF document") }
     var pageCount by remember { mutableStateOf(0) }
@@ -187,6 +206,14 @@ internal fun PdfSignatureStudio(
     })
 
     fun closeStudio() {
+        // Never replace a valid recovery draft with a newly selected, still-locked PDF.
+        // A restored locked draft is already safely persisted and needs no password-bearing save.
+        if (documentPassword == null) {
+            passwordInput = ""
+            hostActivity?.requestedOrientation = originalOrientation
+            onClose()
+            return
+        }
         val draft = latestDraftFactory.value()
         if (draft == null) {
             hostActivity?.requestedOrientation = originalOrientation
@@ -198,6 +225,8 @@ internal fun PdfSignatureStudio(
             val saved = withContext(Dispatchers.IO) { SignatureDraftStore.save(context, draft) }
             draft.importedPng?.fill(0)
             if (saved) {
+                documentPassword = null
+                passwordInput = ""
                 hostActivity?.requestedOrientation = originalOrientation
                 onClose()
             } else {
@@ -270,6 +299,12 @@ internal fun PdfSignatureStudio(
         documentUri = null
         pdfBytes?.fill(0)
         pdfBytes = null
+        documentPassword = null
+        passwordInput = ""
+        passwordError = null
+        showPasswordDialog = false
+        passwordPromptForDraft = false
+        documentIsEncrypted = false
         pageCount = 0
         pageIndex = 0
         stage = SignatureStage.DOCUMENT.name
@@ -278,7 +313,7 @@ internal fun PdfSignatureStudio(
     DisposableEffect(hostActivity) {
         val lifecycleOwner = hostActivity as? LifecycleOwner
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
+            if (event == Lifecycle.Event.ON_STOP && documentPassword != null) {
                 val snapshot = latestDraftFactory.value()
                 if (snapshot != null) {
                     CoroutineScope(Dispatchers.IO).launch {
@@ -298,6 +333,8 @@ internal fun PdfSignatureStudio(
             importedSignature?.fill(0)
             pdfBytes?.fill(0)
             outputBytes?.fill(0)
+            documentPassword = null
+            passwordInput = ""
             signaturePng = null
             importedSignature = null
             pdfBytes = null
@@ -310,20 +347,173 @@ internal fun PdfSignatureStudio(
             busy = true
             status = "Checking the selected PDF locally…"
             scope.launch {
+                var loaded: ByteArray? = null
                 try {
-                    runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    }
-                    val (loaded, inspectedPageCount) = withContext(Dispatchers.IO) {
-                        val bytes = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES)
-                        validatePdf(bytes)
-                        bytes to inspectPdfPageCount(context, bytes)
+                    loaded = withContext(Dispatchers.IO) {
+                        readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES).also(::validatePdf)
                     }
                     val displayName = withContext(Dispatchers.IO) { signatureDisplayName(context, uri) }
-                    documentUri?.takeIf { it != uri.toString() }?.let { oldUri ->
+                    val inspection = try {
+                        withContext(Dispatchers.IO) { inspectPdfForSigning(context, loaded!!, "") }
+                    } catch (_: InvalidPasswordException) {
+                        null
+                    }
+
+                    // Keep the selected bytes in memory while the user enters a password.
+                    // The original signing draft is not discarded until the new PDF is unlocked.
+                    previousDraftUri = documentUri?.takeIf { it != uri.toString() }
+                    documentUri = uri.toString()
+                    pdfBytes?.fill(0)
+                    pdfBytes = loaded
+                    loaded = null
+                    pdfName = displayName
+                    passwordInput = ""
+                    passwordError = null
+                    passwordPromptForDraft = false
+
+                    if (inspection == null || (inspection.encrypted && !inspection.canModify)) {
+                        documentPassword = null
+                        documentIsEncrypted = true
+                        pageCount = 0
+                        pageIndex = 0
+                        stage = SignatureStage.DOCUMENT.name
+                        showPasswordDialog = true
+                        passwordError = if (inspection != null) {
+                            "This password permits viewing only. Enter the PDF owner password to sign this document."
+                        } else null
+                        status = "This PDF is password-protected. Enter its password to continue."
+                    } else {
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                        previousDraftUri?.let { oldUri ->
+                            runCatching {
+                                context.contentResolver.releasePersistableUriPermission(
+                                    Uri.parse(oldUri),
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                        }
+                        previousDraftUri = null
+                        SignatureDraftStore.clear(context)
+                        resetSignature()
+                        documentPassword = ""
+                        documentIsEncrypted = inspection.encrypted
+                        pageCount = inspection.pageCount
+                        pageIndex = 0
+                        stage = SignatureStage.CREATE.name
+                        showPasswordDialog = false
+                        val canRecoverAfterExit = context.contentResolver.persistedUriPermissions.any {
+                            it.uri == uri && it.isReadPermission
+                        }
+                        status = if (canRecoverAfterExit) {
+                            "PDF ready. Create a signature to continue."
+                        } else {
+                            "PDF ready, but this storage provider did not grant persistent access. Keep FORMA open or select a PDF from a provider that supports recovery."
+                        }
+                    }
+                } catch (failure: Exception) {
+                    loaded?.fill(0)
+                    status = "FORMA could not open this PDF. Check that it is a valid, accessible PDF and try again."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    fun cancelPdfPasswordPrompt() {
+        passwordInput = ""
+        passwordError = null
+        showPasswordDialog = false
+        documentPassword = null
+        if (!passwordPromptForDraft) {
+            documentUri?.let { selectedUri ->
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(
+                        Uri.parse(selectedUri),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
+        }
+        previousDraftUri = null
+        // For a restored draft, retain the encrypted recovery record and its URI grant.
+        // For a newly selected PDF, leave any earlier draft untouched until unlock succeeds.
+        pdfBytes?.fill(0)
+        pdfBytes = null
+        documentUri = null
+        documentIsEncrypted = false
+        pageCount = 0
+        pageIndex = 0
+        signaturePng?.fill(0)
+        signaturePng = null
+        stage = SignatureStage.DOCUMENT.name
+        val wasDraft = passwordPromptForDraft
+        status = if (wasDraft) {
+            "The saved signing draft was retained. Unlock its PDF when you are ready to continue."
+        } else {
+            "PDF selection cancelled. Any previous signing draft was retained."
+        }
+        passwordPromptForDraft = false
+    }
+
+    fun submitPdfPassword() {
+        val source = pdfBytes
+        val candidate = passwordInput
+        if (source == null) {
+            passwordError = "Select the PDF again before entering its password."
+            return
+        }
+        if (candidate.isEmpty()) {
+            passwordError = "Enter the PDF password."
+            return
+        }
+        if (candidate.length > 256 || candidate.any { it == '\u0000' }) {
+            passwordError = "The password is too long or contains an unsupported character."
+            return
+        }
+
+        busy = true
+        passwordError = null
+        scope.launch {
+            try {
+                val inspection = withContext(Dispatchers.IO) {
+                    inspectPdfForSigning(context, source, candidate)
+                }
+                if (inspection.encrypted && !inspection.canModify) {
+                    passwordError = "That password only permits viewing. Enter the PDF owner password to sign."
+                    return@launch
+                }
+
+                documentPassword = candidate
+                documentIsEncrypted = inspection.encrypted
+                pageCount = inspection.pageCount
+                pageIndex = pageIndex.coerceIn(0, (inspection.pageCount - 1).coerceAtLeast(0))
+                if (passwordPromptForDraft && stage == SignatureStage.PLACE.name) {
+                    signaturePng = withContext(Dispatchers.IO) {
+                        when (SignatureMode.valueOf(mode)) {
+                            SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
+                            SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
+                                renderTypedSignature(it, selectedFontFamily, context)
+                            }
+                            SignatureMode.IMPORT -> importedSignature?.copyOf()
+                        }
+                    }
+                }
+                if (!passwordPromptForDraft) {
+                    documentUri?.let { selectedUri ->
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                Uri.parse(selectedUri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    previousDraftUri?.let { oldUri ->
                         runCatching {
                             context.contentResolver.releasePersistableUriPermission(
                                 Uri.parse(oldUri),
@@ -331,28 +521,22 @@ internal fun PdfSignatureStudio(
                             )
                         }
                     }
+                    previousDraftUri = null
                     SignatureDraftStore.clear(context)
                     resetSignature()
-                    pdfBytes?.fill(0)
-                    documentUri = uri.toString()
-                    pdfBytes = loaded
-                    pdfName = displayName
-                    pageCount = inspectedPageCount
-                    pageIndex = 0
                     stage = SignatureStage.CREATE.name
-                    val canRecoverAfterExit = context.contentResolver.persistedUriPermissions.any {
-                        it.uri == uri && it.isReadPermission
-                    }
-                    status = if (canRecoverAfterExit) {
-                        "PDF ready. Create a signature to continue."
-                    } else {
-                        "PDF ready, but this storage provider did not grant persistent access. Keep FORMA open or select a PDF from a provider that supports recovery."
-                    }
-                } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not open this PDF."
-                } finally {
-                    busy = false
                 }
+                passwordInput = ""
+                passwordError = null
+                showPasswordDialog = false
+                passwordPromptForDraft = false
+                status = "PDF unlocked locally. Your original password protection will be retained in the signed copy."
+            } catch (_: InvalidPasswordException) {
+                passwordError = "Incorrect password. Check it and try again."
+            } catch (_: Exception) {
+                passwordError = "FORMA could not unlock this PDF with that password. Check the password and document format."
+            } finally {
+                busy = false
             }
         }
     }
@@ -460,6 +644,9 @@ internal fun PdfSignatureStudio(
 
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val bytes = outputBytes
+        val password = documentPassword ?: ""
+        val expectedEncryption = documentIsEncrypted
+        val expectedPageCount = pageCount
         if (uri == null || bytes == null) {
             status = "Save cancelled. The original PDF remains unchanged."
         } else {
@@ -472,8 +659,19 @@ internal fun PdfSignatureStudio(
                             stream.flush()
                         } ?: error("The selected save location could not be opened.")
                         val written = readSignatureInput(context, uri, SIGNATURE_MAX_PDF_BYTES * 2)
-                        require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
-                            "FORMA could not verify the saved PDF. Choose another destination and try again."
+                        try {
+                            require(MessageDigest.isEqual(sha256(bytes), sha256(written))) {
+                                "FORMA could not verify the saved PDF. Choose another destination and try again."
+                            }
+                            val verification = inspectPdfForSigning(context, written, password)
+                            require(verification.encrypted == expectedEncryption) {
+                                "The saved copy did not retain the source PDF's password protection. The file was not accepted."
+                            }
+                            require(verification.pageCount == expectedPageCount) {
+                                "The saved PDF page count changed unexpectedly. The file was not accepted."
+                            }
+                        } finally {
+                            written.fill(0)
                         }
                     }
                     RecentDocumentStore.remember(context, uri)
@@ -488,6 +686,9 @@ internal fun PdfSignatureStudio(
                         }
                     }
                     documentUri = null
+                    documentPassword = null
+                    passwordInput = ""
+                    documentIsEncrypted = false
                     bytes.fill(0)
                     outputBytes = null
                     pdfBytes?.fill(0)
@@ -521,14 +722,20 @@ internal fun PdfSignatureStudio(
                     status = "A signing draft was found, but Android no longer grants access to its PDF. Select the original PDF again to continue."
                 } else {
                     val recoveredPdf = withContext(Dispatchers.IO) {
-                        readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also {
-                            validatePdf(it)
-                        }
+                        readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also(::validatePdf)
+                    }
+                    val inspection = try {
+                        withContext(Dispatchers.IO) { inspectPdfForSigning(context, recoveredPdf, "") }
+                    } catch (_: InvalidPasswordException) {
+                        null
                     }
                     documentUri = recovered.documentUri
+                    pdfBytes?.fill(0)
                     pdfBytes = recoveredPdf
                     pdfName = recovered.documentName
-                    pageCount = withContext(Dispatchers.IO) { inspectPdfPageCount(context, recoveredPdf) }
+                    documentIsEncrypted = inspection?.encrypted ?: true
+                    documentPassword = if (inspection == null || (inspection.encrypted && !inspection.canModify)) null else ""
+                    pageCount = inspection?.pageCount ?: 0
                     stage = runCatching { SignatureStage.valueOf(recovered.stage).name }.getOrDefault(SignatureStage.CREATE.name)
                     mode = runCatching { SignatureMode.valueOf(recovered.mode).name }.getOrDefault(SignatureMode.DRAW.name)
                     activeColor = recovered.activeColor
@@ -541,20 +748,30 @@ internal fun PdfSignatureStudio(
                     signatureWidth = recovered.signatureWidth
                     strokes = recovered.strokes
                     importedSignature = recovered.importedPng
-                    if (stage == SignatureStage.PLACE.name) {
-                        signaturePng = withContext(Dispatchers.IO) {
-                            when (SignatureMode.valueOf(mode)) {
-                                SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
-                                SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
-                                    renderTypedSignature(it, selectedFontFamily, context)
+                    if (documentPassword == null) {
+                        showPasswordDialog = true
+                        passwordPromptForDraft = true
+                        passwordInput = ""
+                        passwordError = if (inspection != null) {
+                            "This password permits viewing only. Enter the PDF owner password to sign this document."
+                        } else null
+                        status = "Your signing draft is restored, but the PDF must be unlocked before you can continue."
+                    } else {
+                        if (stage == SignatureStage.PLACE.name) {
+                            signaturePng = withContext(Dispatchers.IO) {
+                                when (SignatureMode.valueOf(mode)) {
+                                    SignatureMode.DRAW -> if (strokes.isEmpty()) null else renderSignatureStrokes(strokes)
+                                    SignatureMode.TYPE -> typedSignature.takeIf { it.isNotBlank() }?.let {
+                                        renderTypedSignature(it, selectedFontFamily, context)
+                                    }
+                                    SignatureMode.IMPORT -> importedSignature?.copyOf()
                                 }
-                                SignatureMode.IMPORT -> importedSignature?.copyOf()
                             }
                         }
+                        status = "Your encrypted signing draft has been restored."
                     }
                     landscapeMode = false
                     hostActivity?.requestedOrientation = originalOrientation
-                    status = "Your encrypted signing draft has been restored."
                 }
             }
         } catch (failure: Exception) {
@@ -565,12 +782,12 @@ internal fun PdfSignatureStudio(
     }
 
     LaunchedEffect(
-        documentUri, stage, mode, activeColor, strokeWidth, typedSignature,
+        documentUri, documentPassword, stage, mode, activeColor, strokeWidth, typedSignature,
         selectedFontFamily, pageIndex, signatureX, signatureY, signatureWidth,
         strokes, importedSignature
     ) {
         val uri = documentUri ?: return@LaunchedEffect
-        if (restoringDraft) return@LaunchedEffect
+        if (documentPassword == null || restoringDraft) return@LaunchedEffect
         delay(350)
         val draft = SignatureDraft(
             documentUri = uri,
@@ -595,13 +812,14 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    LaunchedEffect(pdfBytes, pageIndex, documentUri) {
+    LaunchedEffect(pdfBytes, pageIndex, documentUri, documentPassword) {
         val source = pdfBytes ?: return@LaunchedEffect
+        val password = documentPassword ?: return@LaunchedEffect
         val sourceUri = documentUri?.let(Uri::parse) ?: return@LaunchedEffect
         previewLoading = true
         try {
             val rendered = withContext(Dispatchers.IO) {
-                renderSignaturePage(context, sourceUri, source, pageIndex)
+                renderSignaturePage(context, sourceUri, source, password, pageIndex)
             }
             // Do not recycle a bitmap while a Compose Image may still reference it.
             previewBitmap = rendered.bitmap
@@ -1026,6 +1244,50 @@ internal fun PdfSignatureStudio(
         }
     }
 
+    if (showPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) cancelPdfPasswordPrompt() },
+            title = { Text("Unlock protected PDF") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter the password for \"$pdfName\" to continue signing.")
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { value ->
+                            if (value.length <= 256) {
+                                passwordInput = value
+                                passwordError = null
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("PDF password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = passwordError != null,
+                        supportingText = {
+                            Text(passwordError ?: "The password stays in memory only and is not saved in your signing draft.")
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { submitPdfPassword() },
+                    enabled = !busy && passwordInput.isNotEmpty()
+                ) {
+                    Text(if (busy) "Unlocking…" else "Unlock PDF")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { cancelPdfPasswordPrompt() },
+                    enabled = !busy
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showApplyConfirmation) {
         AlertDialog(
             onDismissRequest = { showApplyConfirmation = false },
@@ -1037,14 +1299,15 @@ internal fun PdfSignatureStudio(
                         showApplyConfirmation = false
                         val source = pdfBytes
                         val image = signaturePng
-                        if (source == null || image == null) {
-                            status = "The PDF or signature is no longer available. Start again."
+                        val password = documentPassword
+                        if (source == null || image == null || password == null) {
+                            status = "Unlock the PDF and create a signature before applying it."
                         } else {
                             busy = true
                             scope.launch {
                                 try {
                                     val result = withContext(Dispatchers.IO) {
-                                        applyVisibleSignature(context, source, image, pageIndex, signatureX, signatureY, signatureWidth)
+                                        applyVisibleSignature(context, source, image, password, pageIndex, signatureX, signatureY, signatureWidth)
                                     }
                                     outputBytes = result
                                     savePdf.launch("FORMA-signed-copy.pdf")
@@ -1428,54 +1691,110 @@ private fun validatePdf(bytes: ByteArray) {
     }
 }
 
-private fun inspectPdfPageCount(context: Context, bytes: ByteArray): Int {
+internal fun inspectPdfForSigning(context: Context, bytes: ByteArray, password: String): PdfSigningInspection {
+    require(bytes.size in 8..(SIGNATURE_MAX_PDF_BYTES * 2)) { "The PDF exceeds FORMA's supported size limit." }
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
-        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
         require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT) { "This PDF has an unsupported page count." }
-        return document.numberOfPages
+        return PdfSigningInspection(
+            pageCount = document.numberOfPages,
+            encrypted = document.isEncrypted,
+            canModify = document.currentAccessPermission.canModify()
+        )
     }
 }
 
-private fun renderSignaturePage(
+internal fun renderSignaturePage(
     context: Context,
-    sourceUri: Uri,
+    sourceUri: Uri?,
     bytes: ByteArray,
+    password: String,
     pageIndex: Int
 ): SignaturePagePreview {
-    val descriptor = context.contentResolver.openFileDescriptor(sourceUri, "r")
-        ?: error("The selected PDF provider cannot open a seekable document for preview.")
-    return descriptor.use { fileDescriptor ->
-        PdfRenderer(fileDescriptor).use { renderer ->
-            require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is unavailable." }
-            renderer.openPage(pageIndex).use { page ->
-                require(page.width in 1..SIGNATURE_MAX_PAGE_DIMENSION && page.height in 1..SIGNATURE_MAX_PAGE_DIMENSION) {
-                    "This page has dimensions FORMA cannot safely preview."
-                }
-                val targetWidth = minOf(900, page.width)
-                val targetHeight = (targetWidth.toDouble() * page.height.toDouble() / page.width.toDouble()).toInt().coerceAtLeast(1)
-                require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
-                    "This page exceeds FORMA's preview memory limit."
-                }
-                val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.eraseColor(AndroidColor.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val rotation = inspectPageRotation(context, bytes, pageIndex)
-                    SignaturePagePreview(bitmap, renderer.pageCount, rotation)
-                } catch (failure: Exception) {
-                    bitmap.recycle()
-                    throw failure
+    PDFBoxResourceLoader.init(context)
+    return PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
+        require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
+        val page = document.getPage(pageIndex)
+        val rotation = page.rotation
+
+        if (!document.isEncrypted) {
+            // Retain Android's native renderer for ordinary PDFs to avoid changing
+            // existing image/font rendering behaviour for unprotected documents.
+            val unencryptedUri = sourceUri
+                ?: error("The selected PDF location is unavailable for native preview.")
+            val descriptor = context.contentResolver.openFileDescriptor(unencryptedUri, "r")
+                ?: error("The selected PDF provider cannot open this document for preview.")
+            descriptor.use { fileDescriptor ->
+                PdfRenderer(fileDescriptor).use { renderer ->
+                    require(pageIndex in 0 until renderer.pageCount) {
+                        "The selected PDF page is unavailable."
+                    }
+                    renderer.openPage(pageIndex).use { nativePage ->
+                        require(
+                            nativePage.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                                nativePage.height in 1..SIGNATURE_MAX_PAGE_DIMENSION
+                        ) { "This page has dimensions FORMA cannot safely preview." }
+                        val targetWidth = minOf(900, nativePage.width)
+                        val targetHeight = (
+                            targetWidth.toDouble() * nativePage.height.toDouble() /
+                                nativePage.width.toDouble()
+                            ).toInt().coerceAtLeast(1)
+                        require(targetWidth.toLong() * targetHeight.toLong() <= 1_500_000L) {
+                            "This page exceeds FORMA's preview memory limit."
+                        }
+                        val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                        try {
+                            bitmap.eraseColor(AndroidColor.WHITE)
+                            nativePage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            SignaturePagePreview(bitmap, renderer.pageCount, rotation)
+                        } catch (failure: Exception) {
+                            bitmap.recycle()
+                            throw failure
+                        } catch (failure: OutOfMemoryError) {
+                            bitmap.recycle()
+                            throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
+                        }
+                    }
                 }
             }
-        }
-    }
-}
+        } else {
+            // Android PdfRenderer cannot unlock encrypted PDFs. Render the already
+            // decrypted in-memory document with PDFBox instead.
+            val box = page.cropBox
+            require(
+                box.width > 0f && box.height > 0f &&
+                    box.width <= SIGNATURE_MAX_PAGE_DIMENSION &&
+                    box.height <= SIGNATURE_MAX_PAGE_DIMENSION
+            ) { "This page has dimensions FORMA cannot safely preview." }
 
-private fun inspectPageRotation(context: Context, bytes: ByteArray, pageIndex: Int): Int {
-    PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
-        return document.getPage(pageIndex).rotation
+            val rotated = rotation % 180 != 0
+            val renderWidth = if (rotated) box.height else box.width
+            val renderHeight = if (rotated) box.width else box.height
+            val scaleForWidth = 900.0 / renderWidth.toDouble()
+            val scaleForPixels = kotlin.math.sqrt(
+                1_500_000.0 / (renderWidth.toDouble() * renderHeight.toDouble())
+            )
+            val scale = minOf(scaleForWidth, scaleForPixels).coerceAtMost(4.0)
+            require(scale.isFinite() && scale > 0.0) { "This PDF page cannot be safely previewed." }
+
+            val bitmap = try {
+                PDFRenderer(document).renderImage(pageIndex, scale.toFloat(), ImageType.RGB)
+            } catch (failure: OutOfMemoryError) {
+                throw IllegalStateException("There is not enough memory to preview this PDF page.", failure)
+            }
+            try {
+                val pixelCount = bitmap.width.toLong() * bitmap.height.toLong()
+                require(
+                    bitmap.width in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                        bitmap.height in 1..SIGNATURE_MAX_PAGE_DIMENSION &&
+                        pixelCount in 1..1_500_000L
+                ) { "This page exceeds FORMA's preview memory limit." }
+                SignaturePagePreview(bitmap, document.numberOfPages, rotation)
+            } catch (failure: Exception) {
+                bitmap.recycle()
+                throw failure
+            }
+        }
     }
 }
 
@@ -1624,10 +1943,11 @@ private fun cropTransparentBitmap(source: Bitmap): Bitmap {
     return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
 }
 
-private fun applyVisibleSignature(
+internal fun applyVisibleSignature(
     context: Context,
     pdfBytes: ByteArray,
     signaturePng: ByteArray,
+    password: String,
     pageIndex: Int,
     xFraction: Float,
     yFraction: Float,
@@ -1641,8 +1961,10 @@ private fun applyVisibleSignature(
     require(signaturePng.size in 8..SIGNATURE_MAX_IMAGE_BYTES) { "The signature image exceeds FORMA's supported size limit." }
 
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
-        require(!document.isEncrypted) { "Password-protected PDFs are not supported by this signature workflow yet." }
+    PDDocument.load(ByteArrayInputStream(pdfBytes), password).use { document ->
+        require(document.currentAccessPermission.canModify()) {
+            "This PDF's security settings do not permit modifications. Enter the PDF owner password to sign it."
+        }
         require(document.numberOfPages in 1..SIGNATURE_MAX_PAGE_COUNT && pageIndex in 0 until document.numberOfPages) {
             "The selected PDF page is unavailable."
         }
@@ -1668,7 +1990,9 @@ private fun applyVisibleSignature(
             stream.drawImage(image, x, y, drawWidth, drawHeight)
         }
         return ByteArrayOutputStream().use { output ->
-            document.save(output)
+            // Incremental save retains the source PDF's encryption dictionary and existing revisions.
+            // A normal save here would silently remove the original password protection.
+            document.saveIncremental(output)
             require(output.size() <= SIGNATURE_MAX_PDF_BYTES * 2) { "The signed PDF exceeds FORMA's output size limit." }
             output.toByteArray()
         }
