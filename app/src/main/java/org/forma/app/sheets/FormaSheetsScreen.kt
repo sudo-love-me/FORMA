@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -490,7 +492,7 @@ fun FormaSheetsScreen(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
             )
-            TextButton(onClick = { updateSelected(formulaInput) }) { Text("✓") }
+            TextButton(modifier = Modifier.semantics { contentDescription = "Apply formula or cell value" }, onClick = { updateSelected(formulaInput) }) { Text("✓") }
         }
 
         Row(
@@ -610,26 +612,26 @@ fun FormaSheetsScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (!showRibbon) {
-                TextButton(onClick = { showRibbon = true; showSectionNav = false },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Show toolbar" }, onClick = { showRibbon = true; showSectionNav = false },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
                     Text("▤", fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
-                TextButton(onClick = { showSearchDialog = true },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Find in worksheet" }, onClick = { showSearchDialog = true },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("⌕", fontSize = 23.sp) }
-                TextButton(onClick = { status = "Filter controls are not available yet" },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Filter controls are not available yet" }, onClick = { status = "Filter controls are not available yet" },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("▽", fontSize = 20.sp) }
-                TextButton(onClick = { updateStyle { it.copy(fillColorArgb = 0xFFFFE699L) } },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Apply yellow fill color to selected cells" }, onClick = { updateStyle { it.copy(fillColorArgb = 0xFFFFE699L) } },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)) { Text("▰", fontSize = 19.sp, color = Color(0xFFE0B900)) }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 TextButton(onClick = { showRibbon = true; showSectionNav = false },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("⌃", fontSize = 22.sp) }
             } else {
-                TextButton(onClick = { showSectionNav = !showSectionNav },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Open toolbar sections" }, onClick = { showSectionNav = !showSectionNav },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("Home", fontWeight = FontWeight.SemiBold) }
-                TextButton(onClick = { status = "Suggested actions are not available yet" },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Suggested actions are not available yet" }, onClick = { status = "Suggested actions are not available yet" },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("♧", fontSize = 21.sp) }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.semantics { contentDescription = "Undo" }, onClick = {
                     if (undoStack.isNotEmpty()) {
                         redoStack.add(workbook)
                         workbook = undoStack.removeAt(undoStack.lastIndex)
@@ -637,7 +639,7 @@ fun FormaSheetsScreen(
                     }
                 }, enabled = undoStack.isNotEmpty(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("↶", fontSize = 22.sp) }
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.semantics { contentDescription = "Redo" }, onClick = {
                     if (redoStack.isNotEmpty()) {
                         undoStack.add(workbook)
                         workbook = redoStack.removeAt(redoStack.lastIndex)
@@ -645,7 +647,7 @@ fun FormaSheetsScreen(
                     }
                 }, enabled = redoStack.isNotEmpty(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("↷", fontSize = 22.sp) }
-                TextButton(onClick = { showRibbon = false; showSectionNav = false },
+                TextButton(modifier = Modifier.semantics { contentDescription = "Hide toolbar" }, onClick = { showRibbon = false; showSectionNav = false },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("⌄", fontSize = 20.sp) }
             }
         }
