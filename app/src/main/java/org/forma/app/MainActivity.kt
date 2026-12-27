@@ -1359,26 +1359,25 @@ private fun FormaWorkspace(
                 onShareDocument = { document -> shareRecentDocument(context, document) },
                 onRemoveRecent = { document ->
                     safFolderScope.launch {
-                        val (updatedRecent, updatedStarred) = recentStoreMutex.withLock {
-                            val updated = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.remove(context, document)
+                        val updatedState = recentStoreMutex.withLock {
+                            withContext(Dispatchers.IO) {
+                                val updatedRecent = RecentDocumentStore.remove(context, document)
+                                var updatedCollections = formaCollections
+                                formaCollections.forEach { collection ->
+                                    updatedCollections = FormaCollectionStore.removeDocument(
+                                        context,
+                                        collection.id,
+                                        document.uri
+                                    )
+                                }
+                                SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                                val updatedStarred = RecentDocumentStore.loadStarred(context)
+                                Triple(updatedRecent, updatedStarred, updatedCollections)
                             }
-                            val starred = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.loadStarred(context)
-                            }
-                            updated to starred
                         }
-                        val updatedCollections = withContext(Dispatchers.IO) {
-                            var result = formaCollections
-                            formaCollections.forEach { collection ->
-                                result = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
-                            }
-                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
-                            result
-                        }
-                        recentDocuments = updatedRecent
-                        formaCollections = updatedCollections
-                        starredDocumentUris = updatedStarred
+                        recentDocuments = updatedState.first
+                        starredDocumentUris = updatedState.second
+                        formaCollections = updatedState.third
                     }
                 },
                 isSafTreeLoaded = safTreeLoaded,
