@@ -43,7 +43,7 @@ class XlsxCodecExportTest {
         assertTrue(workbookXml.contains("name=\"Details\""))
         val sheetXml = entries.getValue("xl/worksheets/sheet1.xml").toString(Charsets.UTF_8)
         assertTrue(sheetXml.contains("Revenue &amp; costs"))
-        assertTrue(sheetXml.contains(" s=\\"1\\""))
+        assertTrue(sheetXml.contains(" s=\"1\""))
         val stylesXml = entries.getValue("xl/styles.xml").toString(Charsets.UTF_8)
         assertTrue(stylesXml.contains("<b/>"))
         assertTrue(stylesXml.contains("<i/>"))
