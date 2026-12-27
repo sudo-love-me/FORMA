@@ -772,6 +772,7 @@ private fun FormaWorkspace(
                             XlsxCodec.import(bytes, "Imported workbook")
                         }
                         sheetsWorkbook = imported
+                        showSheetsHome = false
                         isCreatingSheets = true
                     } catch (failure: Exception) {
                         Toast.makeText(context, "Workbook could not be safely opened: " +
@@ -2559,6 +2560,10 @@ private fun FormaSheetsHomeScreen(
     onCreateTemplate: (String) -> Unit
 ) {
     val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showAllRecent by rememberSaveable { mutableStateOf(false) }
+    val filteredWorkbooks = recentWorkbooks.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
             .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
@@ -2571,7 +2576,13 @@ private fun FormaSheetsHomeScreen(
                 }
                 Text("FORMA Sheets", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
             }
-            TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = Color.White, fontSize = 23.sp) }
+                TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
+            }
+        }
+        if (searchExpanded) {
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search workbooks") })
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Good morning", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
@@ -2594,11 +2605,11 @@ private fun FormaSheetsHomeScreen(
         }
         if (recentWorkbooks.isEmpty()) {
             Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("No recent workbooks", color = Color.White, fontWeight = FontWeight.Medium)
-                Text("Create a workbook or open an existing .xlsx file to see it here.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
+                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
         } else {
-            recentWorkbooks.take(12).forEach { document ->
+            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
                         .background(Color(0xFF242424)).padding(12.dp),
