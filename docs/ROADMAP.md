@@ -1,5 +1,20 @@
 # FORMA roadmap
 
+## Current implementation snapshot — 27 December 2026
+
+Merged and CI-verified foundations:
+- Android CI hardening and strict dependency verification (PR #60).
+- PDF preview resource bounds and bitmap lifecycle hardening (PR #63).
+- Encrypted asynchronous editor drafts and presentation recovery (PR #62).
+- Strict UTF-8 CSV parsing, bounded processing and formula-injection mitigation (PR #66).
+- FORMA Sheets workbook home/editor foundation, bounded formulas, XLSX import/export, encrypted recovery and Android instrumentation tests (PR #69).
+
+Read-only SAF folder browsing is in PR #70 and awaits exact-head CI and physical-device acceptance. Physical-device tests remain Not Run on the Samsung Galaxy A33 and A07.
+
+Sheets is not full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and advanced OOXML support remain roadmap work; unsupported content is rejected rather than silently discarded.
+
+The project remains unincorporated and under a zero-spending constraint. Legal preparation is non-filing research only; there is no production signing or distribution setup.
+
 This roadmap is directional. Dates are not promised until maintainers establish capacity and release criteria. All capabilities below are planned unless explicitly marked complete in project status.
 
 ## Stage 0 — Project and product foundation
