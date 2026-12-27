@@ -1,5 +1,7 @@
 name: Android CI
 
+# Re-run strict verification after branch-specific dependency-lock repair.
+
 on:
   push:
     branches: [main]
