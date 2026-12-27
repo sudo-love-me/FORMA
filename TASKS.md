@@ -52,7 +52,8 @@ This is the operational register. GitHub PR status and workflow runs must be che
 - [x] Fix the `WorkbookLimits.MAX_SHEETS` compile defect in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head run #876 compiled the app and reached unit tests.
 - [x] Diagnose run #892: two OOXML rejection tests failed because they expected `cannot preserve` while the parser correctly reported `unsupported feature that cannot be preserved`; rejection behavior itself remained fail-closed.
 - [x] Correct the two stale expected-message assertions in commit `360e5dd8f6f6d05a96ef78a08dea66c71ab809d4` without weakening parser validation.
-- [ ] Obtain a passing Android CI result on the exact current PR #52 head (run #914 in progress at last check; run #898 failed only because the test searched compressed ZIP bytes for XML text, corrected in `03f550b3f52f1ae852f98e5ceeb6e74b65065f7b`).
+- [ ] Obtain a passing Android CI result on the exact current PR #52 head (run #914 covers the freeze-pane test correction; new exact-head run #926 is pending after the formula concatenation output-bound fix).
+- [x] Add an explicit 32,767-character output bound to the formula `&` operator, matching existing `CONCAT`/`CONCATENATE` limits; regression test added in commit `08bd3038403717449bfd48a9e95ccf9b0a6a9a41`.
 - [ ] Complete XLSX parser review, including default OOXML metadata compatibility, formula recursion/output bounds, export read-back verification, encrypted recovery restore/discard and no-overwrite behavior. Current parser rejects known unsupported workbook/worksheet features and unknown package parts rather than silently discarding them.
 - [ ] Verify supported formulas and XLSX round-trip behavior with a representative workbook corpus.
 - [ ] Implement visual freeze-pane viewport behavior; current freeze-row/column controls preserve XLSX metadata but do not pin rows/columns while scrolling.
