@@ -560,12 +560,13 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
             activeToolName != null -> activeToolName = null
-            isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null }
+            isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
+            showSheetsHome -> showSheetsHome = false
             showDocsTutorial -> showDocsTutorial = false
             galleryOpen -> galleryOpen = false
             pdfUri != null -> pdfUri = null
@@ -2610,8 +2611,7 @@ private fun FormaSheetsHomeScreen(
                 Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
                 Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
-        } else {
-            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
+        } else {            filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
                         .background(Color(0xFF242424)).padding(12.dp),
