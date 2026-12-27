@@ -175,8 +175,11 @@ internal object FormaSafFiles {
             } else {
                 null
             }
-            if (!isSafeProviderMetadata(documentId, displayName, mimeType)) {
-                throw IllegalStateException("The document provider returned invalid folder metadata.")
+            val expectedDocumentId = DocumentsContract.getDocumentId(documentUri)
+            if (!isSafeProviderMetadata(documentId, displayName, mimeType) ||
+                documentId != expectedDocumentId
+            ) {
+                throw IllegalStateException("The document provider returned invalid or inconsistent folder metadata.")
             }
             return DocumentMetadata(documentId!!, displayName, mimeType.orEmpty())
         }
