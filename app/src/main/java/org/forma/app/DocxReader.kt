@@ -20,27 +20,33 @@ internal fun readDocxText(context: Context, uri: Uri): String {
         zip.use { archive ->
             var entryCount = 0
             var documentXml: ByteArray? = null
+            var totalExpandedBytes = 0L
             while (true) {
                 val entry = archive.nextEntry ?: break
                 entryCount = Math.addExact(entryCount, 1)
                 require(entryCount <= DOCX_MAX_ENTRIES) {
                     "This Word document contains too many package entries."
                 }
-                if (!entry.isDirectory && entry.name == "word/document.xml") {
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val count = archive.read(buffer)
-                        if (count < 0) break
-                        total = Math.addExact(total, count.toLong())
-                        require(total <= DOCX_MAX_DOCUMENT_XML_BYTES) {
+                val isDocumentXml = !entry.isDirectory && entry.name == "word/document.xml"
+                val output = if (isDocumentXml) java.io.ByteArrayOutputStream() else null
+                val buffer = ByteArray(8192)
+                var entryBytes = 0L
+                while (true) {
+                    val count = archive.read(buffer)
+                    if (count < 0) break
+                    entryBytes = Math.addExact(entryBytes, count.toLong())
+                    totalExpandedBytes = Math.addExact(totalExpandedBytes, count.toLong())
+                    require(totalExpandedBytes <= DOCX_MAX_SOURCE_BYTES) {
+                        "The Word document expands beyond FORMA's safe reading limit."
+                    }
+                    if (isDocumentXml) {
+                        require(entryBytes <= DOCX_MAX_DOCUMENT_XML_BYTES) {
                             "The Word document content exceeds FORMA's safe reading limit."
                         }
-                        output.write(buffer, 0, count)
+                        output?.write(buffer, 0, count)
                     }
-                    documentXml = output.toByteArray()
                 }
+                if (isDocumentXml) documentXml = output?.toByteArray()
                 archive.closeEntry()
             }
             val xml = documentXml ?: throw IllegalArgumentException(
