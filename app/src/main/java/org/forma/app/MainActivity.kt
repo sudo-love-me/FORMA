@@ -248,12 +248,10 @@ private suspend fun renderPdfPage(
                 throw IndexOutOfBoundsException("That PDF page does not exist.")
             }
             renderer.openPage(pageIndex).use { page ->
-                val targetWidth = 1400
-                val targetHeight = (targetWidth.toFloat() * page.height / page.width)
-                    .toInt().coerceAtLeast(1)
+                val renderSize = calculatePdfRenderSize(page.width, page.height)
                 val bitmap = Bitmap.createBitmap(
-                    targetWidth,
-                    targetHeight,
+                    renderSize.width,
+                    renderSize.height,
                     Bitmap.Config.ARGB_8888
                 )
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -403,7 +401,7 @@ private fun PdfReaderScreen(
             OutlinedTextField(
                 value = pageInput,
                 onValueChange = { value ->
-                    pageInput = value.filter(Char::isDigit).take(5)
+                    pageInput = value.filter { character -> character in '0'..'9' }.take(10)
                 },
                 modifier = Modifier.width(76.dp),
                 label = { Text("Page") },
@@ -412,9 +410,9 @@ private fun PdfReaderScreen(
             )
             TextButton(
                 onClick = {
-                    val requested = pageInput.toIntOrNull()
-                    if (requested != null && requested in 1..pageCount) {
-                        pageIndex = requested - 1
+                    val requestedIndex = parsePdfPageNumber(pageInput, pageCount)
+                    if (requestedIndex != null) {
+                        pageIndex = requestedIndex
                     } else {
                         Toast.makeText(
                             context,
