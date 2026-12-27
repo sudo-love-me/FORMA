@@ -97,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -2446,8 +2447,12 @@ private fun FormaWorkspace(
                 visible = navVisible,
                 enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
                     slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
-                exit = fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                    slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+                exit = if (isImeVisible) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                        slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+                }
             ) {
                 val navShape = RoundedCornerShape(28.dp)
                 Box(
