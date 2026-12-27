@@ -1712,7 +1712,7 @@ internal fun renderSignaturePage(
     pageIndex: Int
 ): SignaturePagePreview {
     PDFBoxResourceLoader.init(context)
-    PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
+    return PDDocument.load(ByteArrayInputStream(bytes), password).use { document ->
         require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is unavailable." }
         val page = document.getPage(pageIndex)
         val rotation = page.rotation
