@@ -261,7 +261,23 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Slides", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = onClose) { Text("Close") }
+                TextButton(onClick = {
+                    if (!hasStartedPresentation) {
+                        onClose()
+                    } else {
+                        draftScope.launch {
+                            val saved = EditorDraftStore.savePresentationAsync(
+                                context,
+                                PresentationDraftCodec.encode(slides.map { it.title to it.body })
+                            )
+                            if (saved) {
+                                onClose()
+                            } else {
+                                draftActionError = "FORMA could not securely save the recovery draft. Your presentation remains open."
+                            }
+                        }
+                    }
+                }) { Text("Close") }
             }
             if (recoveredSlides != null) {
                 Text(
