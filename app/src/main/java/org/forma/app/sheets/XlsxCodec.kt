@@ -297,8 +297,11 @@ object XlsxCodec {
         } finally {
             parser.setInput(ByteArrayInputStream(ByteArray(0)), null)
         }
+        if (!workbookViewSeen) {
+            activeTab = result.indexOfFirst { !it.hidden }
+        }
         if (result.isEmpty() || activeTab !in result.indices) {
-            throw IOException("Workbook active worksheet index does not reference a worksheet.")
+            throw IOException("Workbook active worksheet index does not reference a visible worksheet.")
         }
         if (result[activeTab].hidden) throw IOException("Workbook active worksheet is hidden.")
         return WorkbookSheetInfo(result, activeTab)
