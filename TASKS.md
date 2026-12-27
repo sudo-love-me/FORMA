@@ -15,7 +15,9 @@
 | CSV strict UTF-8, bounded parsing and formula-injection mitigation | PR #66; exact-head run #1143 passed | Merged |
 | FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
 | Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
-| Current-main verification | PR #70 merge commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 passed | Verified |
+| Strict recent-document URI validation | PR #72; exact-head run #1190 passed, including unit tests, lint, emulator instrumentation and OSV | Merged |
+| Post-PR70 main verification | Commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 attempt 2 passed | Verified |
+| Current-main verification after PR #72 | Merge commit `698ef0b9e808715442c87196963cad96e55ae178`; run #1196 queued | Pending post-merge result |
 
 ## P0 — repository security and governance
 
@@ -24,6 +26,7 @@
   - `OSV dependency vulnerability scan`
 - [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
 - [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
+- [x] Strict recent-document URI authority/path/control-character validation and display-name sanitization merged in PR #72.
 - [ ] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main`.
 - [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
