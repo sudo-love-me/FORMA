@@ -24,13 +24,14 @@ import java.util.zip.ZipOutputStream
 @Composable
 internal fun DocxEditorScreen(
     title: String,
+    modifier: Modifier = Modifier,
     text: String,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
