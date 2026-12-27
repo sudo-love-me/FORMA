@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -349,9 +350,8 @@ fun FormaSheetsScreen(
         val frozenColumns = activeSheet.frozenColumns.coerceIn(0, displayColumns - 1)
         val frozenPaneWidth = (1..frozenColumns)
             .fold(48.dp) { total, column -> total + columnWidth(column) }
-            .coerceAtMost(maxWidth)
 
-        Box(Modifier.fillMaxWidth().height(32.dp)) {
+        Box(Modifier.fillMaxWidth().height(32.dp).clipToBounds()) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(gridHorizontalScroll)
                     .background(Color(0xFF262626))
@@ -363,7 +363,7 @@ fun FormaSheetsScreen(
                             .background(Color(0xFF262626))
                     )
                 }
-                repeat(frozenColumns until displayColumns) { column ->
+                for (column in frozenColumns until displayColumns) {
                     SheetColumnHeader(
                         column = column + 1,
                         width = columnWidth(column + 1),
@@ -878,7 +878,7 @@ private fun SheetGridRow(
     onRowHeightCancel: (Int) -> Unit,
     onRowHeightCommit: (Int, androidx.compose.ui.unit.Dp) -> Unit
 ) {
-    Box(Modifier.fillMaxWidth().height(rowHeight)) {
+    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(horizontalScroll)) {
             Box(Modifier.width(48.dp).height(rowHeight))
             repeat(frozenColumns) { columnIndex ->
@@ -887,7 +887,7 @@ private fun SheetGridRow(
                         .background(Color.White)
                 )
             }
-            repeat(frozenColumns until displayColumns) { columnIndex ->
+            for (columnIndex in frozenColumns until displayColumns) {
                 val column = columnIndex + 1
                 val address = CellAddress(row, column)
                 SheetGridCell(
