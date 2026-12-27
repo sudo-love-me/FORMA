@@ -25,12 +25,11 @@ Use existing public repository infrastructure and free development tools where a
 
 ## 3. Governance that remains in force
 
-The existing Team Governance Policy remains the project governance baseline:
-- The three brothers have equal standing in product-related decisions.
-- `sudo-love-me` retains exclusive final authority to merge changes into `main`.
-- ChatGPT assistants are development partners, not independent product decision-makers.
-- Contributors may submit code and documentation under the project's licence and contribution rules.
-- Repository permissions, production signing and official distribution identity are separate control areas.
+The current Team Governance Policy establishes:
+- `sudo-love-me` as the sole current founder, product decision-maker and repository maintainer.
+- AI assistants as development partners without independent product, legal, merge or release authority.
+- Open contribution through the project's licence and contribution rules.
+- Separate control areas for repository permissions, production signing and official distribution identity.
 
 These project roles are not corporate offices and do not establish legal ownership.
 
@@ -50,12 +49,12 @@ Do not describe FORMA as:
 - An SEC-registered nonprofit or foundation.
 - A BIR tax-exempt organization.
 - A PCNC-accredited donee institution.
-- A company owned by the three brothers in specified equity percentages.
+- A company with any specified founder equity allocation.
 - An entity authorized to issue tax-deductible donation receipts.
 
 ## 6. Future review triggers
 
-Revisit legal incorporation only when one or more of the following is true and the founders separately approve the expenditure:
+Revisit legal incorporation only when one or more of the following is true and the founder separately approves the expenditure:
 - A grant, donation, contract or institutional partnership requires a legal entity.
 - A distribution channel requires a verified legal publisher and the founders decide to pursue it.
 - The project needs to employ people, lease premises, hold substantial assets or assume contractual obligations.
