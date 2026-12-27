@@ -152,7 +152,7 @@ internal fun PdfSignatureStudio(
     var documentIsEncrypted by remember { mutableStateOf(false) }
     var showPasswordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var passwordVisible by remember { mutableStateOf(false) }
     var passwordError by remember { mutableStateOf<String?>(null) }
     var passwordPromptForDraft by remember { mutableStateOf(false) }
     var documentUri by remember { mutableStateOf<String?>(null) }
