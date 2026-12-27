@@ -44,7 +44,7 @@ The repository owner should edit the existing ruleset rather than create a secon
 | Required status check | Add **Build, test, and emulator smoke test** |
 | Status-check source | GitHub Actions |
 | Require branch to be up to date | Enable, if available in the ruleset UI |
-| Bypass actor | Preserve only the existing pull-request-only bypass unless the owner verifies a safer configuration |
+| Bypass actor | Prefer no bypass actors. Remove repository role ID 5 if the ruleset UI permits; if an emergency bypass is retained, restrict it to pull requests and document it as a residual risk. Never use it to bypass failed CI. |
 
 The exact status-check context was read from the successful Android CI run #788 check-runs API response. The check name is **Build, test, and emulator smoke test** and its source is GitHub Actions. Do not substitute the workflow display name **Android CI**.
 
@@ -62,8 +62,9 @@ The owner must:
 6. Add the required status check **Build, test, and emulator smoke test** from **GitHub Actions**.
 7. Enable the option requiring the branch to be up to date before merging, if offered.
 8. Keep deletion and non-fast-forward protections enabled, and keep the update restriction that requires changes to go through a pull request.
-9. Save the ruleset.
-10. Re-read the ruleset and verify the saved JSON shows zero required approvals, latest-push approval disabled, the exact CI status check configured, and the retained protections.
+9. Remove the existing repository-role bypass actor if the UI permits. If GitHub requires an emergency bypass actor, keep it pull-request-only and record that it can weaken enforcement; never use it to merge a failing check.
+10. Save the ruleset.
+11. Re-read the ruleset and verify the saved JSON shows zero required approvals, latest-push approval disabled, the exact CI status check configured, the retained protections, and the intended bypass configuration.
 
 Do not use a bypass to merge a failing or unverified change. Do not weaken protections merely to clear a blocked PR.
 
