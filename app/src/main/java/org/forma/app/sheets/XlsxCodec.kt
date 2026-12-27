@@ -50,6 +50,17 @@ object XlsxCodec {
     private const val MAX_XML_PART_BYTES = 16 * 1024 * 1024
     private const val MAX_SHARED_STRINGS = 200_000
     private const val MAX_RELATIONSHIPS = 300
+    private val UNSUPPORTED_WORKBOOK_ELEMENTS = setOf(
+        "definedNames", "externalReferences", "pivotCaches", "connections", "extLst"
+    )
+    private val UNSUPPORTED_WORKSHEET_ELEMENTS = setOf(
+        "mergeCells", "conditionalFormatting", "dataValidations", "hyperlinks",
+        "autoFilter", "sheetProtection", "drawing", "legacyDrawing", "legacyDrawingHF",
+        "tableParts", "extLst", "ignoredErrors", "smartTags", "customSheetViews",
+        "oleObjects", "controls", "picture", "webPublishItems", "cellWatches",
+        "scenarios", "dataConsolidate", "rowBreaks", "colBreaks", "pageMargins",
+        "pageSetup", "printOptions", "headerFooter"
+    )
 
     fun import(bytes: ByteArray, workbookName: String = "Imported workbook", workbookId: String? = null): Workbook {
         require(bytes.isNotEmpty() && bytes.size <= MAX_COMPRESSED_BYTES) { "Workbook file size is outside the supported limit." }
@@ -162,6 +173,9 @@ object XlsxCodec {
         try {
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG && parser.name in UNSUPPORTED_WORKBOOK_ELEMENTS) {
+                    throw IOException("Workbook contains an unsupported feature that cannot be preserved.")
+                }
                 if (event == XmlPullParser.START_TAG && parser.name == "sheet") {
                     val name = parser.getAttributeValue(null, "name") ?: throw IOException("Worksheet name is missing.")
                     val relationship = parser.getAttributeValue("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")
@@ -225,6 +239,11 @@ object XlsxCodec {
         val result = ArrayList<String>()
         var current: StringBuilder? = null
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG &&
+                parser.name in setOf("r", "rPr", "phoneticPr", "phoneticRun")
+            ) {
+                throw IOException("Rich-text shared strings are not supported yet.")
+            }
             when {
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "si" -> current = StringBuilder()
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "t" && current != null -> {
@@ -257,6 +276,14 @@ object XlsxCodec {
         var cellCount = 0
         var currentRowIndex = 0
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name in UNSUPPORTED_WORKSHEET_ELEMENTS) {
+                throw IOException("Worksheet contains an unsupported feature that cannot be preserved.")
+            }
+            if (parser.eventType == XmlPullParser.START_TAG &&
+                parser.name in setOf("r", "rPr", "phoneticPr", "phoneticRun")
+            ) {
+                throw IOException("Rich-text cell content is not supported yet.")
+            }
             when {
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "col" -> {
                     if (parser.getAttributeValue(null, "hidden").isTruthyXmlBoolean()) {
@@ -323,6 +350,12 @@ object XlsxCodec {
                     val ref = parser.getAttributeValue(null, "r") ?: throw IOException("Cell reference is missing.")
                     address = try { CellAddress.parse(ref) } catch (_: IllegalArgumentException) { throw IOException("Invalid worksheet cell reference.") }
                     type = parser.getAttributeValue(null, "t")
+                    if (parser.getAttributeValue(null, "cm") != null ||
+                        parser.getAttributeValue(null, "vm") != null ||
+                        parser.getAttributeValue(null, "ph") != null
+                    ) {
+                        throw IOException("Cell metadata extensions are not supported yet.")
+                    }
                     val rawStyleIndex = parser.getAttributeValue(null, "s")
                     val styleIndex = rawStyleIndex?.toIntOrNull()
                         ?: if (rawStyleIndex == null) 0 else throw IOException("Invalid cell style index.")
@@ -333,7 +366,12 @@ object XlsxCodec {
                 }
                 parser.eventType == XmlPullParser.START_TAG && parser.name == "f" -> {
                     val formulaType = parser.getAttributeValue(null, "t")
-                    if (formulaType != null && formulaType != "normal") {
+                    if (formulaType != null && formulaType != "normal" ||
+                        parser.getAttributeValue(null, "ref") != null ||
+                        parser.getAttributeValue(null, "si") != null ||
+                        parser.getAttributeValue(null, "ca") != null ||
+                        parser.getAttributeValue(null, "bx") != null
+                    ) {
                         throw IOException("Shared, array, and special formulas are not supported yet.")
                     }
                     formula = parser.nextText()
