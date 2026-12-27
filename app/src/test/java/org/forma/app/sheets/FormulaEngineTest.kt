@@ -116,6 +116,19 @@ class FormulaEngineTest {
             result("A1" to CellValue.Formula("=4>=4"), target = "A1")
         )
     }
+
+    @Test fun boundsConcatenatedRangeOutputBeforeLargeAllocation() {
+        val oversizedText = "x".repeat(WorkbookLimits.MAX_CELL_TEXT_LENGTH)
+        val worksheet = sheet(
+            "A1" to CellValue.Text(oversizedText),
+            "A2" to CellValue.Text(oversizedText),
+            "B1" to CellValue.Formula("=CONCAT(A1:A2)")
+        )
+        assertEquals(
+            CellValue.Error(ErrorCode.VALUE),
+            FormulaEngine(worksheet).evaluate(CellAddress.parse("B1"))
+        )
+    }
     @Test fun rejectsDeeplyNestedFormulasWithoutStackOverflow() {
         val formula = "=" + "(".repeat(200) + "1" + ")".repeat(200)
         assertEquals(
