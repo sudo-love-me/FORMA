@@ -1,0 +1,275 @@
+package org.forma.app
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.Writer
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+private const val PDF_TO_WORD_MAX_SOURCE_BYTES = 15L * 1024L * 1024L
+private const val PDF_TO_WORD_MAX_PAGES = 500
+private const val PDF_TO_WORD_MAX_TEXT_CHARS = 2_000_000
+private const val PDF_TO_WORD_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+private const val PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
+internal const val PDF_TO_WORD_PREVIEW_CHARS = 900
+internal const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+internal data class PdfToWordAnalysis(
+    val sourceName: String,
+    val pageCount: Int,
+    val pagesWithText: Int,
+    val characterCount: Int,
+    val pageText: List<String>
+)
+
+internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
+    val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
+    try {
+        val sourceName = queryPdfDisplayName(context, uri)
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(temporaryPdf).use { output ->
+                val buffer = ByteArray(8192)
+                var total = 0L
+                val headerBytes = ByteArray(1024)
+                var headerCount = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (headerCount < headerBytes.size) {
+                        val copied = minOf(count, headerBytes.size - headerCount)
+                        System.arraycopy(buffer, 0, headerBytes, headerCount, copied)
+                        headerCount += copied
+                    }
+                    total += count
+                    require(total <= PDF_TO_WORD_MAX_SOURCE_BYTES) { "PDFs larger than 15 MB are not supported yet." }
+                    output.write(buffer, 0, count)
+                }
+                val header = String(headerBytes, 0, headerCount, Charsets.US_ASCII)
+                require(total >= 5L && header.contains("%PDF-")) {
+                    "The selected file does not have a valid PDF header."
+                }
+                output.fd.sync()
+            }
+        } ?: error("FORMA could not read the selected PDF.")
+        return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
+    } finally {
+        temporaryPdf.delete()
+    }
+}
+
+internal fun extractPdfTextFromFile(
+    context: Context,
+    pdfFile: File,
+    sourceName: String,
+    password: String = ""
+): PdfToWordAnalysis {
+    PDFBoxResourceLoader.init(context.applicationContext)
+    PDDocument.load(
+        pdfFile,
+        password,
+        MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
+    ).use { document ->
+        val pageCount = document.numberOfPages
+        require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) {
+            "This PDF must contain between 1 and 500 pages."
+        }
+        val pageText = ArrayList<String>(pageCount)
+        var totalRawCharacters = 0
+        var totalCharacters = 0
+        var pagesWithText = 0
+        for (pageIndex in 1..pageCount) {
+            val stripper = PDFTextStripper().apply {
+                sortByPosition = true
+                startPage = pageIndex
+                endPage = pageIndex
+            }
+            val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalRawCharacters)
+            stripper.writeText(document, boundedWriter)
+            val rawText = boundedWriter.toString()
+            totalRawCharacters = Math.addExact(totalRawCharacters, rawText.length)
+            val text = rawText.replace("\u0000", "").trim()
+            totalCharacters = Math.addExact(totalCharacters, text.length)
+            if (text.isNotBlank()) pagesWithText += 1
+            pageText += text
+        }
+        require(pagesWithText > 0) {
+            "No selectable text was found. This PDF may contain scanned pages; OCR is not included."
+        }
+        return PdfToWordAnalysis(sourceName, pageCount, pagesWithText, totalCharacters, pageText)
+    }
+}
+
+private fun queryPdfDisplayName(context: Context, uri: Uri): String {
+    var result = "document.pdf"
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) result = cursor.getString(index) ?: result
+        }
+    }
+    return result.take(255)
+}
+
+internal fun pdfToWordOutputName(sourceName: String): String {
+    val base = sourceName.substringBeforeLast('.', sourceName)
+        .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
+        .trim().take(100).ifBlank { "FORMA-document" }
+    return "$base.docx"
+}
+
+internal fun createPdfToWordDocx(pageText: List<String>, keepPageBreaks: Boolean): ByteArray {
+    require(pageText.isNotEmpty() && pageText.size <= PDF_TO_WORD_MAX_PAGES) { "The PDF page count is outside the supported range." }
+    var totalChars = 0L
+    pageText.forEach { page ->
+        totalChars += page.length
+        require(totalChars <= PDF_TO_WORD_MAX_TEXT_CHARS) { "Extracted text exceeds the supported limit." }
+    }
+    require(pageText.any { it.isNotBlank() }) { "There is no selectable text to convert." }
+
+    val documentXml = buildString {
+        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""")
+        pageText.forEachIndexed { pageIndex, page ->
+            if (pageIndex > 0 && keepPageBreaks) {
+                append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
+            }
+            page.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEach { line ->
+                append("""<w:p><w:r><w:t xml:space="preserve">""")
+                append(escapeXml10(line))
+                append("</w:t></w:r></w:p>")
+            }
+        }
+        append("""<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>""")
+    }
+    val output = ByteArrayOutputStream()
+    ZipOutputStream(output).use { zip ->
+        fun addEntry(name: String, value: String) {
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(value.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        addEntry(
+            "[Content_Types].xml",
+            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"""
+        )
+        addEntry(
+            "_rels/.rels",
+            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"""
+        )
+        addEntry("word/document.xml", documentXml)
+    }
+    val bytes = output.toByteArray()
+    require(bytes.isNotEmpty() && bytes.size <= PDF_TO_WORD_MAX_OUTPUT_BYTES) {
+        "The Word document exceeds the 10 MB output limit."
+    }
+    return bytes
+}
+
+internal fun escapeXml10(value: String): String {
+    val result = StringBuilder(value.length)
+    var index = 0
+    while (index < value.length) {
+        val codePoint = Character.codePointAt(value, index)
+        index += Character.charCount(codePoint)
+        val valid = codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
+            codePoint in 0x20..0xD7FF || codePoint in 0xE000..0xFFFD ||
+            codePoint in 0x10000..0x10FFFF
+        if (!valid) continue
+        when (codePoint) {
+            0x26 -> result.append("&amp;")
+            0x3C -> result.append("&lt;")
+            0x3E -> result.append("&gt;")
+            0x22 -> result.append("&quot;")
+            0x27 -> result.append("&apos;")
+            else -> result.appendCodePoint(codePoint)
+        }
+    }
+    return result.toString()
+}
+
+internal fun saveAndVerifyDocx(context: Context, destination: Uri, bytes: ByteArray) {
+    val expectedDigest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
+        output.write(bytes)
+        output.flush()
+    } ?: error("The selected save location could not be opened.")
+        val actualDigest = context.contentResolver.openInputStream(destination)?.use { input ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total = Math.addExact(total, count)
+                require(total <= PDF_TO_WORD_MAX_OUTPUT_BYTES) { "The saved document exceeds the supported size." }
+                digest.update(buffer, 0, count)
+            }
+            digest.digest()
+        } ?: error("The saved document could not be reopened for verification.")
+        require(MessageDigest.isEqual(expectedDigest, actualDigest)) {
+            "The saved document did not match the generated Word file."
+        }
+    runCatching { RecentDocumentStore.remember(context, destination) }
+}
+
+private class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
+    private val content = StringBuilder(minOf(maximumCharacters.coerceAtLeast(0), 16_384))
+
+    override fun write(buffer: CharArray, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {
+            "Invalid text extraction buffer bounds."
+        }
+        ensureCapacity(length)
+        content.append(buffer, offset, length)
+    }
+
+    override fun write(value: String, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= value.length - length) {
+            "Invalid text extraction string bounds."
+        }
+        ensureCapacity(length)
+        content.append(value, offset, offset + length)
+    }
+
+    override fun write(value: Int) {
+        ensureCapacity(1)
+        content.append(value.toChar())
+    }
+
+    private fun ensureCapacity(length: Int) {
+        if (length > maximumCharacters - content.length) {
+            throw IOException("Extracted text exceeds the 2-million-character safety limit.")
+        }
+    }
+
+    override fun flush() = Unit
+    override fun close() = Unit
+    override fun toString(): String = content.toString()
+}
+
+internal fun pdfToWordSafeError(failure: Exception): String {
+    val message = failure.message.orEmpty()
+    return when {
+        failure is SecurityException -> "FORMA cannot access this PDF. Choose it again and grant access."
+        message.contains("password", ignoreCase = true) || message.contains("encrypted", ignoreCase = true) ->
+            "The PDF could not be unlocked. Check the password and try again."
+        message.contains("No selectable text", ignoreCase = true) || message.contains("OCR", ignoreCase = true) ->
+            "No selectable text was found. This may be a scanned PDF; OCR is not included."
+        message.contains("15 MB", ignoreCase = true) ||
+            message.contains("500 pages", ignoreCase = true) ||
+            message.contains("2-million-character", ignoreCase = true) ||
+            message.contains("10 MB", ignoreCase = true) ||
+            message.contains("PDF header", ignoreCase = true) ->
+            message
+        else -> "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
+    }
+}
