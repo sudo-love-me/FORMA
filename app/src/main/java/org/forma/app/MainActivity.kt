@@ -777,6 +777,10 @@ private fun FormaWorkspace(
     var docxTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var docxText by remember { mutableStateOf<String?>(null) }
     var csvUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExternalUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingExternalName by remember { mutableStateOf<String?>(null) }
+    var pendingExternalMime by remember { mutableStateOf<String?>(null) }
+    var openPdfToolkitOnLaunch by rememberSaveable { mutableStateOf(false) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
     var safTreeLoaded by remember { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
@@ -1277,74 +1281,18 @@ private fun FormaWorkspace(
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }?.filterNot { it.isISOControl() }?.take(255) ?: "Opened file"
             val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
-            when {
-                mimeType == "application/pdf" || displayName.endsWith(".pdf", true) ->
-                    pdfUri = uri.toString()
-                mimeType.startsWith("image/") ->
-                    imageUri = uri.toString()
-                mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
-                    displayName.endsWith(".xlsx", true) -> {
-                    val imported = withContext(Dispatchers.IO) {
-                        val input = context.contentResolver.openInputStream(uri)
-                            ?: throw IllegalStateException("FORMA could not read this workbook.")
-                        val bytes = input.use { stream ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = stream.read(buffer)
-                                if (count < 0) break
-                                total = Math.addExact(total, count)
-                                require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        }
-                        XlsxCodec.import(bytes, "Imported workbook")
-                    }
-                    sheetsWorkbook = imported
-                    showSheetsHome = false
-                    isCreatingSheets = true
-                }
-                mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-                    displayName.endsWith(".docx", true) -> {
-                    val text = withContext(Dispatchers.IO) { readDocxText(context, uri) }
-                    docxTitle = displayName
-                    docxText = text
-                }
-                mimeType == "text/csv" || displayName.endsWith(".csv", true) ->
-                    csvUri = uri.toString()
-                mimeType == "text/plain" || displayName.endsWith(".txt", true) -> {
-                    val bytes = withContext(Dispatchers.IO) {
-                        val input = context.contentResolver.openInputStream(uri)
-                            ?: throw IllegalStateException("FORMA could not read this text file.")
-                        input.use { stream ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = stream.read(buffer)
-                                if (count < 0) break
-                                total = Math.addExact(total, count)
-                                require(total <= 1_048_576) {
-                                    "This text file is larger than FORMA's 1 MB editor limit."
-                                }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        }
-                    }
-                    noteTitle = displayName.substringBeforeLast('.', displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = null
-                    editorHeading = "Opened text file"
-                    saveButtonLabel = "Save as"
-                    isCreatingNote = true
-                }
-                else -> throw IllegalArgumentException(
-                    "FORMA does not support opening this file type yet. Choose a supported PDF, Word, Excel, CSV, image, or text file."
-                )
+            val supported = mimeType == "application/pdf" || displayName.endsWith(".pdf", true) ||
+                mimeType.startsWith("image/") ||
+                mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || displayName.endsWith(".xlsx", true) ||
+                mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || displayName.endsWith(".docx", true) ||
+                mimeType == "text/csv" || displayName.endsWith(".csv", true) ||
+                mimeType == "text/plain" || displayName.endsWith(".txt", true)
+            require(supported) {
+                "FORMA does not support this file type yet. Choose a supported PDF, Word, Excel, CSV, image, or text file."
             }
+            pendingExternalUri = uri
+            pendingExternalName = displayName
+            pendingExternalMime = mimeType
         } catch (failure: Exception) {
             Log.w("FormaExternalOpen", "External file open failed: " + failure.javaClass.simpleName)
             Toast.makeText(
@@ -1355,6 +1303,138 @@ private fun FormaWorkspace(
         } finally {
             onExternalOpenHandled()
         }
+    }
+
+    val handleExternalFileAction: (String) -> Unit = { action ->
+        val uri = pendingExternalUri
+        val displayName = pendingExternalName ?: "Opened file"
+        if (uri == null) {
+            Toast.makeText(context, "The selected file is no longer available. Open it again from My Files.", Toast.LENGTH_LONG).show()
+        } else {
+            pendingExternalUri = null
+            pendingExternalName = null
+            pendingExternalMime = null
+            workspaceScope.launch {
+                try {
+                    when (action) {
+                        "view_pdf" -> pdfUri = uri.toString()
+                        "file_toolkit" -> {
+                            openPdfToolkitOnLaunch = true
+                            pdfUri = uri.toString()
+                        }
+                        "view_image" -> imageUri = uri.toString()
+                        "edit_csv" -> csvUri = uri.toString()
+                        "edit_xlsx" -> {
+                            val imported = withContext(Dispatchers.IO) {
+                                val input = context.contentResolver.openInputStream(uri)
+                                    ?: throw IllegalStateException("FORMA could not read this workbook.")
+                                val bytes = input.use { stream ->
+                                    val output = ByteArrayOutputStream()
+                                    val buffer = ByteArray(8192)
+                                    var total = 0
+                                    while (true) {
+                                        val count = stream.read(buffer)
+                                        if (count < 0) break
+                                        total = Math.addExact(total, count)
+                                        require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
+                                        output.write(buffer, 0, count)
+                                    }
+                                    output.toByteArray()
+                                }
+                                XlsxCodec.import(bytes, displayName.substringBeforeLast('.', "Imported workbook"))
+                            }
+                            sheetsWorkbook = imported
+                            showSheetsHome = false
+                            isCreatingSheets = true
+                        }
+                        "read_docx" -> {
+                            val text = withContext(Dispatchers.IO) { readDocxText(context, uri) }
+                            docxTitle = displayName
+                            docxText = text
+                        }
+                        "edit_text" -> {
+                            val bytes = withContext(Dispatchers.IO) {
+                                val input = context.contentResolver.openInputStream(uri)
+                                    ?: throw IllegalStateException("FORMA could not read this text file.")
+                                input.use { stream ->
+                                    val output = ByteArrayOutputStream()
+                                    val buffer = ByteArray(8192)
+                                    var total = 0
+                                    while (true) {
+                                        val count = stream.read(buffer)
+                                        if (count < 0) break
+                                        total = Math.addExact(total, count)
+                                        require(total <= 1_048_576) { "This text file is larger than FORMA's 1 MB editor limit." }
+                                        output.write(buffer, 0, count)
+                                    }
+                                    output.toByteArray()
+                                }
+                            }
+                            noteTitle = displayName.substringBeforeLast('.', displayName)
+                            noteBody = bytes.toString(Charsets.UTF_8)
+                            noteUri = null
+                            editorHeading = "Opened text file"
+                            saveButtonLabel = "Save as"
+                            isCreatingNote = true
+                        }
+                    }
+                } catch (failure: Exception) {
+                    Log.w("FormaExternalOpen", "Selected file action failed: " + failure.javaClass.simpleName)
+                    Toast.makeText(context, failure.message ?: "FORMA could not open this file.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    if (pendingExternalUri != null) {
+        val name = pendingExternalName ?: "Selected file"
+        val mime = pendingExternalMime.orEmpty()
+        val actions = when {
+            mime == "application/pdf" || name.endsWith(".pdf", true) ->
+                listOf("View PDF" to "view_pdf", "File Toolkit" to "file_toolkit")
+            mime.startsWith("image/") || name.endsWith(".jpg", true) || name.endsWith(".jpeg", true) || name.endsWith(".png", true) ->
+                listOf("View image" to "view_image")
+            mime == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || name.endsWith(".xlsx", true) ->
+                listOf("Edit workbook" to "edit_xlsx")
+            mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || name.endsWith(".docx", true) ->
+                listOf("Read Word document" to "read_docx")
+            mime == "text/csv" || name.endsWith(".csv", true) ->
+                listOf("Edit spreadsheet" to "edit_csv")
+            else -> listOf("Edit text" to "edit_text")
+        }
+        AlertDialog(
+            onDismissRequest = {
+                pendingExternalUri = null
+                pendingExternalName = null
+                pendingExternalMime = null
+            },
+            title = { Text("What would you like to do?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    actions.forEach { (label, action) ->
+                        TextButton(
+                            onClick = { handleExternalFileAction(action) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(label) }
+                    }
+                    if (mime == "application/pdf" || name.endsWith(".pdf", true)) {
+                        Text(
+                            "File Toolkit includes long-image export, per-page image export, PDF copy export, and on-device AI Spell Check when a verified local model is available.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingExternalUri = null
+                    pendingExternalName = null
+                    pendingExternalMime = null
+                }) { Text("Cancel") }
+            }
+        )
     }
 
     val recoverRecentDocument: (String?) -> Unit = { failedUri ->
@@ -1638,7 +1718,8 @@ private fun FormaWorkspace(
             DocumentStudioPdfReader(
                 uri = Uri.parse(pdfUri),
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onClose = { pdfUri = null },
+                onClose = { pdfUri = null; openPdfToolkitOnLaunch = false },
+                openToolkitOnLaunch = openPdfToolkitOnLaunch,
                 onReselect = { recoverRecentDocument(pdfUri) }
             )
         } else if (imageUri != null) {
