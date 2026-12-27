@@ -1276,16 +1276,31 @@ private fun FormaWorkspace(
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                         saveNoteAs.launch(fileName)
                     } else {
-                        try {
-                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
-                                ?: throw IllegalStateException("The original file could not be opened for saving.")
-                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
-                            TextDraftStore.clear(context)
-                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                            isCreatingNote = false
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                        val content = noteBody
+                        safFolderScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
+                                        ?: throw IllegalStateException("The original file could not be opened for saving.")
+                                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                                    TextDraftStore.clear(context)
+                                }
+                                val updated = recentStoreMutex.withLock {
+                                    withContext(Dispatchers.IO) {
+                                        RecentDocumentStore.remember(context, Uri.parse(existingUri))
+                                        RecentDocumentStore.load(context)
+                                    }
+                                }
+                                recentDocuments = updated
+                                Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                                isCreatingNote = false
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Couldn't save changes. Your draft is safe. " + (failure.message ?: "Please try Save as."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 },
@@ -1295,8 +1310,10 @@ private fun FormaWorkspace(
                     saveNoteAs.launch(fileName)
                 },
                 onDiscard = {
-                    TextDraftStore.clear(context)
-                    isCreatingNote = false
+                    safFolderScope.launch {
+                        withContext(Dispatchers.IO) { TextDraftStore.clear(context) }
+                        isCreatingNote = false
+                    }
                 }
             )
         } else if (galleryOpen) {
