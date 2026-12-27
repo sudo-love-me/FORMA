@@ -38,7 +38,9 @@
 - PR #10/#11: old stacked UI branches; no merge without a current-main diff review.
 - PR #55/#56: GridCraft evaluation and isolated build P.O.C.; no production adoption decision.
 
-- PR #29: closed after its PDF Document Studio plan, requirements baseline and ADR-0009 were incorporated into PR #71.\n\n## Product and legal boundaries
+- PR #29: closed after its PDF Document Studio plan, requirements baseline and ADR-0009 were incorporated into PR #71.
+
+## Product and legal boundaries
 
 FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. The nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising or paid service has been initiated or authorized.
 
