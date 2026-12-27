@@ -709,9 +709,16 @@ private fun FormaWorkspace(
                         }
                     }
                     recentDocuments = RecentDocumentStore.remember(context, uri)
-                    pendingWorkbookId?.let { EditorDraftStore.clearWorkbookDraft(context, it) }
+                    val recoveryCleared = pendingWorkbookId?.let {
+                        EditorDraftStore.clearWorkbookDraft(context, it)
+                    } ?: true
                     pendingWorkbookId = null
-                    Toast.makeText(context, "XLSX workbook exported and verified.", Toast.LENGTH_SHORT).show()
+                    val message = if (recoveryCleared) {
+                        "XLSX workbook exported and verified."
+                    } else {
+                        "XLSX exported and verified; encrypted recovery copy was retained."
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
                     Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
                         (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
