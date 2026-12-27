@@ -9,7 +9,6 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.Color as AndroidColor
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
@@ -44,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,11 +84,16 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.rendering.ImageType
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +128,12 @@ private data class SignaturePagePreview(
     val rotation: Int
 )
 
+internal data class PdfSigningInspection(
+    val pageCount: Int,
+    val encrypted: Boolean,
+    val canModify: Boolean
+)
+
 @Composable
 internal fun PdfSignatureStudio(
     onClose: () -> Unit,
@@ -134,6 +145,13 @@ internal fun PdfSignatureStudio(
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
     var mode by rememberSaveable { mutableStateOf(SignatureMode.DRAW.name) }
     var pdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    // PDF passwords are held only in Compose memory; they are never saved in drafts or preferences.
+    var documentPassword by remember { mutableStateOf<String?>(null) }
+    var documentIsEncrypted by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var passwordPromptForDraft by remember { mutableStateOf(false) }
     var documentUri by remember { mutableStateOf<String?>(null) }
     var restoringDraft by remember { mutableStateOf(true) }
     var pdfName by remember { mutableStateOf("PDF document") }
@@ -198,6 +216,8 @@ internal fun PdfSignatureStudio(
             val saved = withContext(Dispatchers.IO) { SignatureDraftStore.save(context, draft) }
             draft.importedPng?.fill(0)
             if (saved) {
+                documentPassword = null
+                passwordInput = ""
                 hostActivity?.requestedOrientation = originalOrientation
                 onClose()
             } else {
@@ -270,6 +290,12 @@ internal fun PdfSignatureStudio(
         documentUri = null
         pdfBytes?.fill(0)
         pdfBytes = null
+        documentPassword = null
+        passwordInput = ""
+        passwordError = null
+        showPasswordDialog = false
+        passwordPromptForDraft = false
+        documentIsEncrypted = false
         pageCount = 0
         pageIndex = 0
         stage = SignatureStage.DOCUMENT.name
@@ -298,6 +324,8 @@ internal fun PdfSignatureStudio(
             importedSignature?.fill(0)
             pdfBytes?.fill(0)
             outputBytes?.fill(0)
+            documentPassword = null
+            passwordInput = ""
             signaturePng = null
             importedSignature = null
             pdfBytes = null
