@@ -12,6 +12,8 @@ FORMA is in the **early Android prototype stage**. The app has a native file wor
 
 No production-ready office engine, DOCX/XLSX/PPTX compatibility guarantee, advanced PDF editing, image/vector editor, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
 
+**Organizational status:** FORMA is an independent, unincorporated open-source project. It is not currently an SEC-registered corporation or foundation and does not claim BIR tax exemption or charitable/donee status. The founders have expressed a nonprofit-oriented intention, but no legal entity has been formed. The current project phase has a zero-spending constraint. See [Project Legal and Organizational Status](docs/PROJECT_LEGAL_STATUS.md).
+
 See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_DIRECTION.md), and [Roadmap](docs/ROADMAP.md). To try the current Android development preview, follow the [download and installation guide](docs/INSTALLATION.md).
 
 ## Planned modules
@@ -33,7 +35,7 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 - **Interoperability:** support common file formats through carefully evaluated engines and compatibility tests.
 - **One coherent workspace:** modules share navigation, file management, accessibility, and interaction patterns.
 - **Privacy by default:** networked features are opt-in and clearly disclosed.
-- **Local-AI-first:** optional on-device intelligence is the preferred direction; cloud providers, if ever added, are opt-in extensions and never silent fallbacks. No document content is sent remotely without explicit consent.
+- **Local-AI-first:** optional on-device intelligence is the preferred direction; cloud providers, if ever added, are opt-in extensions and never silent fallbacks. No document content is sent remotely without explicit user consent.
 - **Honest compatibility claims:** format support is documented and tested, not assumed.
 
 ## Platform direction
@@ -94,7 +96,8 @@ See [Code of Conduct](CODE_OF_CONDUCT.md), [Security Policy](SECURITY.md), and [
 
 ## Governance and official releases
 
-FORMA separates open-source contribution from project governance, production signing and official distribution identity. Contributors do not need Google developer verification or access to production signing credentials to submit code. Official production releases are restricted to authorized release operators and the legally responsible distributor. Independent forks use their own identity and signing arrangements.
+FORMA separates open-source contribution from project governance, production signing and official distribution identity. Contributors do not need Google developer verification or access to production signing credentials to submit code. Current CI artifacts are development previews only. A future official production release requires a separately approved legal distributor and protected release controls. Independent forks use their own identity and signing arrangements.
 
+- [Project legal and organizational status](docs/PROJECT_LEGAL_STATUS.md)
 - [Open-source governance and release integrity (ADR-0002)](docs/decisions/ADR-0002-open-source-governance-and-release-integrity.md)
 - [Official release and signing security policy](docs/RELEASE_SECURITY_POLICY.md)
