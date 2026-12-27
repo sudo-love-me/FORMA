@@ -27,7 +27,7 @@ This log records actual build, test, and device evidence. A workflow being queue
 
 ### PR #58 legacy workflow — green but not strict evidence
 - Workflow run: [#1005](https://github.com/sudo-love-me/FORMA/actions/runs/52077201208)
-- Tested commit: `8a1da1470d133b837d678c91e0c022a3bd76f0ee`; current PR #58 head is `d8a443dee26457316428f318591197c355fbb343`.
+- Tested commit: `8a1da1470d133b837d678c91e0c022a3bd76f0ee`; PR #58 has since received documentation-only revisions, with no exact-head run recorded for the latest revision.
 - The run executed `--write-locks --write-verification-metadata sha256` before the verification/build step. It proves the build passed using metadata generated in that run, not that committed metadata passed strict verification. Treat as build evidence only, not an authoritative strict pass.
 
 ### PR #48 CSV strict UTF-8 import change
