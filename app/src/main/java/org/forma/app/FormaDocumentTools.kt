@@ -82,6 +82,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
         return
     }
 
+    if (tool == FormaDocumentTool.PDF_TO_WORD) {
+        PdfToWordScreen(onClose = onClose, onSaved = onSaved)
+        return
+    }
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var annotation by rememberSaveable(tool) { mutableStateOf("") }
