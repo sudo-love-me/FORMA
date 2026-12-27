@@ -6,7 +6,7 @@ FORMA welcomes code, documentation, research, design feedback, accessibility tes
 
 ## Project status
 
-FORMA is currently an unincorporated, open-source software project. It is not an SEC-registered corporation or foundation. The founders' nonprofit-oriented intention does not create a legal nonprofit entity or tax-exempt status. The project currently operates under a zero-spending constraint; free tools and CI may have quotas or expiry limits.
+FORMA is currently an unincorporated, open-source software project. It is not an SEC-registered corporation or foundation. The founder's nonprofit-oriented intention does not create a legal nonprofit entity or tax-exempt status. The project currently operates under a zero-spending constraint; free tools and CI may have quotas or expiry limits.
 
 ## Before contributing
 
@@ -25,9 +25,9 @@ FORMA is currently an unincorporated, open-source software project. It is not an
 4. Add or update tests and documentation where practical.
 5. Run the relevant build, tests, lint and security checks.
 6. Submit a pull request against `main`; describe exact checks performed and any limitations.
-7. Respond to review feedback. A pull request is not accepted until reviewed and merged by the authorized project maintainers.
+7. Respond to review feedback. A pull request is not accepted until the sole maintainer has completed and documented the applicable self-review, required automated checks have passed, and the maintainer authorizes the merge.
 
-Do not commit directly to `main`. Do not assume that a green build substitutes for review.
+Do not commit directly to `main`. Do not assume that a green build proves correctness or substitutes for the maintainer's documented diff review.
 
 ## What contributors can and cannot access
 
@@ -55,7 +55,7 @@ Be clear when something is a prototype, incomplete, or unverified. Never include
 
 ## Governance and releases
 
-The three brothers have equal standing in product decisions. Under the current Team Governance Policy, `sudo-love-me` retains exclusive final authority to merge changes into `main`.
+`sudo-love-me` is the sole current founder, product decision-maker and repository maintainer. AI-assisted review and automated checks support the maintainer but are not represented as independent human review.
 
 FORMA currently produces development previews only when the available CI workflow succeeds. Such APKs are not production-signed or official store releases. No legal distributor or official Google developer-account representative has been designated.
 
