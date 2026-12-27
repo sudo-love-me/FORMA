@@ -1,12 +1,10 @@
 package org.forma.app
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -587,6 +585,7 @@ private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri
     val descriptor = context.contentResolver.openFileDescriptor(source, "r")
         ?: throw FileNotFoundException("FORMA could not read this PDF.")
     descriptor.use { fileDescriptor ->
+        validatePdfToolkitSourceSize(fileDescriptor.statSize)
         PdfRenderer(fileDescriptor).use { renderer ->
             require(renderer.pageCount in 1..PDF_TOOLKIT_MAX_PAGE_EXPORTS) {
                 "Long Image export supports PDFs with 1 to 200 pages."
@@ -616,8 +615,9 @@ private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri
             require(canvasWidth.toLong() * canvasHeight.toLong() <= PDF_TOOLKIT_MAX_LONG_IMAGE_PIXELS) {
                 "This PDF is too long for a single image. Use Export Images by Page instead."
             }
-            val bitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+            var bitmap: Bitmap? = null
             try {
+                bitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
                 bitmap.eraseColor(AndroidColor.WHITE)
                 var top = 0
                 pageSizes.forEachIndexed { index, size ->
@@ -631,7 +631,7 @@ private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri
                 val output = context.contentResolver.openOutputStream(destination, "wt")
                     ?: throw FileNotFoundException("The selected export location could not be opened.")
                 output.use { stream ->
-                    require(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)) {
+                    require(bitmap?.compress(Bitmap.CompressFormat.JPEG, 90, stream) == true) {
                         "FORMA could not encode the long image."
                     }
                     stream.flush()
@@ -639,7 +639,7 @@ private fun exportPdfAsLongImage(context: Context, source: Uri, destination: Uri
             } catch (failure: OutOfMemoryError) {
                 throw IllegalStateException("There is not enough memory for this long image. Use Export Images by Page.", failure)
             } finally {
-                if (!bitmap.isRecycled) bitmap.recycle()
+                bitmap?.let { if (!it.isRecycled) it.recycle() }
             }
         }
     }
@@ -651,6 +651,7 @@ private fun exportPdfPagesAsZip(context: Context, source: Uri, destination: Uri)
         val descriptor = context.contentResolver.openFileDescriptor(source, "r")
             ?: throw FileNotFoundException("FORMA could not read this PDF.")
         descriptor.use { fileDescriptor ->
+            validatePdfToolkitSourceSize(fileDescriptor.statSize)
             PdfRenderer(fileDescriptor).use { renderer ->
                 require(renderer.pageCount in 1..PDF_TOOLKIT_MAX_PAGE_EXPORTS) {
                     "Page image export supports PDFs with 1 to 200 pages."
@@ -710,5 +711,11 @@ private fun exportPdfPagesAsZip(context: Context, source: Uri, destination: Uri)
         }
     } finally {
         temporaryZip.delete()
+    }
+}
+
+private fun validatePdfToolkitSourceSize(sizeBytes: Long) {
+    require(sizeBytes in 1L..PDF_TOOLKIT_MAX_SOURCE_BYTES) {
+        "FORMA can export PDFs only when their size is known and does not exceed 100 MB."
     }
 }
