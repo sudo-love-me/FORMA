@@ -216,6 +216,10 @@ internal object FormaSafFiles {
     }
 
     private fun requireTreeUri(uri: Uri) {
+        val value = uri.toString()
+        require(value.isNotBlank() && value.length <= 8_192 && value.none { Character.isISOControl(it) }) {
+            "This folder URI is invalid or too long."
+        }
         require(uri.scheme.equals("content", ignoreCase = true) && !uri.authority.isNullOrBlank()) {
             "This folder is not a valid document-provider URI."
         }
@@ -226,7 +230,10 @@ internal object FormaSafFiles {
 
     private fun requireTreeDocument(context: Context, treeUri: Uri, documentUri: Uri): DocumentFile {
         requireTreeUri(treeUri)
-        require(documentUri.scheme.equals("content", ignoreCase = true) &&
+        val documentValue = documentUri.toString()
+        require(documentValue.isNotBlank() && documentValue.length <= 8_192 &&
+            documentValue.none { Character.isISOControl(it) } &&
+            documentUri.scheme.equals("content", ignoreCase = true) &&
             documentUri.authority == treeUri.authority &&
             DocumentsContract.isDocumentUri(context, documentUri)
         ) { "This item is not a valid document-provider document." }
