@@ -549,36 +549,54 @@ private const val PDF_TOOLKIT_MAX_PAGE_IMAGE_PIXELS = 2_000_000L
 private const val PDF_TOOLKIT_MAX_ZIP_BYTES = 80L * 1024L * 1024L
 
 private fun copyPdfToDestination(context: Context, source: Uri, destination: Uri) {
-    val input = context.contentResolver.openInputStream(source)
-        ?: throw FileNotFoundException("FORMA could not read this PDF.")
-    val output = context.contentResolver.openOutputStream(destination, "wt")
-        ?: throw FileNotFoundException("The selected export location could not be opened.")
-    input.use { sourceStream ->
-        output.use { target ->
-            val header = ByteArray(5)
-            var headerBytes = 0
-            while (headerBytes < header.size) {
-                val count = sourceStream.read(header, headerBytes, header.size - headerBytes)
-                if (count < 0) break
-                headerBytes += count
-            }
-            require(headerBytes == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
-                "The selected file is not a valid PDF."
-            }
-            target.write(header)
-            var totalBytes = headerBytes.toLong()
-            val buffer = ByteArray(16 * 1024)
-            while (true) {
-                val count = sourceStream.read(buffer)
-                if (count < 0) break
-                totalBytes = Math.addExact(totalBytes, count.toLong())
-                require(totalBytes <= PDF_TOOLKIT_MAX_SOURCE_BYTES) {
-                    "This PDF exceeds FORMA's 100 MB export limit."
+    val temporaryPdf = File.createTempFile("forma-pdf-copy-", ".pdf", context.cacheDir)
+    try {
+        val input = context.contentResolver.openInputStream(source)
+            ?: throw FileNotFoundException("FORMA could not read this PDF.")
+        input.use { sourceStream ->
+            FileOutputStream(temporaryPdf).use { temporaryOutput ->
+                val header = ByteArray(5)
+                var headerBytes = 0
+                while (headerBytes < header.size) {
+                    val count = sourceStream.read(header, headerBytes, header.size - headerBytes)
+                    if (count < 0) break
+                    headerBytes += count
                 }
-                target.write(buffer, 0, count)
+                require(headerBytes == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+                    "The selected file is not a valid PDF."
+                }
+                temporaryOutput.write(header)
+                var totalBytes = headerBytes.toLong()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = sourceStream.read(buffer)
+                    if (count < 0) break
+                    totalBytes = Math.addExact(totalBytes, count.toLong())
+                    require(totalBytes <= PDF_TOOLKIT_MAX_SOURCE_BYTES) {
+                        "This PDF exceeds FORMA's 100 MB export limit."
+                    }
+                    temporaryOutput.write(buffer, 0, count)
+                }
+                temporaryOutput.flush()
+                temporaryOutput.fd.sync()
+            }
+        }
+
+        val output = context.contentResolver.openOutputStream(destination, "wt")
+            ?: throw FileNotFoundException("The selected export location could not be opened.")
+        output.use { target ->
+            temporaryPdf.inputStream().use { validatedInput ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = validatedInput.read(buffer)
+                    if (count < 0) break
+                    target.write(buffer, 0, count)
+                }
             }
             target.flush()
         }
+    } finally {
+        temporaryPdf.delete()
     }
 }
 
@@ -672,18 +690,25 @@ private fun exportPdfPagesAsZip(context: Context, source: Uri, destination: Uri)
                             require(width.toLong() * height.toLong() <= PDF_TOOLKIT_MAX_PAGE_IMAGE_PIXELS) {
                                 "Page ${index + 1} exceeds the safe image size limit."
                             }
-                            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            var bitmap: Bitmap? = null
                             try {
-                                bitmap.eraseColor(AndroidColor.WHITE)
-                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                val pageBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                bitmap = pageBitmap
+                                pageBitmap.eraseColor(AndroidColor.WHITE)
+                                page.render(pageBitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                 val entryName = "page-${String.format(Locale.ROOT, "%03d", index + 1)}.png"
                                 zip.putNextEntry(ZipEntry(entryName))
-                                require(bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)) {
+                                require(pageBitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)) {
                                     "FORMA could not encode page ${index + 1}."
                                 }
                                 zip.closeEntry()
+                            } catch (failure: OutOfMemoryError) {
+                                throw IllegalStateException(
+                                    "There is not enough memory to export page ${index + 1}. Try a smaller PDF.",
+                                    failure
+                                )
                             } finally {
-                                if (!bitmap.isRecycled) bitmap.recycle()
+                                bitmap?.let { if (!it.isRecycled) it.recycle() }
                             }
                         }
                         require(temporaryZip.length() <= PDF_TOOLKIT_MAX_ZIP_BYTES) {
