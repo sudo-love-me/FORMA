@@ -113,7 +113,10 @@ $numFmts
         while (parser.eventType != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType == XmlPullParser.START_TAG) {
                 when (parser.name) {
-                    "font" -> currentFont = FontSpec()
+                    "font" -> {
+                        if (fonts.size >= 1_000) throw IOException("Workbook style limit exceeded.")
+                        currentFont = FontSpec()
+                    }
                     "b" -> currentFont?.bold = true
                     "i" -> currentFont?.italic = true
                     "u" -> currentFont?.underline = true
@@ -128,7 +131,10 @@ $numFmts
                         ) throw IOException("Theme and indexed font colors are not supported yet.")
                         currentFont?.color = parseArgb(rgb)
                     }
-                    "fill" -> currentFill = FillSpec()
+                    "fill" -> {
+                        if (fills.size >= 1_000) throw IOException("Workbook style limit exceeded.")
+                        currentFill = FillSpec()
+                    }
                     "patternFill" -> {
                         val pattern = parser.getAttributeValue(null, "patternType")
                         if (pattern != null && pattern !in setOf("none", "gray125", "solid")) {
@@ -153,6 +159,7 @@ $numFmts
                     }
                     "cellXfs" -> inCellXfs = true
                     "xf" -> if (inCellXfs) {
+                        if (xfs.size >= 1_000) throw IOException("Workbook style limit exceeded.")
                         val borderId = parser.getAttributeValue(null, "borderId")?.toIntOrNull() ?: 0
                         if (borderId != 0) throw IOException("Cell borders are not supported yet.")
                         currentXf = XfSpec(
