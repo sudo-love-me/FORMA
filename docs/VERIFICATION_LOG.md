@@ -30,6 +30,11 @@ This log records actual build, test, and device evidence. A workflow being queue
 - Tested commit: `8a1da1470d133b837d678c91e0c022a3bd76f0ee`; PR #58 has since received documentation-only revisions, with no exact-head run recorded for the latest revision.
 - The run executed `--write-locks --write-verification-metadata sha256` before the verification/build step. It proves the build passed using metadata generated in that run, not that committed metadata passed strict verification. Treat as build evidence only, not an authoritative strict pass.
 
+### PR #62 shared encrypted editor draft store
+- Current head: `ccfaab6533eeb7fd19cd284390ceb5ebd2fb0c02`.
+- Adds async I/O wrappers and explicit save/clear results; encryption format is unchanged.
+- No exact-head CI run is recorded. PR #46 and PR #48 still need to adopt the async APIs after this shared change is validated and merged.
+
 ### PR #48 CSV strict UTF-8 import change
 - Current head: `2b01de3d774fabf70dbc55404e907a4966c01fa4`.
 - Added strict UTF-8 decoding, malformed-sequence rejection and tests for Unicode, malformed bytes and byte limits.
