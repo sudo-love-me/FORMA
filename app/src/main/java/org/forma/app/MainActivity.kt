@@ -1373,6 +1373,7 @@ private fun FormaWorkspace(
                             formaCollections.forEach { collection ->
                                 result = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
                             }
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
                             result
                         }
                         recentDocuments = updatedRecent
