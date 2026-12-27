@@ -95,6 +95,6 @@ jobs:
           print("=== NEW OR UPDATED ANDROID TEST LOCK ENTRIES ===")
           for line in open("app/gradle.lockfile", encoding="utf-8"):
               line = line.rstrip("\n")
-              if "debugAndroidTestRuntimeClasspath" in line and line not in before_lock:
+              if any(configuration in line for configuration in ("debugAndroidTestCompileClasspath", "debugAndroidTestLintChecksClasspath", "debugAndroidTestRuntimeClasspath")) and line not in before_lock:
                   print(line)
           PY
