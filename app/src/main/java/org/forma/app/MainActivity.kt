@@ -437,11 +437,11 @@ private fun safeDocumentDisplayName(rawName: String?): String {
     return sanitized.ifBlank { "Untitled file" }
 }
 
-private fun openWithInstalledApp(context: Context, document: RecentDocument) {
+private fun openWithInstalledApp(context: Context, document: RecentDocument, mimeType: String) {
     val uri = Uri.parse(document.uri)
-    val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+    val safeMimeType = mimeType.ifBlank { "*/*" }
     val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mimeType)
+        setDataAndType(uri, safeMimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
@@ -890,7 +890,7 @@ private fun FormaWorkspace(
                             saveButtonLabel = "Save"
                             isCreatingNote = true
                         }
-                        else -> openWithInstalledApp(context, RecentDocument(uri.toString(), displayName))
+                        else -> openWithInstalledApp(context, RecentDocument(uri.toString(), displayName), mimeType)
                     }
                 } catch (failure: Exception) {
                     Toast.makeText(
@@ -1020,7 +1020,7 @@ private fun FormaWorkspace(
                         saveButtonLabel = "Save"
                         isCreatingNote = true
                     }
-                    else -> openWithInstalledApp(context, document)
+                    else -> openWithInstalledApp(context, document, type)
                 }
             } catch (failure: Exception) {
                 if (isRecoverableDocumentAccessFailure(failure)) {
