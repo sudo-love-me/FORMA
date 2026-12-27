@@ -98,10 +98,15 @@ internal object SafTreeStore {
         return true
     }
 
-    private fun isValidTreeUri(uri: Uri): Boolean =
-        uri.scheme.equals("content", ignoreCase = true) &&
+    private fun isValidTreeUri(uri: Uri): Boolean {
+        val value = uri.toString()
+        if (value.isBlank() || value.length > 8_192 || value.any { Character.isISOControl(it) }) {
+            return false
+        }
+        return uri.scheme.equals("content", ignoreCase = true) &&
             !uri.authority.isNullOrBlank() &&
             DocumentsContract.isTreeUri(uri)
+    }
 
     private fun releaseGrant(context: Context, uri: Uri) {
         val permission = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
