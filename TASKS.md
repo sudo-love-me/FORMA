@@ -39,7 +39,7 @@ This is the operational register. GitHub PR status and workflow runs must be che
 ## P0 — repository integrity and release safety
 
 - [ ] Review and authorize PR #60; do not claim main is hardened until it is merged.
-- [ ] In the active Protect main ruleset, remove the unavailable second-person approval requirement and add required status check Build, test, and emulator smoke test. Preserve pull-request requirements, resolved conversations, deletion protection and force-push protection.
+- [ ] Owner-only: apply the exact settings in `docs/MAIN_BRANCH_PROTECTION.md` to active ruleset Protect main (ID 30490710): set approvals to 0, disable latest-push approval, add GitHub Actions check `Build, test, and emulator smoke test`, retain PR/thread/deletion/non-fast-forward/update protections, then re-read and verify.
 - [ ] Confirm fork PRs cannot access production secrets; current CI workflows use read-only permissions and no production secrets.
 - [ ] Review PR #58's solo-maintainer policy and MDES addendum; policy adoption remains the founder's decision.
 - [ ] Keep production signing and distribution credentials outside contributor/PR workflows.
