@@ -48,6 +48,7 @@ object RecentDocumentStore {
             // Keep ciphertext if the keystore is temporarily unavailable. Never replace it
             // with plaintext or destroy it merely because decryption could not run now.
             val plaintext = FormaSecureStorage.decrypt(encrypted) ?: return emptySet()
+            if (plaintext.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
             return decodeStringSet(plaintext)
         }
 
@@ -87,6 +88,11 @@ object RecentDocumentStore {
             val legacy = preferences.getString(legacyDocumentsKey, null) ?: return emptyList()
             if (!persistEncryptedDocuments(context, legacy)) return emptyList()
             legacy
+        }
+
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+            // Keep the authenticated payload intact; do not parse oversized metadata into memory.
+            return emptyList()
         }
 
         val persistedUris = context.contentResolver.persistedUriPermissions
@@ -221,6 +227,10 @@ object RecentDocumentStore {
 
     private fun persistEncryptedDocuments(context: Context, serialized: String): Boolean {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+            preferences.edit().remove(legacyDocumentsKey).commit()
+            return false
+        }
         val encrypted = try {
             FormaSecureStorage.encrypt(serialized)
         } catch (_: Exception) {
@@ -244,7 +254,10 @@ object RecentDocumentStore {
         val array = JSONArray()
         uris.forEach { uri -> array.put(uri) }
         val serialized = array.toString()
-        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
+            preferences.edit().remove(legacyStarredKey).commit()
+            return false
+        }
         val encrypted = try {
             FormaSecureStorage.encrypt(serialized)
         } catch (_: Exception) {
