@@ -1,9 +1,11 @@
 package org.forma.app.sheets
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 import org.xml.sax.InputSource
@@ -52,6 +54,22 @@ class XlsxCodecExportTest {
         assertTrue(sheetXml.contains("<f>SUM(B1,2)</f>"))
         assertTrue(sheetXml.contains("<v>1250.5</v>"))
         assertEquals(2, entries.keys.count { it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml") })
+    }
+
+    @Test
+    fun rejectsOversizedWorksheetBeforeBuildingTheXmlString() {
+        val sharedValue = CellRecord(
+            CellValue.Text("x".repeat(WorkbookLimits.MAX_CELL_TEXT_LENGTH))
+        )
+        val cells = (1..100).associate { row ->
+            CellAddress(row, 1) to sharedValue
+        }
+        val worksheet = Worksheet("s1", "Large", cells = cells)
+        val workbook = Workbook("w1", "Large", listOf(worksheet), worksheet.id)
+
+        assertThrows(IOException::class.java) {
+            XlsxCodec.export(workbook)
+        }
     }
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
