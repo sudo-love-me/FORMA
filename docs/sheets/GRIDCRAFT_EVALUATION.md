@@ -153,7 +153,7 @@ For each case compare values, formulas, styles, objects, workbook metadata and p
 **Pass:** agreed measurable performance budgets, no data loss, no ANRs/crashes in the test matrix, and safe recovery after interrupted operations.
 
 ### POC-6: Product integration decision
-Compare POC results against the existing FORMA editor and user requirements. Record a final ADR with go/no-go, scope, migration plan, fallback plan and remaining gaps. Do not remove the current engine until the the sole founder approves the trade-off.
+Compare POC results against the existing FORMA editor and user requirements. Record a final ADR with go/no-go, scope, migration plan, fallback plan and remaining gaps. Do not remove the current engine until the sole founder approves the trade-off.
 
 ## Current status and known gaps
 
@@ -162,8 +162,8 @@ Compare POC results against the existing FORMA editor and user requirements. Rec
 - The isolated upstream Android application build completed successfully in POC run #10 against the pinned upstream revision. The run uploaded a 16,169,972-byte APK artifact for manual evaluation; this is CI build evidence only, not physical-device validation or a production integration pass.
 - PR #56's associated FORMA Android CI run #803 also completed successfully. The POC remains isolated and unmerged.
 - Documentation update CI run #858 was cancelled after a later documentation commit. Before cancellation, it executed the legacy Android workflow inherited from main: dependency metadata generation ran before verification, and the legacy `Update dependency locks on main` job was present but cancelled. The run is not a complete pass and is not evidence that committed lock/checksum metadata is independently verified. PR #60 contains the hardened strict-verification workflow, but main remains unchanged until the owner authorizes its merge.
-- The current FORMA Sheets PR #52 remains open and unmerged. Its latest inspected run #849 failed Kotlin compilation at `XlsxCodec.kt:172` because `MAX_SHEETS` was referenced without the `WorkbookLimits.` qualifier. The exact reference was corrected in commit `bd97f97af11d1a5ae02e3d2c9f4035e67fd5cd07`; exact-head CI run #856 is in progress. No passing result is claimed until that run completes.
-- A UI-only row/column resize implementation in the current PR uses Compose state maps; its dimensions are not yet persisted in the workbook model or XLSX format. This must be corrected or explicitly scoped before production acceptance.
+- The current FORMA Sheets PR #52 remains open and unmerged. The earlier `WorkbookLimits.MAX_SHEETS` compile defect was corrected. Exact-head run #892 passed build, strict dependency verification, unit tests, lint and APK packaging, then failed two instrumentation assertions because the expected diagnostic wording was stale; the importer rejected the unsupported features as designed. The two assertions were corrected without weakening rejection behavior. Freeze-row and freeze-column controls and OOXML round-trip preservation were added, including row-only, column-only and combined pane orientations with malformed-dimension rejection. Exact-head Android CI run #898 is pending on commit `9e7f3ae9f86c6809b23b602b359525c64f53de04`; no pass is claimed.
+- Row-height and column-width drag resizing in PR #52 now commits dimensions to the workbook model; the XLSX codec imports/exports those dimensions and instrumentation covers round-trip behavior. This is not evidence of full Excel dimension compatibility; additional fixtures and device testing remain required.
 
 ## References
 
