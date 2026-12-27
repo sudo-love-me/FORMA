@@ -1,0 +1,81 @@
+name: Temporary dependency metadata preview
+
+on:
+  push:
+    branches:
+      - security/harden-android-ci-no-direct-main-writes
+
+permissions:
+  contents: read
+
+jobs:
+  generate-preview:
+    name: Generate reviewed dependency metadata preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: true
+
+      - name: Generate metadata in the ephemeral runner workspace only
+        run: |
+          ./gradlew --no-daemon --write-locks --write-verification-metadata sha256 assembleDebug testDebugUnitTest lintDebug
+
+      - name: Print only reviewed dependency metadata entries
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          wanted = {
+              ("com.google.guava", "guava"),
+              ("com.google.guava", "failureaccess"),
+              ("org.apache.commons", "commons-lang3"),
+              ("org.apache.httpcomponents", "httpclient"),
+              ("org.bouncycastle", "bcpkix-jdk18on"),
+              ("org.bouncycastle", "bcprov-jdk18on"),
+              ("org.bouncycastle", "bcutil-jdk18on"),
+          }
+          print("=== Updated lock entries ===")
+          with open("app/gradle.lockfile", encoding="utf-8") as lockfile:
+              for line in lockfile:
+                  if any(line.startswith(f"{group}:{name}:") for group, name in wanted):
+                      print(line.rstrip())
+
+          print("=== SHA-256 verification metadata ===")
+          root = ET.parse("gradle/verification-metadata.xml").getroot()
+          components = root.find("components")
+          if components is None:
+              raise SystemExit("Verification metadata has no components element")
+          found = set()
+          for component in components.findall("component"):
+              key = (component.attrib.get("group", ""), component.attrib.get("name", ""))
+              if key in wanted:
+                  found.add(key)
+                  print(ET.tostring(component, encoding="unicode"))
+          missing = wanted - found
+          if missing:
+              raise SystemExit(f"Missing metadata for: {sorted(missing)}")
+          PY
