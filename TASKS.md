@@ -15,7 +15,7 @@
 | CSV strict UTF-8, bounded parsing and formula-injection mitigation | PR #66; exact-head run #1143 passed | Merged |
 | FORMA Sheets workbook/XLSX foundation | PR #69; exact-head run #1148 passed, including instrumentation tests | Merged |
 | Read-only SAF folder browsing | PR #70; exact-head run #1154 passed, including instrumentation tests | Merged |
-| Current-main verification | PR #70 merge commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 queued at last check | Pending post-merge result |
+| Current-main verification | PR #70 merge commit `04cd27204171b345f3191d5664eeca65855d1905`; run #1166 passed | Verified |
 
 ## P0 — repository security and governance
 
