@@ -56,7 +56,7 @@ class XlsxCodecImportSecurityTest {
             entries["xl/customExtension.xml"] = "<customExtension/>".toByteArray(Charsets.UTF_8)
         }
 
-        assertThrows(IOException::class.java) { XlsxCodec.import(bytes) }
+        assertImportRejected(bytes, "cannot preserve")
     }
 
     private fun assertImportRejected(bytes: ByteArray, expectedMessage: String) {
