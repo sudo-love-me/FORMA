@@ -20,6 +20,7 @@ internal object FormaSafFiles {
     const val MAX_CHILDREN_PER_FOLDER = 1_000
 
     fun listChildren(context: Context, directoryUri: Uri): List<FormaSafEntry> {
+        requireTreeUri(directoryUri)
         val directory = DocumentFile.fromTreeUri(context, directoryUri)
             ?: throw IllegalArgumentException("This folder is not an accessible document-provider folder.")
         if (!directory.isDirectory || !directory.canRead()) {
@@ -182,6 +183,15 @@ internal object FormaSafFiles {
         ) ?: throw IllegalStateException("This provider does not support moving.")
     }
 
+    private fun requireTreeUri(uri: Uri) {
+        require(uri.scheme.equals("content", ignoreCase = true) && !uri.authority.isNullOrBlank()) {
+            "This folder is not a valid document-provider URI."
+        }
+        require(DocumentsContract.isTreeUri(uri)) {
+            "Choose a folder using Android's folder picker."
+        }
+    }
+
     private fun requireDocument(context: Context, uri: Uri): DocumentFile {
         if (!DocumentsContract.isDocumentUri(context, uri)) {
             throw IllegalArgumentException("This item is not a valid document-provider document.")
@@ -191,6 +201,7 @@ internal object FormaSafFiles {
     }
 
     private fun requireWritableDirectory(context: Context, uri: Uri): DocumentFile {
+        requireTreeUri(uri)
         val directory = DocumentFile.fromTreeUri(context, uri)
             ?: throw IllegalArgumentException("This folder is no longer available.")
         if (!directory.isDirectory || !directory.canWrite()) {
