@@ -410,34 +410,46 @@ private fun analysePdfForWord(context: Context, uri: Uri): PdfToWordAnalysis {
                 output.fd.sync()
             }
         } ?: error("FORMA could not read the selected PDF.")
-        PDFBoxResourceLoader.init(context.applicationContext)
-        PDDocument.load(temporaryPdf, MemoryUsageSetting.setupTempFileOnly()).use { document ->
-            require(!document.isEncrypted) { "This PDF is password-protected. Unlocking is not available in this conversion workflow yet." }
-            val pageCount = document.numberOfPages
-            require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) { "This PDF must contain between 1 and 500 pages." }
-            val pageText = ArrayList<String>(pageCount)
-            var totalCharacters = 0
-            var pagesWithText = 0
-            for (pageIndex in 1..pageCount) {
-                val stripper = PDFTextStripper().apply {
-                    sortByPosition = true
-                    startPage = pageIndex
-                    endPage = pageIndex
-                }
-                val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalCharacters)
-                stripper.writeText(document, boundedWriter)
-                val text = boundedWriter.toString().replace("\u0000", "").trim()
-                totalCharacters = Math.addExact(totalCharacters, text.length)
-                if (text.isNotBlank()) pagesWithText += 1
-                pageText += text
-            }
-            require(pagesWithText > 0) {
-                "No selectable text was found. This PDF may contain scanned pages; OCR is not included."
-            }
-            return PdfToWordAnalysis(sourceName, pageCount, pagesWithText, totalCharacters, pageText)
-        }
+        return extractPdfTextFromFile(context, temporaryPdf, sourceName)
     } finally {
         temporaryPdf.delete()
+    }
+}
+
+internal fun extractPdfTextFromFile(
+    context: Context,
+    pdfFile: File,
+    sourceName: String
+): PdfToWordAnalysis {
+    PDFBoxResourceLoader.init(context.applicationContext)
+    PDDocument.load(pdfFile, MemoryUsageSetting.setupTempFileOnly()).use { document ->
+        require(!document.isEncrypted) {
+            "This PDF is password-protected. Unlocking is not available in this conversion workflow yet."
+        }
+        val pageCount = document.numberOfPages
+        require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) {
+            "This PDF must contain between 1 and 500 pages."
+        }
+        val pageText = ArrayList<String>(pageCount)
+        var totalCharacters = 0
+        var pagesWithText = 0
+        for (pageIndex in 1..pageCount) {
+            val stripper = PDFTextStripper().apply {
+                sortByPosition = true
+                startPage = pageIndex
+                endPage = pageIndex
+            }
+            val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalCharacters)
+            stripper.writeText(document, boundedWriter)
+            val text = boundedWriter.toString().replace("\u0000", "").trim()
+            totalCharacters = Math.addExact(totalCharacters, text.length)
+            if (text.isNotBlank()) pagesWithText += 1
+            pageText += text
+        }
+        require(pagesWithText > 0) {
+            "No selectable text was found. This PDF may contain scanned pages; OCR is not included."
+        }
+        return PdfToWordAnalysis(sourceName, pageCount, pagesWithText, totalCharacters, pageText)
     }
 }
 
