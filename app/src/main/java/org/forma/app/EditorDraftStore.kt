@@ -63,10 +63,11 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [saveCsvAsync]. */
+    /** Blocking storage operation. UI code should use [saveCsvAsync]. */
     fun saveCsv(context: Context, documentUri: String, content: String): Boolean {
-        val prefs = preferences(context)
         val legacyKey = if (isValidUri(documentUri)) legacyCsvKey(documentUri) else null
         return try {
+            val prefs = preferences(context)
             require(isValidUri(documentUri)) { "CSV recovery reference is invalid." }
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, csvPurpose(documentUri))
@@ -87,12 +88,15 @@ object EditorDraftStore {
             }
             committed
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-            legacyKey?.let { prefs.edit().remove(it).commit() }
+            try {
+                preferences(context).edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                legacyKey?.let { preferences(context).edit().remove(it).commit() }
+            } catch (_: Exception) {
+                // Keep the failure result; never replace the original error with cleanup failure.
+            }
             false
         }
     }
-
     /** Blocking storage operation. UI code should use [loadLatestCsvUriAsync]. */
     fun loadLatestCsvUri(context: Context): String? {
         val prefs = preferences(context)
@@ -130,27 +134,31 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [clearCsvAsync]. */
+    /** Blocking storage operation. UI code should use [clearCsvAsync]. */
     fun clearCsv(context: Context, documentUri: String): Boolean {
         if (!isValidUri(documentUri)) return false
-        val prefs = preferences(context)
-        val editor = prefs.edit()
-            .remove(csvEncryptedKey(documentUri))
-            .remove(legacyCsvKey(documentUri))
-            .remove(LEGACY_LAST_CSV_URI_KEY)
-        val lastUri = prefs.getString(LAST_CSV_URI_KEY, null)
-        if (lastUri != null) {
-            val shouldClear = try {
-                RecentDocumentCrypto.decrypt(lastUri, LAST_CSV_URI_PURPOSE) == documentUri
-            } catch (_: Exception) {
-                // Do not discard the encrypted recovery pointer when the Keystore is
-                // temporarily unavailable; the URI may still be recoverable on retry.
-                false
+        return try {
+            val prefs = preferences(context)
+            val editor = prefs.edit()
+                .remove(csvEncryptedKey(documentUri))
+                .remove(legacyCsvKey(documentUri))
+                .remove(LEGACY_LAST_CSV_URI_KEY)
+            val lastUri = prefs.getString(LAST_CSV_URI_KEY, null)
+            if (lastUri != null) {
+                val shouldClear = try {
+                    RecentDocumentCrypto.decrypt(lastUri, LAST_CSV_URI_PURPOSE) == documentUri
+                } catch (_: Exception) {
+                    // Do not discard the encrypted recovery pointer when the Keystore is
+                    // temporarily unavailable; the URI may still be recoverable on retry.
+                    false
+                }
+                if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
             }
-            if (shouldClear) editor.remove(LAST_CSV_URI_KEY)
+            editor.commit()
+        } catch (_: Exception) {
+            false
         }
-        return editor.commit()
     }
-
     /** Blocking storage operation. UI code should use [loadPresentationAsync]. */
     fun loadPresentation(context: Context): String? {
         val prefs = preferences(context)
@@ -187,9 +195,10 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [savePresentationAsync]. */
+    /** Blocking storage operation. UI code should use [savePresentationAsync]. */
     fun savePresentation(context: Context, content: String): Boolean {
-        val prefs = preferences(context)
         return try {
+            val prefs = preferences(context)
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
             val committed = prefs.edit()
@@ -199,17 +208,25 @@ object EditorDraftStore {
             if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
             committed
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            try {
+                preferences(context).edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            } catch (_: Exception) {
+                // Keep the failure result; never replace the original error with cleanup failure.
+            }
             false
         }
     }
-
     /** Blocking storage operation. UI code should use [clearPresentationAsync]. */
-    fun clearPresentation(context: Context): Boolean =
-        preferences(context).edit()
-            .remove(PRESENTATION_KEY)
-            .remove(LEGACY_PRESENTATION_KEY)
-            .commit()
+    fun clearPresentation(context: Context): Boolean {
+        return try {
+            preferences(context).edit()
+                .remove(PRESENTATION_KEY)
+                .remove(LEGACY_PRESENTATION_KEY)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun hasCsvDraft(context: Context, documentUri: String): Boolean {
         if (!isValidUri(documentUri)) return false
