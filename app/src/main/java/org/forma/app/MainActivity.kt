@@ -59,6 +59,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -554,6 +555,7 @@ private fun FormaWorkspace(
     var recentDocuments by remember { mutableStateOf<List<RecentDocument>>(emptyList()) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
     var safTreeLoaded by remember { mutableStateOf(false) }
+    var workspaceRecoveryLoaded by remember { mutableStateOf(false) }
     var starredDocumentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var formaCollections by remember { mutableStateOf<List<FormaCollection>>(emptyList()) }
     val safFolderScope = rememberCoroutineScope()
@@ -612,6 +614,17 @@ private fun FormaWorkspace(
             Toast.makeText(context, "Recovered your unsaved text draft.", Toast.LENGTH_LONG).show()
         }
         safTreeLoaded = true
+        workspaceRecoveryLoaded = true
+    }
+
+    if (!workspaceRecoveryLoaded) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
     LaunchedEffect(selectedTab, fileAccessChoice) {
