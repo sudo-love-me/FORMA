@@ -44,7 +44,7 @@ Contributors may submit code, documentation, designs, tests, accessibility repor
 1. The founder is the sole current product decision-maker.
 2. AI assistants may recommend options and explain trade-offs but do not independently establish product policy.
 3. Material product, architecture, privacy, security or release decisions must be recorded when they affect the project's long-term direction.
-4. Community feedback should be considered, but no nonexistent co-founder or human reviewer is presumed.
+4. Community feedback should be considered. The current operating model has one founder and no designated co-founder or separate human reviewer.
 5. Repository merge authority remains with the founder.
 
 ## 4. Solo-maintainer development workflow
