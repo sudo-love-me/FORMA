@@ -102,3 +102,17 @@ Until these conditions are met, only clearly labelled development previews may b
 ## 10. Review
 
 Review at least every six months and after changes to project governance, legal status, package identity, signing keys, CI provider or distribution channels.
+
+
+### Android developer verification — current distribution planning note
+
+As of 27 December 2026, Google states that verification protections began on 30 September 2026 for participating stores in Brazil, Indonesia, Singapore and Thailand on certified Android devices, with global expansion in 2027. Google documents ADB and an Advanced Flow for power users; do not describe the change as a universal ban on sideloading.
+
+For official distribution, the publisher is responsible for registration and verification. Google Play automatically registers most apps; verify FORMA's status in Play Console. Outside Google Play, the publisher uses Android Developer Console. A full account has a published US$25 fee. Limited distribution is free for up to 50 devices without government ID, but is not a public mass-distribution path. Philippine personal verification requires a Filipino government-issued photo ID and matching proof of address. Organization verification requires legal registration documents, an authorized representative's government ID and a D-U-N-S number; Google says D-U-N-S registration is free. Contributors do not need to complete publisher verification merely to contribute code or build local debug APKs.
+
+Official references:
+- https://developer.android.com/developer-verification
+- https://support.google.com/android-developer-console/answer/16641046
+- https://support.google.com/android-developer-console/answer/16640818
+- https://support.google.com/android-developer-console/answer/16501669?co=GENIE.CountryCode%3DPH
+- https://support.google.com/android-developer-console/answer/16561738
