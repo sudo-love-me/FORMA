@@ -770,7 +770,7 @@ class FormulaEngine(
                 unescaped.equals("FALSE", ignoreCase = true) -> CellValue.BooleanValue(false)
                 else -> unescaped.toDoubleOrNull()
                     ?.takeIf { it.isFinite() }
-                    ?.let(CellValue::Number)
+                    ?.let { CellValue.Number(it) }
                     ?: CellValue.Text(unescaped)
             }
             return Criteria(operator, expected, wildcardTokens)
@@ -816,9 +816,8 @@ class FormulaEngine(
             val result = StringBuilder(value.length)
             var index = 0
             while (index < value.length) {
-                if (value[index] == '~' && index + 1 < value.length &&
-                    value[index + 1] in charArrayOf('*', '?', '~')
-                ) {
+                val next = value.getOrNull(index + 1)
+                if (value[index] == '~' && (next == '*' || next == '?' || next == '~')) {
                     result.append(value[index + 1])
                     index += 2
                 } else {
