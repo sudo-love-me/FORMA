@@ -166,4 +166,27 @@ class CsvDocumentTest {
         }
     }
 
+    @Test fun rejectsCsvInputAboveOneMegabyteCharacterLimit() {
+        val oversized = "x".repeat(CsvDocument.MAX_CSV_CHARACTERS + 1)
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse(oversized) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parseClipboardTable(oversized) }
+    }
+
+    @Test fun rejectsCellsAboveExcelCellTextLimitOnParsePasteAndSerialize() {
+        val oversizedCell = "x".repeat(CsvDocument.MAX_CELL_CHARACTERS + 1)
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.parse(oversizedCell) }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.paste(emptyList(), 0, 0, listOf(listOf(oversizedCell)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CsvDocument.serialize(listOf(listOf(oversizedCell)))
+        }
+    }
+
+    @Test fun rejectsSerializedCsvAboveOneMegabyteLimit() {
+        val cell = "x".repeat(CsvDocument.MAX_CELL_CHARACTERS)
+        val rows = List(33) { listOf(cell) }
+        assertThrows(IllegalArgumentException::class.java) { CsvDocument.serialize(rows) }
+    }
+
 }
