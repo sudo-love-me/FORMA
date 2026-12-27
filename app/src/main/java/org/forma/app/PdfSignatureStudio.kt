@@ -378,14 +378,6 @@ internal fun PdfSignatureStudio(
                         } else null
                         status = "This PDF is password-protected. Enter its password to continue."
                     } else {
-                        documentUri?.takeIf { it != uri.toString() }?.let { oldUri ->
-                            runCatching {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    Uri.parse(oldUri),
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
-                            }
-                        }
                         SignatureDraftStore.clear(context)
                         resetSignature()
                         documentPassword = ""
@@ -687,6 +679,9 @@ internal fun PdfSignatureStudio(
                 if (!hasGrant) {
                     status = "A signing draft was found, but Android no longer grants access to its PDF. Select the original PDF again to continue."
                 } else {
+                    val recoveredPdf = withContext(Dispatchers.IO) {
+                        readSignatureInput(context, recoveredUri, SIGNATURE_MAX_PDF_BYTES).also(::validatePdf)
+                    }
                     val inspection = try {
                         withContext(Dispatchers.IO) { inspectPdfForSigning(context, recoveredPdf, "") }
                     } catch (_: InvalidPasswordException) {
