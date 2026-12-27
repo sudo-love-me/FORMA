@@ -352,7 +352,7 @@ private fun FormaSheetsHomeScreen(
     }
 }
 
-private object FormaMotion {
+internal object FormaMotion {
     const val MICRO_DURATION_MS = 120
     const val SEARCH_TEXT_FADE_MS = 135
     const val SEARCH_CLEAR_DURATION_MS = 145
@@ -363,6 +363,8 @@ private object FormaMotion {
     const val DESTINATION_FADE_DURATION_MS = 180
     const val DESTINATION_START_ALPHA = 0.88f
     const val DESTINATION_START_SCALE = 0.985f
+    const val HOME_TAB_ENTER_MS = 160
+    const val HOME_TAB_EXIT_MS = 120
 }
 
 @Composable
