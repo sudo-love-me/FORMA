@@ -152,6 +152,7 @@ internal fun PageEditingStudioScreen(
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) { saveAndVerifyPageEditingPdf(context, destination, bytes) }
+                    sourceBytes = bytes
                     pendingOutput = null
                     status = "Edited PDF saved and verified. The original remains unchanged."
                     onSaved()
