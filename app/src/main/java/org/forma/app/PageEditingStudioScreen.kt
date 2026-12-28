@@ -107,9 +107,6 @@ internal fun PageEditingStudioScreen(
         if (uri == null) {
             status = "No PDF selected. Your files have not been changed."
         } else {
-            sourceBytes = null
-            pendingOutput = null
-            preview = null
             busy = true
             status = "Opening the PDF locally…"
             scope.launch {
@@ -120,22 +117,27 @@ internal fun PageEditingStudioScreen(
                         val name = queryPageEditingDisplayName(context, uri)
                         Triple(bytes, count, name)
                     }
+                    val firstPagePreview = withContext(Dispatchers.IO) {
+                        renderPageEditingPreview(context, loaded.first, 0)
+                    }
                     sourceBytes = loaded.first
+                    pendingOutput = null
                     pageCount = loaded.second
                     sourceName = loaded.third
                     selectedPage = 0
                     pageInput = "1"
                     annotation = ""
-                    renderSelectedPage(loaded.first, 0)
+                    preview = firstPagePreview
+                    status = "Page 1 of " + loaded.second + "."
                 } catch (failure: InvalidPasswordException) {
                     status = "This PDF is encrypted. Password-protected PDF editing is not currently verified on this device."
                     Log.i(PAGE_EDITING_LOG_TAG, "Encrypted PDF editing is unsupported by the current runtime.")
-                    busy = false
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
                     Log.w(PAGE_EDITING_LOG_TAG, "PDF open failed: " + failure.javaClass.simpleName)
                     status = pageEditingSafeError(failure)
+                } finally {
                     busy = false
                 }
             }
