@@ -7,6 +7,7 @@ import org.forma.app.sheets.XlsxExportVerifier
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.view.ViewTreeObserver
 import android.content.Intent
 import android.content.ClipData
 import android.graphics.Bitmap
@@ -28,7 +29,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -73,12 +78,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,12 +99,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -321,6 +355,108 @@ private fun FormaSheetsHomeScreen(
     }
 }
 
+internal object FormaMotion {
+    const val MICRO_DURATION_MS = 120
+    const val SEARCH_TEXT_FADE_MS = 135
+    const val SEARCH_CLEAR_DURATION_MS = 145
+    const val SEARCH_RESET_DELAY_MS = 45
+    const val PRESSED_SCALE = 0.975f
+    const val PRESS_SPRING_DAMPING = 0.72f
+    const val PRESS_SPRING_STIFFNESS = 700f
+    const val DESTINATION_FADE_DURATION_MS = 180
+    const val DESTINATION_START_ALPHA = 0.88f
+    const val DESTINATION_START_SCALE = 0.985f
+    const val HOME_TAB_ENTER_MS = 160
+    const val HOME_TAB_EXIT_MS = 120
+}
+
+@Composable
+private fun rememberFormaDestinationTransition(destinationKey: String): Modifier {
+    val alpha = remember { Animatable(1f) }
+    val scale = remember { Animatable(1f) }
+
+    LaunchedEffect(destinationKey) {
+        alpha.snapTo(FormaMotion.DESTINATION_START_ALPHA)
+        scale.snapTo(FormaMotion.DESTINATION_START_SCALE)
+
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = FormaMotion.DESTINATION_FADE_DURATION_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+            launch {
+                scale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = 600f
+                    )
+                )
+            }
+        }
+    }
+
+    return Modifier.graphicsLayer {
+        this.alpha = alpha.value
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+private data class FormaPressState(
+    val interactionSource: MutableInteractionSource,
+    val scale: Float
+)
+
+@Composable
+private fun rememberFormaImeVisibility(): Boolean {
+    val rootView = LocalView.current
+    val imeVisibleState = remember(rootView) { mutableStateOf(false) }
+
+    DisposableEffect(rootView) {
+        if (rootView != null) {
+            val listener = ViewTreeObserver.OnGlobalLayoutListener {
+                val visible = ViewCompat.getRootWindowInsets(rootView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                if (imeVisibleState.value != visible) {
+                    imeVisibleState.value = visible
+                }
+            }
+            rootView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+            ViewCompat.requestApplyInsets(rootView)
+            onDispose {
+                if (rootView.viewTreeObserver.isAlive) {
+                    rootView.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+                }
+            }
+        } else {
+            onDispose {}
+        }
+    }
+
+    return imeVisibleState.value
+}
+
+@Composable
+private fun rememberFormaPressState(): FormaPressState {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) FormaMotion.PRESSED_SCALE else 1f,
+        animationSpec = spring(
+            dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
+            stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
+        ),
+        label = "forma-press-feedback"
+    )
+    return FormaPressState(interactionSource, scale)
+}
+
 @Composable
 private fun SheetsHomeActionCard(
     symbol: String,
@@ -329,8 +465,17 @@ private fun SheetsHomeActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pressState = rememberFormaPressState()
     Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF242424)).clickable(onClick = onClick).padding(16.dp),
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF242424))
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -362,8 +507,17 @@ private fun SheetsWorkbookPreview() {
 
 @Composable
 private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val pressState = rememberFormaPressState()
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF292929)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        modifier.clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF292929))
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+            .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -403,6 +557,42 @@ private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Comp
             content = content
         )
     }
+}
+
+@Composable
+private fun FormaSearchPlaceholder(
+    text: String,
+    animate: Boolean
+) {
+    if (!animate) {
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    val transition = rememberInfiniteTransition(label = "search-placeholder-shimmer")
+    val shimmerOffset by transition.animateFloat(
+        initialValue = -260f,
+        targetValue = 420f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "search-placeholder-shimmer-offset"
+    )
+    val baseColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    val highlightColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(baseColor, baseColor, highlightColor, baseColor),
+        start = Offset(shimmerOffset, 0f),
+        end = Offset(shimmerOffset + 120f, 0f)
+    )
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge.copy(brush = shimmerBrush)
+    )
 }
 
 private enum class WorkspaceTab(val label: String, val iconAsset: String) {
@@ -752,11 +942,19 @@ private fun FormaWorkspace(
     onExternalOpenHandled: () -> Unit
 ) {
     val context = LocalContext.current
+    val isImeVisible = rememberFormaImeVisibility()
     val workspaceScope = rememberCoroutineScope()
     val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+    var isSearchClearing by remember { mutableStateOf(false) }
+    val searchTextAlpha by animateFloatAsState(
+        targetValue = if (isSearchClearing) 0f else 1f,
+        animationSpec = tween(durationMillis = FormaMotion.SEARCH_TEXT_FADE_MS),
+        label = "search-clear-dissolve"
+    )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
@@ -1630,41 +1828,215 @@ private fun FormaWorkspace(
         }
     }
 
+    val destinationKey = when {
+        showSheetsHome -> "sheets-home"
+        isCreatingSheets -> "sheets-editor"
+        activeToolName != null -> "document-tool:$activeToolName"
+        pdfUri != null -> "pdf-reader"
+        imageUri != null -> "image-viewer"
+        csvUri != null -> "csv-editor"
+        isCreatingPresentation -> "presentation-editor"
+        docxText != null && docxEditing -> "docx-editor"
+        docxText != null -> "docx-preview"
+        showDocsTutorial -> "docs-tutorial"
+        isCreatingNote -> "text-note-editor"
+        galleryOpen -> "gallery"
+        else -> "workspace:${selectedTab.name}"
+    }
+    val destinationTransition = rememberFormaDestinationTransition(destinationKey)
+
+    val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
+    val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
+
     Scaffold(
         topBar = {
             if (!isCreatingSheets && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
-                TopAppBar(
-                    title = {
-                        if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
-                            OutlinedTextField(
-                                value = fileSearchQuery,
-                                onValueChange = { fileSearchQuery = it },
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
-                                singleLine = true,
-                                shape = RoundedCornerShape(18.dp),
-                                placeholder = {
-                                    Text(
-                                        if (selectedTab == WorkspaceTab.HOME) "Search recent files and actions"
-                                        else "Search recent files"
-                                    )
-                                },
-                                leadingIcon = {
-                                    FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OutlinedTextField(
+                            value = fileSearchQuery,
+                            onValueChange = { value ->
+                                if (!isSearchClearing) fileSearchQuery = value.take(120)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .onFocusChanged { searchFocused = it.isFocused },
+                            enabled = true,
+                            readOnly = isSearchClearing,
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = searchTextAlpha)
+                            ),
+                            placeholder = {
+                                FormaSearchPlaceholder(
+                                    text = if (selectedTab == WorkspaceTab.HOME) {
+                                        "Search recent files and actions"
+                                    } else {
+                                        "Search recent files"
+                                    },
+                                    animate = !searchFocused && fileSearchQuery.isBlank()
+                                )
+                            },
+                            leadingIcon = {
+                                FormaSvgIcon("search", "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingIcon = if (fileSearchQuery.isNotEmpty()) {
+                                {
+                                    AnimatedVisibility(
+                                        visible = !isSearchClearing,
+                                        enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                                            scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
+                                        exit = fadeOut(animationSpec = tween(110)) +
+                                            scaleOut(targetScale = 0.88f, animationSpec = tween(110))
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                if (!isSearchClearing) {
+                                                    isSearchClearing = true
+                                                    workspaceScope.launch {
+                                                        delay(FormaMotion.SEARCH_CLEAR_DURATION_MS.toLong())
+                                                        fileSearchQuery = ""
+                                                        delay(FormaMotion.SEARCH_RESET_DELAY_MS.toLong())
+                                                        isSearchClearing = false
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Clear search"
+                                            }
+                                        ) {
+                                            Text(
+                                                "×",
+                                                fontSize = 24.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
-                            )
-                        } else {
-                            Text("FORMA", style = MaterialTheme.typography.titleLarge)
-                        }
+                            } else {
+                                null
+                            }
+                        )
                     }
-                )
+                } else {
+                    CenterAlignedTopAppBar(
+                        title = { Text("FORMA", style = MaterialTheme.typography.titleLarge) }
+                    )
+                }
             }
         },
-        bottomBar = {}
+        bottomBar = {
+            AnimatedVisibility(
+                visible = navVisible,
+                enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                    slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
+                exit = if (isImeVisible) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
+                        slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+                }
+            ) {
+                val navShape = RoundedCornerShape(28.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .shadow(18.dp, navShape)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                                )
+                            ),
+                            navShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                            shape = navShape
+                        )
+                ) {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                    ) {
+                        val tabCount = WorkspaceTab.entries.size
+                        val slotWidth = maxWidth / tabCount
+                        val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
+                        val pillOffset by animateDpAsState(
+                            targetValue = slotWidth * selectedIndex + (slotWidth - 38.dp) / 2,
+                            animationSpec = spring(
+                                dampingRatio = 0.82f,
+                                stiffness = 550f
+                            ),
+                            label = "tap-pill-glide"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .offset(x = pillOffset, y = 13.dp)
+                                .size(38.dp)
+                                .background(Color.White, CircleShape)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(64.dp),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            WorkspaceTab.entries.forEach { tab ->
+                                val isSelected = selectedTab == tab
+                                val pressState = rememberFormaPressState()
+                                Column(
+                                    modifier = Modifier.weight(1f).fillMaxSize()
+                                        .scale(pressState.scale)
+                                        .clickable(
+                                            interactionSource = pressState.interactionSource,
+                                            indication = LocalIndication.current
+                                        ) { selectedTab = tab }
+                                        .padding(horizontal = 1.dp, vertical = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(40.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        FormaSvgIcon(
+                                            assetName = tab.iconAsset,
+                                            contentDescription = tab.label,
+                                            modifier = Modifier.size(21.dp),
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        tab.label,
+                                        color = if (isSelected) Color.White
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     ) { padding ->
-        val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote;
-        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(destinationTransition)) {
         if (showSheetsHome) {
             FormaSheetsHomeScreen(
                 recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
@@ -2205,72 +2577,7 @@ private fun FormaWorkspace(
             )
         }
             }
-            if (navVisible) {
-                val navShape = RoundedCornerShape(28.dp)
-                Box(
-                    modifier = Modifier
-                        .align(androidx.compose.ui.Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .shadow(18.dp, navShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
-                                )
-                            ),
-                            navShape
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                            shape = navShape
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        WorkspaceTab.entries.forEach { tab ->
-                            val isSelected = selectedTab == tab
-                            Column(
-                                modifier = Modifier.weight(1f).fillMaxSize()
-                                    .clickable { selectedTab = tab }
-                                    .padding(horizontal = 1.dp, vertical = 3.dp),
-                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier.width(34.dp).height(34.dp)
-                                        .background(
-                                            Color.White.copy(alpha = if (isSelected) 1f else 0f),
-                                            CircleShape
-                                        ),
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
-                                ) {
-                                    FormaSvgIcon(
-                                        assetName = tab.iconAsset,
-                                        contentDescription = tab.label,
-                                        modifier = Modifier.width(21.dp).height(21.dp),
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    tab.label,
-                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+
         }
     }
 }
@@ -2488,8 +2795,15 @@ private fun FormaTemplatePreviewCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
@@ -2690,8 +3004,9 @@ private fun RecentDocumentCard(
     isStarred: Boolean,
     onToggleStar: () -> Unit
 ) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().scale(pressState.scale),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -2700,7 +3015,13 @@ private fun RecentDocumentCard(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().clickable(
+                    interactionSource = pressState.interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick
+                )
+            ) {
                 Text(document.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Tap to open in FORMA or a compatible app",
@@ -2742,6 +3063,9 @@ private fun SettingsContent(
     val context = LocalContext.current
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val settingsDestinationTransition = rememberFormaDestinationTransition(
+        selectedCategory ?: "settings-category-list"
+    )
     val versionInfo = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
@@ -2793,7 +3117,9 @@ private fun SettingsContent(
     )
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxSize()
+            .then(settingsDestinationTransition)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -3149,8 +3475,15 @@ private data class SettingsCategory(
 
 @Composable
 private fun SettingsCategoryRow(category: SettingsCategory, onClick: () -> Unit) {
+    val pressState = rememberFormaPressState()
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth()
+            .scale(pressState.scale)
+            .clickable(
+                interactionSource = pressState.interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
