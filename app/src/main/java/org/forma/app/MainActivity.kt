@@ -2339,7 +2339,10 @@ private fun FormaWorkspace(
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onClose = { selectedTab = WorkspaceTab.HOME },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) },
+                recentDocuments = recentDocuments,
+                onOpenRecent = openRecentDocument,
+                onToolSelected = { activeToolName = it.name }
             )
             WorkspaceTab.CREATE -> CreateContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
