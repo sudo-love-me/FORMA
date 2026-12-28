@@ -83,8 +83,8 @@ internal fun FormaExportPdfPreview() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FormaExportDetail("description", "Text & Markdown")
-            FormaExportDetail("lock", "On-device")
+            Box(Modifier.weight(1f)) { FormaExportDetail("description", "Text & Markdown") }
+            Box(Modifier.weight(1f)) { FormaExportDetail("lock", "On-device") }
         }
     }
 }
@@ -92,7 +92,7 @@ internal fun FormaExportPdfPreview() {
 @Composable
 private fun FormaExportDetail(icon: String, label: String) {
     Surface(
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
