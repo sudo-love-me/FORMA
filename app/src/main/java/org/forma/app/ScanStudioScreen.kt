@@ -246,7 +246,7 @@ private fun ScanToolkitContent(
             )
             ScanToolCategoryCard(
                 title = "Page Editing",
-                description = "Add text annotations to PDF pages.",
+                description = "Add a short text note to a selected PDF page.",
                 icon = "edit_document",
                 status = "Available",
                 enabled = true,
