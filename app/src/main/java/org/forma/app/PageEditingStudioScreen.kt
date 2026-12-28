@@ -64,6 +64,22 @@ private const val PAGE_EDITING_MAX_OUTPUT_BYTES = 50L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PAGE_EDITING_LOG_TAG = "FormaPageEditing"
 
+private class PageEditingBoundedOutputStream(
+    private val maximumBytes: Int
+) : ByteArrayOutputStream() {
+    override fun write(value: Int) {
+        require(count < maximumBytes) { "The edited PDF exceeds the 50 MB output limit." }
+        super.write(value)
+    }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        require(length >= 0 && length <= maximumBytes - count) {
+            "The edited PDF exceeds the 50 MB output limit."
+        }
+        super.write(buffer, offset, length)
+    }
+}
+
 @Composable
 internal fun PageEditingStudioScreen(
     onClose: () -> Unit,
@@ -491,13 +507,10 @@ private fun addPageEditingAnnotation(context: Context, bytes: ByteArray, pageInd
             stream.showText(validatedText)
             stream.endText()
         }
-        ByteArrayOutputStream().use { output ->
-            document.save(output)
-            val result = output.toByteArray()
-            require(result.isNotEmpty() && result.size.toLong() <= PAGE_EDITING_MAX_OUTPUT_BYTES) {
-                "The edited PDF exceeds the 50 MB output limit."
-            }
-            result
+        val output = PageEditingBoundedOutputStream(PAGE_EDITING_MAX_OUTPUT_BYTES.toInt())
+        document.save(output)
+        output.toByteArray().also { result ->
+            require(result.isNotEmpty()) { "The edited PDF is empty." }
         }
     }
 }
