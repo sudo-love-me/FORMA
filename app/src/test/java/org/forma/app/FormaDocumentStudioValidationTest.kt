@@ -28,6 +28,18 @@ class FormaDocumentStudioValidationTest {
         assertEquals("First page\nSecond page", String(continuous.bytes, Charsets.UTF_8))
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun convertStudioRejectsPageCountAboveLimitForEveryOutputFormat() {
+        val analysis = PdfToWordAnalysis(
+            sourceName = "Oversized.pdf",
+            pageCount = 501,
+            pagesWithText = 501,
+            characterCount = 501,
+            pageText = List(501) { "x" }
+        )
+        createConvertStudioOutput(analysis, ConvertStudioFormat.TEXT, keepPageBreaks = true)
+    }
+
     @Test
     fun convertStudioCreatesWordPackageUsingExistingConverter() {
         val analysis = PdfToWordAnalysis(
