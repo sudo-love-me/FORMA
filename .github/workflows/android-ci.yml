@@ -217,12 +217,41 @@ jobs:
 
           # The first-launch animation is 5.6 seconds; verify the workspace
           # remains foreground after the native launch transition has completed.
+          # A transient ADB transport drop must not be misreported as an app exit:
+          # reconnect and retry the read-only foreground query before deciding.
           sleep 1
-          if ! adb shell dumpsys activity activities \
-              | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
-              | grep -F "org.forma.app" >/dev/null; then
-            echo "FORMA left the foreground during or after the launch transition."
-            adb shell dumpsys activity activities
+          ACTIVITY_DUMP=""
+          ADB_QUERY_OK=false
+          FORMA_FOREGROUND=false
+          for attempt in $(seq 1 6); do
+            if adb get-state >/dev/null 2>&1; then
+              if ACTIVITY_DUMP="$(adb shell dumpsys activity activities 2>/tmp/forma-adb-final-check.err)"; then
+                ADB_QUERY_OK=true
+                if printf '%s\n' "$ACTIVITY_DUMP" \
+                    | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                    | grep -F "org.forma.app" >/dev/null; then
+                  FORMA_FOREGROUND=true
+                  break
+                fi
+              fi
+            fi
+            echo "Final foreground check attempt $attempt did not confirm FORMA; checking ADB transport."
+            adb reconnect offline || true
+            adb start-server || true
+            sleep 3
+          done
+
+          if [ "$ADB_QUERY_OK" != true ]; then
+            echo "Emulator ADB transport remained unavailable during final foreground verification."
+            adb devices -l || true
+            cat /tmp/forma-adb-final-check.err 2>/dev/null || true
+            cat /tmp/forma-emulator.log || true
+            exit 1
+          fi
+
+          if [ "$FORMA_FOREGROUND" != true ]; then
+            echo "ADB responded, but FORMA was not the resumed activity after the launch transition."
+            printf '%s\n' "$ACTIVITY_DUMP"
             adb shell pidof org.forma.app || true
             grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
             exit 1
