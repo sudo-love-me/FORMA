@@ -285,11 +285,13 @@ internal fun createConvertStudioOutput(
     }
     val baseName = pdfToWordOutputName(analysis.sourceName).removeSuffix(".docx")
     return when (format) {
-        ConvertStudioFormat.WORD -> ConvertStudioOutput(
-            bytes = createPdfToWordDocx(analysis.pageText, keepPageBreaks),
-            fileName = "${baseName}.docx",
-            mimeType = DOCX_MIME
-        )
+        ConvertStudioFormat.WORD -> {
+            val bytes = createPdfToWordDocx(analysis.pageText, keepPageBreaks)
+            require(bytes.isNotEmpty() && bytes.size <= CONVERT_STUDIO_MAX_OUTPUT_BYTES) {
+                "The Word output exceeds the 10 MB limit."
+            }
+            ConvertStudioOutput(bytes, "${baseName}.docx", DOCX_MIME)
+        }
         ConvertStudioFormat.TEXT -> {
             val separator = if (keepPageBreaks) "\n\n" else "\n"
             val bytes = analysis.pageText.joinToString(separator).toByteArray(Charsets.UTF_8)
