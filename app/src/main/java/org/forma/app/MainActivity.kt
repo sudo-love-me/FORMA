@@ -1951,12 +1951,12 @@ private fun FormaWorkspace(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     BoxWithConstraints(
                         modifier = Modifier
-                            .fillMaxWidth(0.88f)
+                            .fillMaxWidth(0.76f)
                             .shadow(18.dp, navShape)
                             .clip(navShape)
                             .background(
@@ -1977,7 +1977,7 @@ private fun FormaWorkspace(
                         val tabCount = WorkspaceTab.entries.size
                         val slotWidth = maxWidth / tabCount
                         val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
-                        val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(48.dp)
+                        val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
                         val pillOffset by animateDpAsState(
                             targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
                             animationSpec = spring(
@@ -1989,11 +1989,11 @@ private fun FormaWorkspace(
                         Box(
                             modifier = Modifier
                                 .offset(x = pillOffset, y = 6.dp)
-                                .size(width = selectedPillWidth, height = 76.dp)
+                                .size(width = selectedPillWidth, height = 64.dp)
                                 .background(Color.White, CircleShape)
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(88.dp),
+                            modifier = Modifier.fillMaxWidth().height(76.dp),
                             horizontalArrangement = Arrangement.spacedBy(0.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2036,7 +2036,7 @@ private fun FormaWorkspace(
                                     ) {
                                         FormaSvgIcon(
                                             assetName = tab.iconAsset,
-                                            contentDescription = null,
+                                            contentDescription = tab.label,
                                             modifier = Modifier.size(22.dp),
                                             tint = iconTint
                                         )
