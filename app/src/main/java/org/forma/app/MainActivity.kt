@@ -2477,6 +2477,7 @@ private fun FormaWorkspace(
         }
             }
             AnimatedVisibility(
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                 visible = navVisible,
                 enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
                     slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
@@ -2490,7 +2491,6 @@ private fun FormaWorkspace(
                 val navShape = RoundedCornerShape(28.dp)
                 Box(
                     modifier = Modifier
-                        .align(androidx.compose.ui.Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
