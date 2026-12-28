@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -133,30 +131,44 @@ internal fun FormaSlidePreview(title: String, body: String, index: Int, count: I
                 label = "slide-preview"
             ) { target ->
                 Column(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).padding(18.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                    Modifier.fillMaxWidth().heightIn(min = 170.dp).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("FORMA PRESENTATION", color = Color(0xFFC7C3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "FORMA PRESENTATION",
+                            color = Color(0xFFC7C3FF),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                         Text(
                             target.first.ifBlank { "Untitled slide" },
                             color = Color.White,
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             target.second.ifBlank { "Add your key points in the editor below." },
                             color = Color(0xFFD1D2DF),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("IDEAS INTO IMPACT", color = Color(0xFFB9B6EF), style = MaterialTheme.typography.labelSmall)
-                        Text("%02d / %02d".format(target.third + 1, count), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "IDEAS INTO IMPACT",
+                            color = Color(0xFFB9B6EF),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            "%02d / %02d".format(target.third + 1, count),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
