@@ -2034,552 +2034,6 @@ private fun FormaWorkspace(
                 }
             }
         }
-    ) { padding ->
-        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().then(destinationTransition)) {
-        if (showSheetsHome) {
-            FormaSheetsHomeScreen(
-                recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
-                recoverableDraftAvailable = recoverableWorkbookDraft != null,
-                onRecoverDraft = {
-                    val draft = recoverableWorkbookDraft
-                    if (draft != null) {
-                        workspaceScope.launch {
-                            try {
-                                val restored = withContext(Dispatchers.Default) {
-                                    XlsxCodec.import(draft.bytes, "Recovered workbook", draft.workbookId)
-                                }
-                                sheetsWorkbook = restored
-                                showSheetsHome = false
-                                isCreatingSheets = true
-                            } catch (failure: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    "Encrypted workbook recovery failed. The recovery copy was retained. " +
-                                        (failure.message ?: "Unsupported workbook data."),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                    }
-                },
-                onDiscardRecovery = {
-                    val draft = recoverableWorkbookDraft
-                    if (draft != null) {
-                        workspaceScope.launch {
-                            val cleared = withContext(Dispatchers.IO) {
-                                WorkbookDraftStore.clear(context, draft.workbookId)
-                            }
-                            if (cleared) {
-                                recoverableWorkbookDraft = null
-                                Toast.makeText(context, "Encrypted recovery copy discarded.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Recovery copy could not be discarded. Try again.", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                },
-                onClose = { showSheetsHome = false },
-                onCreateBlank = { createSheetsWorkbook(null) },
-                onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
-                onOpenRecent = openRecentWorkbook,
-                onCreateTemplate = { template -> createSheetsWorkbook(template) }
-            )
-        } else if (isCreatingSheets) {
-            FormaSheetsScreen(
-                initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
-                onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true },
-                onOpen = { openDocument.launch(arrayOf(
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "application/octet-stream"
-                )) },
-                onSave = { workbook ->
-                    workspaceScope.launch {
-                        try {
-                            val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
-                            pendingXlsxBytes = bytes
-                            pendingWorkbookId = workbook.id
-                            saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "Workbook export failed: " +
-                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }
-            )
-        } else if (activeToolName != null) {
-            FormaDocumentToolScreen(
-                tool = FormaDocumentTool.valueOf(activeToolName!!),
-                onClose = { activeToolName = null },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
-            )
-        } else if (pdfUri != null) {
-            DocumentStudioPdfReader(
-                uri = Uri.parse(pdfUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onClose = { pdfUri = null; openPdfToolkitOnLaunch = false },
-                openToolkitOnLaunch = openPdfToolkitOnLaunch,
-                onReselect = { recoverRecentDocument(pdfUri) }
-            )
-        } else if (imageUri != null) {
-            ImageViewerScreen(
-                uri = Uri.parse(imageUri),
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onClose = { imageUri = null },
-                onReselect = { recoverRecentDocument(imageUri) }
-            )
-        } else if (csvUri != null) {
-            CsvEditorScreen(
-                uri = Uri.parse(csvUri),
-                onClose = { csvUri = null },
-                onSave = { content ->
-                    pendingCsvContent = content
-                    val defaultName = if (csvUri?.startsWith("content://org.forma.app.sheets/") == true) {
-                        "FORMA-Sheet.csv"
-                    } else {
-                        "FORMA-table.csv"
-                    }
-                    saveCsv.launch(defaultName)
-                },
-                onReselect = { recoverRecentDocument(csvUri) },
-                onDiscard = {
-                    csvUri?.let { documentUri -> EditorDraftStore.clearCsvAsync(context, documentUri) } ?: false
-                }
-            )
-        } else if (isCreatingPresentation) {
-            PresentationEditorScreen(
-                onClose = { isCreatingPresentation = false },
-                onSave = { content ->
-                    pendingPresentationContent = content
-                    savePresentation.launch("FORMA-presentation.md")
-                }
-            )
-        } else if (docxText != null) {
-            if (docxEditing) {
-                DocxEditorScreen(
-                    title = docxTitle ?: "Word document",
-                    modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                    text = docxText.orEmpty(),
-                    onTextChange = { docxText = it },
-                    onSave = {
-                        try {
-                            pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
-                            val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
-                                .take(120).ifBlank { "Document" }
-                            saveDocx.launch("$baseName-edited.docx")
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    onClose = { docxText = null; docxTitle = null; docxEditing = false }
-                )
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                        .padding(top = padding.calculateTopPadding())
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Word document", style = MaterialTheme.typography.titleLarge)
-                        Row {
-                            TextButton(onClick = { docxEditing = true }) { Text("Edit") }
-                            TextButton(onClick = { docxText = null; docxTitle = null }) { Text("Close") }
-                        }
-                    }
-                    Text(docxTitle ?: "DOCX file", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Read-only preview. Text and paragraph breaks are extracted locally. Original Word layout, tables, images, charts, and advanced formatting may not be preserved.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Text(
-                            docxText.orEmpty(),
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
-                }
-            }
-        } else if (showDocsTutorial) {
-            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
-        } else if (isCreatingNote) {
-            TextNoteEditor(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                heading = editorHeading,
-                saveLabel = saveButtonLabel,
-                title = noteTitle,
-                body = noteBody,
-                onTitleChange = { noteTitle = it },
-                onBodyChange = { noteBody = it },
-                onSave = {
-                    val existingUri = noteUri
-                    if (existingUri == null) {
-                        val baseName = noteTitle.trim().ifBlank { "Untitled note" }
-                        val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                        saveNoteAs.launch(fileName)
-                    } else {
-                        try {
-                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
-                                ?: throw IllegalStateException("The original file could not be opened for saving.")
-                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
-                            TextDraftStore.clear(context)
-                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                            isCreatingNote = false
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                onSaveAs = {
-                    val baseName = noteTitle.trim().ifBlank { "Untitled note" }
-                    val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                    saveNoteAs.launch(fileName)
-                },
-                onDiscard = {
-                    TextDraftStore.clear(context)
-                    isCreatingNote = false
-                }
-            )
-        } else if (galleryOpen) {
-            FormaGalleryScreen(
-                modifier = Modifier.padding(
-                    top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding()
-                ),
-                access = formaMediaAccess(context),
-                hasVideoAccess = formaHasVideoAccess(context),
-                permissionRefresh = mediaPermissionRefresh,
-                onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
-                onRequestVideoAccess = { galleryPermission.launch(formaVideoPermissionNames()) },
-                onOpen = { item ->
-                    if (item.mimeType.startsWith("image/")) {
-                        imageUri = item.uri.toString()
-                        galleryOpen = false
-                    } else {
-                        try {
-                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(item.uri, item.mimeType)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(viewIntent, "Open video with"))
-                        } catch (failure: Exception) {
-                            Toast.makeText(context, "No installed app can play this video.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                onImport = { selected ->
-                    try {
-                        selected.forEach { item ->
-                            RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
-                        }
-                        recentDocuments = RecentDocumentStore.load(context)
-                        val storedCount = selected.count { item ->
-                            recentDocuments.any { document -> document.uri == item.uri.toString() }
-                        }
-                        if (storedCount == selected.size) {
-                            galleryOpen = false
-                            Toast.makeText(context, "$storedCount media item(s) added to Files.", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(context, "Only $storedCount of ${selected.size} media item(s) could be saved to the library. Check secure storage and gallery access.", Toast.LENGTH_LONG).show()
-                        }
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Could not add selected media. Check secure storage and gallery permission, then try again.", Toast.LENGTH_LONG).show()
-                    }
-                },
-                onClose = { galleryOpen = false }
-            )
-        } else when (selectedTab) {
-            WorkspaceTab.HOME -> FormaHomeContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                recentDocuments = recentDocuments,
-                starredDocuments = starredDocumentUris,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
-                searchQuery = fileSearchQuery,
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenRecent = openRecentDocument,
-                onToolSelected = { activeToolName = it.name },
-                onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
-            )
-            WorkspaceTab.SCAN -> FormaScanScreen(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onClose = { selectedTab = WorkspaceTab.HOME },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
-            )
-            WorkspaceTab.CREATE -> CreateContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onCreateTemplate = { templateName ->
-                    val template = FormaDocumentTemplates.find(templateName)
-                    if (template == null) {
-                        Toast.makeText(context, "This template is not available.", Toast.LENGTH_SHORT).show()
-                    } else if (template.opensPresentation) {
-                        isCreatingPresentation = true
-                    } else {
-                        noteTitle = template.title
-                        noteBody = template.body
-                        noteUri = null
-                        editorHeading = template.heading
-                        saveButtonLabel = "Save document"
-                        isCreatingNote = true
-                    }
-                },
-                onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
-                onOpenDocsTutorial = { showDocsTutorial = true },
-                onToolSelected = { activeToolName = it.name },
-                onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onCreateSheets = openSheets
-            )
-            WorkspaceTab.FILES -> FormaFilesScreen(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                recentDocuments = recentDocuments,
-                starredDocuments = starredDocumentUris,
-                collections = formaCollections,
-                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
-                onCreateCollection = { name ->
-                    val updated = FormaCollectionStore.create(context, name)
-                    if (updated.size > formaCollections.size) {
-                        formaCollections = updated
-                    } else {
-                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
-                    }
-                },
-                onRenameCollection = { id, name ->
-                    val updated = FormaCollectionStore.rename(context, id, name)
-                    if (updated != formaCollections) formaCollections = updated
-                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
-                },
-                onDeleteCollection = { id ->
-                    val removedUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
-                    val updated = FormaCollectionStore.delete(context, id)
-                    if (updated != formaCollections) {
-                        formaCollections = updated
-                        workspaceScope.launch(Dispatchers.IO) {
-                            removedUris.forEach { SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it)) }
-                        }
-                    } else {
-                        Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
-                    }
-                },
-                onAddDocumentToCollection = { id, uri, displayName ->
-                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
-                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
-                    } else {
-                        val existingCollection = formaCollections.firstOrNull { it.id == id }
-                        if (existingCollection != null && uri in existingCollection.documentUris) {
-                            Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
-                            if (updated != formaCollections) formaCollections = updated
-                            else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                onRemoveDocumentFromCollection = { id, uri ->
-                    val updated = FormaCollectionStore.removeDocument(context, id, uri)
-                    if (updated != formaCollections) {
-                        formaCollections = updated
-                        workspaceScope.launch(Dispatchers.IO) {
-                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
-                        }
-                    } else {
-                        Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
-                    }
-                },
-                onSetCollectionDocuments = { id, documents ->
-                    val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
-                    val newlyAddedUris = documents.keys - existingUris
-                    if (documents.size > 500 || newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
-                        Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
-                    } else {
-                        val removedUris = existingUris - documents.keys
-                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
-                        if (updated != formaCollections) {
-                            formaCollections = updated
-                            workspaceScope.launch(Dispatchers.IO) {
-                                removedUris.forEach { SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it)) }
-                            }
-                        } else {
-                            Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                searchQuery = fileSearchQuery,
-                onSearchQueryChange = { fileSearchQuery = it },
-                recentFilesGrid = recentFilesGrid,
-                recentFilesExpanded = recentFilesExpanded,
-                onRecentFilesGridChange = { selected ->
-                    recentFilesGrid = selected
-                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
-                },
-                onRecentFilesExpandedChange = { expanded ->
-                    recentFilesExpanded = expanded
-                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
-                },
-                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
-                hasAllFilesAccess = formaHasAllFilesAccess(context),
-                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
-                onOpenGallery = { galleryOpen = true }, 
-                onCreateNote = {
-                    noteTitle = "Untitled note"
-                    noteBody = ""
-                    noteUri = null
-                    editorHeading = "New text note"
-                    saveButtonLabel = "Save note"
-                    isCreatingNote = true
-                },
-                onOpenRecent = openRecentDocument,
-                onShareDocument = { document -> shareRecentDocument(context, document) },
-                onRemoveRecent = { document ->
-                    recentDocuments = RecentDocumentStore.remove(context, document)
-                    formaCollections.forEach { collection ->
-                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
-                    }
-                    workspaceScope.launch(Dispatchers.IO) {
-                        SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
-                    }
-                },
-                isSafTreeLoaded = safTreeLoaded,
-                selectedSafTreeUri = selectedSafTreeUri,
-                onChooseSafFolder = { chooseSafFolder.launch(null) },
-                onRemoveSafFolder = {
-                    workspaceScope.launch {
-                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
-                        if (cleared) {
-                            selectedSafTreeUri = null
-                            Toast.makeText(context, "Selected folder removed.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "FORMA could not safely remove this folder reference. Secure storage was left intact.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                },
-                onOpenSafFile = { uri, displayName, _ ->
-                    workspaceScope.launch {
-                        try {
-                            val updated = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.rememberRestored(context, uri, displayName)
-                            }
-                            recentDocuments = updated
-                            openRecentDocument(RecentDocument(uri.toString(), displayName))
-                        } catch (failure: Exception) {
-                            Toast.makeText(
-                                context,
-                                failure.message ?: "FORMA could not open this folder item.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
-            )
-            WorkspaceTab.SETTINGS -> SettingsContent(
-                modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                themeMode = themeMode,
-                fontScale = fontScale,
-                onFontScaleChange = onFontScaleChange,
-                onThemeModeChange = onThemeModeChange,
-                onOpenHelp = { showDocsTutorial = true },
-                fileAccessChoice = fileAccessChoice,
-                fileAccessRefresh = fileAccessRefresh,
-                onRequestAllFilesAccess = {
-                    if (android.os.Build.VERSION.SDK_INT >= 30) {
-                        try {
-                            context.startActivity(Intent(
-                                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                Uri.parse("package:" + context.packageName)
-                            ))
-                        } catch (_: Exception) {
-                            Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
-                recentDocuments = recentDocuments,
-                starredDocumentUris = starredDocumentUris,
-                collections = formaCollections,
-                mediaPermissionRefresh = mediaPermissionRefresh,
-                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
-                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
-                onRestoreCompleted = { restored, restoredCollections ->
-                    restored.forEach { item ->
-                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
-                    }
-                    recentDocuments = RecentDocumentStore.load(context)
-                    restoredCollections.forEach { restoredCollection ->
-                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
-                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
-                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
-                            "${baseName.take(37)} (Restored)"
-                        } else {
-                            baseName
-                        }
-                        var suffix = 2
-                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
-                            val suffixText = " ($suffix)"
-                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
-                            suffix++
-                        }
-                        val previousIds = formaCollections.map { it.id }.toSet()
-                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
-                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
-                        if (newCollection == null) {
-                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
-                        } else {
-                            formaCollections = created
-                            val accessibleDocuments = restoredCollection.documents
-                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
-                            if (accessibleDocuments.isNotEmpty()) {
-                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
-                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
-                                if (savedDocuments == accessibleDocuments) {
-                                    formaCollections = updated
-                                } else {
-                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    }
-                }
-            )
-        }
-            }
-
-        }
     }
 }
 
@@ -3576,6 +3030,551 @@ private fun TutorialStep(title: String, description: String) {
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodyMedium)
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(destinationTransition)) {
+        if (showSheetsHome) {
+            FormaSheetsHomeScreen(
+                recentWorkbooks = recentDocuments.filter { it.displayName.endsWith(".xlsx", ignoreCase = true) },
+                recoverableDraftAvailable = recoverableWorkbookDraft != null,
+                onRecoverDraft = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            try {
+                                val restored = withContext(Dispatchers.Default) {
+                                    XlsxCodec.import(draft.bytes, "Recovered workbook", draft.workbookId)
+                                }
+                                sheetsWorkbook = restored
+                                showSheetsHome = false
+                                isCreatingSheets = true
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Encrypted workbook recovery failed. The recovery copy was retained. " +
+                                        (failure.message ?: "Unsupported workbook data."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
+                onDiscardRecovery = {
+                    val draft = recoverableWorkbookDraft
+                    if (draft != null) {
+                        workspaceScope.launch {
+                            val cleared = withContext(Dispatchers.IO) {
+                                WorkbookDraftStore.clear(context, draft.workbookId)
+                            }
+                            if (cleared) {
+                                recoverableWorkbookDraft = null
+                                Toast.makeText(context, "Encrypted recovery copy discarded.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Recovery copy could not be discarded. Try again.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                },
+                onClose = { showSheetsHome = false },
+                onCreateBlank = { createSheetsWorkbook(null) },
+                onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
+                onOpenRecent = openRecentWorkbook,
+                onCreateTemplate = { template -> createSheetsWorkbook(template) }
+            )
+        } else if (isCreatingSheets) {
+            FormaSheetsScreen(
+                initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
+                onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true },
+                onOpen = { openDocument.launch(arrayOf(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/octet-stream"
+                )) },
+                onSave = { workbook ->
+                    workspaceScope.launch {
+                        try {
+                            val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
+                            pendingXlsxBytes = bytes
+                            pendingWorkbookId = workbook.id
+                            saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Workbook export failed: " +
+                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            )
+        } else if (activeToolName != null) {
+            FormaDocumentToolScreen(
+                tool = FormaDocumentTool.valueOf(activeToolName!!),
+                onClose = { activeToolName = null },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+        } else if (pdfUri != null) {
+            DocumentStudioPdfReader(
+                uri = Uri.parse(pdfUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                onClose = { pdfUri = null; openPdfToolkitOnLaunch = false },
+                openToolkitOnLaunch = openPdfToolkitOnLaunch,
+                onReselect = { recoverRecentDocument(pdfUri) }
+            )
+        } else if (imageUri != null) {
+            ImageViewerScreen(
+                uri = Uri.parse(imageUri),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                onClose = { imageUri = null },
+                onReselect = { recoverRecentDocument(imageUri) }
+            )
+        } else if (csvUri != null) {
+            CsvEditorScreen(
+                uri = Uri.parse(csvUri),
+                onClose = { csvUri = null },
+                onSave = { content ->
+                    pendingCsvContent = content
+                    val defaultName = if (csvUri?.startsWith("content://org.forma.app.sheets/") == true) {
+                        "FORMA-Sheet.csv"
+                    } else {
+                        "FORMA-table.csv"
+                    }
+                    saveCsv.launch(defaultName)
+                },
+                onReselect = { recoverRecentDocument(csvUri) },
+                onDiscard = {
+                    csvUri?.let { documentUri -> EditorDraftStore.clearCsvAsync(context, documentUri) } ?: false
+                }
+            )
+        } else if (isCreatingPresentation) {
+            PresentationEditorScreen(
+                onClose = { isCreatingPresentation = false },
+                onSave = { content ->
+                    pendingPresentationContent = content
+                    savePresentation.launch("FORMA-presentation.md")
+                }
+            )
+        } else if (docxText != null) {
+            if (docxEditing) {
+                DocxEditorScreen(
+                    title = docxTitle ?: "Word document",
+                    modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                    text = docxText.orEmpty(),
+                    onTextChange = { docxText = it },
+                    onSave = {
+                        try {
+                            pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
+                            val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
+                                .take(120).ifBlank { "Document" }
+                            saveDocx.launch("$baseName-edited.docx")
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onClose = { docxText = null; docxTitle = null; docxEditing = false }
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(top = padding.calculateTopPadding())
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Word document", style = MaterialTheme.typography.titleLarge)
+                        Row {
+                            TextButton(onClick = { docxEditing = true }) { Text("Edit") }
+                            TextButton(onClick = { docxText = null; docxTitle = null }) { Text("Close") }
+                        }
+                    }
+                    Text(docxTitle ?: "DOCX file", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Read-only preview. Text and paragraph breaks are extracted locally. Original Word layout, tables, images, charts, and advanced formatting may not be preserved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Text(
+                            docxText.orEmpty(),
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+            }
+        } else if (showDocsTutorial) {
+            DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
+        } else if (isCreatingNote) {
+            TextNoteEditor(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                heading = editorHeading,
+                saveLabel = saveButtonLabel,
+                title = noteTitle,
+                body = noteBody,
+                onTitleChange = { noteTitle = it },
+                onBodyChange = { noteBody = it },
+                onSave = {
+                    val existingUri = noteUri
+                    if (existingUri == null) {
+                        val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                        val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                        saveNoteAs.launch(fileName)
+                    } else {
+                        try {
+                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
+                                ?: throw IllegalStateException("The original file could not be opened for saving.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
+                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
+                            TextDraftStore.clear(context)
+                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                            isCreatingNote = false
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSaveAs = {
+                    val baseName = noteTitle.trim().ifBlank { "Untitled note" }
+                    val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
+                    saveNoteAs.launch(fileName)
+                },
+                onDiscard = {
+                    TextDraftStore.clear(context)
+                    isCreatingNote = false
+                }
+            )
+        } else if (galleryOpen) {
+            FormaGalleryScreen(
+                modifier = Modifier.padding(
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding()
+                ),
+                access = formaMediaAccess(context),
+                hasVideoAccess = formaHasVideoAccess(context),
+                permissionRefresh = mediaPermissionRefresh,
+                onRequestAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onRequestVideoAccess = { galleryPermission.launch(formaVideoPermissionNames()) },
+                onOpen = { item ->
+                    if (item.mimeType.startsWith("image/")) {
+                        imageUri = item.uri.toString()
+                        galleryOpen = false
+                    } else {
+                        try {
+                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(item.uri, item.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(viewIntent, "Open video with"))
+                        } catch (failure: Exception) {
+                            Toast.makeText(context, "No installed app can play this video.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onImport = { selected ->
+                    try {
+                        selected.forEach { item ->
+                            RecentDocumentStore.rememberMedia(context, item.uri, item.displayName)
+                        }
+                        recentDocuments = RecentDocumentStore.load(context)
+                        val storedCount = selected.count { item ->
+                            recentDocuments.any { document -> document.uri == item.uri.toString() }
+                        }
+                        if (storedCount == selected.size) {
+                            galleryOpen = false
+                            Toast.makeText(context, "$storedCount media item(s) added to Files.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Only $storedCount of ${selected.size} media item(s) could be saved to the library. Check secure storage and gallery access.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Could not add selected media. Check secure storage and gallery permission, then try again.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onClose = { galleryOpen = false }
+            )
+        } else when (selectedTab) {
+            WorkspaceTab.HOME -> FormaHomeContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                recentDocuments = recentDocuments,
+                starredDocuments = starredDocumentUris,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                searchQuery = fileSearchQuery,
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenRecent = openRecentDocument,
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
+            )
+            WorkspaceTab.SCAN -> FormaScanScreen(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                onClose = { selectedTab = WorkspaceTab.HOME },
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+            )
+            WorkspaceTab.CREATE -> CreateContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onCreateTemplate = { templateName ->
+                    val template = FormaDocumentTemplates.find(templateName)
+                    if (template == null) {
+                        Toast.makeText(context, "This template is not available.", Toast.LENGTH_SHORT).show()
+                    } else if (template.opensPresentation) {
+                        isCreatingPresentation = true
+                    } else {
+                        noteTitle = template.title
+                        noteBody = template.body
+                        noteUri = null
+                        editorHeading = template.heading
+                        saveButtonLabel = "Save document"
+                        isCreatingNote = true
+                    }
+                },
+                onCreatePresentation = { isCreatingPresentation = true },
+                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocsTutorial = { showDocsTutorial = true },
+                onToolSelected = { activeToolName = it.name },
+                onScan = { selectedTab = WorkspaceTab.SCAN },
+                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onCreateSheets = openSheets
+            )
+            WorkspaceTab.FILES -> FormaFilesScreen(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                recentDocuments = recentDocuments,
+                starredDocuments = starredDocumentUris,
+                collections = formaCollections,
+                onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
+                onCreateCollection = { name ->
+                    val updated = FormaCollectionStore.create(context, name)
+                    if (updated.size > formaCollections.size) {
+                        formaCollections = updated
+                    } else {
+                        Toast.makeText(context, "The collection could not be saved. Check secure storage and the collection name.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onRenameCollection = { id, name ->
+                    val updated = FormaCollectionStore.rename(context, id, name)
+                    if (updated != formaCollections) formaCollections = updated
+                    else Toast.makeText(context, "The collection name was not changed. Check the name and secure storage.", Toast.LENGTH_LONG).show()
+                },
+                onDeleteCollection = { id ->
+                    val removedUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
+                    val updated = FormaCollectionStore.delete(context, id)
+                    if (updated != formaCollections) {
+                        formaCollections = updated
+                        workspaceScope.launch(Dispatchers.IO) {
+                            removedUris.forEach { SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it)) }
+                        }
+                    } else {
+                        Toast.makeText(context, "The collection could not be deleted. Check secure storage.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onAddDocumentToCollection = { id, uri, displayName ->
+                    if (!RecentDocumentStore.hasReadAccess(context, uri)) {
+                        Toast.makeText(context, "This file is no longer accessible. Select it again before organizing it.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val existingCollection = formaCollections.firstOrNull { it.id == id }
+                        if (existingCollection != null && uri in existingCollection.documentUris) {
+                            Toast.makeText(context, "This file is already in that collection.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val updated = FormaCollectionStore.addDocument(context, id, uri, displayName)
+                            if (updated != formaCollections) formaCollections = updated
+                            else Toast.makeText(context, "The file could not be added. The collection may be full or secure storage unavailable.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onRemoveDocumentFromCollection = { id, uri ->
+                    val updated = FormaCollectionStore.removeDocument(context, id, uri)
+                    if (updated != formaCollections) {
+                        formaCollections = updated
+                        workspaceScope.launch(Dispatchers.IO) {
+                            SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(uri))
+                        }
+                    } else {
+                        Toast.makeText(context, "The file could not be removed from this collection.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onSetCollectionDocuments = { id, documents ->
+                    val existingUris = formaCollections.firstOrNull { it.id == id }?.documentUris.orEmpty()
+                    val newlyAddedUris = documents.keys - existingUris
+                    if (documents.size > 500 || newlyAddedUris.any { !RecentDocumentStore.hasReadAccess(context, it) }) {
+                        Toast.makeText(context, "One or more newly selected files are no longer accessible. Refresh the library and try again.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val removedUris = existingUris - documents.keys
+                        val updated = FormaCollectionStore.setDocuments(context, id, documents)
+                        if (updated != formaCollections) {
+                            formaCollections = updated
+                            workspaceScope.launch(Dispatchers.IO) {
+                                removedUris.forEach { SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(it)) }
+                            }
+                        } else {
+                            Toast.makeText(context, "The collection could not be updated. Check secure storage and available capacity.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                searchQuery = fileSearchQuery,
+                onSearchQueryChange = { fileSearchQuery = it },
+                recentFilesGrid = recentFilesGrid,
+                recentFilesExpanded = recentFilesExpanded,
+                onRecentFilesGridChange = { selected ->
+                    recentFilesGrid = selected
+                    workspacePreferences.edit().putBoolean("recent_files_grid", selected).apply()
+                },
+                onRecentFilesExpandedChange = { expanded ->
+                    recentFilesExpanded = expanded
+                    workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
+                },
+                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
+                hasAllFilesAccess = formaHasAllFilesAccess(context),
+                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
+                onOpenGallery = { galleryOpen = true }, 
+                onCreateNote = {
+                    noteTitle = "Untitled note"
+                    noteBody = ""
+                    noteUri = null
+                    editorHeading = "New text note"
+                    saveButtonLabel = "Save note"
+                    isCreatingNote = true
+                },
+                onOpenRecent = openRecentDocument,
+                onShareDocument = { document -> shareRecentDocument(context, document) },
+                onRemoveRecent = { document ->
+                    recentDocuments = RecentDocumentStore.remove(context, document)
+                    formaCollections.forEach { collection ->
+                        formaCollections = FormaCollectionStore.removeDocument(context, collection.id, document.uri)
+                    }
+                    workspaceScope.launch(Dispatchers.IO) {
+                        SafTreeStore.releaseTreeGrantIfUnused(context, Uri.parse(document.uri))
+                    }
+                },
+                isSafTreeLoaded = safTreeLoaded,
+                selectedSafTreeUri = selectedSafTreeUri,
+                onChooseSafFolder = { chooseSafFolder.launch(null) },
+                onRemoveSafFolder = {
+                    workspaceScope.launch {
+                        val cleared = withContext(Dispatchers.IO) { SafTreeStore.clear(context) }
+                        if (cleared) {
+                            selectedSafTreeUri = null
+                            Toast.makeText(context, "Selected folder removed.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "FORMA could not safely remove this folder reference. Secure storage was left intact.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    workspaceScope.launch {
+                        try {
+                            val updated = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                            }
+                            recentDocuments = updated
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this folder item.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            )
+            WorkspaceTab.SETTINGS -> SettingsContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                themeMode = themeMode,
+                fontScale = fontScale,
+                onFontScaleChange = onFontScaleChange,
+                onThemeModeChange = onThemeModeChange,
+                onOpenHelp = { showDocsTutorial = true },
+                fileAccessChoice = fileAccessChoice,
+                fileAccessRefresh = fileAccessRefresh,
+                onRequestAllFilesAccess = {
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        try {
+                            context.startActivity(Intent(
+                                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + context.packageName)
+                            ))
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
+                recentDocuments = recentDocuments,
+                starredDocumentUris = starredDocumentUris,
+                collections = formaCollections,
+                mediaPermissionRefresh = mediaPermissionRefresh,
+                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
+                onRestoreCompleted = { restored, restoredCollections ->
+                    restored.forEach { item ->
+                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
+                    }
+                    recentDocuments = RecentDocumentStore.load(context)
+                    restoredCollections.forEach { restoredCollection ->
+                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
+                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
+                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
+                            "${baseName.take(37)} (Restored)"
+                        } else {
+                            baseName
+                        }
+                        var suffix = 2
+                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
+                            val suffixText = " ($suffix)"
+                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
+                            suffix++
+                        }
+                        val previousIds = formaCollections.map { it.id }.toSet()
+                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
+                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
+                        if (newCollection == null) {
+                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
+                        } else {
+                            formaCollections = created
+                            val accessibleDocuments = restoredCollection.documents
+                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                            if (accessibleDocuments.isNotEmpty()) {
+                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
+                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
+                                if (savedDocuments == accessibleDocuments) {
+                                    formaCollections = updated
+                                } else {
+                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+            }
+
         }
     }
 }
