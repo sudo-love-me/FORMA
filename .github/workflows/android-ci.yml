@@ -228,7 +228,7 @@ jobs:
                 > /tmp/forma-final-activity-dump.txt 2>/tmp/forma-adb-final-check.err; then
               ADB_QUERY_OK=true
               ACTIVITY_DUMP="$(cat /tmp/forma-final-activity-dump.txt)"
-              if printf '%s\\n' "$ACTIVITY_DUMP" \
+              if printf '%s\n' "$ACTIVITY_DUMP" \
                   | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
                   | grep -F "org.forma.app" >/dev/null; then
                 FORMA_FOREGROUND=true
@@ -256,7 +256,7 @@ jobs:
 
           if [ "$FORMA_FOREGROUND" != true ]; then
             echo "ADB responded, but FORMA was not the resumed activity after the launch transition."
-            printf '%s\\n' "$ACTIVITY_DUMP"
+            printf '%s\n' "$ACTIVITY_DUMP"
             timeout 5s adb shell pidof org.forma.app || true
             grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
             exit 1
