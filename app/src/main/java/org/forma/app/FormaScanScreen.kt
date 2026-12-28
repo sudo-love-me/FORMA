@@ -79,7 +79,7 @@ import kotlin.coroutines.resumeWithException
 private data class FormaScanPage(val file: File)
 
 @Composable
-internal fun FormaScanScreen(
+internal fun FormaCameraCaptureScreen(
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
     onSaved: () -> Unit
