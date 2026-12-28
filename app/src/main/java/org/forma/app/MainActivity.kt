@@ -1951,7 +1951,7 @@ private fun FormaWorkspace(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(top = 4.dp, bottom = 12.dp),
+                        .padding(top = 4.dp, bottom = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     BoxWithConstraints(
