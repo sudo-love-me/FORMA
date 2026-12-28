@@ -425,7 +425,7 @@ private inline fun <T> withPageEditingPdfDocument(
         val memoryUsage = MemoryUsageSetting
             .setupTempFileOnly(PAGE_EDITING_MAX_PARSER_STORAGE_BYTES)
             .setTempDir(context.cacheDir)
-        return PDDocument.load(temporaryPdf, memoryUsage).use(action)
+        return PDDocument.load(temporaryPdf, "", memoryUsage).use(action)
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
             Log.w(PAGE_EDITING_LOG_TAG, "Temporary PDF processing file could not be deleted.")
