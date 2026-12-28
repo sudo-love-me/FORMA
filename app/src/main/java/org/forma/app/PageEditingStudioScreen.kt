@@ -295,7 +295,6 @@ internal fun PageEditingStudioScreen(
                                     }
                                     if (validatedText != null) {
                                         busy = true
-                                        pendingOutput = null
                                         status = "Adding the note to page ${selectedPage + 1}…"
                                         scope.launch {
                                             try {
@@ -309,6 +308,8 @@ internal fun PageEditingStudioScreen(
                                                     }
                                                     preview = updatedPreview
                                                     status = "Note added to the selected page. Review the updated preview and save a separate copy."
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
                                                 } catch (previewFailure: Exception) {
                                                     Log.w(PAGE_EDITING_LOG_TAG, "Edited PDF preview refresh failed: " + previewFailure.javaClass.simpleName)
                                                     status = "The note was added. Preview refresh failed, but the separate PDF copy is ready to save."
