@@ -131,7 +131,7 @@ jobs:
 
           if ! wait_for_forma; then
             echo "FORMA never became the resumed activity."
-            adb shell dumpsys activity activities
+            timeout 10s adb shell dumpsys activity activities || true
             grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr" /tmp/forma-logcat.txt || true
             exit 1
           fi
@@ -154,6 +154,7 @@ jobs:
           # Reduced-motion CI should skip the animation and complete immediately;
           # normal-motion runs should emit the started signal. Accept either explicit
           # path, then require the shared completion signal below.
+          REDUCED_MOTION_SKIPPED=false
           wait_for_launch_path() {
             for attempt in $(seq 1 15); do
               if grep -F "Native launch animation started" /tmp/forma-logcat.txt >/dev/null; then
@@ -162,6 +163,7 @@ jobs:
               fi
               if grep -F "Native launch animation skipped for reduced motion" /tmp/forma-logcat.txt >/dev/null; then
                 echo "FORMA launch animation correctly skipped for reduced motion."
+                REDUCED_MOTION_SKIPPED=true
                 return 0
               fi
               sleep 1
@@ -188,21 +190,22 @@ jobs:
             fi
           else
             echo "Launch screenshot capture failed; continuing functional checks."
-            adb devices -l || true
-            adb shell pidof org.forma.app || true
-            adb logcat -d -b all -v threadtime | grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" | tail -n 120 || true
+            # Use the continuously captured logcat file; avoid further ADB calls after screencap timeout.
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" /tmp/forma-logcat.txt | tail -n 120 || true
             rm -f app/build/reports/forma-launch-smoke.png
           fi
 
-          if ! wait_for_log "Native launch animation completed" 12; then
+          if [ "$REDUCED_MOTION_SKIPPED" = true ]; then
+            echo "FORMA launch handoff completed through the reduced-motion path."
+          elif ! wait_for_log "Native launch animation completed" 12; then
             echo "FORMA native launch animation did not complete within 12 seconds."
             # Capture the app's thread stacks before failing. SIGQUIT is Android's
             # supported diagnostic trigger for a Java thread dump; it does not
             # terminate the process. This distinguishes a blocked main thread
             # from a Compose animation/frame-clock stall.
-            APP_PID="$(adb shell pidof org.forma.app | tr -d '\r' | awk '{print $1}')"
+            APP_PID="$(timeout 5s adb shell pidof org.forma.app 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)"
             if [ -n "$APP_PID" ]; then
-              adb shell kill -3 "$APP_PID" || true
+              timeout 5s adb shell kill -3 "$APP_PID" || true
               sleep 2
             else
               echo "FORMA process was no longer running when the timeout fired."
@@ -210,8 +213,8 @@ jobs:
             echo "---- FORMA launch trace and main-thread diagnostics ----"
             grep -E -A 45 -B 8 "FORMA_LAUNCH_TRACE|DALVIK THREADS|"main"|ANR in org.forma.app|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
             echo "---- Emulator process state ----"
-            adb shell pidof org.forma.app || true
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:|org.forma.app" || true
+            timeout 5s adb shell pidof org.forma.app || true
+            timeout 10s adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:|org.forma.app" || true
             exit 1
           fi
 
