@@ -184,6 +184,13 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                 TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
             }
             Text(tool.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (isTextInput) {
+                FormaExportPdfPreview()
+                Text(
+                    "Choose a source document to create a separate PDF copy.",
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
             if (tool == FormaDocumentTool.PDF_SIGNATURE) {
                 Text("1. Draw your signature", style = MaterialTheme.typography.titleMedium)
                 Card(Modifier.fillMaxWidth()) {
@@ -331,10 +338,21 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                         Text("Plain text (.txt)")
                     }
                 }
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Your files stay on this device", style = MaterialTheme.typography.titleMedium)
-                        Text("FORMA creates a separate output file. It does not upload your document or overwrite the original.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FormaSvgIcon("lock", "On-device processing", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Your files stay on this device", style = MaterialTheme.typography.titleSmall)
+                            Text("FORMA creates a separate output file. It does not upload your document or overwrite the original.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 Button(
@@ -354,7 +372,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     Text(
                         when {
                             isImageInput -> "Choose image"
-                            isTextInput -> "Choose text, Markdown or CSV"
+                            isTextInput -> "Choose document"
                             else -> "Choose PDF"
                         }
                     )
