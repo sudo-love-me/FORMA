@@ -218,7 +218,7 @@ private fun ScanToolkitContent(
             )
             ScanToolCategoryCard(
                 title = "Convert",
-                description = "Convert supported PDFs and images into other formats.",
+                description = "Extract selectable PDF text into Word or plain text.",
                 icon = "swap_horiz",
                 status = "Available",
                 enabled = true,
@@ -245,7 +245,7 @@ private fun ScanToolkitContent(
             )
             ScanToolCategoryCard(
                 title = "Page Editing",
-                description = "Edit, sign and manage PDF pages.",
+                description = "Add text annotations to PDF pages.",
                 icon = "edit_document",
                 status = "Available",
                 enabled = true,
