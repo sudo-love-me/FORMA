@@ -1951,7 +1951,7 @@ private fun FormaWorkspace(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     BoxWithConstraints(
@@ -1988,12 +1988,12 @@ private fun FormaWorkspace(
                         )
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffset, y = 6.dp)
-                                .size(width = selectedPillWidth, height = 64.dp)
+                                .offset(x = pillOffset, y = 4.dp)
+                                .size(width = selectedPillWidth, height = 56.dp)
                                 .background(Color.White, CircleShape)
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(76.dp),
+                            modifier = Modifier.fillMaxWidth().height(64.dp),
                             horizontalArrangement = Arrangement.spacedBy(0.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2031,13 +2031,13 @@ private fun FormaWorkspace(
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(28.dp),
+                                        modifier = Modifier.size(24.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         FormaSvgIcon(
                                             assetName = tab.iconAsset,
                                             contentDescription = tab.label,
-                                            modifier = Modifier.size(22.dp),
+                                            modifier = Modifier.size(19.dp),
                                             tint = iconTint
                                         )
                                     }
