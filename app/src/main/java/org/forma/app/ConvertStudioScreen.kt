@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
+private const val CONVERT_STUDIO_MAX_PAGES = 500
 private const val CONVERT_STUDIO_MAX_TEXT_CHARS = 2_000_000
 private const val CONVERT_STUDIO_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 private const val CONVERT_STUDIO_LOG_TAG = "FormaConvertStudio"
@@ -275,7 +276,10 @@ internal fun createConvertStudioOutput(
     format: ConvertStudioFormat,
     keepPageBreaks: Boolean
 ): ConvertStudioOutput {
-    require(analysis.pageText.isNotEmpty()) { "There is no PDF page text to convert." }
+    require(
+        analysis.pageCount in 1..CONVERT_STUDIO_MAX_PAGES &&
+            analysis.pageText.size == analysis.pageCount
+    ) { "The PDF page count is outside the supported range." }
     val totalCharacters = analysis.pageText.fold(0L) { total, page -> Math.addExact(total, page.length.toLong()) }
     require(totalCharacters in 1..CONVERT_STUDIO_MAX_TEXT_CHARS.toLong()) {
         "Extracted text exceeds the 2-million-character conversion limit."
