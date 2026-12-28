@@ -287,6 +287,12 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+            FormaSlidePreview(
+                title = current.title,
+                body = current.body,
+                index = selectedIndex,
+                count = slides.size
+            )
             draftActionError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error)
             }
@@ -295,7 +301,18 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text("Slide ${selectedIndex + 1} of ${slides.size}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("Edit slide", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${selectedIndex + 1} / ${slides.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             OutlinedTextField(
                 value = current.title,
                 onValueChange = { updateSlide(title = it) },
