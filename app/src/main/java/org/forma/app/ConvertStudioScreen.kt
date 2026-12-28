@@ -79,14 +79,13 @@ internal fun ConvertStudioScreen(
         if (uri == null) {
             status = "No PDF selected. Your files have not been changed."
         } else {
-            analysis = null
-            output = null
             busy = true
             status = "Analysing the PDF locally…"
             scope.launch {
                 try {
                     val result = withContext(Dispatchers.IO) { analysePdfForWord(context, uri) }
                     analysis = result
+                    output = null
                     status = if (result.pagesWithText == result.pageCount) {
                         "Analysis complete. Review the extracted text before creating an output."
                     } else {
