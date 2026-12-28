@@ -2,6 +2,7 @@ package org.forma.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -471,8 +472,16 @@ private fun ScanNavigationIcon(
     onClick: () -> Unit,
     selected: Boolean
 ) {
-    val background = if (selected) Color.White else Color.Transparent
-    val tint = if (selected) Color(0xFF263D55) else MaterialTheme.colorScheme.onSurfaceVariant
+    val background by animateColorAsState(
+        targetValue = if (selected) Color.White else Color.Transparent,
+        animationSpec = tween(180),
+        label = "scan-nav-background-" + description
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected) Color(0xFF263D55) else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(180),
+        label = "scan-nav-icon-tint-" + description
+    )
     Box(
         modifier = Modifier.size(48.dp).clip(CircleShape)
             .background(background)
