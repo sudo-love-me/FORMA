@@ -217,33 +217,38 @@ jobs:
 
           # The first-launch animation is 5.6 seconds; verify the workspace
           # remains foreground after the native launch transition has completed.
-          # A transient ADB transport drop must not be misreported as an app exit:
-          # reconnect and retry the read-only foreground query before deciding.
+          # Bound every ADB operation: an unresponsive host ADB server must not
+          # consume the job timeout or masquerade as a successful foreground check.
           sleep 1
           ACTIVITY_DUMP=""
           ADB_QUERY_OK=false
           FORMA_FOREGROUND=false
-          for attempt in $(seq 1 6); do
-            if adb get-state >/dev/null 2>&1; then
-              if ACTIVITY_DUMP="$(adb shell dumpsys activity activities 2>/tmp/forma-adb-final-check.err)"; then
-                ADB_QUERY_OK=true
-                if printf '%s\n' "$ACTIVITY_DUMP" \
-                    | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
-                    | grep -F "org.forma.app" >/dev/null; then
-                  FORMA_FOREGROUND=true
-                  break
-                fi
+          for attempt in $(seq 1 3); do
+            if timeout 10s adb shell dumpsys activity activities \
+                > /tmp/forma-final-activity-dump.txt 2>/tmp/forma-adb-final-check.err; then
+              ADB_QUERY_OK=true
+              ACTIVITY_DUMP="$(cat /tmp/forma-final-activity-dump.txt)"
+              if printf '%s\\n' "$ACTIVITY_DUMP" \
+                  | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                  | grep -F "org.forma.app" >/dev/null; then
+                FORMA_FOREGROUND=true
+                break
               fi
+              echo "ADB responded, but FORMA was not yet confirmed as resumed (attempt $attempt)."
+            else
+              echo "ADB foreground query failed or timed out (attempt $attempt); restarting host ADB transport."
+              # Restart only the host ADB server. The emulator and app are not
+              # reset, so a genuine app/process failure remains observable.
+              timeout 5s adb kill-server || true
+              timeout 10s adb start-server || true
+              timeout 20s adb wait-for-device || true
             fi
-            echo "Final foreground check attempt $attempt did not confirm FORMA; checking ADB transport."
-            adb reconnect offline || true
-            adb start-server || true
-            sleep 3
+            sleep 2
           done
 
           if [ "$ADB_QUERY_OK" != true ]; then
             echo "Emulator ADB transport remained unavailable during final foreground verification."
-            adb devices -l || true
+            timeout 5s adb devices -l || true
             cat /tmp/forma-adb-final-check.err 2>/dev/null || true
             cat /tmp/forma-emulator.log || true
             exit 1
@@ -251,8 +256,8 @@ jobs:
 
           if [ "$FORMA_FOREGROUND" != true ]; then
             echo "ADB responded, but FORMA was not the resumed activity after the launch transition."
-            printf '%s\n' "$ACTIVITY_DUMP"
-            adb shell pidof org.forma.app || true
+            printf '%s\\n' "$ACTIVITY_DUMP"
+            timeout 5s adb shell pidof org.forma.app || true
             grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
             exit 1
           fi
