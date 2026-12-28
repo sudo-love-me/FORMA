@@ -84,7 +84,7 @@ internal fun FormaExportPdfPreview() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { FormaExportDetail("description", "Text & Markdown") }
-            Box(Modifier.weight(1f)) { FormaExportDetail("lock", "On-device") }
+            Box(Modifier.weight(1f)) { FormaExportDetail("save", "On-device") }
         }
     }
 }
