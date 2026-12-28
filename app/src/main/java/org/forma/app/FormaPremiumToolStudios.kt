@@ -1,10 +1,13 @@
 package org.forma.app
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +37,11 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun FormaExportPdfPreview() {
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn() + scaleIn(initialScale = 0.97f),
+        exit = fadeOut() + scaleOut(targetScale = 0.97f)
+    ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FormaSvgIcon("picture_as_pdf", "PDF export", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
@@ -86,6 +94,7 @@ internal fun FormaExportPdfPreview() {
             Box(Modifier.weight(1f)) { FormaExportDetail("description", "Text & Markdown") }
             Box(Modifier.weight(1f)) { FormaExportDetail("save", "On-device") }
         }
+    }
     }
 }
 
