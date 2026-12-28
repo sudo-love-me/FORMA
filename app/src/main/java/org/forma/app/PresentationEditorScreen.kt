@@ -217,12 +217,20 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FormaSvgIcon(
-                    "slideshow",
-                    "Slides studio",
-                    Modifier.size(30.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FormaSvgIcon(
+                        "slideshow",
+                        "Slides studio",
+                        Modifier.size(30.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = onClose) {
+                        Text("Close")
+                    }
+                }
             }
 
             Card(
