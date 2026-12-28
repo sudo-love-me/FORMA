@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
@@ -62,6 +63,7 @@ import java.security.MessageDigest
 
 private const val PAGE_EDITING_MAX_INPUT_BYTES = 25L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_OUTPUT_BYTES = 50L * 1024L * 1024L
+private const val PAGE_EDITING_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PAGE_EDITING_LOG_TAG = "FormaPageEditing"
 
 @Composable
@@ -168,7 +170,8 @@ internal fun PageEditingStudioScreen(
     }
 
     DisposableEffect(preview) {
-        onDispose { preview?.recycle() }
+        val bitmapToDispose = preview
+        onDispose { bitmapToDispose?.recycle() }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -214,7 +217,7 @@ internal fun PageEditingStudioScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(
                                 onClick = {
-                                    val bytes = sourceBytes
+                                    val bytes = pendingOutput ?: sourceBytes
                                     if (bytes != null && selectedPage > 0) {
                                         selectedPage -= 1
                                         pageInput = (selectedPage + 1).toString()
@@ -226,7 +229,7 @@ internal fun PageEditingStudioScreen(
                             Text("Page ${selectedPage + 1} / ${pageCount}", style = MaterialTheme.typography.labelLarge)
                             OutlinedButton(
                                 onClick = {
-                                    val bytes = sourceBytes
+                                    val bytes = pendingOutput ?: sourceBytes
                                     if (bytes != null && selectedPage < pageCount - 1) {
                                         selectedPage += 1
                                         pageInput = (selectedPage + 1).toString()
@@ -252,7 +255,7 @@ internal fun PageEditingStudioScreen(
                             Button(
                                 onClick = {
                                     val target = parsePdfPageNumber(pageInput, pageCount)
-                                    val bytes = sourceBytes
+                                    val bytes = pendingOutput ?: sourceBytes
                                     if (target == null) {
                                         status = "Enter a page number from 1 to ${pageCount}."
                                     } else if (bytes != null) {
@@ -279,7 +282,7 @@ internal fun PageEditingStudioScreen(
                         )
                         Button(
                             onClick = {
-                                val bytes = sourceBytes
+                                val bytes = pendingOutput ?: sourceBytes
                                 if (bytes == null) {
                                     status = "Choose a PDF first."
                                 } else {
@@ -299,7 +302,16 @@ internal fun PageEditingStudioScreen(
                                                     addPageEditingAnnotation(context, bytes, selectedPage, validatedText)
                                                 }
                                                 pendingOutput = generated
-                                                status = "Note added to the selected page. Review and save a separate copy."
+                                                try {
+                                                    val updatedPreview = withContext(Dispatchers.IO) {
+                                                        renderPageEditingPreview(context, generated, selectedPage)
+                                                    }
+                                                    preview = updatedPreview
+                                                    status = "Note added to the selected page. Review the updated preview and save a separate copy."
+                                                } catch (previewFailure: Exception) {
+                                                    Log.w(PAGE_EDITING_LOG_TAG, "Edited PDF preview refresh failed: " + previewFailure.javaClass.simpleName)
+                                                    status = "The note was added. Preview refresh failed, but the separate PDF copy is ready to save."
+                                                }
                                             } catch (failure: InvalidPasswordException) {
                                                 status = "This PDF is encrypted. Password-protected PDF editing is not currently verified on this device."
                                             } catch (cancelled: CancellationException) {
@@ -394,9 +406,31 @@ private fun readPageEditingPdf(context: Context, uri: Uri): ByteArray {
 
 private fun countPageEditingPdfPages(context: Context, bytes: ByteArray): Int {
     PDFBoxResourceLoader.init(context.applicationContext)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+    return withPageEditingPdfDocument(context, bytes) { document ->
         validatePdfPageCount(document.numberOfPages)
-        return document.numberOfPages
+        document.numberOfPages
+    }
+}
+
+private inline fun <T> withPageEditingPdfDocument(
+    context: Context,
+    bytes: ByteArray,
+    action: (PDDocument) -> T
+): T {
+    val temporaryPdf = File.createTempFile("forma-page-edit-", ".pdf", context.cacheDir)
+    try {
+        FileOutputStream(temporaryPdf).use { output ->
+            output.write(bytes)
+            output.fd.sync()
+        }
+        val memoryUsage = MemoryUsageSetting
+            .setupTempFileOnly(PAGE_EDITING_MAX_PARSER_STORAGE_BYTES)
+            .setTempDir(context.cacheDir)
+        return PDDocument.load(temporaryPdf, memoryUsage).use(action)
+    } finally {
+        if (temporaryPdf.exists() && !temporaryPdf.delete()) {
+            Log.w(PAGE_EDITING_LOG_TAG, "Temporary PDF processing file could not be deleted.")
+        }
     }
 }
 
@@ -433,7 +467,7 @@ private fun renderPageEditingPreview(context: Context, bytes: ByteArray, pageInd
 private fun addPageEditingAnnotation(context: Context, bytes: ByteArray, pageIndex: Int, text: String): ByteArray {
     val validatedText = validatePageEditingAnnotation(text)
     PDFBoxResourceLoader.init(context.applicationContext)
-    PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+    return withPageEditingPdfDocument(context, bytes) { document ->
         validatePdfPageCount(document.numberOfPages)
         require(pageIndex in 0 until document.numberOfPages) { "The selected PDF page is outside the document." }
         val page = document.getPage(pageIndex)
@@ -455,7 +489,7 @@ private fun addPageEditingAnnotation(context: Context, bytes: ByteArray, pageInd
             stream.showText(validatedText)
             stream.endText()
         }
-        return ByteArrayOutputStream().use { output ->
+        ByteArrayOutputStream().use { output ->
             document.save(output)
             val result = output.toByteArray()
             require(result.isNotEmpty() && result.size.toLong() <= PAGE_EDITING_MAX_OUTPUT_BYTES) {
