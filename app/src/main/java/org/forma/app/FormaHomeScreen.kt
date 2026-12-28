@@ -306,8 +306,19 @@ internal fun FormaHomeContent(
                                 }
                             } else {
                                 Text(
-                                    if (searchQuery.isBlank()) "Your recent documents will appear here."
-                                    else "No recent files match \"$searchQuery\".",
+                                    when (selectedFileTab) {
+                                        "Recent" -> if (searchQuery.isBlank()) {
+                                            "Your recent documents will appear here."
+                                        } else {
+                                            "No recent files match \"$searchQuery\"."
+                                        }
+                                        "Starred" -> if (searchQuery.isBlank()) {
+                                            "Star files from Recent to keep them here."
+                                        } else {
+                                            "No starred files match this search."
+                                        }
+                                        else -> ""
+                                    },
                                     modifier = Modifier.padding(horizontal = 20.dp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -315,7 +326,7 @@ internal fun FormaHomeContent(
                         } else {
                             Text(
                                 if (searchQuery.isBlank()) "Shared files are not available in this prototype yet."
-                                else "No starred files match this search.",
+                                else "No shared files match this search.",
                                 modifier = Modifier.padding(horizontal = 20.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
