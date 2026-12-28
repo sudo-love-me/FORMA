@@ -177,24 +177,6 @@ jobs:
             exit 1
           fi
 
-          # Screenshot collection is diagnostic, not a reason to abort the
-          # functional launch test. ADB screencap can fail independently of the app.
-          sleep 1
-          mkdir -p app/build/reports
-          if timeout 15s adb exec-out screencap -p > app/build/reports/forma-launch-smoke.png; then
-            if [ -s app/build/reports/forma-launch-smoke.png ]; then
-              file app/build/reports/forma-launch-smoke.png
-            else
-              echo "Emulator returned an empty launch screenshot."
-              rm -f app/build/reports/forma-launch-smoke.png
-            fi
-          else
-            echo "Launch screenshot capture failed; continuing functional checks."
-            # Use the continuously captured logcat file; avoid further ADB calls after screencap timeout.
-            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" /tmp/forma-logcat.txt | tail -n 120 || true
-            rm -f app/build/reports/forma-launch-smoke.png
-          fi
-
           if [ "$REDUCED_MOTION_SKIPPED" = true ]; then
             echo "FORMA launch handoff completed through the reduced-motion path."
           elif ! wait_for_log "Native launch animation completed" 12; then
@@ -269,6 +251,25 @@ jobs:
             echo "A fatal application or native crash occurred during emulator launch."
             exit 1
           fi
+
+          # Capture diagnostics only after all functional ADB assertions have passed.
+          # A screencap transport stall must never invalidate a successful launch check.
+          sleep 1
+          mkdir -p app/build/reports
+          if timeout 15s adb exec-out screencap -p > app/build/reports/forma-launch-smoke.png; then
+            if [ -s app/build/reports/forma-launch-smoke.png ]; then
+              file app/build/reports/forma-launch-smoke.png
+            else
+              echo "Emulator returned an empty launch screenshot."
+              rm -f app/build/reports/forma-launch-smoke.png
+            fi
+          else
+            echo "Launch screenshot capture failed; continuing functional checks."
+            # Use the continuously captured logcat file; do not retry ADB after a screencap timeout.
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" /tmp/forma-logcat.txt | tail -n 120 || true
+            rm -f app/build/reports/forma-launch-smoke.png
+          fi
+
 
       - name: Upload launch animation diagnostics
         if: always()
