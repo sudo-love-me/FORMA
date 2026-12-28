@@ -2014,11 +2014,6 @@ private fun FormaWorkspace(
                                     animationSpec = tween(durationMillis = 180),
                                     label = "navigation-icon-tint"
                                 )
-                                val labelAlpha by animateFloatAsState(
-                                    targetValue = if (isSelected) 1f else 0.88f,
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "navigation-label-fade"
-                                )
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxSize()
                                         .scale(pressState.scale * selectionScale)
@@ -2026,7 +2021,7 @@ private fun FormaWorkspace(
                                             interactionSource = pressState.interactionSource,
                                             indication = LocalIndication.current
                                         ) { selectedTab = tab }
-                                        .padding(vertical = 6.dp),
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -2037,22 +2032,10 @@ private fun FormaWorkspace(
                                         FormaSvgIcon(
                                             assetName = tab.iconAsset,
                                             contentDescription = tab.label,
-                                            modifier = Modifier.size(19.dp),
+                                            modifier = Modifier.size(20.dp),
                                             tint = iconTint
                                         )
                                     }
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        tab.label,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.graphicsLayer { alpha = labelAlpha }
-                                    )
                                 }
                             }
                         }
