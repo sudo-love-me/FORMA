@@ -1845,6 +1845,7 @@ private fun FormaWorkspace(
     }
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
+    val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
     val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
 
     Scaffold(
@@ -2034,7 +2035,7 @@ private fun FormaWorkspace(
             }
         }
     ) { padding ->
-        val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote;
+        val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(destinationTransition)) {
         if (showSheetsHome) {
@@ -2483,105 +2484,101 @@ private fun FormaWorkspace(
                             Toast.makeText(
                                 context,
                                 "FORMA could not safely remove this folder reference. Secure storage was left intact.",
-                    dx.compose.ui.Alignment.BottomCenter),
-                visible = navVisible,
-                enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                    slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
-                exit = if (isImeVisible) {
-                    ExitTransition.None
-                } else {
-                    fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                        slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                onOpenSafFile = { uri, displayName, _ ->
+                    workspaceScope.launch {
+                        try {
+                            val updated = withContext(Dispatchers.IO) {
+                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                            }
+                            recentDocuments = updated
+                            openRecentDocument(RecentDocument(uri.toString(), displayName))
+                        } catch (failure: Exception) {
+                            Toast.makeText(
+                                context,
+                                failure.message ?: "FORMA could not open this folder item.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 }
-            ) {
-                val navShape = RoundedCornerShape(28.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .shadow(18.dp, navShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
-                                )
-                            ),
-                            navShape
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                            shape = navShape
-                        )
-                ) {
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
-                    ) {
-                        val tabCount = WorkspaceTab.entries.size
-                        val slotWidth = maxWidth / tabCount
-                        val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
-                        val pillOffset by animateDpAsState(
-                            targetValue = slotWidth * selectedIndex + (slotWidth - 38.dp) / 2,
-                            animationSpec = spring(
-                                dampingRatio = 0.82f,
-                                stiffness = 550f
-                            ),
-                            label = "tap-pill-glide"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .offset(x = pillOffset, y = 13.dp)
-                                .size(38.dp)
-                                .background(Color.White, CircleShape)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(64.dp),
-                            horizontalArrangement = Arrangement.spacedBy(0.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            WorkspaceTab.entries.forEach { tab ->
-                                val isSelected = selectedTab == tab
-                                val pressState = rememberFormaPressState()
-                                Column(
-                                    modifier = Modifier.weight(1f).fillMaxSize()
-                                        .scale(pressState.scale)
-                                        .clickable(
-                                            interactionSource = pressState.interactionSource,
-                                            indication = LocalIndication.current
-                                        ) { selectedTab = tab }
-                                        .padding(horizontal = 1.dp, vertical = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(40.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        FormaSvgIcon(
-                                            assetName = tab.iconAsset,
-                                            contentDescription = tab.label,
-                                            modifier = Modifier.size(21.dp),
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        tab.label,
-                                        color = if (isSelected) Color.White
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+            )
+            WorkspaceTab.SETTINGS -> SettingsContent(
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                themeMode = themeMode,
+                fontScale = fontScale,
+                onFontScaleChange = onFontScaleChange,
+                onThemeModeChange = onThemeModeChange,
+                onOpenHelp = { showDocsTutorial = true },
+                fileAccessChoice = fileAccessChoice,
+                fileAccessRefresh = fileAccessRefresh,
+                onRequestAllFilesAccess = {
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        try {
+                            context.startActivity(Intent(
+                                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + context.packageName)
+                            ))
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
+                recentDocuments = recentDocuments,
+                starredDocumentUris = starredDocumentUris,
+                collections = formaCollections,
+                mediaPermissionRefresh = mediaPermissionRefresh,
+                onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
+                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
+                onRestoreCompleted = { restored, restoredCollections ->
+                    restored.forEach { item ->
+                        RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
+                    }
+                    recentDocuments = RecentDocumentStore.load(context)
+                    restoredCollections.forEach { restoredCollection ->
+                        val existingNames = formaCollections.map { it.name.lowercase(java.util.Locale.ROOT) }.toSet()
+                        val baseName = restoredCollection.name.take(48).trim().ifBlank { "Restored collection" }
+                        var candidateName = if (baseName.lowercase(java.util.Locale.ROOT) in existingNames) {
+                            "${baseName.take(37)} (Restored)"
+                        } else {
+                            baseName
+                        }
+                        var suffix = 2
+                        while (formaCollections.any { it.name.equals(candidateName, ignoreCase = true) }) {
+                            val suffixText = " ($suffix)"
+                            candidateName = baseName.take((48 - suffixText.length).coerceAtLeast(1)) + suffixText
+                            suffix++
+                        }
+                        val previousIds = formaCollections.map { it.id }.toSet()
+                        val created = FormaCollectionStore.create(context, candidateName, restoredCollection.icon)
+                        val newCollection = created.firstOrNull { it.id !in previousIds && it.name == candidateName }
+                        if (newCollection == null) {
+                            Toast.makeText(context, "A restored collection could not be saved. Existing collections were preserved.", Toast.LENGTH_LONG).show()
+                        } else {
+                            formaCollections = created
+                            val accessibleDocuments = restoredCollection.documents
+                                .filterKeys { RecentDocumentStore.hasReadAccess(context, it) }
+                            if (accessibleDocuments.isNotEmpty()) {
+                                val updated = FormaCollectionStore.setDocuments(context, newCollection.id, accessibleDocuments)
+                                val savedDocuments = updated.firstOrNull { it.id == newCollection.id }?.documentNames
+                                if (savedDocuments == accessibleDocuments) {
+                                    formaCollections = updated
+                                } else {
+                                    Toast.makeText(context, "The restored collection was created, but some file links could not be saved.", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
                     }
                 }
+            )
+        }
             }
+
         }
     }
 }
