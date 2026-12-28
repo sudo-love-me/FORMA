@@ -100,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1945,46 +1946,50 @@ private fun FormaWorkspace(
                         slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
                 }
             ) {
-                val navShape = RoundedCornerShape(28.dp)
+                val navShape = RoundedCornerShape(percent = 50)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .shadow(18.dp, navShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
-                                )
-                            ),
-                            navShape
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                            shape = navShape
-                        )
+                        .padding(top = 4.dp, bottom = 20.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp)
+                        modifier = Modifier
+                            .fillMaxWidth(0.76f)
+                            .shadow(18.dp, navShape)
+                            .clip(navShape)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                                    )
+                                ),
+                                navShape
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                                shape = navShape
+                            )
                     ) {
                         val tabCount = WorkspaceTab.entries.size
                         val slotWidth = maxWidth / tabCount
                         val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
+                        val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
                         val pillOffset by animateDpAsState(
-                            targetValue = slotWidth * selectedIndex + (slotWidth - 38.dp) / 2,
+                            targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
                             animationSpec = spring(
-                                dampingRatio = 0.82f,
-                                stiffness = 550f
+                                dampingRatio = 0.78f,
+                                stiffness = 420f
                             ),
-                            label = "tap-pill-glide"
+                            label = "navigation-selection-glide"
                         )
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffset, y = 13.dp)
-                                .size(38.dp)
+                                .offset(x = pillOffset, y = 4.dp)
+                                .size(width = selectedPillWidth, height = 56.dp)
                                 .background(Color.White, CircleShape)
                         )
                         Row(
@@ -1995,37 +2000,58 @@ private fun FormaWorkspace(
                             WorkspaceTab.entries.forEach { tab ->
                                 val isSelected = selectedTab == tab
                                 val pressState = rememberFormaPressState()
+                                val selectionScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1f else 0.96f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.76f,
+                                        stiffness = 520f
+                                    ),
+                                    label = "navigation-item-scale"
+                                )
+                                val iconTint by animateColorAsState(
+                                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = tween(durationMillis = 180),
+                                    label = "navigation-icon-tint"
+                                )
+                                val labelAlpha by animateFloatAsState(
+                                    targetValue = if (isSelected) 1f else 0.88f,
+                                    animationSpec = tween(durationMillis = 160),
+                                    label = "navigation-label-fade"
+                                )
                                 Column(
                                     modifier = Modifier.weight(1f).fillMaxSize()
-                                        .scale(pressState.scale)
+                                        .scale(pressState.scale * selectionScale)
                                         .clickable(
                                             interactionSource = pressState.interactionSource,
                                             indication = LocalIndication.current
                                         ) { selectedTab = tab }
-                                        .padding(horizontal = 1.dp, vertical = 3.dp),
+                                        .padding(vertical = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(40.dp),
+                                        modifier = Modifier.size(24.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         FormaSvgIcon(
                                             assetName = tab.iconAsset,
                                             contentDescription = tab.label,
-                                            modifier = Modifier.size(21.dp),
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                            modifier = Modifier.size(19.dp),
+                                            tint = iconTint
                                         )
                                     }
-                                    Spacer(Modifier.height(2.dp))
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         tab.label,
-                                        color = if (isSelected) Color.White
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp,
                                         maxLines = 1,
-                                        softWrap = false
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.graphicsLayer { alpha = labelAlpha }
                                     )
                                 }
                             }
