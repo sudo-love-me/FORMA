@@ -1,0 +1,384 @@
+package org.forma.app
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+
+private const val CONVERT_STUDIO_MAX_TEXT_CHARS = 2_000_000
+private const val CONVERT_STUDIO_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+private const val CONVERT_STUDIO_LOG_TAG = "FormaConvertStudio"
+
+internal enum class ConvertStudioFormat {
+    WORD,
+    TEXT
+}
+
+internal data class ConvertStudioOutput(
+    val bytes: ByteArray,
+    val fileName: String,
+    val mimeType: String
+)
+
+@Composable
+internal fun ConvertStudioScreen(
+    onClose: () -> Unit,
+    onSaved: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
+    var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
+    var format by remember { mutableStateOf(ConvertStudioFormat.WORD) }
+    var keepPageBreaks by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) {
+            status = "No PDF selected. Your files have not been changed."
+        } else {
+            analysis = null
+            output = null
+            busy = true
+            status = "Analysing the PDF locally…"
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { analysePdfForWord(context, uri) }
+                    analysis = result
+                    status = if (result.pagesWithText == result.pageCount) {
+                        "Analysis complete. Review the extracted text before creating an output."
+                    } else {
+                        "Some pages contain no selectable text. OCR is not included."
+                    }
+                } catch (failure: InvalidPasswordException) {
+                    status = "This PDF is encrypted. Password-protected PDF support is not currently verified on this device."
+                    Log.i(CONVERT_STUDIO_LOG_TAG, "Encrypted PDF analysis is unsupported by the current runtime.")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w(CONVERT_STUDIO_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
+                    status = convertStudioSafeError(failure)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val saveWord = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DOCX_MIME)) { destination ->
+        saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
+    }
+    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination ->
+        saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            output = null
+            analysis = null
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Convert Studio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    Text("PDF text extraction", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
+            }
+            Text(
+                "Extract selectable text from a PDF and create a separate Word or plain-text file. Processing stays on this device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("1. Choose a source PDF", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Supported input: text-based PDF up to 15 MB and 500 pages. Scanned pages require OCR, which is not included.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (analysis == null) "Choose PDF" else "Choose a different PDF")
+                    }
+                }
+            }
+
+            val report = analysis
+            if (report != null) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            ConvertMetric("Pages", report.pageCount.toString())
+                            ConvertMetric("Text pages", report.pagesWithText.toString())
+                            ConvertMetric("Characters", report.characterCount.toString())
+                        }
+                        HorizontalDivider()
+                        Text("Extracted text preview", style = MaterialTheme.typography.titleSmall)
+                        Surface(
+                            Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 240.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                report.pageText.joinToString("\n\n").take(PDF_TO_WORD_PREVIEW_CHARS).ifBlank { "No selectable text was found." },
+                                Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 12,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
+                            Text("Preview shortened. The full extracted text is used for the output.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("2. Choose output format", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = format == ConvertStudioFormat.WORD, onClick = { format = ConvertStudioFormat.WORD; output = null })
+                            Text("Word document (.docx)")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = format == ConvertStudioFormat.TEXT, onClick = { format = ConvertStudioFormat.TEXT; output = null })
+                            Text("Plain text (.txt)")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(
+                                checked = keepPageBreaks,
+                                onCheckedChange = { keepPageBreaks = it; output = null }
+                            )
+                            Text("Keep page separators")
+                        }
+                        Text(
+                            "Conversion preserves extracted text and optional page boundaries. It does not reconstruct original layout, images, tables, fonts or charts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        busy = true
+                        output = null
+                        status = "Generating the output locally…"
+                        scope.launch {
+                            try {
+                                val generated = withContext(Dispatchers.Default) { createConvertStudioOutput(report, format, keepPageBreaks) }
+                                output = generated
+                                status = "Output generated. Review the details, then save a separate copy."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                Log.w(CONVERT_STUDIO_LOG_TAG, "Output generation failed: " + failure.javaClass.simpleName)
+                                status = convertStudioSafeError(failure)
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy && report.pageText.any { it.isNotBlank() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Generate output") }
+            }
+
+            val readyOutput = output
+            if (readyOutput != null && !busy) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("3. Review and save", style = MaterialTheme.typography.titleMedium)
+                        Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
+                        Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = {
+                                if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(readyOutput.fileName)
+                                else saveText.launch(readyOutput.fileName)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Save separate copy") }
+                    }
+                }
+            }
+
+            if (busy) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                    Text("Working locally…", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun ConvertMetric(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+internal fun createConvertStudioOutput(
+    analysis: PdfToWordAnalysis,
+    format: ConvertStudioFormat,
+    keepPageBreaks: Boolean
+): ConvertStudioOutput {
+    require(analysis.pageText.isNotEmpty()) { "There is no PDF page text to convert." }
+    val totalCharacters = analysis.pageText.fold(0L) { total, page -> Math.addExact(total, page.length.toLong()) }
+    require(totalCharacters in 1..CONVERT_STUDIO_MAX_TEXT_CHARS.toLong()) {
+        "Extracted text exceeds the 2-million-character conversion limit."
+    }
+    val baseName = pdfToWordOutputName(analysis.sourceName).removeSuffix(".docx")
+    return when (format) {
+        ConvertStudioFormat.WORD -> ConvertStudioOutput(
+            bytes = createPdfToWordDocx(analysis.pageText, keepPageBreaks),
+            fileName = "${baseName}.docx",
+            mimeType = DOCX_MIME
+        )
+        ConvertStudioFormat.TEXT -> {
+            val separator = if (keepPageBreaks) "\n\n" else "\n"
+            val bytes = analysis.pageText.joinToString(separator).toByteArray(Charsets.UTF_8)
+            require(bytes.isNotEmpty() && bytes.size <= CONVERT_STUDIO_MAX_OUTPUT_BYTES) {
+                "The plain-text output exceeds the 10 MB limit."
+            }
+            ConvertStudioOutput(bytes, "${baseName}.txt", "text/plain")
+        }
+    }
+}
+
+private fun saveConvertStudioOutput(
+    context: Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    destination: Uri?,
+    output: ConvertStudioOutput?,
+    setBusy: (Boolean) -> Unit,
+    setStatus: (String) -> Unit,
+    onSaved: () -> Unit,
+    clearOutput: () -> Unit
+) {
+    if (destination == null || output == null) {
+        if (destination == null) setStatus("Save cancelled. The source PDF remains unchanged.")
+        return
+    }
+    scope.launch {
+        setBusy(true)
+        setStatus("Saving and verifying the output…")
+        try {
+            withContext(Dispatchers.IO) { saveAndVerifyConvertStudioOutput(context, destination, output.bytes) }
+            setStatus("Output saved and verified.")
+            clearOutput()
+            onSaved()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(CONVERT_STUDIO_LOG_TAG, "Output save failed: " + failure.javaClass.simpleName)
+            setStatus("Save could not be verified. The source PDF is unchanged. Check the destination before retrying.")
+        } finally {
+            setBusy(false)
+        }
+    }
+}
+
+internal fun saveAndVerifyConvertStudioOutput(context: Context, destination: Uri, bytes: ByteArray) {
+    require(bytes.isNotEmpty() && bytes.size <= CONVERT_STUDIO_MAX_OUTPUT_BYTES) {
+        "The generated output is outside the supported size limit."
+    }
+    val expectedDigest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
+        output.write(bytes)
+        output.flush()
+    } ?: error("The selected save location could not be opened.")
+
+    val actualDigest = context.contentResolver.openInputStream(destination)?.use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(count.toLong() <= CONVERT_STUDIO_MAX_OUTPUT_BYTES.toLong() - total) {
+                "The saved output exceeds the supported size limit."
+            }
+            total += count
+            digest.update(buffer, 0, count)
+        }
+        digest.digest()
+    } ?: error("The saved output could not be reopened for verification.")
+    require(MessageDigest.isEqual(expectedDigest, actualDigest)) {
+        "The saved output does not match the generated file."
+    }
+    try {
+        RecentDocumentStore.remember(context, destination)
+    } catch (failure: Exception) {
+        Log.w(CONVERT_STUDIO_LOG_TAG, "Output saved; recent-document indexing failed: " + failure.javaClass.simpleName)
+    }
+}
+
+private fun convertStudioSafeError(failure: Exception): String {
+    val message = failure.message.orEmpty()
+    return when {
+        failure is SecurityException ->
+            "FORMA could not access this PDF. Choose it again and grant access."
+        message.contains("No selectable text", ignoreCase = true) ->
+            "No selectable text was found. This may be a scanned PDF; OCR is not included."
+        message.contains("15 MB", ignoreCase = true) ||
+            message.contains("500 pages", ignoreCase = true) ||
+            message.contains("2-million-character", ignoreCase = true) ||
+            message.contains("10 MB", ignoreCase = true) ->
+            message
+        else ->
+            "FORMA could not safely process this PDF. Check that it is a valid, readable PDF and try again."
+    }
+}
