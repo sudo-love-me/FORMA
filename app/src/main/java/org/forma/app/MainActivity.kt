@@ -1846,11 +1846,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = activeToolName == null && !isCreatingSheets && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
+    val navVisible = activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
 
     Scaffold(
         topBar = {
-            if (!isCreatingSheets && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -2035,7 +2035,11 @@ private fun FormaWorkspace(
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().then(
+                if (isCreatingPresentation) Modifier.padding(padding) else Modifier
+            )
+        ) {
             Box(Modifier.fillMaxSize().then(destinationTransition)) {
         if (showSheetsHome) {
             FormaSheetsHomeScreen(

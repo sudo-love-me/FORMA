@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -190,49 +192,151 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
             }
         }
     } else if (!hasStartedPresentation) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = true,
+            enter = androidx.compose.animation.fadeIn() +
+                androidx.compose.animation.scaleIn(initialScale = 0.98f)
         ) {
-            Text("Start a presentation", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "Choose a sample to preview, or start with a blank outline. Samples are examples; using one creates a separate editable draft.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(
-                onClick = { hasStartedPresentation = true },
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Start blank presentation")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Slides studio", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Plan, shape and refine your ideas.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(
+                    onClick = onClose
+                ) {
+                    Text("Close")
+                }
             }
-            Text("Sample templates", style = MaterialTheme.typography.titleMedium)
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FormaSvgIcon(
+                            "edit_document",
+                            "Create presentation",
+                            Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Start with your own story",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Text(
+                        "Build a presentation one slide at a time. Add titles, organise your key points and preview the structure as you work.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { hasStartedPresentation = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        FormaSvgIcon(
+                            "add",
+                            null,
+                            Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Text("  Start blank presentation")
+                    }
+                }
+            }
+
+            val featuredTemplate = PresentationTemplates.all.first()
+            FormaSlidePreview(
+                title = featuredTemplate.slides.first().title,
+                body = featuredTemplate.slides.first().body,
+                index = 0,
+                count = featuredTemplate.slides.size
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Start with a template", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Choose a structure, preview it, then make it your own.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             PresentationTemplates.all.forEach { template ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Text(template.title, style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                FormaSvgIcon(
+                                    "description",
+                                    "Presentation template",
+                                    Modifier.size(22.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    template.title,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Text(
+                                "${template.slides.size} slides",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Text(
                             template.description,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            "${template.slides.size} slides · Text outline · Markdown export",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
                             TextButton(onClick = { previewTemplate = template }) {
                                 Text("Preview")
                             }
@@ -241,17 +345,19 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                                 selectedIndex = 0
                                 hasStartedPresentation = true
                             }) {
-                                Text("Use sample")
+                                Text("Use template")
                             }
                         }
                     }
                 }
             }
-            Text(
-                "These samples create editable text outlines. FORMA currently exports Markdown, not PowerPoint files.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+                Text(
+                    "Slides are editable text outlines. Export currently creates Markdown files, not PowerPoint (.pptx) files.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     } else {
         Column(
@@ -287,6 +393,12 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+            FormaSlidePreview(
+                title = current.title,
+                body = current.body,
+                index = selectedIndex,
+                count = slides.size
+            )
             draftActionError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error)
             }
@@ -295,7 +407,18 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text("Slide ${selectedIndex + 1} of ${slides.size}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text("Edit slide", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${selectedIndex + 1} / ${slides.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             OutlinedTextField(
                 value = current.title,
                 onValueChange = { updateSlide(title = it) },
