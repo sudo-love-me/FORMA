@@ -318,4 +318,38 @@ class StudyStudioCodecTest {
         StudyLearningEngine.grade(sampleSet().flashcards.single(), true, Long.MAX_VALUE)
     }
 
+
+    @Test
+    fun guidedStudyPathContainsSixOrderedStages() {
+        assertEquals(6, StudyPathEngine.totalSteps)
+        assertEquals("01 · Prepare", StudyPathStage.values().first().title)
+        assertEquals("06 · Retain", StudyPathStage.values().last().title)
+    }
+
+    @Test
+    fun guidedStudyPathProgressAdvancesOneStepAtATime() {
+        var completed = 0
+        repeat(StudyPathEngine.totalSteps) {
+            completed = StudyPathEngine.completeStep(completed)
+        }
+        assertEquals(StudyPathEngine.totalSteps, completed)
+        assertEquals(1.0f, StudyPathEngine.progressFraction(completed))
+    }
+
+    @Test
+    fun guidedStudyPathCompletionIsIdempotent() {
+        assertEquals(StudyPathEngine.totalSteps,
+            StudyPathEngine.completeStep(StudyPathEngine.totalSteps))
+        assertEquals(0.0f, StudyPathEngine.progressFraction(0))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun guidedStudyPathRejectsNegativeProgress() {
+        StudyPathEngine.completeStep(-1)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun guidedStudyPathRejectsProgressBeyondFinalStage() {
+        StudyPathEngine.progressFraction(StudyPathEngine.totalSteps + 1)
+    }
 }
