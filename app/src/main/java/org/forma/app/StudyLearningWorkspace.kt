@@ -56,8 +56,11 @@ internal fun StudyLearningWorkspace(
     onPersist: (List<StudySet>, String, () -> Unit) -> Unit
 ) {
     var mode by remember(selectedSet.id) { mutableStateOf(StudyMode.REVIEW) }
-    var recallDraft by remember(selectedSet.id) { mutableStateOf("") }
-    var referenceVisible by remember(selectedSet.id) { mutableStateOf(false) }
+    var reviewDraft by remember(selectedSet.id) { mutableStateOf("") }
+    var blankRecallDraft by remember(selectedSet.id) { mutableStateOf("") }
+    var reviewAnswerVisible by remember(selectedSet.id) { mutableStateOf(false) }
+    var notesVisible by remember(selectedSet.id) { mutableStateOf(false) }
+    var feynmanReferenceVisible by remember(selectedSet.id) { mutableStateOf(false) }
     var feynman by remember(selectedSet.id) { mutableStateOf(selectedSet.feynmanExplanation) }
     var conceptMap by remember(selectedSet.id) { mutableStateOf(selectedSet.conceptMap) }
     var queue by remember(selectedSet.id) {
@@ -277,15 +280,15 @@ internal fun StudyLearningWorkspace(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         OutlinedTextField(
-                                            value = recallDraft,
-                                            onValueChange = { recallDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                                            value = reviewDraft,
+                                            onValueChange = { reviewDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
                                             modifier = Modifier.fillMaxWidth(),
                                             minLines = 2,
                                             label = { Text("Try to answer from memory") },
-                                            enabled = !isBusy && !referenceVisible
+                                            enabled = !isBusy && !reviewAnswerVisible
                                         )
                                         AnimatedVisibility(
-                                            visible = referenceVisible,
+                                            visible = reviewAnswerVisible,
                                             enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
                                             exit = fadeOut(tween(120))
                                         ) {
@@ -298,14 +301,14 @@ internal fun StudyLearningWorkspace(
                                         OutlinedButton(
                                             enabled = !isBusy,
                                             modifier = Modifier.fillMaxWidth(),
-                                            onClick = { referenceVisible = !referenceVisible }
+                                            onClick = { reviewAnswerVisible = !reviewAnswerVisible }
                                         ) {
-                                            Text(if (referenceVisible) "Hide reference answer" else "Reveal reference answer")
+                                            Text(if (reviewAnswerVisible) "Hide reference answer" else "Reveal reference answer")
                                         }
                                     }
                                 }
                                 AnimatedVisibility(
-                                    visible = referenceVisible,
+                                    visible = reviewAnswerVisible,
                                     enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
                                     exit = fadeOut(tween(120))
                                 ) {
@@ -319,8 +322,8 @@ internal fun StudyLearningWorkspace(
                                                     val graded = StudyLearningEngine.grade(currentDue.card, false, today)
                                                     val updated = replaceStudyCard(allSets, currentDue.setId, graded)
                                                     onPersist(updated, "Card returned to Leitner Box 1.") {
-                                                        recallDraft = ""
-                                                        referenceVisible = false
+                                                        reviewDraft = ""
+                                                        reviewAnswerVisible = false
                                                     }
                                                 }
                                             ) { Text("Again") }
@@ -331,8 +334,8 @@ internal fun StudyLearningWorkspace(
                                                     val graded = StudyLearningEngine.grade(currentDue.card, true, today)
                                                     val updated = replaceStudyCard(allSets, currentDue.setId, graded)
                                                     onPersist(updated, "Review saved. Card advanced to Box ${graded.leitnerBox}.") {
-                                                        recallDraft = ""
-                                                        referenceVisible = false
+                                                        reviewDraft = ""
+                                                        reviewAnswerVisible = false
                                                     }
                                                 }
                                             ) { Text("I remembered") }
@@ -353,27 +356,61 @@ internal fun StudyLearningWorkspace(
                                 description = "Write what you remember before comparing it with your saved notes."
                             )
                             OutlinedTextField(
-                                value = recallDraft,
-                                onValueChange = { recallDraft = it.take(StudySetValidator.MAX_NOTES_CHARS) },
+                                value = blankRecallDraft,
+                                onValueChange = { blankRecallDraft = it.take(StudySetValidator.MAX_NOTES_CHARS) },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 5,
                                 label = { Text("Recall from memory") },
+                                supportingText = { Text("${blankRecallDraft.length}/${StudySetValidator.MAX_NOTES_CHARS} characters") },
                                 enabled = !isBusy
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    enabled = !isBusy && blankRecallDraft.isNotEmpty(),
+                                    onClick = { blankRecallDraft = "" }
+                                ) { Text("Clear response") }
+                            }
                             Button(
                                 enabled = !isBusy && selectedSet.notes.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = { referenceVisible = !referenceVisible }
-                            ) { Text(if (referenceVisible) "Hide reference notes" else "Compare with notes") }
+                                onClick = { notesVisible = !notesVisible }
+                            ) { Text(if (notesVisible) "Hide comparison" else "Compare recall with notes") }
                             AnimatedVisibility(
-                                visible = referenceVisible,
+                                visible = notesVisible,
                                 enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
                                 exit = fadeOut(tween(120))
                             ) {
-                                Card(colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )) {
-                                    Text(selectedSet.notes, Modifier.padding(16.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Card(colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                    )) {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text("YOUR RECALL", style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary)
+                                            Text(
+                                                blankRecallDraft.ifBlank { "No written response. Compare the notes with what you remembered aloud." },
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                        }
+                                    }
+                                    Card(colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )) {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text("REFERENCE NOTES", style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary)
+                                            Text(selectedSet.notes, style = MaterialTheme.typography.bodyLarge)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -557,13 +594,18 @@ internal fun StudyLearningWorkspace(
                                 onValueChange = { feynman = it.take(StudySetValidator.MAX_FEYNMAN_CHARS) },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 5,
-                                label = { Text("Your plain-language explanation") },
+                                label = { Text("Explain it as if teaching a beginner") },
+                                supportingText = { Text("${feynman.length}/${StudySetValidator.MAX_FEYNMAN_CHARS} characters") },
                                 enabled = !isBusy
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${feynman.length}/${StudySetValidator.MAX_FEYNMAN_CHARS}",
+                                Text(
+                                    if (feynman == selectedSet.feynmanExplanation) "Saved explanation"
+                                    else "Unsaved changes",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    color = if (feynman == selectedSet.feynmanExplanation)
+                                        MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                )
                                 Button(
                                     enabled = !isBusy && feynman != selectedSet.feynmanExplanation,
                                     onClick = {
@@ -573,6 +615,31 @@ internal fun StudyLearningWorkspace(
                                         ) { }
                                     }
                                 ) { Text("Save explanation") }
+                            }
+                            OutlinedButton(
+                                enabled = !isBusy && selectedSet.notes.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { feynmanReferenceVisible = !feynmanReferenceVisible }
+                            ) {
+                                Text(if (feynmanReferenceVisible) "Hide study notes" else "Review study notes")
+                            }
+                            AnimatedVisibility(
+                                visible = feynmanReferenceVisible,
+                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                exit = fadeOut(tween(120))
+                            ) {
+                                Card(colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("SOURCE NOTES", style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary)
+                                        Text(selectedSet.notes, style = MaterialTheme.typography.bodyLarge)
+                                    }
+                                }
                             }
                         }
 
@@ -589,11 +656,11 @@ internal fun StudyLearningWorkspace(
                                 label = { Text("Concept A -> Concept B") },
                                 enabled = !isBusy
                             )
-                            val edges = conceptMap.lineSequence().filter { "->" in it }
-                                .map { it.split("->", limit = 2).map(String::trim) }
-                                .filter { it.size == 2 && it.all(String::isNotBlank) }
-                                .take(100)
-                                .toList()
+                            val edges = try {
+                                StudyLearningEngine.conceptMapEdges(conceptMap)
+                            } catch (_: IllegalArgumentException) {
+                                emptyList()
+                            }
                             if (edges.isNotEmpty()) {
                                 Text("RELATIONSHIP PREVIEW", style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary)

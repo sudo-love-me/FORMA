@@ -34,13 +34,12 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 
 - State: **Open / Draft / Unmerged**.
 - Branch: `feature/scan-studio-workspace`.
-- Application implementation commit: `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`.
-- Exact-head Android CI run [#1383](https://github.com/sudo-love-me/FORMA/actions/runs/52466705844) passed on that commit.
-- Passed jobs: OSV dependency vulnerability scan; dependency vulnerability review; locked-dependency verification, Android build, JVM tests and lint; emulator instrumentation tests; emulator install and app-launch smoke test.
-- The optional Dependency Review prerequisite job was skipped because the repository Dependency Graph prerequisite is not enabled. Do not describe that optional GitHub action as having run.
+- Latest pre-refinement head: `1db1ea844cad84bed44179bd8fa0913c6acb7503`.
+- Exact-head Android CI run [#1388](https://github.com/sudo-love-me/FORMA/actions/runs/52475013890) passed on that commit: dependency vulnerability review, OSV lockfile scan, locked-dependency verification, Android build, JVM tests, lint, emulator instrumentation, and emulator install/launch.
+- The optional Dependency Review prerequisite job was skipped because the repository Dependency Graph prerequisite is not enabled; it is not reported as a completed GitHub Dependency Review scan.
+- The coordinated Study Studio recall/comparison refinement is a subsequent commit in this PR and requires its own exact-head CI verification.
 - No submitted PR reviews or inline review threads were recorded at the time of this reconciliation.
 - Samsung Galaxy A33/A07 physical-device acceptance, hardware-backed Keystore persistence verification and interactive UI acceptance remain **Not Run**. Emulator success does not replace those tests.
-- A documentation-only reconciliation commit follows the verified application commit; its own exact-head CI must be checked separately.
 
 ## Active work and repository reconciliation
 

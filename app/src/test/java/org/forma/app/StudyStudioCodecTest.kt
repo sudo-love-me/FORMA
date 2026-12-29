@@ -192,6 +192,26 @@ class StudyStudioCodecTest {
         )))))
     }
 
+    @Test
+    fun conceptMapParserReturnsTrimmedDirectedRelationships() {
+        assertEquals(
+            listOf("Cell" to "Nucleus", "Nucleus" to "DNA"),
+            StudyLearningEngine.conceptMapEdges(" Cell -> Nucleus \nNucleus -> DNA ")
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun conceptMapParserRejectsMultipleArrowsInOneRelationship() {
+        StudyLearningEngine.conceptMapEdges("Cell -> Nucleus -> DNA")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun conceptMapParserRejectsMoreThanOneHundredRelationships() {
+        StudyLearningEngine.conceptMapEdges(
+            (1..101).joinToString("\n") { "Concept $it -> Detail $it" }
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun conceptMapRejectsMalformedRelationship() {
         StudyLearningEngine.validateConceptMap("Cell -> ")

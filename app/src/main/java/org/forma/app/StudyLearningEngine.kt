@@ -54,17 +54,24 @@ internal object StudyLearningEngine {
         sets.sumOf { set -> set.flashcards.count { it.leitnerBox == box } }
     }
 
-    fun validateConceptMap(value: String) {
+    fun conceptMapEdges(value: String): List<Pair<String, String>> {
         require(value.length <= StudySetValidator.MAX_CONCEPT_MAP_CHARS) { "Concept map is too long." }
-        require(value.none { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) { "Concept map contains control characters." }
+        require(value.none { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) {
+            "Concept map contains control characters."
+        }
         val lines = value.lineSequence().filter { it.isNotBlank() }.toList()
         require(lines.size <= 100) { "Concept map supports at most 100 relationships." }
-        lines.forEach { line ->
+        return lines.map { line ->
             val parts = line.split("->")
             require(parts.size == 2 && parts.all { it.trim().isNotEmpty() }) {
                 "Each relationship must contain exactly two concepts separated by an arrow."
             }
+            parts[0].trim() to parts[1].trim()
         }
+    }
+
+    fun validateConceptMap(value: String) {
+        conceptMapEdges(value)
     }
 
     fun todayEpochDay(): Long = LocalDate.now().toEpochDay()

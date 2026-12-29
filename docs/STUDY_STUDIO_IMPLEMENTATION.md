@@ -4,12 +4,12 @@
 
 ## Learning methods
 - Active recall: prompts stay visible while learners attempt retrieval; answers are revealed only on request.
-- Blank-page testing: learners write what they remember before comparing their notes.
+- Blank-page testing: learners write what they remember before comparing their response and saved notes in separate reference panels; the recall draft remains independent from due-review answer entry.
 - Spaced repetition and Leitner scheduling: five boxes use intervals of 1, 2, 4, 9 and 14 days. Correct recall advances one box; a missed answer returns the card to Box 1. Due dates use local calendar epoch days.
 - Interleaving: due review and practice sessions rotate cards across study sets.
 - Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling.
-- Feynman technique: save a plain-language explanation per study set for revision.
-- Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a local preview renders the relationships.
+- Feynman technique: save a plain-language explanation per study set for revision; the editor indicates whether the current draft matches the saved explanation and can reveal the study notes as a reference without overwriting the learner's explanation.
+- Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a shared strict parser validates both saved relationships and preview rendering, so malformed multi-arrow lines are not shown as valid edges.
 - Focus blocks: 25-minute and 45-minute focus sessions, 5-minute short breaks and 15-minute long breaks, with pause and reset controls. After four completed focus blocks, the interface recommends a long break.
 - Timed practice: written-response tests provide a 15-minute countdown, pause/resume and reset.
 
@@ -31,7 +31,7 @@
 ## UI and transitions
 - Study methods are presented as labelled mode chips.
 - Method content transitions use short fade and vertical-slide animations.
-- Review cards expose answers only after explicit learner action.
+- Review cards expose answers only after explicit learner action; review, blank-page and Feynman reference visibility are isolated by mode to prevent an answer revealed in one mode from leaking into another.
 - Mixed sessions identify the source study set and current progress.
 - Leitner box counts expose the current review distribution.
 - Focus timer uses a Compose lifecycle-bound countdown.
@@ -40,4 +40,4 @@
 No AI generation, OCR, network calls, accounts, cloud sync, cloud processing, sharing, automatic document import, or claims of guaranteed learning outcomes. Concept maps are authored text relationships with a preview, not an automatic graph-layout editor.
 
 ## Verification
-JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state and malformed concept relationships. Exact-head Android CI run #1383 passed on application commit `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`, including locked-dependency verification, build, JVM tests, lint, emulator instrumentation and app-launch smoke test. Physical-device hardware-backed Keystore verification and Samsung UI acceptance remain required.
+JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state and strict concept-map parsing (trimmed edges, multiple-arrow rejection and the 100-edge limit). Exact-head Android CI run #1383 passed on application commit `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`, including locked-dependency verification, build, JVM tests, lint, emulator instrumentation and app-launch smoke test. Physical-device hardware-backed Keystore verification and Samsung UI acceptance remain required.
