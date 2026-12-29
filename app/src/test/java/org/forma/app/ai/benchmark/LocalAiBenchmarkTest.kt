@@ -76,11 +76,12 @@ class LocalAiBenchmarkTest {
         assertThrows(IllegalArgumentException::class.java) { LocalAiBenchmarkAggregator.summarize(rows) }
     }
 
-    @Test fun summaryRequiresTwoReviewers() {
-        val rows = (1..5).map { i ->
-            row(i, 100L, 1_000L).copy(reviewerScores = listOf(ReviewerScore("reviewer_a", scores())))
+    @Test fun observationRequiresAtLeastTwoReviewers() {
+        assertThrows(IllegalArgumentException::class.java) {
+            row(1, 100L, 1_000L).copy(
+                reviewerScores = listOf(ReviewerScore("reviewer_a", scores()))
+            )
         }
-        assertThrows(IllegalArgumentException::class.java) { LocalAiBenchmarkAggregator.summarize(rows) }
     }
 
     @Test fun medianDoesNotOverflowForLargeLongValues() {
