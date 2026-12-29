@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -229,9 +230,10 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     var answerDraft by remember { mutableStateOf("") }
     var reviewIndex by remember { mutableStateOf(0) }
     var answerVisible by remember { mutableStateOf(false) }
+    var showDeleteSetConfirmation by remember { mutableStateOf(false) }
     val selectedSet = sets.firstOrNull { it.id == selectedSetId }
 
-    BackHandler(enabled = true, onBack = onClose)
+    BackHandler(enabled = !isBusy, onBack = onClose)
     LaunchedEffect(Unit) {
         try {
             sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
@@ -266,6 +268,26 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 isBusy = false
             }
         }
+    }
+
+    if (showDeleteSetConfirmation && selectedSet != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isBusy) showDeleteSetConfirmation = false },
+            title = { Text("Delete study set?") },
+            text = { Text("This permanently deletes the set, its notes and all its flashcards from this device.") },
+            confirmButton = {
+                TextButton(enabled = !isBusy, onClick = {
+                    showDeleteSetConfirmation = false
+                    persist(sets.filterNot { it.id == selectedSet.id }, "Study set deleted.") {
+                        selectedSetId = null
+                        notesDraft = ""
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = false }) { Text("Cancel") }
+            }
+        )
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -332,12 +354,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
-                    TextButton(enabled = !isBusy, onClick = {
-                        persist(sets.filterNot { it.id == selectedSet.id }, "Study set deleted.") {
-                            selectedSetId = null
-                            notesDraft = ""
-                        }
-                    }) { Text("Delete set") }
+                    TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
                 Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
                 Text("Study notes", style = MaterialTheme.typography.titleMedium)

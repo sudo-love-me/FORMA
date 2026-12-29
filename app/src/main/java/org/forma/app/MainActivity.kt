@@ -1063,7 +1063,7 @@ private fun FormaWorkspace(
 
     val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
-    BackHandler(enabled = hasOpenWorkspace) {
+    BackHandler(enabled = hasOpenWorkspace && !isStudyStudioOpen) {
         when {
             isStudyStudioOpen -> isStudyStudioOpen = false
             activeToolName != null -> activeToolName = null
