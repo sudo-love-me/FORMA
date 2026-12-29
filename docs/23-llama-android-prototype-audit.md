@@ -115,9 +115,9 @@ Initial resource parameters are deliberately conservative and are prototype para
 
 The Kotlin adapter exposes StateFlow engine state and a cancellable token Flow. The native callback emits UTF-8 byte arrays, avoiding JNI modified-UTF-8 conversion for generated content. Upstream llama.cpp logs are suppressed because the audited sample logs prompt content and model paths. The prototype itself does not log prompts, output, or model paths.
 
-The JNI boundary validates model path file type and size, prompt byte length and UTF-8, prompt token count, generation count, and output byte count. Decode errors and cancellation are returned as explicit status codes. Native resource teardown is idempotent and releases sampler, batch, context, and model in ownership order. A cancelled/failed decode leaves the loaded context available only if the runtime returned cleanly; physical failure-recovery behaviour remains to be verified.
+The JNI boundary validates model path file type and size, prompt byte length and UTF-8, prompt token count, generation count, and output byte count. UTF-8 token bytes are buffered until complete code points are available before delivery to Kotlin. Decode errors and cancellation are returned as explicit status codes. Native resource teardown is idempotent and releases sampler, batch, context, and model in ownership order. A cancelled/failed decode leaves the loaded context available only if the runtime returned cleanly; physical failure-recovery behaviour remains to be verified.
 
-This batch compiles and packages the native runtime but does not include a model artifact. Actual inference must be demonstrated with a separately licensed user-supplied GGUF on physical A33/A07 devices before claiming target-device success or choosing a production model/runtime.
+This batch compiles and packages the native runtime but does not include a model artifact. The prototype UI now supports explicit model loading, prompt submission, streaming output and cancellation. CI verifies the pinned native library loads on an x86_64 emulator, but does not run a real model because no weights are included. Actual inference must be demonstrated with a separately licensed user-supplied GGUF on physical A33/A07 devices before claiming target-device success or choosing a production model/runtime.
 
 ## 11. Upstream references
 

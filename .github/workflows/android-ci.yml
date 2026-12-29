@@ -40,7 +40,7 @@ jobs:
       - name: Install Android SDK 36
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
@@ -288,6 +288,28 @@ jobs:
             /tmp/forma-emulator.log
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Install and launch isolated local-AI prototype
+        run: |
+          set -euo pipefail
+          adb install prototype-android/build/outputs/apk/debug/prototype-android-debug.apk
+          adb shell am start -W -n org.forma.prototype.android/.PrototypeActivity
+          for attempt in $(seq 1 30); do
+            if grep -F "FORMA_AI_PROTOTYPE: Native runtime initialized" <(adb logcat -d -s FORMA_AI_PROTOTYPE:I) >/dev/null; then
+              echo "Isolated native runtime initialized on the emulator."
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Prototype Activity did not initialize the JNI runtime."
+              adb logcat -d -s FORMA_AI_PROTOTYPE:E AndroidRuntime:E
+              exit 1
+            fi
+            sleep 1
+          done
+          if adb logcat -d -s AndroidRuntime:E | grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|No implementation found"; then
+            echo "Prototype native startup failed."
+            exit 1
+          fi
 
   dependency-review-prerequisite:
     if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')

@@ -2,9 +2,9 @@ package org.forma.prototype.android
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.Closeable
@@ -36,7 +35,7 @@ class LocalInferenceEngine : Closeable {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "forma-local-inference").apply { isDaemon = true }
     }
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
     private val operationMutex = Mutex()
     private val mutableState = MutableStateFlow(State.INITIALIZED)
     val state: StateFlow<State> = mutableState.asStateFlow()
@@ -57,6 +56,7 @@ class LocalInferenceEngine : Closeable {
         val canonicalPath = modelFile.canonicalPath
         mutableState.value = State.LOADING
         try {
+            nativeResetCancellation(handle)
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
             if (result != RESULT_OK) throw NativeInferenceException(result)
             mutableState.value = State.READY
@@ -79,6 +79,7 @@ class LocalInferenceEngine : Closeable {
                 checkOpen()
                 check(mutableState.value == State.READY) { "Load a model before generating a response." }
                 mutableState.value = State.GENERATING
+                nativeResetCancellation(handle)
 
                 val worker = launch(dispatcher) {
                     try {
@@ -91,7 +92,8 @@ class LocalInferenceEngine : Closeable {
                             }
                         )
                         when (result) {
-                            RESULT_OK, RESULT_CANCELLED -> close()
+                            RESULT_OK -> close()
+                            RESULT_CANCELLED -> close(GenerationCancelledException())
                             else -> close(NativeInferenceException(result))
                         }
                     } catch (failure: Throwable) {
@@ -163,7 +165,7 @@ class LocalInferenceEngine : Closeable {
         } catch (_: RejectedExecutionException) {
             // The native worker was already shut down; no further JNI work can be scheduled.
         }
-        executor.shutdown()
+        dispatcher.let { (it as? java.io.Closeable)?.close() }
     }
 
     private fun interface TokenCallback {
@@ -171,6 +173,7 @@ class LocalInferenceEngine : Closeable {
     }
 
     private external fun nativeCreate(): Long
+    private external fun nativeResetCancellation(handle: Long)
     private external fun nativeLoad(handle: Long, modelPath: String): Int
     private external fun nativeGenerate(
         handle: Long,
@@ -181,6 +184,8 @@ class LocalInferenceEngine : Closeable {
     private external fun nativeCancel(handle: Long)
     private external fun nativeUnload(handle: Long): Int
     private external fun nativeDestroy(handle: Long)
+
+    class GenerationCancelledException : IllegalStateException("Generation was cancelled.")
 
     class NativeInferenceException(val resultCode: Int) :
         IllegalStateException("Local inference failed safely (code $resultCode).")

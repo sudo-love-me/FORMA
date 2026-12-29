@@ -173,6 +173,15 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeCreate(JNIEnv *, job
     }
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeResetCancellation(
+        JNIEnv *, jobject, jlong handle) {
+    Session * session = fromHandle(handle);
+    if (session != nullptr) {
+        session->cancelRequested.store(false, std::memory_order_relaxed);
+    }
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
         JNIEnv * env, jobject, jlong handle, jstring modelPath) {
@@ -193,7 +202,6 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
     }
 
     try {
-        session->cancelRequested.store(false, std::memory_order_relaxed);
         llama_model_params modelParams = llama_model_default_params();
         modelParams.n_gpu_layers = 0;
         modelParams.load_mode = LLAMA_LOAD_MODE_MMAP;
@@ -275,7 +283,6 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         if (env->ExceptionCheck()) return kInvalidInput;
         if (!validUtf8WithoutNul(prompt)) return kInvalidInput;
 
-        session->cancelRequested.store(false, std::memory_order_relaxed);
         llama_memory_clear(llama_get_memory(session->context), false);
         llama_sampler_reset(session->sampler);
 

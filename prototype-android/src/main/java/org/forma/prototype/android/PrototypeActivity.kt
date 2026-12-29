@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -16,7 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.forma.prototype.BoundedModelStager
@@ -96,7 +96,7 @@ class PrototypeActivity : Activity() {
         content.addView(generateButton)
 
         cancelButton = Button(this).apply {
-            text = "Cancel generation"
+            text = "Cancel native operation"
             isEnabled = false
             setOnClickListener { engine?.cancelGeneration(); status.text = "Cancellation requested." }
         }
@@ -107,6 +107,7 @@ class PrototypeActivity : Activity() {
             textSize = 14f
         }
         content.addView(status)
+        if (engine != null) Log.i("FORMA_AI_PROTOTYPE", "Native runtime initialized")
 
         output = TextView(this).apply {
             text = "Generated output appears here. Prompts and responses are not saved or logged."
@@ -220,14 +221,16 @@ class PrototypeActivity : Activity() {
         status.text = "Generating locally on the CPU…"
         activityScope.launch {
             try {
-                inference.generate(prompt).catch { throw it }.collect { token ->
+                inference.generate(prompt).collect { token ->
                     output.append(token)
                 }
                 status.text = "Generation finished."
+            } catch (failure: LocalInferenceEngine.GenerationCancelledException) {
+                status.text = "Generation cancelled. The model remains loaded."
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                status.text = "Generation failed or was cancelled. The model remains loaded if the runtime recovered."
+                status.text = "Generation failed safely. The model remains loaded only if the runtime recovered."
             } finally {
                 setBusy(false)
                 refreshControls()
@@ -236,6 +239,7 @@ class PrototypeActivity : Activity() {
     }
 
     private fun setBusy(busy: Boolean) {
+        cancelButton.isEnabled = busy
         modelButton.isEnabled = !busy
         loadButton.isEnabled = !busy && selectedModel != null && engine != null
         generateButton.isEnabled = !busy && engine != null

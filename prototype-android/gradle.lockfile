@@ -1,0 +1,4 @@
+# This is a Gradle generated file for dependency locking.
+# The coroutine dependency is isolated to the prototype Android application.
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0=debugCompileClasspath,debugRuntimeClasspath,releaseCompileClasspath,releaseRuntimeClasspath
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0=debugCompileClasspath,debugRuntimeClasspath,releaseCompileClasspath,releaseRuntimeClasspath
