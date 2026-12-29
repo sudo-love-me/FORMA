@@ -23,6 +23,7 @@ constexpr jint kPromptTokenLimit = 384;
 constexpr jint kOutputTokenLimit = 128;
 constexpr jint kBatchTokens = 32;
 constexpr jint kPromptByteLimit = 8 * 1024;
+constexpr jint kFormattedPromptByteLimit = 16 * 1024;
 constexpr jint kOutputByteLimit = 16 * 1024;
 constexpr jint kTokenPieceByteLimit = 1024;
 
@@ -44,8 +45,7 @@ struct Session {
     llama_model * model = nullptr;
     llama_context * context = nullptr;
     llama_sampler * sampler = nullptr;
-    llama_batch batch{};
-    bool batchAllocated = false;
+    llama_batch_ext * batch = nullptr;
     uint32_t contextTokenLimit = kContextTokens;
 };
 
@@ -70,10 +70,9 @@ void releaseResources(Session & session) {
         llama_sampler_free(session.sampler);
         session.sampler = nullptr;
     }
-    if (session.batchAllocated) {
-        llama_batch_free(session.batch);
-        session.batchAllocated = false;
-        session.batch = {};
+    if (session.batch != nullptr) {
+        llama_batch_ext_free(session.batch);
+        session.batch = nullptr;
     }
     if (session.context != nullptr) {
         llama_free(session.context);
@@ -149,33 +148,30 @@ Session * fromHandle(jlong handle) {
     return reinterpret_cast<Session *>(static_cast<intptr_t>(handle));
 }
 
-bool setBatchToken(llama_batch & batch, int32_t index, llama_token token,
-                   llama_pos position, bool wantLogits) {
-    if (index < 0 || index >= kBatchTokens || batch.token == nullptr
-            || batch.pos == nullptr || batch.n_seq_id == nullptr
-            || batch.seq_id == nullptr || batch.logits == nullptr
-            || batch.seq_id[index] == nullptr) return false;
-    batch.token[index] = token;
-    batch.pos[index] = position;
-    batch.n_seq_id[index] = 1;
-    batch.seq_id[index][0] = 0;
-    batch.logits[index] = wantLogits ? 1 : 0;
-    return true;
+bool appendBatchToken(llama_batch_ext * batch, llama_token token,
+                       llama_pos position, bool wantLogits) {
+    if (batch == nullptr) return false;
+    const int32_t index = llama_batch_ext_add_token(batch, 0, token);
+    if (index < 0) return false;
+    return llama_batch_ext_set_pos(batch, index, &position)
+            && llama_batch_ext_set_output_logits(batch, index, wantLogits);
 }
 
 jint decodePrompt(Session & session, const std::vector<llama_token> & tokens) {
     for (size_t offset = 0; offset < tokens.size(); offset += kBatchTokens) {
         if (session.cancelRequested.load(std::memory_order_relaxed)) return kCancelled;
+        llama_batch_ext_clear(session.batch);
         const size_t count = std::min(static_cast<size_t>(kBatchTokens), tokens.size() - offset);
-        session.batch.n_tokens = static_cast<int32_t>(count);
         for (size_t i = 0; i < count; ++i) {
             const size_t tokenIndex = offset + i;
-            if (!setBatchToken(session.batch, static_cast<int32_t>(i), tokens[tokenIndex],
-                               static_cast<llama_pos>(tokenIndex), tokenIndex + 1 == tokens.size())) {
+            if (!appendBatchToken(session.batch, tokens[tokenIndex],
+                                  static_cast<llama_pos>(tokenIndex),
+                                  tokenIndex + 1 == tokens.size())) {
                 return kDecodeFailed;
             }
         }
-        const int32_t result = llama_decode(session.context, session.batch);
+        const int32_t result = llama_process(
+                session.context, LLAMA_PROCESS_TYPE_DECODE, session.batch);
         if (result != 0) {
             return session.cancelRequested.load(std::memory_order_relaxed)
                     ? kCancelled : kDecodeFailed;
@@ -284,11 +280,8 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
                     ? kCancelled : kNotReady;
         }
 
-        session->batch = llama_batch_init(kBatchTokens, 0, 1);
-        session->batchAllocated = true;
-        if (session->batch.token == nullptr || session->batch.pos == nullptr
-                || session->batch.n_seq_id == nullptr || session->batch.seq_id == nullptr
-                || session->batch.logits == nullptr) {
+        session->batch = llama_batch_ext_init(session->context);
+        if (session->batch == nullptr) {
             releaseResources(*session);
             return kNativeAllocationFailed;
         }
@@ -317,7 +310,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
 
     std::lock_guard<std::mutex> guard(session->operationMutex);
     if (session->model == nullptr || session->context == nullptr
-            || session->sampler == nullptr || !session->batchAllocated) return kNotReady;
+            || session->sampler == nullptr || session->batch == nullptr) return kNotReady;
 
     try {
         std::vector<uint8_t> prompt(static_cast<size_t>(promptLength));
@@ -332,9 +325,34 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         const auto * vocab = llama_model_get_vocab(session->model);
         if (vocab == nullptr) return kNotReady;
 
+        std::string formattedPrompt(
+                reinterpret_cast<const char *>(prompt.data()), prompt.size());
+        const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
+        if (chatTemplate != nullptr && chatTemplate[0] != '\\0') {
+            const llama_chat_message message = {"user", formattedPrompt.c_str()};
+            const int32_t formattedLength = llama_chat_apply_template(
+                    chatTemplate, &message, 1, true, nullptr, 0);
+            if (formattedLength <= 0 || formattedLength > kFormattedPromptByteLimit) {
+                return kPromptTooLong;
+            }
+            std::string formatted(static_cast<size_t>(formattedLength) + 1, '\\0');
+            const int32_t written = llama_chat_apply_template(
+                    chatTemplate, &message, 1, true, formatted.data(),
+                    static_cast<int32_t>(formatted.size()));
+            if (written != formattedLength || formatted[static_cast<size_t>(formattedLength)] != '\\0') {
+                return kInvalidInput;
+            }
+            formatted.resize(static_cast<size_t>(formattedLength));
+            formattedPrompt.swap(formatted);
+        }
+        if (formattedPrompt.empty()
+                || formattedPrompt.size() > static_cast<size_t>(kFormattedPromptByteLimit)) {
+            return kPromptTooLong;
+        }
+
         const int32_t required = llama_tokenize(
-                vocab, reinterpret_cast<const char *>(prompt.data()),
-                static_cast<int32_t>(prompt.size()), nullptr, 0, true, false);
+                vocab, formattedPrompt.data(),
+                static_cast<int32_t>(formattedPrompt.size()), nullptr, 0, true, false);
         if (required >= 0 || required == INT32_MIN) return kPromptTooLong;
         const size_t tokenCount = static_cast<size_t>(-required);
         if (tokenCount == 0 || tokenCount > kPromptTokenLimit
@@ -344,8 +362,8 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
 
         std::vector<llama_token> tokens(tokenCount);
         const int32_t tokenized = llama_tokenize(
-                vocab, reinterpret_cast<const char *>(prompt.data()),
-                static_cast<int32_t>(prompt.size()), tokens.data(),
+                vocab, formattedPrompt.data(),
+                static_cast<int32_t>(formattedPrompt.size()), tokens.data(),
                 static_cast<int32_t>(tokens.size()), true, false);
         if (tokenized < 0 || static_cast<size_t>(tokenized) != tokenCount) {
             return kPromptTooLong;
@@ -397,12 +415,13 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
             }
 
             if (generated + 1 < maximumTokens) {
-                session->batch.n_tokens = 1;
+                llama_batch_ext_clear(session->batch);
                 const llama_pos position = static_cast<llama_pos>(tokenCount + generated);
-                if (!setBatchToken(session->batch, 0, token, position, true)) {
+                if (!appendBatchToken(session->batch, token, position, true)) {
                     return kDecodeFailed;
                 }
-                const int32_t decodeResult = llama_decode(session->context, session->batch);
+                const int32_t decodeResult = llama_process(
+                        session->context, LLAMA_PROCESS_TYPE_DECODE, session->batch);
                 if (decodeResult != 0) {
                     return session->cancelRequested.load(std::memory_order_relaxed)
                             ? kCancelled : kDecodeFailed;
