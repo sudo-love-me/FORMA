@@ -54,6 +54,23 @@ internal object StudyLearningEngine {
         sets.sumOf { set -> set.flashcards.count { it.leitnerBox == box } }
     }
 
+    fun deadlineAfterSeconds(nowElapsedRealtime: Long, seconds: Int): Long {
+        require(nowElapsedRealtime >= 0L) { "Timer clock value is invalid." }
+        require(seconds in 1..(45 * 60)) { "Timer duration is outside the supported range." }
+        return Math.addExact(nowElapsedRealtime, Math.multiplyExact(seconds.toLong(), 1_000L))
+    }
+
+    fun remainingSeconds(deadlineElapsedRealtime: Long, nowElapsedRealtime: Long): Int {
+        require(deadlineElapsedRealtime >= 0L && nowElapsedRealtime >= 0L) {
+            "Timer clock value is invalid."
+        }
+        if (deadlineElapsedRealtime <= nowElapsedRealtime) return 0
+        val remainingMillis = deadlineElapsedRealtime - nowElapsedRealtime
+        val wholeSeconds = remainingMillis / 1_000L
+        val roundedUpSeconds = wholeSeconds + if (remainingMillis % 1_000L == 0L) 0L else 1L
+        return roundedUpSeconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     fun conceptMapEdges(value: String): List<Pair<String, String>> {
         require(value.length <= StudySetValidator.MAX_CONCEPT_MAP_CHARS) { "Concept map is too long." }
         require(value.none { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) {

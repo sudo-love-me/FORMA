@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,6 +75,7 @@ internal fun StudyLearningWorkspace(
     var focusLength by remember(selectedSet.id) { mutableStateOf(25 * 60) }
     var secondsLeft by remember(selectedSet.id) { mutableStateOf(25 * 60) }
     var timerRunning by remember(selectedSet.id) { mutableStateOf(false) }
+    var timerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var breakMode by remember(selectedSet.id) { mutableStateOf(false) }
     var completedFocusRounds by remember(selectedSet.id) { mutableStateOf(0) }
     var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
@@ -88,7 +90,14 @@ internal fun StudyLearningWorkspace(
 
     LaunchedEffect(mode) {
         if (mode != StudyMode.PRACTICE) practiceTimerRunning = false
-        if (mode != StudyMode.FOCUS) timerRunning = false
+        if (mode != StudyMode.FOCUS && timerRunning) {
+            secondsLeft = StudyLearningEngine.remainingSeconds(
+                timerDeadlineElapsedRealtime,
+                SystemClock.elapsedRealtime()
+            )
+            timerRunning = false
+            timerDeadlineElapsedRealtime = 0L
+        }
     }
 
     LaunchedEffect(practiceTimerRunning, practiceSeconds) {
@@ -100,13 +109,24 @@ internal fun StudyLearningWorkspace(
         }
     }
 
-    LaunchedEffect(timerRunning, secondsLeft) {
-        if (timerRunning && secondsLeft > 0) {
-            delay(1_000L)
-            secondsLeft = (secondsLeft - 1).coerceAtLeast(0)
-        } else if (timerRunning && secondsLeft == 0) {
-            timerRunning = false
-            if (!breakMode) completedFocusRounds = Math.addExact(completedFocusRounds, 1)
+    LaunchedEffect(timerRunning, timerDeadlineElapsedRealtime, breakMode) {
+        if (timerRunning) {
+            while (true) {
+                val remaining = StudyLearningEngine.remainingSeconds(
+                    timerDeadlineElapsedRealtime,
+                    SystemClock.elapsedRealtime()
+                )
+                secondsLeft = remaining
+                if (remaining == 0) {
+                    timerRunning = false
+                    timerDeadlineElapsedRealtime = 0L
+                    if (!breakMode && completedFocusRounds < Int.MAX_VALUE) {
+                        completedFocusRounds += 1
+                    }
+                    break
+                }
+                delay(200L)
+            }
         }
     }
 
@@ -725,6 +745,7 @@ internal fun StudyLearningWorkspace(
                                     FilterChip(
                                         selected = focusLength == option.second && breakMode == option.third,
                                         onClick = {
+                                            timerDeadlineElapsedRealtime = 0L
                                             breakMode = option.third
                                             focusLength = option.second
                                             secondsLeft = option.second
@@ -753,12 +774,29 @@ internal fun StudyLearningWorkspace(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             enabled = secondsLeft > 0 && !isBusy,
-                                            onClick = { timerRunning = !timerRunning }
+                                            onClick = {
+                                                if (timerRunning) {
+                                                    secondsLeft = StudyLearningEngine.remainingSeconds(
+                                                        timerDeadlineElapsedRealtime,
+                                                        SystemClock.elapsedRealtime()
+                                                    )
+                                                    timerRunning = false
+                                                    timerDeadlineElapsedRealtime = 0L
+                                                } else {
+                                                    timerDeadlineElapsedRealtime =
+                                                        StudyLearningEngine.deadlineAfterSeconds(
+                                                            SystemClock.elapsedRealtime(),
+                                                            secondsLeft
+                                                        )
+                                                    timerRunning = true
+                                                }
+                                            }
                                         ) { Text(if (timerRunning) "Pause" else "Start") }
                                         OutlinedButton(
                                             enabled = !isBusy,
                                             onClick = {
                                                 timerRunning = false
+                                                timerDeadlineElapsedRealtime = 0L
                                                 secondsLeft = focusLength
                                             }
                                         ) { Text("Reset") }

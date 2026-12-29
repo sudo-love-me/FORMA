@@ -193,6 +193,34 @@ class StudyStudioCodecTest {
     }
 
     @Test
+    fun focusTimerDeadlineUsesMonotonicMilliseconds() {
+        assertEquals(91_000L, StudyLearningEngine.deadlineAfterSeconds(1_000L, 90))
+    }
+
+    @Test
+    fun focusTimerRemainingSecondsRoundsUpWithoutLosingPartialSecond() {
+        assertEquals(2, StudyLearningEngine.remainingSeconds(2_001L, 500L))
+        assertEquals(1, StudyLearningEngine.remainingSeconds(1_001L, 1_000L))
+        assertEquals(0, StudyLearningEngine.remainingSeconds(1_000L, 1_000L))
+        assertEquals(0, StudyLearningEngine.remainingSeconds(900L, 1_000L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun focusTimerRejectsNegativeMonotonicClock() {
+        StudyLearningEngine.remainingSeconds(1_000L, -1L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun focusTimerRejectsUnsupportedDuration() {
+        StudyLearningEngine.deadlineAfterSeconds(0L, 46 * 60)
+    }
+
+    @Test(expected = ArithmeticException::class)
+    fun focusTimerRejectsDeadlineOverflow() {
+        StudyLearningEngine.deadlineAfterSeconds(Long.MAX_VALUE - 500L, 1)
+    }
+
+    @Test
     fun conceptMapParserReturnsTrimmedDirectedRelationships() {
         assertEquals(
             listOf("Cell" to "Nucleus", "Nucleus" to "DNA"),
