@@ -33,8 +33,9 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 ### PR #87 — Scan, Convert, Page Editing and Study Studio
 
 - State: **Open / Draft / Unmerged**. Branch: `feature/scan-studio-workspace`.
-- Exact current PR head: `431f5f9b05b956610401b1746f7805a13f24d7d9`.
-- Exact-head Android CI run [#52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed on this SHA.
+- Latest application-code head with passing CI: `431f5f9b05b956610401b1746f7805a13f24d7d9`.
+- Current branch head is documentation-only commit `54ba1a9fc01261a2855f65b0089a69feaf5fffdc`; its exact-head workflow is queued and is not yet claimed as passing.
+- Android CI run [#52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed on this SHA.
 - Passed jobs: dependency vulnerability review; OSV scan of `app/gradle.lockfile`; locked-dependency verification; Android build; JVM unit tests; Android lint; emulator boot and instrumentation; emulator installation and app-launch smoke test.
 - The optional GitHub Dependency Review prerequisite was skipped because the repository Dependency Graph prerequisite / workflow opt-in is not enabled. This is not recorded as a completed Dependency Review scan.
 - The exact-head `forma-debug-apk` artifact (Actions artifact ID `18131528995`) is available from run #52491264731. It is a debug APK for controlled physical-device acceptance, not a production-signed release. The APK SHA-256 is `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`.
