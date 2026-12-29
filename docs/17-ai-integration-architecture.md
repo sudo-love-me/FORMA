@@ -139,3 +139,21 @@ Never upload an open document automatically. Never send unrelated files, credent
 - Low-, mid-, and high-tier Android performance and resource results are recorded.
 - Failure, cancellation, offline, and low-resource tests pass.
 - Privacy, security, accessibility, quality, and licence reviews are recorded.
+
+## Founder-approved scope and delivery reconciliation — 29 December 2026
+
+The founder approved:
+- FORMA Intelligence as an app-wide capability exposed through FORMA-owned task interfaces to suitable modules. Rollout remains progressive and evidence-based; this does not mean every module receives every AI capability at once.
+- The selected local model is bundled with the Android app release. The preferred packaging mechanism to evaluate is an install-time AI pack inside the Android App Bundle, rather than a very large model embedded in the base APK.
+
+This supersedes the earlier recommendation in this document to make the model an opt-in separate download. It does not approve a specific model artefact, model licence, production runtime, Play Store account, production distribution channel, cloud AI provider, or AI feature quality claim.
+
+A shared task API may support summarisation, rewriting, grounded Q&A, explanation, study-guide generation, flashcards, quizzes and structured suggestions. Docs, Sheets, Slides, PDF, Study Studio and Workspace can adopt suitable tasks progressively. Deterministic spreadsheet logic remains authoritative. OCR, embeddings, image understanding and vector-specific capabilities require separate specialist engines/models and approval; a text LLM does not provide them automatically.
+
+Network access is a separate, user-initiated source-retrieval boundary. The initial YouTube path may retrieve permitted video metadata and thumbnails and launch the official embedded player. It must not scrape YouTube pages, download/cache audiovisual content for offline playback, or claim public captions can generally be downloaded. The YouTube captions.download method requires permission to edit the video's captions. User-provided transcripts/caption files and creator-authorised material are supported inputs.
+
+References:
+- https://developer.android.com/google/play/on-device-ai
+- https://developers.google.com/youtube/terms/developer-policies
+- https://developers.google.com/youtube/data/reference/rest/v3/captions/download
+- https://developers.google.com/youtube/player_parameters

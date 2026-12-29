@@ -126,3 +126,32 @@ No stage is complete solely because tasks are checked off. Each release must inc
 - [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests are present on `main`; physical-device verification pending).
 
 These are planned onboarding and usability capabilities. They are not implemented merely by appearing in this roadmap; each requires design, implementation, accessibility checks, and physical-device verification.
+
+## Founder-approved scope addition — FORMA Intelligence and connected learning sources
+
+On 29 December 2026 the founder approved bundling the selected local model with the Android app installation and making FORMA Intelligence app-wide for suitable modules, rolled out progressively.
+
+### Updated Stage 7 — FORMA Local Intelligence
+
+The earlier recommendation for an opt-in separate model download is superseded for the approved Android release direction. Evaluate an install-time AI pack in the Android App Bundle so the model is available by first launch. llama.cpp remains the first-prototype choice; LiteRT-LM is a required challenger. No production runtime or exact model is yet approved.
+
+Next work:
+- [ ] Benchmark Qwen3 0.6B and 1.7B quantised candidates on the fixed corpus and exact A33/A07 variants.
+- [ ] Compare llama.cpp and LiteRT-LM with identical prompts, context limits, output constraints and device conditions.
+- [ ] Verify model publisher, revision, licence, tokenizer, quantisation, file digest and redistribution rights.
+- [ ] Prototype install-time AI-pack staging, checksum verification, low-storage failure, update and process-death recovery.
+- [ ] Prove offline inference and absence of prompt/transcript/document network transfer.
+- [ ] Add global and per-module AI controls; do not load at app startup.
+- [ ] Pilot grounded tasks before expanding to suitable modules.
+- [ ] Evaluate specialist OCR, embeddings and vision separately.
+
+### Stage 8 — Connected learning-source metadata
+
+- [ ] Add narrowly scoped internet access for user-initiated metadata/thumbnail retrieval.
+- [ ] Validate YouTube URLs and fetch permitted metadata and thumbnails from fixed HTTPS hosts.
+- [ ] Launch video playback using the official embedded player.
+- [ ] Support user-provided transcripts/caption files and creator-authorised sources for local study generation.
+- [ ] Do not scrape YouTube, download audiovisual content, cache video/audio for offline playback, or assume the public captions API permits downloading third-party captions.
+- [ ] Test URL fuzzing, malicious responses, byte/dimension limits, offline behavior and provider-policy compliance.
+
+The zero-spending constraint and absence of production distribution approval remain unchanged. Play for On-device AI is currently documented as beta; do not create a paid developer account or publish without a separate founder decision.

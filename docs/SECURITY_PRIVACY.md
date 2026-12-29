@@ -64,3 +64,51 @@ These controls are present on `main` through PR #69; its exact-head run #1148 pa
 - A revealed password is automatically remasked when the app receives the lifecycle `ON_STOP` event.
 - Password values are not stored in signing drafts or diagnostic logs; they remain transient in-memory values required by the active PDF operation.
 - Exported signed PDFs retain the supported encryption and permission state; real-device verification remains pending.
+
+## Networked source retrieval and bundled local AI — approved direction, implementation pending
+
+The founder approved app-wide local AI and a model bundled with the Android app installation. This does not approve a cloud AI provider, account, sync, telemetry or remote document processing.
+
+The current main-branch AndroidManifest.xml does not declare INTERNET permission. A future connected feature must add only reviewed permissions. INTERNET is a normal install-time permission, not a runtime dialog; user control must come from clear, user-initiated feature UX, not a fictitious Android permission prompt.
+
+Required network controls:
+- Strictly parse supported YouTube URL forms; reject user-info, unexpected ports, malformed IDs, lookalike hosts and non-HTTPS schemes.
+- Construct requests only to fixed, reviewed HTTPS endpoints. Revalidate redirect destinations and thumbnail hosts against a narrow allowlist.
+- Use platform TLS validation, disable cleartext traffic, set connect/read/call timeouts, cap response bytes, validate content types and parse JSON with strict bounds.
+- Never render provider-returned HTML. Use only validated metadata fields and a validated thumbnail URL.
+- Decode thumbnails with byte, dimension and pixel limits; obey provider caching/refresh policy.
+- Do not embed API keys, credentials or private tokens in the APK.
+- Never scrape YouTube pages or use unofficial transcript/audio/video extraction endpoints.
+- Do not download, import, cache or offer offline playback of YouTube audiovisual content without prior written approval.
+- YouTube captions.download requires permission to edit the video's captions. It is not a general public transcript endpoint.
+- Accept user-provided transcripts and creator-authorised caption files; validate and process them locally.
+
+Required local-model controls:
+- Pin publisher, immutable revision, source URL, exact file size, SHA-256, licence and notices.
+- Verify the packaged model manifest/digest before loading; a digest does not replace signed release provenance.
+- Keep model files in app-private storage; never accept model paths from prompt or document text.
+- Run inference off the main thread with bounded context/output/concurrency/deadline, cancellation and native-resource cleanup.
+- Do not enable unverified GPU/NPU backends by default. Never fall back to cloud.
+- Treat prompts, transcripts and model outputs as untrusted. No arbitrary tool calls, shell execution, file access, network access or silent file modifications.
+- Redact prompts, document content, transcripts, filenames and model output from logs.
+
+| Threat ID | Scenario | Required mitigation | Status |
+|---|---|---|---|
+| THR-011 | Crafted YouTube URL or redirect reaches unintended host | Strict parser, canonical ID, fixed endpoints, host/redirect allowlist, URL fuzz tests | Not implemented |
+| THR-012 | Malformed/oversized metadata or thumbnail exhausts resources or injects markup | Byte/time limits, strict JSON, no HTML rendering, image MIME/dimension/pixel bounds | Not implemented |
+| THR-013 | Video/caption scraping or downloading violates provider policy/rights | Official player only; no audiovisual download/offline caching; authorised transcript sources only | Design restriction |
+| THR-014 | Model artefact is substituted, corrupted, malicious or unlicensed | Immutable provenance, exact licence review, SHA-256, signed release provenance | Not implemented |
+| THR-015 | Prompt injection causes data exfiltration or destructive edits | No general tools; strict task schemas; source-grounded output; user confirmation; adversarial corpus | Not implemented |
+| THR-016 | Model runtime exhausts memory, battery or thermal budget | Context/output/concurrency caps, cancellation, off-main-thread inference, device stress tests | Not implemented |
+| THR-017 | Native inference parser/runtime memory-safety defect | Pinned reviewed runtime, supported ABI matrix, hostile model tests, regression tests | Not implemented |
+| THR-018 | Interrupted model staging or low storage leaves partial model | App-private temp file, bounded copy, digest, atomic rename, recovery tests | Not implemented |
+| THR-019 | A module transmits prompts/document content | No cloud adapter in initial scope, network allowlist, offline tests and per-task packet capture | Not implemented |
+
+YouTube API policies prohibit audiovisual downloading/caching without prior written approval and prohibit scraping. The captions download endpoint requires permission to edit captions. The initial Lecture Studio must therefore accept user-provided or creator-authorised transcripts and must not extract audio/video from the player.
+
+References:
+- https://developers.google.com/youtube/terms/developer-policies
+- https://developers.google.com/youtube/data/reference/rest/v3/captions/download
+- https://developers.google.com/youtube/player_parameters
+
+No penetration test, model red-team assessment, native runtime audit, provider-policy legal review or physical-device AI benchmark has been completed. This addendum defines required controls; it does not claim them implemented.
