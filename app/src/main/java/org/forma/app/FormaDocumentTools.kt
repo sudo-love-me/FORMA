@@ -443,27 +443,38 @@ private fun renderPdfPreview(context: Context, bytes: ByteArray): Bitmap {
 }
 
 private fun createSignaturePng(strokes: List<List<Offset>>): ByteArray {
+    require(strokes.isNotEmpty()) { "Draw a signature before exporting it." }
+    require(strokes.flatten().all { it.x.isFinite() && it.y.isFinite() && it.x in 0f..1f && it.y in 0f..1f }) {
+        "Signature drawing contains invalid coordinates."
+    }
     val bitmap = Bitmap.createBitmap(1200, 360, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.BLACK
-        style = Paint.Style.STROKE
-        strokeWidth = 9f
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    strokes.forEach { stroke ->
-        if (stroke.isNotEmpty()) {
-            val path = AndroidPath()
-            path.moveTo(stroke.first().x * bitmap.width, stroke.first().y * bitmap.height)
-            stroke.drop(1).forEach { path.lineTo(it.x * bitmap.width, it.y * bitmap.height) }
-            canvas.drawPath(path, paint)
+    try {
+        val canvas = AndroidCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = 9f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
-    }
-    return ByteArrayOutputStream().use { output ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        strokes.forEach { stroke ->
+            if (stroke.isNotEmpty()) {
+                val path = AndroidPath()
+                path.moveTo(stroke.first().x * bitmap.width, stroke.first().y * bitmap.height)
+                stroke.drop(1).forEach { path.lineTo(it.x * bitmap.width, it.y * bitmap.height) }
+                canvas.drawPath(path, paint)
+            }
+        }
+        return ByteArrayOutputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "FORMA could not encode the signature image."
+            }
+            output.toByteArray().also { encoded ->
+                check(encoded.isNotEmpty()) { "FORMA generated an empty signature image." }
+            }
+        }
+    } finally {
         bitmap.recycle()
-        output.toByteArray()
     }
 }
 
