@@ -952,6 +952,8 @@ private fun FormaWorkspace(
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
     var scanStudioSection by rememberSaveable { mutableStateOf(ScanStudioSection.TOOLKIT) }
     var isScanCapturing by rememberSaveable { mutableStateOf(false) }
+    var scanStudioSection by rememberSaveable { mutableStateOf(ScanStudioSection.TOOLKIT) }
+    var isScanCapturing by rememberSaveable { mutableStateOf(false) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     var isSearchClearing by remember { mutableStateOf(false) }
@@ -2370,7 +2372,11 @@ private fun FormaWorkspace(
                 onSaved = { recentDocuments = RecentDocumentStore.load(context) },
                 recentDocuments = recentDocuments,
                 onOpenRecent = openRecentDocument,
-                onToolSelected = { activeToolName = it.name }
+                onToolSelected = { activeToolName = it.name },
+                selectedSection = scanStudioSection,
+                onSectionSelected = { scanStudioSection = it },
+                isCapturing = isScanCapturing,
+                onCaptureChanged = { isScanCapturing = it }
             )
             WorkspaceTab.CREATE -> CreateContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
