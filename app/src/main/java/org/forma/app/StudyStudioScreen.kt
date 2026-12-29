@@ -504,7 +504,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     selectedSet = selectedSet,
                     allSets = sets,
                     isBusy = isBusy,
-                    onPersist = { updated, message -> persist(updated, message) }
+                    onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
                 )
             }
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }

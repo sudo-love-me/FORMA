@@ -41,7 +41,7 @@ internal fun StudyLearningWorkspace(
     selectedSet: StudySet,
     allSets: List<StudySet>,
     isBusy: Boolean,
-    onPersist: (List<StudySet>, String) -> Unit
+    onPersist: (List<StudySet>, String, () -> Unit) -> Unit
 ) {
     var mode by remember { mutableStateOf(StudyMode.REVIEW) }
     var recallDraft by remember(selectedSet.id) { mutableStateOf("") }
@@ -156,8 +156,9 @@ internal fun StudyLearningWorkspace(
                                                 if (it.id == currentDue.card.id) graded else it
                                             }) else set
                                         }
-                                        recallDraft = ""; referenceVisible = false
-                                        onPersist(updated, "Card returned to Leitner Box 1.")
+                                        onPersist(updated, "Card returned to Leitner Box 1.") {
+                                            recallDraft = ""; referenceVisible = false
+                                        }
                                     }) { Text("Again") }
                                     Button(enabled = !isBusy, onClick = {
                                         val graded = StudyLearningEngine.grade(currentDue.card, true, today)
@@ -166,8 +167,9 @@ internal fun StudyLearningWorkspace(
                                                 if (it.id == currentDue.card.id) graded else it
                                             }) else set
                                         }
-                                        recallDraft = ""; referenceVisible = false
-                                        onPersist(updated, "Review saved. Card advanced to Box " + graded.leitnerBox + ".")
+                                        onPersist(updated, "Review saved. Card advanced to Box " + graded.leitnerBox + ".") {
+                                            recallDraft = ""; referenceVisible = false
+                                        }
                                     }) { Text("I remembered") }
                                 }
                             }
@@ -231,8 +233,9 @@ internal fun StudyLearningWorkspace(
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
                                                     if (it.id == item.card.id) graded else it
                                                 }) else set
-                                            }, "Practice result saved.")
-                                            completed++; questionIndex++; answer = ""; answerRevealed = false
+                                            }, "Practice result saved.") {
+                                                completed++; questionIndex++; answer = ""; answerRevealed = false
+                                            }
                                         }) { Text("Missed") }
                                         Button(enabled = !isBusy && practiceSeconds > 0, onClick = {
                                             val graded = StudyLearningEngine.grade(item.card, true, today)
@@ -240,8 +243,9 @@ internal fun StudyLearningWorkspace(
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
                                                     if (it.id == item.card.id) graded else it
                                                 }) else set
-                                            }, "Practice result saved.")
-                                            correct++; completed++; questionIndex++; answer = ""; answerRevealed = false
+                                            }, "Practice result saved.") {
+                                                correct++; completed++; questionIndex++; answer = ""; answerRevealed = false
+                                            }
                                         }) { Text("Correct") }
                                     }
                                 } else Button(enabled = answer.isNotBlank() && practiceStarted && practiceSeconds > 0, onClick = { answerRevealed = true }) {
@@ -257,7 +261,7 @@ internal fun StudyLearningWorkspace(
                                 label = { Text("Your plain-language explanation") }, enabled = !isBusy)
                             Button(enabled = !isBusy && feynman != selectedSet.feynmanExplanation, onClick = {
                                 onPersist(allSets.map { if (it.id == selectedSet.id) it.copy(feynmanExplanation = feynman) else it },
-                                    "Feynman explanation saved securely.")
+                                    "Feynman explanation saved securely.") { }
                             }) { Text("Save explanation") }
                         }
                         StudyMode.MAP -> {
@@ -282,7 +286,7 @@ internal fun StudyLearningWorkspace(
                                     StudyLearningEngine.validateConceptMap(conceptMap)
                                     mapError = null
                                     onPersist(allSets.map { if (it.id == selectedSet.id) it.copy(conceptMap = conceptMap) else it },
-                                        "Concept map saved securely.")
+                                        "Concept map saved securely.") { }
                                 } catch (failure: IllegalArgumentException) {
                                     mapError = "Check each relationship. Use Concept A -> Concept B."
                                 }
