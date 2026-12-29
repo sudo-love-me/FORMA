@@ -181,6 +181,7 @@ internal fun StudyLearningWorkspace(
 
             GuidedStudyPathCard(
                 completedSteps = completedPathSteps,
+                isBusy = isBusy,
                 onOpenStage = { stage ->
                     selectStudyMode(
                         selected = studyModeFor(stage),
@@ -994,6 +995,7 @@ private fun StudyEmptyState(title: String, description: String) {
 @Composable
 private fun GuidedStudyPathCard(
     completedSteps: Int,
+    isBusy: Boolean,
     onOpenStage: (StudyPathStage) -> Unit,
     onCompleteStep: () -> Unit,
     onRestart: () -> Unit
@@ -1081,7 +1083,7 @@ private fun GuidedStudyPathCard(
                     title = "Learning cycle complete",
                     description = "You have worked through every stage. Return to Due Review when your next Leitner cards become due."
                 )
-                OutlinedButton(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onRestart, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
                     Text("Start another study cycle")
                 }
             } else if (currentStage != null) {
@@ -1089,10 +1091,10 @@ private fun GuidedStudyPathCard(
                     Text(currentStage.title, style = MaterialTheme.typography.titleMedium)
                     Text(currentStage.instruction, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { onOpenStage(currentStage) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onOpenStage(currentStage) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
                         Text(currentStage.actionLabel)
                     }
-                    Button(onClick = onCompleteStep, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onCompleteStep, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
                         Text("I've completed this step")
                     }
                 }
