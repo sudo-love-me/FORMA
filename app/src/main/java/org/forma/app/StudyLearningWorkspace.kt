@@ -227,7 +227,7 @@ internal fun StudyLearningWorkspace(
                                 if (answerRevealed) {
                                     Text("Expected answer: " + item.card.answer)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(enabled = !isBusy && practiceSeconds > 0, onClick = {
+                                        OutlinedButton(enabled = !isBusy && practiceStarted && practiceSeconds > 0, onClick = {
                                             val graded = StudyLearningEngine.grade(item.card, false, today)
                                             onPersist(allSets.map { set ->
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
@@ -237,7 +237,7 @@ internal fun StudyLearningWorkspace(
                                                 completed++; questionIndex++; answer = ""; answerRevealed = false
                                             }
                                         }) { Text("Missed") }
-                                        Button(enabled = !isBusy && practiceSeconds > 0, onClick = {
+                                        Button(enabled = !isBusy && practiceStarted && practiceSeconds > 0, onClick = {
                                             val graded = StudyLearningEngine.grade(item.card, true, today)
                                             onPersist(allSets.map { set ->
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
