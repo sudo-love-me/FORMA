@@ -8,7 +8,7 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 - NDK 29.0.13113456, CMake 3.31.6; CPU-only native build for arm64-v8a and x86_64.
 - Context 512, batch/ubatch 32, two threads, prompt <=8 KiB/384 tokens, output <=128 tokens/16 KiB, model file <=1.5 GB.
 - Kotlin StateFlow/Flow adapter; serialized native work and native cancellation callback.
-- Applies the model-declared chat template with a bounded assistant-generation prefix; raw prompt is used only when the model has no template.
+- Applies the model-declared chat template with a bounded assistant-generation prefix, parses its control tokens, and avoids duplicate BOS/EOS insertion; raw prompt is used only when the model has no template.
 - Single-file GGUF only; metadata declaring `split.count` or `split.no` is rejected before native loading.
 - Uses llama.cpp extended batch/process APIs instead of deprecated legacy batch/decode APIs.
 - No model weights, network permission, downloads, cloud fallback, telemetry, or production document integration.
