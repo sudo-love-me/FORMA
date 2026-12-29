@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,7 +30,7 @@ import kotlin.coroutines.resumeWithException
  * Single-session, CPU-only prototype adapter. All blocking native work is serialized on one
  * executor. Cancellation is signalled through an atomic native flag, including while JNI is busy.
  */
-class LocalInferenceEngine : Closeable {
+class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable {
     enum class State { INITIALIZED, LOADING, READY, GENERATING, CANCELLING, ERROR, CLOSED }
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
@@ -52,8 +53,12 @@ class LocalInferenceEngine : Closeable {
     suspend fun loadModel(modelFile: File) = operationMutex.withLock {
         checkOpen()
         require(modelFile.isFile && modelFile.canRead()) { "The staged model file is unavailable." }
+        require(!java.nio.file.Files.isSymbolicLink(modelFile.toPath())) { "Symbolic-link model paths are not accepted." }
         require(modelFile.length() in 24L..MAX_MODEL_BYTES) { "The model file is outside the supported size range." }
-        val canonicalPath = modelFile.canonicalPath
+        val canonicalRoot = privateModelDirectory.canonicalFile
+        val canonicalFile = modelFile.canonicalFile
+        require(canonicalFile.parentFile == canonicalRoot) { "Model files must be staged directly in the app-private prototype directory." }
+        val canonicalPath = canonicalFile.path
         mutableState.value = State.LOADING
         try {
             nativeResetCancellation(handle)
@@ -81,6 +86,7 @@ class LocalInferenceEngine : Closeable {
                 mutableState.value = State.GENERATING
                 nativeResetCancellation(handle)
 
+                var terminalState = State.READY
                 val worker = launch(dispatcher) {
                     try {
                         val result = nativeGenerate(
@@ -88,15 +94,28 @@ class LocalInferenceEngine : Closeable {
                             promptBytes,
                             maximumTokens,
                             TokenCallback { bytes ->
-                                if (bytes.isNotEmpty()) trySend(String(bytes, StandardCharsets.UTF_8))
+                                if (bytes.isNotEmpty()) {
+                                    val sent = trySend(String(bytes, StandardCharsets.UTF_8))
+                                    if (sent.isFailure) nativeCancel(handle)
+                                }
                             }
                         )
                         when (result) {
                             RESULT_OK -> close()
-                            RESULT_CANCELLED -> close(GenerationCancelledException())
-                            else -> close(NativeInferenceException(result))
+                            RESULT_CANCELLED -> {
+                                nativeUnload(handle)
+                                terminalState = State.INITIALIZED
+                                close(GenerationCancelledException())
+                            }
+                            else -> {
+                                nativeUnload(handle)
+                                terminalState = State.ERROR
+                                close(NativeInferenceException(result))
+                            }
                         }
                     } catch (failure: Throwable) {
+                        nativeUnload(handle)
+                        terminalState = State.ERROR
                         close(failure)
                     }
                 }
@@ -107,11 +126,11 @@ class LocalInferenceEngine : Closeable {
                     withContext(NonCancellable) {
                         nativeCancel(handle)
                         worker.join()
-                        if (!closed) mutableState.value = State.READY
+                        if (!closed) mutableState.value = terminalState
                     }
                 }
             }
-        }
+        }.buffer(MAX_OUTPUT_TOKENS)
     }
 
     fun cancelGeneration() {

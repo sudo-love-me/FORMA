@@ -83,6 +83,32 @@ void releaseResources(Session & session) {
     }
 }
 
+size_t completeUtf8Prefix(const std::string & value) {
+    size_t i = 0;
+    while (i < value.size()) {
+        const uint8_t first = static_cast<uint8_t>(value[i]);
+        if (first <= 0x7f) { ++i; continue; }
+        uint32_t codePoint = 0;
+        size_t count = 0;
+        if ((first & 0xe0) == 0xc0) { codePoint = first & 0x1f; count = 1; if (codePoint < 2) return std::string::npos; }
+        else if ((first & 0xf0) == 0xe0) { codePoint = first & 0x0f; count = 2; }
+        else if ((first & 0xf8) == 0xf0) { codePoint = first & 0x07; count = 3; }
+        else return std::string::npos;
+        if (i + count >= value.size()) return i;
+        for (size_t j = 1; j <= count; ++j) {
+            const uint8_t next = static_cast<uint8_t>(value[i + j]);
+            if ((next & 0xc0) != 0x80) return std::string::npos;
+            codePoint = (codePoint << 6) | (next & 0x3f);
+        }
+        if ((count == 2 && codePoint < 0x800) || (count == 3 && codePoint < 0x10000)
+                || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+            return std::string::npos;
+        }
+        i += count + 1;
+    }
+    return i;
+}
+
 bool validUtf8WithoutNul(const std::vector<uint8_t> & bytes) {
     size_t i = 0;
     while (i < bytes.size()) {
@@ -239,16 +265,13 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
         }
 
         session->batch = llama_batch_init(kBatchTokens, 0, 1);
+        session->batchAllocated = true;
         if (session->batch.token == nullptr || session->batch.pos == nullptr
                 || session->batch.n_seq_id == nullptr || session->batch.seq_id == nullptr
                 || session->batch.logits == nullptr) {
-            if (session->batch.token != nullptr) {
-                session->batchAllocated = true;
-            }
             releaseResources(*session);
             return kNativeAllocationFailed;
         }
-        session->batchAllocated = true;
         session->sampler = llama_sampler_init_greedy();
         if (session->sampler == nullptr) {
             releaseResources(*session);
@@ -319,10 +342,14 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
 
         std::array<char, kTokenPieceByteLimit> piece{};
         jint totalOutputBytes = 0;
+        std::string pendingUtf8;
         for (jint generated = 0; generated < maximumTokens; ++generated) {
             if (session->cancelRequested.load(std::memory_order_relaxed)) return kCancelled;
             const llama_token token = llama_sampler_sample(session->sampler, session->context, -1);
-            if (llama_vocab_is_eog(vocab, token)) return kSuccess;
+            if (token < 0) return kDecodeFailed;
+            if (llama_vocab_is_eog(vocab, token)) {
+                return pendingUtf8.empty() ? kSuccess : kOutputLimit;
+            }
 
             llama_sampler_accept(session->sampler, token);
             const int32_t pieceLength = llama_token_to_piece(
@@ -332,15 +359,20 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
             }
             if (pieceLength > 0) {
                 if (pieceLength > kOutputByteLimit - totalOutputBytes) return kOutputLimit;
-                jbyteArray tokenArray = env->NewByteArray(pieceLength);
-                if (tokenArray == nullptr) return kNativeAllocationFailed;
-                env->SetByteArrayRegion(tokenArray, 0, pieceLength,
-                                        reinterpret_cast<const jbyte *>(piece.data()));
-                if (!env->ExceptionCheck()) {
-                    env->CallVoidMethod(callback, onToken, tokenArray);
+                pendingUtf8.append(piece.data(), static_cast<size_t>(pieceLength));
+                const size_t completeBytes = completeUtf8Prefix(pendingUtf8);
+                if (completeBytes == std::string::npos) return kOutputLimit;
+                if (completeBytes > 0) {
+                    const jsize outputLength = static_cast<jsize>(completeBytes);
+                    jbyteArray tokenArray = env->NewByteArray(outputLength);
+                    if (tokenArray == nullptr) return kNativeAllocationFailed;
+                    env->SetByteArrayRegion(tokenArray, 0, outputLength,
+                            reinterpret_cast<const jbyte *>(pendingUtf8.data()));
+                    if (!env->ExceptionCheck()) env->CallVoidMethod(callback, onToken, tokenArray);
+                    env->DeleteLocalRef(tokenArray);
+                    if (env->ExceptionCheck()) return kCallbackFailed;
+                    pendingUtf8.erase(0, completeBytes);
                 }
-                env->DeleteLocalRef(tokenArray);
-                if (env->ExceptionCheck()) return kCallbackFailed;
                 totalOutputBytes += pieceLength;
             }
 
@@ -357,7 +389,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
                 }
             }
         }
-        return kSuccess;
+        return pendingUtf8.empty() ? kSuccess : kOutputLimit;
     } catch (...) {
         return kNativeAllocationFailed;
     }

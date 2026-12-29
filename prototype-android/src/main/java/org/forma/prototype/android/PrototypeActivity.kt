@@ -45,7 +45,7 @@ class PrototypeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = try {
-            LocalInferenceEngine()
+            LocalInferenceEngine(File(filesDir, "prototype-models"))
         } catch (_: Throwable) {
             null
         }
