@@ -19,7 +19,7 @@ public final class GgufMetadataReader {
     private static final int MAX_METADATA_ENTRIES = 4096;
     private static final int MAX_KEY_BYTES = 1024;
     private static final int MAX_STRING_BYTES = 16 * 1024;
-    private static final long MAX_ARRAY_ELEMENTS = 100_000L;
+    private static final long MAX_ARRAY_ELEMENTS = 200_000L;
     private static final long MAX_METADATA_BYTES = 8L * 1024L * 1024L;
 
     public Metadata read(Path modelPath) throws IOException {
