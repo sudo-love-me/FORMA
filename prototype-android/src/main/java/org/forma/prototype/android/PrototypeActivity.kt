@@ -276,6 +276,9 @@ class PrototypeActivity : Activity() {
                 loadButton.isEnabled = true
             } catch (failure: CancellationException) {
                 throw failure
+            } catch (failure: MetadataImportException) {
+                Log.w(TAG, "GGUF metadata validation failed; size_bytes=${failure.sizeBytes}; sha256_match=${failure.matchesPinnedArtifact}")
+                status.text = failure.safeDiagnostic
             } catch (failure: Exception) {
                 val category = classifyImportFailure(failure)
                 Log.w(TAG, "Model import failed; category=$category; exception_type=${failure.javaClass.simpleName}")
@@ -287,6 +290,39 @@ class PrototypeActivity : Activity() {
                 }
             }
         }
+    }
+
+    private class MetadataImportException(
+        val sizeBytes: Long,
+        val sha256: String,
+        val matchesPinnedArtifact: Boolean,
+        val safeDiagnostic: String,
+        cause: Throwable
+    ) : IOException("GGUF metadata validation failed.", cause)
+
+    /** Parser messages are fixed internal diagnostics; never include file/provider data. */
+    private fun safeParserReason(failure: IOException): String {
+        val allowed = setOf(
+            "GGUF metadata is truncated.",
+            "GGUF metadata exceeds the inspection or file bounds.",
+            "GGUF metadata contains an empty or duplicate key.",
+            "GGUF metadata contains invalid UTF-8.",
+            "GGUF metadata array exceeds supported bounds.",
+            "GGUF string exceeds supported bounds.",
+            "GGUF metadata value type is unsupported.",
+            "GGUF architecture metadata is missing.",
+            "GGUF context length is invalid.",
+            "GGUF context length has an invalid type.",
+            "GGUF boolean value is invalid.",
+            "GGUF unsigned integer exceeds supported range."
+        )
+        var current: Throwable? = failure
+        while (current != null) {
+            val message = current.message
+            if (message != null && allowed.contains(message)) return message
+            current = current.cause
+        }
+        return "The parser rejected a metadata field or value (specific reason unavailable)."
     }
 
     private enum class ImportFailureCategory {
@@ -358,8 +394,24 @@ class PrototypeActivity : Activity() {
             val modelDirectory = filesDir.toPath().resolve("prototype-models")
             val artifact = BoundedModelStager(MAX_MODEL_BYTES).stage(source, modelDirectory)
             try {
-                val metadata = GgufMetadataReader().read(artifact.path())
-                val info = "Imported model metadata\nArchitecture: ${safeDisplay(metadata.architecture())}\nName: ${safeDisplay(metadata.name())}\nGGUF: ${metadata.version()}\nTensors: ${metadata.tensorCount()}\nFile size: ${artifact.sizeBytes()} bytes\nSHA-256: ${artifact.sha256()}\n\nMetadata inspection is not full tensor validation."
+                val metadata = try {
+                    GgufMetadataReader().read(artifact.path())
+                } catch (failure: IOException) {
+                    val matchesPinned = artifact.sha256().equals(PINNED_QWEN_SHA256, ignoreCase = true)
+                    val reason = safeParserReason(failure)
+                    throw MetadataImportException(
+                        artifact.sizeBytes(),
+                        artifact.sha256(),
+                        matchesPinned,
+                        "GGUF metadata validation failed: $reason\\n" +
+                            "Staged file size: ${artifact.sizeBytes()} bytes\\n" +
+                            "Staged SHA-256: ${artifact.sha256()}\\n" +
+                            "Pinned Qwen3 checksum: ${if (matchesPinned) "MATCH" else "NO MATCH"}\\n" +
+                            "The staged file was rejected and will not be loaded.",
+                        failure
+                    )
+                }
+                val info = "Imported model metadata\\nArchitecture: ${safeDisplay(metadata.architecture())}\\nName: ${safeDisplay(metadata.name())}\\nGGUF: ${metadata.version()}\\nTensors: ${metadata.tensorCount()}\\nFile size: ${artifact.sizeBytes()} bytes\\nSHA-256: ${artifact.sha256()}\\n\\nMetadata inspection is not full tensor validation."
                 return artifact.path() to info
             } catch (failure: Exception) {
                 try { Files.deleteIfExists(artifact.path()) } catch (_: IOException) { }
@@ -476,6 +528,7 @@ class PrototypeActivity : Activity() {
         private const val SMOKE_OUTPUT_TOKENS = 16
         private const val TAG = "FORMA_AI_PROTOTYPE"
         private const val MAX_MODEL_BYTES = 1_500_000_000L
+        private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
         private const val MIN_LOAD_HEADROOM_BYTES = 512L * 1024L * 1024L
     }
 }
