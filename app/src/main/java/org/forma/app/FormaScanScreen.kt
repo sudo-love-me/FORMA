@@ -93,7 +93,7 @@ private const val MAX_SCAN_SOURCE_IMAGE_BYTES = 50L * 1024L * 1024L
 
 private class ScanLimitException(message: String) : IOException(message)
 
-private class LimitedOutputStream(
+internal class LimitedOutputStream(
     output: OutputStream,
     private val maximumBytes: Long
 ) : FilterOutputStream(output) {
