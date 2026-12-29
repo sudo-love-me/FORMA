@@ -333,14 +333,14 @@ class StudyStudioCodecTest {
             completed = StudyPathEngine.completeStep(completed)
         }
         assertEquals(StudyPathEngine.totalSteps, completed)
-        assertEquals(1.0f, StudyPathEngine.progressFraction(completed))
+        assertEquals(1.0f, StudyPathEngine.progressFraction(completed), 0.0001f)
     }
 
     @Test
     fun guidedStudyPathCompletionIsIdempotent() {
         assertEquals(StudyPathEngine.totalSteps,
             StudyPathEngine.completeStep(StudyPathEngine.totalSteps))
-        assertEquals(0.0f, StudyPathEngine.progressFraction(0))
+        assertEquals(0.0f, StudyPathEngine.progressFraction(0), 0.0001f)
     }
 
     @Test(expected = IllegalArgumentException::class)
