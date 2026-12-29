@@ -67,13 +67,14 @@ internal data class ConvertStudioOutput(
 @Composable
 internal fun ConvertStudioScreen(
     onClose: () -> Unit,
-    onSaved: () -> Unit
+    onSaved: () -> Unit,
+    initialFormat: ConvertStudioFormat = ConvertStudioFormat.WORD
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
     var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
-    var format by remember { mutableStateOf(ConvertStudioFormat.WORD) }
+    var format by remember(initialFormat) { mutableStateOf(initialFormat) }
     var keepPageBreaks by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
