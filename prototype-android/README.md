@@ -18,6 +18,8 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 
 ## CI verification
 
-Android CI run [#1470](https://github.com/sudo-love-me/FORMA/actions/runs/52540675362) passed on commit `89a893650d4a2dd6ea35cc4f03829a7d31433f0f`. It built and linted the modules, ran unit and instrumentation tests, installed/launched FORMA on an x86_64 emulator, and completed a real offline llama.cpp inference smoke using the CI-only SHA-256-pinned Qwen3 fixture described in the audit document. Dependency vulnerability review and OSV scanning also passed.
+Android CI run [#1471](https://github.com/sudo-love-me/FORMA/actions/runs/52543157100) passed on exact PR head `43907edb26b74b9dd7308d9865fb843bb71f5c7a`. It built and linted the modules, ran unit and instrumentation tests, installed/launched FORMA on an x86_64 emulator, and completed a real offline llama.cpp inference smoke using the CI-only SHA-256-pinned Qwen3 fixture. Dependency vulnerability review and OSV scanning also passed.
 
-This is emulator evidence, not physical-device acceptance or a production model/runtime approval. Physical testing on the exact A33/A07 variants is still required.
+The dependency-review prerequisite job was skipped by configured event conditions; it is not counted as a pass. The other two dependency review/scanning jobs passed.
+
+This is emulator evidence, not physical-device acceptance or a production model/runtime approval. Physical testing on the exact A33/A07 variants is still required. The partial A07 inventory and model shortlist are recorded in `docs/23-llama-android-prototype-audit.md` and `docs/24-local-ai-model-shortlist-and-device-evaluation.md`.

@@ -117,11 +117,11 @@ The Kotlin adapter exposes StateFlow engine state and a cancellable token Flow. 
 
 The JNI boundary validates model path file type and size, prompt byte length and UTF-8, prompt token count, generation count, and output byte count. UTF-8 token bytes are buffered until complete code points are available before delivery to Kotlin. Decode errors and cancellation are returned as explicit status codes. Native resource teardown is idempotent and releases sampler, extended batch, context, and model in ownership order. The adapter now uses the pinned revision's non-deprecated `llama_batch_ext_*` and `llama_process(LLAMA_PROCESS_TYPE_DECODE, ...)` APIs instead of deprecated `llama_batch_init`, `llama_batch_free`, and `llama_decode`.
 
-Before tokenization, generation obtains the model's default chat template with `llama_model_chat_template` and formats one user message plus the assistant-generation prefix using `llama_chat_apply_template`. Formatting is bounded to 16 KiB and then token-count checked against the 384-token prompt and context/output budgets. If a model declares no template, the prototype retains the raw-prompt fallback; if it declares a template that this pinned llama.cpp revision cannot apply, generation fails safely rather than silently using a mismatched format. When a template is applied, its control-token spellings are parsed as special tokens and tokenizer-added BOS/EOS insertion is disabled to avoid duplicate framing; raw-prompt fallback uses the vocabulary's configured special-token insertion.
+Before tokenization, generation obtains the model's default chat template with `llama_model_chat_template` and formats one user message plus the assistant-generation prefix using `llama_chat_apply_template`. Formatting is bounded to 16 KiB and then token-count checked against the 384-token prompt and context/output budgets. If a model declares no template, the prototype retains the raw-prompt fallback; if it declares a template that this pinned llama.cpp revision cannot apply, generation fails safely rather than silently using a mismatched template. When a template is applied, its control-token spellings are parsed as special tokens and tokenizer-added BOS/EOS insertion is disabled to avoid duplicate framing; raw-prompt fallback uses the vocabulary's configured special-token insertion.
 
 The metadata parser rejects `split.count` and `split.no`; regression fixtures cover both markers. This intentionally limits the prototype to a single physical GGUF file. Split-model support would require an explicit multi-file import and ordering design and must not be inferred from one selected shard.
 
-This implementation compiles and packages the native runtime but does not include a model artifact. The prototype UI supports explicit model loading, prompt submission, bounded streaming output and cancellation. Model file paths are checked against the canonical app-private prototype directory. A native cancellation or decode failure unloads the context rather than reusing a potentially uncertain inference state. CI #1470 now verifies actual model loading, chat-template formatting, tokenization, CPU decode and generated-token streaming on an x86_64 emulator using the separately pinned CI-only fixture described in Section 11. This establishes an end-to-end emulator inference path only. Actual inference, cancellation latency, memory use, thermal/battery behaviour and repeated load/unload stability must still be measured on the exact physical A33/A07 variants before claiming target-device success or choosing a production model.
+This implementation compiles and packages the native runtime but does not include a model artifact. The prototype UI supports explicit model loading, prompt submission, bounded streaming output and cancellation. Model file paths are checked against the canonical app-private prototype directory. A native cancellation or decode failure unloads the context rather than reusing a potentially uncertain inference state. CI #1471 now verifies actual model loading, chat-template formatting, tokenization, CPU decode and generated-token streaming on an x86_64 emulator using the separately pinned CI-only fixture described in Section 11. This establishes an end-to-end emulator inference path only. Actual inference, cancellation latency, memory use, thermal/battery behaviour and repeated load/unload stability must still be measured on the exact physical A33/A07 variants before claiming target-device success or choosing a production model.
 
 ## 11. CI-only real-inference fixture
 
@@ -145,7 +145,6 @@ This emulator inference test validates a real model load and generation path but
 - llama.cpp licence at the inspected revision: MIT; preserve the full notice in any copied or distributed source/binary package.
 - LiteRT-LM Kotlin API: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
 
-
 ## 13. Exact-head CI verification — run #1470
 
 **Workflow:** Android CI, run [#1470](https://github.com/sudo-love-me/FORMA/actions/runs/52540675362)  
@@ -167,4 +166,54 @@ The dependency-review prerequisite job was skipped by the workflow's configured 
 
 The run verifies only the exact commit above. It does not establish physical-device compatibility or performance, validate SAF behaviour across device-specific document providers, approve a model for production, or authorize integration into the production app.
 
-**Next gate:** physical-device evaluation on the exact Samsung Galaxy A33 and A07 variants, recording model/SKU, SoC, RAM, ABI, Android/API level and free storage before testing. Measure cold load, time-to-first-token, generation throughput, peak memory, cancellation latency, repeated load/unload, thermal/battery behaviour and low-storage/error recovery. Preserve the production minSdk 26 boundary; the prototype remains a separate API 33+ application.
+## 14. Exact-head CI verification — run #1471
+
+**Workflow:** Android CI, run [#1471](https://github.com/sudo-love-me/FORMA/actions/runs/52543157100)  
+**Run ID:** `52543157100`  
+**Verified head:** `43907edb26b74b9dd7308d9865fb843bb71f5c7a`  
+**Branch:** `ai/llama-android-prototype`  
+**Conclusion:** `success` (2026-12-29)
+
+The workflow run's artifact metadata identifies the same exact head SHA. The following jobs passed:
+
+- Build, unit tests, Android lint, instrumentation tests, emulator installation/launch and real offline llama.cpp inference.
+- Dependency vulnerability review.
+- OSV dependency vulnerability scan.
+
+The dependency-review prerequisite job was skipped by configured event conditions; it is not represented as a passed review. The successful dependency vulnerability review and OSV scan are separate jobs.
+
+Run #1471 supersedes #1470 for the current documentation head. It remains emulator-only evidence and does not establish physical-device compatibility/performance or production approval.
+
+## 15. Physical-device inventory — partial
+
+### Samsung Galaxy A07
+
+| Field | Recorded value | Evidence status |
+|---|---|---|
+| Model identifier | `SM-A075F/DS` | Supplied by device owner |
+| Android version | 17 | Supplied by device owner |
+| One UI version | 9.0 | Supplied by device owner |
+| Installed RAM | 4 GB | Supplied by device owner |
+| Reported RAM usage | 60% at time of report | Snapshot only; not a free-memory measurement |
+| Android API level | Not yet independently recorded | Pending |
+| SoC / CPU | Not yet recorded | Pending |
+| ABI | Not yet recorded | Pending |
+| Free internal storage | Not yet recorded | Pending |
+| Battery / thermal starting state | Not yet recorded | Pending |
+| Physical inference test | Not run | Pending |
+
+No serial number or other device-unique identifier is retained in this project record.
+
+Android 17 is above the prototype's minSdk 33 requirement. Exact API level and ABI must still be recorded before interpreting compatibility results. The 4 GB RAM configuration makes this an entry-tier memory-pressure test. A 60% RAM-usage snapshot must not be converted into a guaranteed inference memory budget: Android's available-memory estimate, process PSS, native allocations and system reclaim behaviour must be measured at test time.
+
+### Samsung Galaxy A33
+
+Exact model, SoC, RAM, Android/API version, ABI and free storage remain unrecorded. Physical inference test not run.
+
+## 16. Model shortlist and evaluation policy
+
+The current Qwen3 0.6B Q4_K_M artifact remains the **baseline test fixture**, not a selected production model. Candidate comparisons are documented in [the model shortlist and device evaluation plan](24-local-ai-model-shortlist-and-device-evaluation.md).
+
+The shortlist is research-only. No candidate may be bundled, automatically downloaded, redistributed, or used in production until exact artifact provenance, immutable revision, checksum, licence and redistribution terms have been reviewed. Model quality and memory suitability must be measured with the same FORMA benchmark fixtures and on the same physical devices.
+
+**Next gate:** physical-device evaluation on the exact Galaxy A33 and A07 variants. For the A07, retain the current conservative preflight and record live available memory rather than assuming the reported 60% usage leaves sufficient headroom. Measure cold load, time-to-first-token, generation throughput, peak memory, cancellation latency, repeated load/unload, thermal/battery behaviour and low-storage/error recovery. Preserve the production minSdk 26 boundary; the prototype remains a separate API 33+ application.
