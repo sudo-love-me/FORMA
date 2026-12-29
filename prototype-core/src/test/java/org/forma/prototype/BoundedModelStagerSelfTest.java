@@ -1,0 +1,123 @@
+package org.forma.prototype;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+/** Dependency-free executable regression tests. */
+public final class BoundedModelStagerSelfTest {
+    private static int assertions;
+
+    public static void main(String[] args) throws Exception {
+        Path root = Files.createTempDirectory("forma-stager-test-");
+        try {
+            validModelIsStagedWithDigest(root);
+            oversizedInputIsRejectedAndCleaned(root);
+            malformedAndTruncatedHeadersAreRejected(root);
+            sourceFailureIsPropagatedAndCleaned(root);
+            identicalModelIsDeduplicated(root);
+            invalidLimitsAreRejected();
+            System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                paths.sorted((a, b) -> b.compareTo(a)).forEach(path -> {
+                    try { Files.deleteIfExists(path); }
+                    catch (IOException failure) { throw new RuntimeException(failure); }
+                });
+            }
+        }
+    }
+
+    private static void validModelIsStagedWithDigest(Path root) throws Exception {
+        byte[] model = validModel(4096);
+        var artifact = new BoundedModelStager(model.length)
+                .stage(new ByteArrayInputStream(model), root);
+        check(Files.isRegularFile(artifact.path()), "artifact exists");
+        check(artifact.sizeBytes() == model.length, "size matches");
+        check(artifact.sha256().equals(HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(model))), "digest matches");
+        check(Files.mismatch(artifact.path(), writeExpected(root, model)) == -1, "contents match");
+        check(partials(root) == 0, "no partial file after success");
+    }
+
+    private static void oversizedInputIsRejectedAndCleaned(Path root) throws Exception {
+        expectIo(() -> new BoundedModelStager(32)
+                .stage(new ByteArrayInputStream(validModel(64)), root));
+        check(partials(root) == 0, "oversize partial file removed");
+    }
+
+    private static void malformedAndTruncatedHeadersAreRejected(Path root) throws Exception {
+        byte[] malformed = validModel(32);
+        malformed[0] = 'X';
+        expectIo(() -> new BoundedModelStager(32)
+                .stage(new ByteArrayInputStream(malformed), root));
+        expectIo(() -> new BoundedModelStager(32)
+                .stage(new ByteArrayInputStream(new byte[] {'G','G','U','F',3,0}), root));
+        check(partials(root) == 0, "invalid header partial files removed");
+    }
+
+    private static void sourceFailureIsPropagatedAndCleaned(Path root) throws Exception {
+        InputStream failing = new InputStream() {
+            private int count;
+            @Override public int read() throws IOException {
+                if (count++ < 12) return 'A';
+                throw new IOException("synthetic read failure");
+            }
+        };
+        expectIo(() -> new BoundedModelStager(128).stage(failing, root));
+        check(partials(root) == 0, "I/O failure partial file removed");
+    }
+
+    private static void identicalModelIsDeduplicated(Path root) throws Exception {
+        byte[] model = validModel(128);
+        BoundedModelStager stager = new BoundedModelStager(model.length);
+        var first = stager.stage(new ByteArrayInputStream(model), root);
+        var second = stager.stage(new ByteArrayInputStream(model), root);
+        check(first.path().equals(second.path()), "identical models share content address");
+        check(partials(root) == 0, "deduplication leaves no partial file");
+    }
+
+    private static void invalidLimitsAreRejected() {
+        expectArgument(() -> new BoundedModelStager(7));
+        expectArgument(() -> new BoundedModelStager(BoundedModelStager.MAX_ALLOWED_MODEL_BYTES + 1));
+    }
+
+    private static byte[] validModel(int size) {
+        byte[] value = new byte[size];
+        value[0]='G'; value[1]='G'; value[2]='U'; value[3]='F'; value[4]=3;
+        return value;
+    }
+
+    private static Path writeExpected(Path root, byte[] bytes) throws IOException {
+        Path expected = root.resolve("expected.tmp");
+        Files.write(expected, bytes);
+        return expected;
+    }
+
+    private static long partials(Path root) throws IOException {
+        try (var files = Files.list(root)) {
+            return files.filter(path -> path.getFileName().toString().endsWith(".partial")).count();
+        }
+    }
+
+    private static void expectIo(IoAction action) {
+        try { action.run(); throw new AssertionError("Expected IOException"); }
+        catch (IOException expected) { assertions++; }
+    }
+
+    private static void expectArgument(Runnable action) {
+        try { action.run(); throw new AssertionError("Expected IllegalArgumentException"); }
+        catch (IllegalArgumentException expected) { assertions++; }
+    }
+
+    private static void check(boolean condition, String message) {
+        assertions++;
+        if (!condition) throw new AssertionError(message);
+    }
+
+    @FunctionalInterface private interface IoAction { void run() throws IOException; }
+}

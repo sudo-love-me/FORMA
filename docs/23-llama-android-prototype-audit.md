@@ -88,7 +88,19 @@ CI compilation and emulator tests do not prove actual model inference or target-
 - The separate prototype minimum SDK must be reconciled with those device OS versions. Do not raise FORMA's production minSdk as a side effect of this experiment.
 - LiteRT-LM remains a challenger. Its current Kotlin API has a separate `.litertlm` model format and its own model/runtime/toolchain requirements; it is not a drop-in replacement for GGUF or the llama.cpp adapter.
 
-## 8. Upstream references
+## 8. Implemented prototype core — first implementation batch
+
+An isolated JVM-only `:prototype-core` module is now included in the repository build. It is not a production app dependency and contains no native code or model weights.
+
+- `BoundedModelStager` streams input to a same-directory temporary file, enforces a configurable maximum capped at 1.5 GB, validates GGUF magic and version (1–3), computes SHA-256 while copying, and publishes to a content-addressed filename only through an atomic move.
+- It rejects invalid destination roots, checks size limits before writing excess bytes, fails closed when atomic publication is unavailable, verifies an existing artifact before reuse, and deletes partial files on failure.
+- The caller owns the source stream. No model path, prompt, model metadata, or document content is logged.
+- Dependency-free regression checks cover successful staging, exact digest/size, oversize input, malformed/truncated headers, source I/O failure, partial-file cleanup, content-addressed reuse, and invalid size limits.
+- Android CI now invokes `:prototype-core:verifyPrototypeCore`.
+
+This is an import/staging primitive only. It is not GGUF metadata parsing, native model loading, actual inference, or a hard process-memory ceiling. The Android SAF adapter, metadata reader, runtime adapter, cancellation and inference remain outstanding.
+
+## 9. Upstream references
 
 - llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/docs/android.md
 - Android sample library build: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/build.gradle.kts
