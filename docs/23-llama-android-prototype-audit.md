@@ -92,8 +92,9 @@ CI compilation and emulator tests do not prove actual model inference or target-
 
 An isolated JVM-only `:prototype-core` module is now included in the repository build. It is not a production app dependency and contains no native code or model weights.
 
-- `BoundedModelStager` streams input to a same-directory temporary file, enforces a configurable maximum capped at 1.5 GB, validates GGUF magic and version (1–3), computes SHA-256 while copying, and publishes to a content-addressed filename using same-directory hard-link creation, which does not replace an existing destination.
-- It rejects invalid destination roots, checks size limits before writing excess bytes, fails closed when atomic publication is unavailable, verifies an existing artifact before reuse, and deletes partial files on failure.
+- `BoundedModelStager` streams input to a same-directory temporary file, enforces a configurable maximum capped at 1.5 GB, validates GGUF magic and version (1–3), computes SHA-256 while copying, and publishes to a content-addressed filename using a same-directory NIO move without `REPLACE_EXISTING`.
+- Android's Unix NIO provider implements same-filesystem moves with rename; the staging operation serializes publishers with a process-wide lock because the destination is app-private and the prototype runs in the default single application process. Existing destinations are revalidated before reuse. The move is not requested with `ATOMIC_MOVE`, whose Android implementation uses rename semantics that can replace an existing destination.
+- It rejects invalid destination roots, checks size limits before writing excess bytes, verifies an existing artifact before reuse, and removes incomplete temporary files on failure while preserving the primary exception and attaching cleanup failures as suppressed exceptions.
 - The caller owns the source stream. No model path, prompt, model metadata, or document content is logged.
 - Dependency-free regression checks cover successful staging, exact digest/size, oversize input, malformed/truncated headers, source I/O failure, partial-file cleanup, content-addressed reuse, and invalid size limits.
 
