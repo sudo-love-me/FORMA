@@ -108,6 +108,8 @@ internal fun PageEditingStudioScreen(
     var status by remember { mutableStateOf<String?>(null) }
 
     fun renderSelectedPage(bytes: ByteArray, pageIndex: Int) {
+        // Do not leave the previous page visible if the requested page fails to render.
+        preview = null
         busy = true
         status = "Rendering page preview…"
         scope.launch {
