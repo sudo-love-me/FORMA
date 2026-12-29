@@ -414,6 +414,7 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 9. Cancel the password prompt and force-stop/relaunch before retrying. Confirm the password is not restored from a draft, recent-file metadata or logs.
 
 **Expected:** Password processing stays local; the selected PDF is not silently discarded after an incorrect password; reveal/hide does not mutate the value; backgrounding remasks the field; passwords are not persisted or logged; signed output retains the supported PDF encryption/permission state. Record unsupported encryption modes as Not Applicable/Unsupported, not Pass.
+
 ### ATP-021 — Study Studio learning, timers, encrypted persistence and accessibility
 
 **Traceability:** STU-001 through STU-009; FRM-004; FRM-030

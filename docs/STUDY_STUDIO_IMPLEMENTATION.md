@@ -30,7 +30,7 @@
 
 ## UI and transitions
 - Study methods are presented as labelled mode chips.
-- Method content transitions use short fade and vertical-slide animations while Android animator/transition scales are enabled. A content observer tracks system scale changes; when animations are disabled, method and reference transitions use no-motion enter/exit behavior. The observer is removed with the composable lifecycle.
+- Method content transitions use short fade and vertical-slide animations while Android animator/transition scales are enabled. A content observer tracks system scale changes; when animations are disabled, method and reference transitions use no-motion enter/exit behavior. The observer is removed with the composable lifecycle. Timer text exposes a descriptive remaining-time label to screen readers without announcing every tick as a live region.
 - Review cards expose answers only after explicit learner action; review, blank-page and Feynman reference visibility are isolated by mode to prevent an answer revealed in one mode from leaking into another.
 - Mixed sessions identify the source study set and current progress.
 - Leitner box counts expose the current review distribution.

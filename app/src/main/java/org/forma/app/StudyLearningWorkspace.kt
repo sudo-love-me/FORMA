@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -478,7 +480,11 @@ internal fun StudyLearningWorkspace(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("15-minute session", style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("%02d:%02d".format(practiceSeconds / 60, practiceSeconds % 60),
+                                Text(
+                                    "%02d:%02d".format(practiceSeconds / 60, practiceSeconds % 60),
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Time remaining ${practiceSeconds / 60} minutes ${practiceSeconds % 60} seconds"
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary)
                             }
@@ -813,6 +819,9 @@ internal fun StudyLearningWorkspace(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(
                                         "%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Time remaining ${secondsLeft / 60} minutes ${secondsLeft % 60} seconds"
+                                        },
                                         style = MaterialTheme.typography.displayMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )

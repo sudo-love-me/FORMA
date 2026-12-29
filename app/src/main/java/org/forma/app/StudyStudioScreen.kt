@@ -282,10 +282,11 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     var showDeleteSetConfirmation by remember { mutableStateOf(false) }
     val selectedSet = sets.firstOrNull { it.id == selectedSetId }
 
-    fun loadStudyLibrary() {
+    fun loadStudyLibrary(force: Boolean = false) {
+        if (isLoading && !force) return
+        isLoading = true
+        errorMessage = null
         scope.launch {
-            isLoading = true
-            errorMessage = null
             try {
                 sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
                 storageAvailable = true
@@ -302,12 +303,13 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     }
 
     BackHandler(enabled = !isBusy, onBack = onClose)
-    LaunchedEffect(Unit) { loadStudyLibrary() }
+    LaunchedEffect(Unit) { loadStudyLibrary(force = true) }
 
     fun persist(updated: List<StudySet>, successMessage: String, afterSave: () -> Unit = {}) {
+        if (isBusy) return
+        isBusy = true
+        status = null
         scope.launch {
-            isBusy = true
-            status = null
             try {
                 withContext(Dispatchers.IO) { StudySetStore.save(context, updated) }
                 sets = updated

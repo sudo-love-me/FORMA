@@ -32,7 +32,7 @@
 7. Exercise editor draft autosave, background flush, force-stop/restart, explicit discard, and successful save.
 8. Verify clipboard, keyboard, accessibility, font scaling, contrast, touch targets, compact layouts, reduced motion, and light/dark themes.
 9. For Study Studio, verify encrypted persistence/recovery, timer deadline pause/resume/expiry behavior, Leitner scheduling, accessibility semantics and process-restart boundaries.
-9. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
+10. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
 
 ## Current physical test devices
 

@@ -113,7 +113,11 @@ jobs:
           LOGCAT_PID=$!
           trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
 
-          adb install app/build/outputs/apk/debug/app-debug.apk
+          if ! adb install app/build/outputs/apk/debug/app-debug.apk; then
+            echo "Streamed APK installation failed; retrying once without streaming."
+            adb devices -l || true
+            adb install --no-streaming app/build/outputs/apk/debug/app-debug.apk
+          fi
           adb shell am start -W -n org.forma.app/.MainActivity
 
           # Verify the Activity reaches the foreground before the intro completes.
