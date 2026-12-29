@@ -15,6 +15,7 @@ public final class GgufMetadataReaderSelfTest {
         Path root = Files.createTempDirectory("forma-gguf-metadata-test-");
         try {
             validMetadataAndArraysAreRead();
+            qwenSizedTokenizerArrayIsAccepted();
             truncatedMetadataFailsClosed(root);
             duplicateKeysAreRejected(root);
             oversizedStringIsRejected(root);
@@ -45,6 +46,25 @@ public final class GgufMetadataReaderSelfTest {
             check("llama".equals(metadata.architecture()), "architecture");
             check("Synthetic fixture".equals(metadata.name()), "model name");
             check(metadata.contextLength() == 2048, "context length");
+        } finally { Files.deleteIfExists(file); }
+    }
+
+    private static void qwenSizedTokenizerArrayIsAccepted() throws Exception {
+        Path file = Files.createTempFile("forma-qwen-vocab-", ".gguf");
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            DataOutputStream out = new DataOutputStream(bytes);
+            writeInt(out, 0x46554747); writeInt(out, 3); writeLong(out, 12); writeLong(out, 3);
+            writeString(out, "general.architecture"); writeInt(out, 8); writeString(out, "qwen3");
+            writeString(out, "tokenizer.ggml.tokens"); writeInt(out, 9);
+            writeInt(out, 8); writeLong(out, 151_936);
+            for (int index = 0; index < 151_936; index++) writeString(out, "x");
+            writeString(out, "qwen3.context_length"); writeInt(out, 4); writeInt(out, 40960);
+            out.flush();
+            Files.write(file, bytes.toByteArray());
+            GgufMetadataReader.Metadata metadata = new GgufMetadataReader().read(file);
+            check("qwen3".equals(metadata.architecture()), "Qwen architecture");
+            check(metadata.contextLength() == 40960, "Qwen context length");
         } finally { Files.deleteIfExists(file); }
     }
 
