@@ -1,7 +1,14 @@
 package org.forma.app
 
+import android.animation.ValueAnimator
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -28,12 +35,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -83,6 +92,7 @@ internal fun StudyLearningWorkspace(
     var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
+    val motionEnabled = rememberStudyMotionEnabled()
 
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -208,8 +218,11 @@ internal fun StudyLearningWorkspace(
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
-                    fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)) togetherWith
-                        fadeOut(tween(120))
+                    if (motionEnabled) {
+                        fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)) togetherWith fadeOut(tween(120))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
                 },
                 label = "study-method-description"
             ) { selectedMode ->
@@ -223,10 +236,14 @@ internal fun StudyLearningWorkspace(
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
-                    (fadeIn(tween(STUDY_SCREEN_TRANSITION_MS)) +
-                        slideInVertically(tween(STUDY_SCREEN_TRANSITION_MS)) { height -> height / 16 }) togetherWith
-                        (fadeOut(tween(150)) +
-                            slideOutVertically(tween(150)) { height -> -height / 20 })
+                    if (motionEnabled) {
+                        (fadeIn(tween(STUDY_SCREEN_TRANSITION_MS)) +
+                            slideInVertically(tween(STUDY_SCREEN_TRANSITION_MS)) { height -> height / 16 }) togetherWith
+                            (fadeOut(tween(150)) +
+                                slideOutVertically(tween(150)) { height -> -height / 20 })
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
                 },
                 label = "study-method-transition"
             ) { selectedMode ->
@@ -327,8 +344,8 @@ internal fun StudyLearningWorkspace(
                                         )
                                         AnimatedVisibility(
                                             visible = reviewAnswerVisible,
-                                            enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                            exit = fadeOut(tween(120))
+                                            enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                            exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                                         ) {
                                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text("REFERENCE ANSWER", style = MaterialTheme.typography.labelMedium,
@@ -347,8 +364,8 @@ internal fun StudyLearningWorkspace(
                                 }
                                 AnimatedVisibility(
                                     visible = reviewAnswerVisible,
-                                    enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                    exit = fadeOut(tween(120))
+                                    enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                    exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("How well did you recall it?", style = MaterialTheme.typography.titleSmall)
@@ -418,8 +435,8 @@ internal fun StudyLearningWorkspace(
                             ) { Text(if (notesVisible) "Hide comparison" else "Compare recall with notes") }
                             AnimatedVisibility(
                                 visible = notesVisible,
-                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                exit = fadeOut(tween(120))
+                                enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Card(colors = CardDefaults.cardColors(
@@ -583,8 +600,8 @@ internal fun StudyLearningWorkspace(
                                             )
                                             AnimatedVisibility(
                                                 visible = answerRevealed,
-                                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                                exit = fadeOut(tween(120))
+                                                enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                                exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                                             ) {
                                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text(
@@ -679,8 +696,8 @@ internal fun StudyLearningWorkspace(
                             }
                             AnimatedVisibility(
                                 visible = feynmanReferenceVisible,
-                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                exit = fadeOut(tween(120))
+                                enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                             ) {
                                 Card(colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surface
@@ -741,8 +758,8 @@ internal fun StudyLearningWorkspace(
                             }
                             AnimatedVisibility(
                                 visible = mapError != null,
-                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
-                                exit = fadeOut(tween(120))
+                                enter = fadeIn(tween(if (motionEnabled) STUDY_REVEAL_TRANSITION_MS else 0)),
+                                exit = fadeOut(tween(if (motionEnabled) 120 else 0))
                             ) {
                                 Text(mapError.orEmpty(), color = MaterialTheme.colorScheme.error)
                             }
@@ -858,6 +875,37 @@ internal fun StudyLearningWorkspace(
             }
         }
     }
+}
+
+@Composable
+private fun rememberStudyMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    var motionEnabled by remember(context) {
+        mutableStateOf(ValueAnimator.areAnimatorsEnabled())
+    }
+
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                motionEnabled = ValueAnimator.areAnimatorsEnabled()
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer
+        )
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
+            false,
+            observer
+        )
+        motionEnabled = ValueAnimator.areAnimatorsEnabled()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+
+    return motionEnabled
 }
 
 private fun selectStudyMode(
