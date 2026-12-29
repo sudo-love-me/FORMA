@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -366,7 +367,11 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     Text("Study Studio", style = MaterialTheme.typography.headlineMedium)
                     Text("Create and review your own study material offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Close") }
+                OutlinedButton(
+                    onClick = onClose,
+                    enabled = !isBusy,
+                    modifier = Modifier.semantics { contentDescription = "Back from Study Studio" }
+                ) { Text("← Back") }
             }
             Text(
                 "Manual study sets and flashcards only. No AI generation, account, upload or network processing.",
@@ -393,7 +398,16 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("New study set name") },
-                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") }
+                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    )
                 )
                 Button(
                     enabled = !isBusy && newSetTitle.trim().isNotEmpty() && sets.size < StudySetValidator.MAX_SETS,

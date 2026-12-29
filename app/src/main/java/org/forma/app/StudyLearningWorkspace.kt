@@ -18,6 +18,7 @@ import androidx.compose.animation.core.tween
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,7 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
@@ -818,31 +821,76 @@ internal fun StudyLearningWorkspace(
                                 title = if (breakMode) "Take a deliberate break" else "Protect your focus",
                                 description = "Choose a block, start when ready, and pause whenever you need."
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(
-                                    Triple("25 min", 25 * 60, false),
-                                    Triple("45 min", 45 * 60, false),
-                                    Triple("5 min break", 5 * 60, true),
-                                    Triple("15 min break", 15 * 60, true)
-                                ).forEach { option ->
-                                    FilterChip(
-                                        selected = focusLength == option.second && breakMode == option.third,
-                                        onClick = {
-                                            timerDeadlineElapsedRealtime = 0L
-                                            breakMode = option.third
-                                            focusLength = option.second
-                                            secondsLeft = option.second
-                                        },
-                                        enabled = !timerRunning && !isBusy,
-                                        label = { Text(option.first) }
-                                    )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "FOCUS BLOCK",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple("25 min", 25 * 60, false),
+                                        Triple("45 min", 45 * 60, false)
+                                    ).forEach { option ->
+                                        FilterChip(
+                                            modifier = Modifier.weight(1f),
+                                            selected = focusLength == option.second && breakMode == option.third,
+                                            onClick = {
+                                                timerDeadlineElapsedRealtime = 0L
+                                                breakMode = option.third
+                                                focusLength = option.second
+                                                secondsLeft = option.second
+                                            },
+                                            enabled = !timerRunning && !isBusy,
+                                            label = { Text(option.first, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "BREAK",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple("5 min break", 5 * 60, true),
+                                        Triple("15 min break", 15 * 60, true)
+                                    ).forEach { option ->
+                                        FilterChip(
+                                            modifier = Modifier.weight(1f),
+                                            selected = focusLength == option.second && breakMode == option.third,
+                                            onClick = {
+                                                timerDeadlineElapsedRealtime = 0L
+                                                breakMode = option.third
+                                                focusLength = option.second
+                                                secondsLeft = option.second
+                                            },
+                                            enabled = !timerRunning && !isBusy,
+                                            label = { Text(option.first, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                        )
+                                    }
                                 }
                             }
-                            Card(colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 300.dp)
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    verticalArrangement = Arrangement.SpaceEvenly,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
                                     Text(
                                         "%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                                         modifier = Modifier.semantics {
@@ -851,13 +899,18 @@ internal fun StudyLearningWorkspace(
                                         style = MaterialTheme.typography.displayMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text(if (breakMode) "Break session" else "Focus session",
-                                        style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (breakMode) "Break session" else "Focus session",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                     LinearProgressIndicator(
                                         progress = { if (focusLength == 0) 0f else secondsLeft.toFloat() / focusLength.toFloat() },
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Button(
                                             enabled = secondsLeft > 0 && !isBusy,
                                             onClick = {
