@@ -72,7 +72,7 @@ public final class GgufMetadataReaderSelfTest {
         Path file = root.resolve("truncated.gguf");
         byte[] bytes = fixture(false, false, false, 2, 2048);
         Files.write(file, java.util.Arrays.copyOf(bytes, bytes.length - 2));
-        expectIo(() -> new GgufMetadataReader().read(file));
+        expectIoMessage(() -> new GgufMetadataReader().read(file), "GGUF metadata is truncated.");
     }
 
     private static void duplicateKeysAreRejected(Path root) throws Exception {
@@ -90,13 +90,13 @@ public final class GgufMetadataReaderSelfTest {
     private static void oversizedArrayIsRejected(Path root) throws Exception {
         Path file = root.resolve("array-count.gguf");
         Files.write(file, fixture(false, false, false, 200_001, 2048));
-        expectIo(() -> new GgufMetadataReader().read(file));
+        expectIoMessage(() -> new GgufMetadataReader().read(file), "GGUF metadata array exceeds supported bounds.");
     }
 
     private static void malformedUtf8IsRejected(Path root) throws Exception {
         Path file = root.resolve("utf8.gguf");
         Files.write(file, fixture(false, false, true, 2, 2048));
-        expectIo(() -> new GgufMetadataReader().read(file));
+        expectIoMessage(() -> new GgufMetadataReader().read(file), "GGUF metadata contains invalid UTF-8.");
     }
 
     private static void invalidContextLengthIsRejected(Path root) throws Exception {
@@ -172,6 +172,18 @@ public final class GgufMetadataReaderSelfTest {
 
     private static void writeLong(DataOutputStream out, long value) throws IOException {
         writeInt(out, (int) value); writeInt(out, (int) (value >>> 32));
+    }
+
+    private static void expectIoMessage(IoAction action, String expectedMessage) {
+        try {
+            action.run();
+            throw new AssertionError("Expected IOException with message: " + expectedMessage);
+        } catch (IOException expected) {
+            assertions++;
+            if (!expectedMessage.equals(expected.getMessage())) {
+                throw new AssertionError("Unexpected diagnostic message: " + expected.getMessage());
+            }
+        }
     }
 
     private static void expectIo(IoAction action) {
