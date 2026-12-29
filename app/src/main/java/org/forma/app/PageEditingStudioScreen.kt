@@ -64,16 +64,23 @@ private const val PAGE_EDITING_MAX_OUTPUT_BYTES = 50L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PAGE_EDITING_LOG_TAG = "FormaPageEditing"
 
-private class PageEditingBoundedOutputStream(
+internal class PageEditingBoundedOutputStream(
     private val maximumBytes: Int
 ) : ByteArrayOutputStream() {
+    init {
+        require(maximumBytes >= 0) { "The output byte limit cannot be negative." }
+    }
+
     override fun write(value: Int) {
         require(count < maximumBytes) { "The edited PDF exceeds the 50 MB output limit." }
         super.write(value)
     }
 
     override fun write(buffer: ByteArray, offset: Int, length: Int) {
-        require(length >= 0 && length <= maximumBytes - count) {
+        require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {
+            "Invalid PDF output buffer range."
+        }
+        require(length <= maximumBytes - count) {
             "The edited PDF exceeds the 50 MB output limit."
         }
         super.write(buffer, offset, length)

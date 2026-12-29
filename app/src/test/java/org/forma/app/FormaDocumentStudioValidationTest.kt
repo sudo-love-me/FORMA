@@ -180,6 +180,46 @@ class FormaDocumentStudioValidationTest {
     }
 
     @Test
+    fun pageEditingOutputStreamAcceptsWritesUpToExactByteLimit() {
+        val destination = ByteArrayOutputStream()
+        PageEditingBoundedOutputStream(4).use { output ->
+            output.write(byteArrayOf(1, 2), 0, 2)
+            output.write(3)
+            output.write(byteArrayOf(4), 0, 1)
+        }
+
+        assertTrue(destination.size() == 0)
+        val verified = ByteArrayOutputStream()
+        PageEditingBoundedOutputStream(4).use { output ->
+            output.write(byteArrayOf(1, 2))
+            output.write(3)
+            output.write(byteArrayOf(4))
+            verified.write(output.toByteArray())
+        }
+        assertTrue(verified.toByteArray().contentEquals(byteArrayOf(1, 2, 3, 4)))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pageEditingOutputStreamRejectsWriteBeyondLimitWithoutPartialWrite() {
+        PageEditingBoundedOutputStream(2).use { output ->
+            output.write(byteArrayOf(1, 2))
+            output.write(byteArrayOf(3))
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pageEditingOutputStreamRejectsInvalidBufferRange() {
+        PageEditingBoundedOutputStream(8).use { output ->
+            output.write(byteArrayOf(1, 2), 1, 2)
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pageEditingOutputStreamRejectsNegativeLimit() {
+        PageEditingBoundedOutputStream(-1)
+    }
+
+    @Test
     fun pageEditingAnnotationTrimsAndAcceptsBasicAsciiText() {
         assertEquals("Meeting notes 2026", validatePageEditingAnnotation("  Meeting notes 2026  "))
     }
