@@ -3,15 +3,12 @@ package org.forma.prototype;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Objects;
 
 /** Streams a user-selected GGUF into app-private storage without buffering the model in memory. */
@@ -83,16 +80,20 @@ public final class BoundedModelStager {
             String sha256 = HexFormat.of().formatHex(digest.digest());
             Path destination = directory.resolve(sha256 + ".gguf");
             try {
-                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
+                // A hard link publishes the completed inode atomically without replacing
+                // an existing destination. The temporary and final paths share one directory.
+                Files.createLink(destination, temporary);
                 published = true;
+                Files.deleteIfExists(temporary);
             } catch (FileAlreadyExistsException existing) {
                 verifyExisting(destination, total, sha256);
-            } catch (AtomicMoveNotSupportedException unsupported) {
+            } catch (UnsupportedOperationException unsupported) {
                 throw new IOException("Atomic model publication is not supported by this storage.", unsupported);
             }
             return new ModelArtifact(destination, total, sha256);
         } finally {
-            if (!published) Files.deleteIfExists(temporary);
+            // Also retries cleanup if unlinking the temporary hard link failed after publish.
+            Files.deleteIfExists(temporary);
         }
     }
 
@@ -124,7 +125,18 @@ public final class BoundedModelStager {
                 if (count > 0) digest.update(buffer, 0, count);
             }
         }
-        return HexFormat.of().formatHex(digest.digest());
+        return toHex(digest.digest());
+    }
+
+    private static String toHex(byte[] bytes) {
+        char[] digits = "0123456789abcdef".toCharArray();
+        char[] encoded = new char[bytes.length * 2];
+        for (int index = 0; index < bytes.length; index++) {
+            int value = bytes[index] & 0xff;
+            encoded[index * 2] = digits[value >>> 4];
+            encoded[index * 2 + 1] = digits[value & 0x0f];
+        }
+        return new String(encoded);
     }
 
     private static MessageDigest newSha256() {

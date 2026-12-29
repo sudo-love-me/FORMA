@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.HexFormat;
 
 /** Dependency-free executable regression tests. */
 public final class BoundedModelStagerSelfTest {
@@ -38,8 +37,7 @@ public final class BoundedModelStagerSelfTest {
                 .stage(new ByteArrayInputStream(model), root);
         check(Files.isRegularFile(artifact.path()), "artifact exists");
         check(artifact.sizeBytes() == model.length, "size matches");
-        check(artifact.sha256().equals(HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(model))), "digest matches");
+        check(artifact.sha256().equals(toHex(MessageDigest.getInstance("SHA-256").digest(model))), "digest matches");
         check(Files.mismatch(artifact.path(), writeExpected(root, model)) == -1, "contents match");
         check(partials(root) == 0, "no partial file after success");
     }
@@ -79,6 +77,10 @@ public final class BoundedModelStagerSelfTest {
         var second = stager.stage(new ByteArrayInputStream(model), root);
         check(first.path().equals(second.path()), "identical models share content address");
         check(partials(root) == 0, "deduplication leaves no partial file");
+
+        Files.write(first.path(), new byte[] {1, 2, 3});
+        expectIo(() -> stager.stage(new ByteArrayInputStream(model), root));
+        check(partials(root) == 0, "tampered existing artifact is not reused");
     }
 
     private static void invalidLimitsAreRejected() {
@@ -90,6 +92,17 @@ public final class BoundedModelStagerSelfTest {
         byte[] value = new byte[size];
         value[0]='G'; value[1]='G'; value[2]='U'; value[3]='F'; value[4]=3;
         return value;
+    }
+
+    private static String toHex(byte[] bytes) {
+        char[] digits = "0123456789abcdef".toCharArray();
+        char[] encoded = new char[bytes.length * 2];
+        for (int index = 0; index < bytes.length; index++) {
+            int value = bytes[index] & 0xff;
+            encoded[index * 2] = digits[value >>> 4];
+            encoded[index * 2 + 1] = digits[value & 0x0f];
+        }
+        return new String(encoded);
     }
 
     private static Path writeExpected(Path root, byte[] bytes) throws IOException {
