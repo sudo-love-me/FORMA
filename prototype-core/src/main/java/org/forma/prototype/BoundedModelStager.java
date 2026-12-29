@@ -37,7 +37,6 @@ public final class BoundedModelStager {
         }
 
         Path temporary = Files.createTempFile(directory, ".forma-model-", ".partial");
-        boolean published = false;
         try {
             MessageDigest digest = newSha256();
             byte[] header = new byte[HEADER_BYTES];
@@ -77,13 +76,12 @@ public final class BoundedModelStager {
             }
 
             validateHeader(header, headerCount);
-            String sha256 = HexFormat.of().formatHex(digest.digest());
+            String sha256 = toHex(digest.digest());
             Path destination = directory.resolve(sha256 + ".gguf");
             try {
                 // A hard link publishes the completed inode atomically without replacing
                 // an existing destination. The temporary and final paths share one directory.
                 Files.createLink(destination, temporary);
-                published = true;
                 Files.deleteIfExists(temporary);
             } catch (FileAlreadyExistsException existing) {
                 verifyExisting(destination, total, sha256);
