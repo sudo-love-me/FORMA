@@ -107,7 +107,7 @@ Android CI builds the standalone app, runs lint, and runs the synthetic metadata
 
 ## 10. Native CPU inference implementation
 
-The standalone app builds a FORMA-owned JNI adapter against llama.cpp revision `3234c400b5191de9bab75da54f77ef7c700f6f34` using CMake FetchContent with the full immutable commit SHA and recursive GGML submodule checkout. The Android build pins NDK 29.0.13113456 and CMake 3.31.6, and builds arm64-v8a and x86_64. CPU is the only enabled backend; GPU, Vulkan, CUDA, OpenMP, dynamic backend loading, examples, server and upstream common wrapper are disabled. The upstream MIT notice is included in the prototype APK assets.
+The standalone app builds a FORMA-owned JNI adapter against llama.cpp revision `3234c400b5191de9bab75da54f77ef7c700f6f34` using CMake FetchContent with the full immutable commit SHA. The GGML sources are part of the pinned repository tree; the upstream commit does not declare a GGML git submodule. The Android build pins NDK 29.0.13113456 and CMake 3.31.6, and builds arm64-v8a and x86_64. CPU is the only enabled backend; GPU, Vulkan, CUDA, OpenMP, dynamic backend loading, examples, server and upstream common wrapper are disabled. The upstream MIT notice is included in the prototype APK assets.
 
 The native layer owns one opaque session handle per engine. Model, context, batch and sampler pointers are instance-owned, not process-global. Operations are serialized by a native mutex and a single Kotlin worker executor. Cancellation uses an atomic flag read by the llama.cpp CPU abort callback during decode and the model-load progress callback. Destroy is queued after the native worker and the engine signals cancellation before executor shutdown.
 

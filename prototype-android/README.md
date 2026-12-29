@@ -4,7 +4,7 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 
 - Explicit Storage Access Framework model selection; bounded streaming to app-private storage.
 - Bounded GGUF metadata inspection before native load.
-- llama.cpp pinned to `3234c400b5191de9bab75da54f77ef7c700f6f34`; GGML submodule recursively fetched at the exact revision recorded by that upstream commit.
+- llama.cpp pinned to `3234c400b5191de9bab75da54f77ef7c700f6f34`; GGML sources are included in the same pinned repository tree.
 - NDK 29.0.13113456, CMake 3.31.6; CPU-only native build for arm64-v8a and x86_64.
 - Context 512, batch/ubatch 32, two threads, prompt <=8 KiB/384 tokens, output <=128 tokens/16 KiB, model file <=1.5 GB.
 - Kotlin StateFlow/Flow adapter; serialized native work and native cancellation callback.
