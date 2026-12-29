@@ -74,6 +74,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     fun generate(prompt: String, maximumTokens: Int = MAX_OUTPUT_TOKENS): Flow<String> {
         require(prompt.isNotBlank()) { "Enter a non-empty prompt." }
         require(maximumTokens in 1..MAX_OUTPUT_TOKENS) { "Output token limit is outside the supported range." }
+        require(prompt.length <= MAX_PROMPT_BYTES) { "Prompt exceeds the supported character limit." }
         val promptBytes = prompt.toByteArray(StandardCharsets.UTF_8)
         require(promptBytes.isNotEmpty() && promptBytes.size <= MAX_PROMPT_BYTES) {
             "Prompt exceeds the supported byte limit."

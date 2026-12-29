@@ -220,7 +220,13 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
 
     const char * pathChars = env->GetStringUTFChars(modelPath, nullptr);
     if (pathChars == nullptr) return kInvalidInput;
-    const std::string path(pathChars);
+    std::string path;
+    try {
+        path.assign(pathChars);
+    } catch (...) {
+        env->ReleaseStringUTFChars(modelPath, pathChars);
+        return kNativeAllocationFailed;
+    }
     env->ReleaseStringUTFChars(modelPath, pathChars);
 
     struct stat fileInfo {};
