@@ -80,6 +80,7 @@ internal fun StudyLearningWorkspace(
     var completedFocusRounds by remember(selectedSet.id) { mutableStateOf(0) }
     var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
     var practiceTimerRunning by remember(selectedSet.id) { mutableStateOf(false) }
+    var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
 
@@ -89,7 +90,14 @@ internal fun StudyLearningWorkspace(
     val boxCounts = StudyLearningEngine.boxCounts(allSets)
 
     LaunchedEffect(mode) {
-        if (mode != StudyMode.PRACTICE) practiceTimerRunning = false
+        if (mode != StudyMode.PRACTICE && practiceTimerRunning) {
+            practiceSeconds = StudyLearningEngine.remainingSeconds(
+                practiceTimerDeadlineElapsedRealtime,
+                SystemClock.elapsedRealtime()
+            )
+            practiceTimerRunning = false
+            practiceTimerDeadlineElapsedRealtime = 0L
+        }
         if (mode != StudyMode.FOCUS && timerRunning) {
             secondsLeft = StudyLearningEngine.remainingSeconds(
                 timerDeadlineElapsedRealtime,
@@ -100,12 +108,21 @@ internal fun StudyLearningWorkspace(
         }
     }
 
-    LaunchedEffect(practiceTimerRunning, practiceSeconds) {
-        if (practiceTimerRunning && practiceSeconds > 0) {
-            delay(1_000L)
-            practiceSeconds = (practiceSeconds - 1).coerceAtLeast(0)
-        } else if (practiceTimerRunning && practiceSeconds == 0) {
-            practiceTimerRunning = false
+    LaunchedEffect(practiceTimerRunning, practiceTimerDeadlineElapsedRealtime) {
+        if (practiceTimerRunning) {
+            while (true) {
+                val remaining = StudyLearningEngine.remainingSeconds(
+                    practiceTimerDeadlineElapsedRealtime,
+                    SystemClock.elapsedRealtime()
+                )
+                practiceSeconds = remaining
+                if (remaining == 0) {
+                    practiceTimerRunning = false
+                    practiceTimerDeadlineElapsedRealtime = 0L
+                    break
+                }
+                delay(200L)
+            }
         }
     }
 
@@ -175,6 +192,7 @@ internal fun StudyLearningWorkspace(
                                             completed = 0
                                             practiceSeconds = 15 * 60
                                             practiceTimerRunning = false
+                                            practiceTimerDeadlineElapsedRealtime = 0L
                                             practiceStarted = false
                                         }
                                     )
@@ -454,17 +472,32 @@ internal fun StudyLearningWorkspace(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     enabled = !practiceTimerRunning && practiceSeconds > 0 && !isBusy,
-                                    onClick = { practiceStarted = true; practiceTimerRunning = true }
+                                    onClick = {
+                                        practiceTimerDeadlineElapsedRealtime =
+                                            StudyLearningEngine.deadlineAfterSeconds(
+                                                SystemClock.elapsedRealtime(), practiceSeconds
+                                            )
+                                        practiceStarted = true
+                                        practiceTimerRunning = true
+                                    }
                                 ) { Text(if (practiceStarted) "Resume" else "Start test") }
                                 OutlinedButton(
                                     enabled = practiceTimerRunning && !isBusy,
-                                    onClick = { practiceTimerRunning = false }
+                                    onClick = {
+                                        practiceSeconds = StudyLearningEngine.remainingSeconds(
+                                            practiceTimerDeadlineElapsedRealtime,
+                                            SystemClock.elapsedRealtime()
+                                        )
+                                        practiceTimerRunning = false
+                                        practiceTimerDeadlineElapsedRealtime = 0L
+                                    }
                                 ) { Text("Pause") }
                                 TextButton(
                                     enabled = !practiceTimerRunning && !isBusy,
                                     onClick = {
                                         practiceStarted = false
                                         practiceSeconds = 15 * 60
+                                        practiceTimerDeadlineElapsedRealtime = 0L
                                         answer = ""
                                         answerRevealed = false
                                     }
@@ -498,6 +531,7 @@ internal fun StudyLearningWorkspace(
                                             completed = 0
                                             practiceSeconds = 15 * 60
                                             practiceTimerRunning = false
+                                            practiceTimerDeadlineElapsedRealtime = 0L
                                             practiceStarted = false
                                         }
                                     ) { Text("Start another test") }

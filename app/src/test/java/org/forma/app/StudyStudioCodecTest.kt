@@ -221,6 +221,36 @@ class StudyStudioCodecTest {
     }
 
     @Test
+    fun practiceTimerDeadlineUsesMonotonicMilliseconds() {
+        assertEquals(901_000L, StudyLearningEngine.deadlineAfterSeconds(1_000L, 15 * 60))
+    }
+
+    @Test
+    fun practiceTimerPauseAndResumePreserveRoundedRemainingTime() {
+        val deadline = StudyLearningEngine.deadlineAfterSeconds(5_000L, 900)
+        val pausedSeconds = StudyLearningEngine.remainingSeconds(deadline, 125_500L)
+        assertEquals(780, pausedSeconds)
+        assertEquals(905_500L, StudyLearningEngine.deadlineAfterSeconds(125_500L, pausedSeconds))
+    }
+
+    @Test
+    fun practiceTimerExpiresAtDeadline() {
+        val deadline = StudyLearningEngine.deadlineAfterSeconds(10_000L, 900)
+        assertEquals(0, StudyLearningEngine.remainingSeconds(deadline, 910_000L))
+        assertEquals(0, StudyLearningEngine.remainingSeconds(deadline, 910_500L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun practiceTimerRejectsNegativeClockValues() {
+        StudyLearningEngine.deadlineAfterSeconds(-1L, 900)
+    }
+
+    @Test(expected = ArithmeticException::class)
+    fun practiceTimerRejectsDeadlineOverflow() {
+        StudyLearningEngine.deadlineAfterSeconds(Long.MAX_VALUE - 500L, 1)
+    }
+
+    @Test
     fun conceptMapParserReturnsTrimmedDirectedRelationships() {
         assertEquals(
             listOf("Cell" to "Nucleus", "Nucleus" to "DNA"),

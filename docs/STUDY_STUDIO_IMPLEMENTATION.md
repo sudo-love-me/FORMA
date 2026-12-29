@@ -7,7 +7,7 @@
 - Blank-page testing: learners write what they remember before comparing their response and saved notes in separate reference panels; the recall draft remains independent from due-review answer entry.
 - Spaced repetition and Leitner scheduling: five boxes use intervals of 1, 2, 4, 9 and 14 days. Correct recall advances one box; a missed answer returns the card to Box 1. Due dates use local calendar epoch days.
 - Interleaving: due review and practice sessions rotate cards across study sets.
-- Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling.
+- Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling. The 15-minute countdown uses a monotonic elapsed-realtime deadline, recalculates remaining time on pause or mode exit, and resumes from the preserved remainder.
 - Feynman technique: save a plain-language explanation per study set for revision; the editor indicates whether the current draft matches the saved explanation and can reveal the study notes as a reference without overwriting the learner's explanation.
 - Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a shared strict parser validates both saved relationships and preview rendering, so malformed multi-arrow lines are not shown as valid edges.
 - Focus blocks: 25-minute and 45-minute focus sessions, 5-minute short breaks and 15-minute long breaks, with pause and reset controls. A monotonic elapsed-realtime deadline drives the countdown so delayed UI frames do not accumulate timer drift. Leaving Focus Timer pauses with the remaining time recalculated; after four completed focus blocks, the interface recommends a long break.
@@ -26,7 +26,7 @@
 - Feynman explanations are limited to 5,000 characters.
 - Concept maps are limited to 10,000 characters and 100 relationship lines; malformed directed edges are rejected.
 - Practice queues remain bounded by the 1,000-card library cap.
-- Focus timer state is in-memory only and is not restored after process death or screen recreation. While the workspace remains composed, the timer uses Android's monotonic elapsed-realtime clock; leaving the Focus Timer mode pauses it and preserves the recalculated remaining time. Resetting or selecting another duration clears the previous deadline.
+- Focus and practice timer state is in-memory only and is not restored after process death or screen recreation. While the workspace remains composed, the timer uses Android's monotonic elapsed-realtime clock; leaving the Focus Timer mode pauses it and preserves the recalculated remaining time. Resetting or selecting another duration clears the previous deadline.
 
 ## UI and transitions
 - Study methods are presented as labelled mode chips.
@@ -34,10 +34,10 @@
 - Review cards expose answers only after explicit learner action; review, blank-page and Feynman reference visibility are isolated by mode to prevent an answer revealed in one mode from leaking into another.
 - Mixed sessions identify the source study set and current progress.
 - Leitner box counts expose the current review distribution.
-- Focus timer uses a composition-bound coroutine to refresh a monotonic deadline; it does not claim process-death persistence or lifecycle-owner background suspension.
+- Focus and practice timers use composition-bound coroutines to refresh monotonic deadlines; they do not claim process-death persistence or lifecycle-owner background suspension.
 
 ## Explicit exclusions
 No AI generation, OCR, network calls, accounts, cloud sync, cloud processing, sharing, automatic document import, or claims of guaranteed learning outcomes. Concept maps are authored text relationships with a preview, not an automatic graph-layout editor.
 
 ## Verification
-JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state, strict concept-map parsing and focus-timer deadline arithmetic, rounding, invalid durations and overflow. Exact-head Android CI run #1389 passed on commit `13a70964192036d4700dda52188f67d0085ea155`, including dependency vulnerability review, OSV lockfile scan, locked-dependency verification, build, JVM tests, lint, emulator instrumentation and emulator app-launch smoke test. The focus-timer deadline refinement requires its own exact-head CI run. Physical-device hardware-backed Keystore verification and Samsung UI acceptance remain required.
+JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state, strict concept-map parsing, and focus/practice timer deadline arithmetic, rounding, expiry, invalid clock values, invalid durations and overflow. Exact-head verification for the latest timer refinements is pending. Physical-device hardware-backed Keystore verification and Samsung UI acceptance remain required.
