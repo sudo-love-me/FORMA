@@ -179,3 +179,15 @@ Use synthetic, rights-cleared fixtures for transcript summary, concise flashcard
 - YouTube Developer Policies: https://developers.google.com/youtube/terms/developer-policies
 - YouTube captions.download: https://developers.google.com/youtube/data/reference/rest/v3/captions/download
 - YouTube embedded player: https://developers.google.com/youtube/player_parameters
+
+
+## YouTube endpoint and player implementation gate
+
+The public YouTube oEmbed endpoint is a technical candidate for metadata retrieval, but it is not listed in the official YouTube Data API reference catalogue. Do not treat its availability as proof of policy approval. Before implementation, confirm that the exact endpoint and thumbnail retrieval method are permitted for this API client. If that cannot be established, defer automatic metadata/thumbnail retrieval rather than scraping YouTube pages or using unofficial extraction services. The YouTube Data API is the documented alternative, but it requires registered API credentials; no API key may be embedded in the Android application, and no backend credential service is approved by this plan.
+
+If FORMA embeds the YouTube player in an Android WebView, follow YouTube's required client identity/referrer behavior, preserve the standard player controls and branding, and meet the minimum player viewport requirements. Prefer opening the official YouTube app or system browser if a compliant embedded-player implementation cannot be verified.
+
+References:
+- Official YouTube API catalogue: https://developers.google.com/youtube/apis
+- Required minimum functionality / embedded player identity: https://developers.google.com/youtube/terms/required-minimum-functionality
+- Branding and prohibited actions: https://developers.google.com/youtube/terms/developer-policies

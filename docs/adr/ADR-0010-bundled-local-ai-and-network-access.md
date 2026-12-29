@@ -93,3 +93,12 @@ Revisit this ADR if the model exceeds the AI-pack size limit, target devices can
 - YouTube Developer Policies: https://developers.google.com/youtube/terms/developer-policies
 - YouTube captions.download: https://developers.google.com/youtube/data/reference/rest/v3/captions/download
 - YouTube embedded player: https://developers.google.com/youtube/player_parameters
+
+
+## Additional YouTube and build-tool constraints
+
+The YouTube oEmbed endpoint is a candidate, not an approved official YouTube Data API integration. It is not listed in the official YouTube API catalogue. Confirm the endpoint and thumbnail retrieval method are permitted for FORMA's API client before implementation. If policy approval cannot be established, defer automatic metadata/thumbnail retrieval. Do not substitute page scraping or unofficial extractors. The official YouTube Data API is documented but requires registered API credentials; no API key may be embedded in the Android application and no backend credential service is approved here.
+
+If embedding the player in Android WebView, implement YouTube's required client identity/referrer behavior and preserve player controls and YouTube branding. If this cannot be verified, open the official YouTube app or system browser.
+
+The inspected repository uses Android Gradle Plugin 9.5.3 and Gradle 9.6.0. Google documents an AGP minimum of 8.8 for AI packs; this does not prove compatibility with the repository's exact plugin/Gradle versions. A reproducible prototype must verify plugin compatibility and bundletool local testing before any dependency or workflow change.
