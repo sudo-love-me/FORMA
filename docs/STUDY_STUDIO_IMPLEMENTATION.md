@@ -10,7 +10,8 @@
 - Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling.
 - Feynman technique: save a plain-language explanation per study set for revision.
 - Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a local preview renders the relationships.
-- Focus blocks: 25-minute and 45-minute focus sessions and 5-minute breaks, with pause and reset controls.
+- Focus blocks: 25-minute and 45-minute focus sessions, 5-minute short breaks and 15-minute long breaks, with pause and reset controls.
+- Timed practice: written-response tests provide a 15-minute countdown, pause/resume and reset.
 
 ## Persistence and migration
 - Learning progress, review dates, Feynman explanations and concept relationships are included in the encrypted study library.

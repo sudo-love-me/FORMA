@@ -60,10 +60,22 @@ internal fun StudyLearningWorkspace(
     var secondsLeft by remember { mutableStateOf(25 * 60) }
     var timerRunning by remember { mutableStateOf(false) }
     var breakMode by remember { mutableStateOf(false) }
+    var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
+    var practiceTimerRunning by remember(selectedSet.id) { mutableStateOf(false) }
+    var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
     val currentDue = dueCards.firstOrNull()
     val boxCounts = StudyLearningEngine.boxCounts(allSets)
+
+    LaunchedEffect(practiceTimerRunning, practiceSeconds) {
+        if (practiceTimerRunning && practiceSeconds > 0) {
+            delay(1_000L)
+            practiceSeconds = (practiceSeconds - 1).coerceAtLeast(0)
+        } else if (practiceTimerRunning && practiceSeconds == 0) {
+            practiceTimerRunning = false
+        }
+    }
 
     LaunchedEffect(timerRunning, secondsLeft) {
         if (timerRunning && secondsLeft > 0) {
@@ -178,6 +190,18 @@ internal fun StudyLearningWorkspace(
                         StudyMode.PRACTICE -> {
                             Text("Mixed practice test", style = MaterialTheme.typography.titleMedium)
                             Text("Questions are interleaved across your study sets.")
+                            Text("Time: %02d:%02d".format(practiceSeconds / 60, practiceSeconds % 60),
+                                style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(enabled = !practiceTimerRunning && practiceSeconds > 0, onClick = {
+                                    practiceTimerRunning = true
+                                }) { Text(if (practiceSeconds == 15 * 60) "Start 15-minute timer" else "Resume timer") }
+                                OutlinedButton(enabled = !practiceTimerRunning, onClick = {
+                                    practiceTimerRunning = false
+                                    practiceSeconds = 15 * 60
+                                }) { Text("Reset timer") }
+                            }
+                            if (practiceSeconds == 0) Text("Time is up. Review the questions you completed.")
                             if (queue.isEmpty()) Text("Add flashcards to create a practice test.")
                             else if (questionIndex >= queue.size) {
                                 Text("Completed: " + completed + " · Correct: " + correct)
@@ -246,13 +270,15 @@ internal fun StudyLearningWorkspace(
                                     }
                                 }
                             }
+                            mapError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             Button(enabled = !isBusy && conceptMap != selectedSet.conceptMap, onClick = {
                                 try {
                                     StudyLearningEngine.validateConceptMap(conceptMap)
+                                    mapError = null
                                     onPersist(allSets.map { if (it.id == selectedSet.id) it.copy(conceptMap = conceptMap) else it },
                                         "Concept map saved securely.")
-                                } catch (_: IllegalArgumentException) {
-                                    // Invalid content is not persisted.
+                                } catch (failure: IllegalArgumentException) {
+                                    mapError = "Check each relationship. Use Concept A -> Concept B."
                                 }
                             }) { Text("Save concept map") }
                         }
@@ -269,6 +295,9 @@ internal fun StudyLearningWorkspace(
                                 OutlinedButton(enabled = !timerRunning, onClick = {
                                     breakMode = true; focusLength = 5 * 60; secondsLeft = focusLength
                                 }) { Text("5 min break") }
+                                OutlinedButton(enabled = !timerRunning, onClick = {
+                                    breakMode = true; focusLength = 15 * 60; secondsLeft = focusLength
+                                }) { Text("15 min break") }
                             }
                             Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                                 style = MaterialTheme.typography.displaySmall)

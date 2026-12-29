@@ -197,4 +197,24 @@ class StudyStudioCodecTest {
         StudyLearningEngine.validateConceptMap("Cell -> ")
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsOversizedFeynmanExplanation() {
+        val set = sampleSet().copy(feynmanExplanation = "x".repeat(StudySetValidator.MAX_FEYNMAN_CHARS + 1))
+        StudySetValidator.validate(listOf(set))
+    }
+
+    @Test
+    fun codecRoundTripsLearningProgressAndPersonalStudyFields() {
+        val set = sampleSet().copy(
+            feynmanExplanation = "A cell is the smallest unit of life.",
+            conceptMap = "Cell -> Nucleus",
+            flashcards = sampleSet().flashcards.map {
+                it.copy(leitnerBox = 4, dueEpochDay = 200L, lastReviewedEpochDay = 191L,
+                    reviewCount = 8, correctCount = 6)
+            }
+        )
+        assertEquals(listOf(set), StudySetCodec.decode(StudySetCodec.encode(listOf(set))))
+    }
+
 }

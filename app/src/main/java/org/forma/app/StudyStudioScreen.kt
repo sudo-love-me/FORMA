@@ -95,6 +95,7 @@ internal object StudySetValidator {
             require(set.conceptMap.length <= MAX_CONCEPT_MAP_CHARS && !containsUnsupportedControls(set.conceptMap)) {
                 "Concept map is invalid."
             }
+            StudyLearningEngine.validateConceptMap(set.conceptMap)
             require(set.flashcards.size <= MAX_CARDS_PER_SET) { "Too many flashcards in one study set." }
             require(set.flashcards.map { it.id }.toSet().size == set.flashcards.size) {
                 "Flashcard identifiers must be unique within a study set."
