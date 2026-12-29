@@ -62,6 +62,7 @@ internal fun StudyLearningWorkspace(
     var breakMode by remember { mutableStateOf(false) }
     var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
     var practiceTimerRunning by remember(selectedSet.id) { mutableStateOf(false) }
+    var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -142,7 +143,7 @@ internal fun StudyLearningWorkspace(
                                             label = { Text("Try to answer from memory") }, enabled = !isBusy
                                         )
                                         if (referenceVisible) Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
-                                        OutlinedButton(enabled = !isBusy, onClick = { referenceVisible = !referenceVisible }) {
+                                        OutlinedButton(enabled = !isBusy && practiceSeconds > 0, onClick = { referenceVisible = !referenceVisible }) {
                                             Text(if (referenceVisible) "Hide answer" else "Reveal answer")
                                         }
                                     }
@@ -194,10 +195,14 @@ internal fun StudyLearningWorkspace(
                                 style = MaterialTheme.typography.titleMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(enabled = !practiceTimerRunning && practiceSeconds > 0, onClick = {
+                                    practiceStarted = true
                                     practiceTimerRunning = true
-                                }) { Text(if (practiceSeconds == 15 * 60) "Start 15-minute timer" else "Resume timer") }
-                                OutlinedButton(enabled = !practiceTimerRunning, onClick = {
+                                }) { Text(if (practiceStarted) "Resume timer" else "Start 15-minute timer") }
+                                OutlinedButton(enabled = practiceTimerRunning, onClick = {
                                     practiceTimerRunning = false
+                                }) { Text("Pause") }
+                                OutlinedButton(enabled = !practiceTimerRunning, onClick = {
+                                    practiceStarted = false
                                     practiceSeconds = 15 * 60
                                 }) { Text("Reset timer") }
                             }
@@ -215,7 +220,7 @@ internal fun StudyLearningWorkspace(
                                 Text(item.card.prompt, style = MaterialTheme.typography.titleLarge)
                                 OutlinedTextField(answer, { answer = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
                                     modifier = Modifier.fillMaxWidth(), minLines = 2,
-                                    label = { Text("Your answer") }, enabled = !isBusy && !answerRevealed)
+                                    label = { Text("Your answer") }, enabled = !isBusy && practiceStarted && practiceSeconds > 0 && !answerRevealed)
                                 if (answerRevealed) {
                                     Text("Expected answer: " + item.card.answer)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,7 +233,7 @@ internal fun StudyLearningWorkspace(
                                             }, "Practice result saved.")
                                             completed++; questionIndex++; answer = ""; answerRevealed = false
                                         }) { Text("Missed") }
-                                        Button(enabled = !isBusy, onClick = {
+                                        Button(enabled = !isBusy && practiceSeconds > 0, onClick = {
                                             val graded = StudyLearningEngine.grade(item.card, true, today)
                                             onPersist(allSets.map { set ->
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
