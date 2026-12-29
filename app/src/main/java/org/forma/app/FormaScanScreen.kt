@@ -473,24 +473,59 @@ internal fun FormaCameraCaptureScreen(
                                     return@clickable
                                 }
                                 busy = true
-                                val target = File.createTempFile("forma-scan-", ".jpg", context.cacheDir)
-                                val options = ImageCapture.OutputFileOptions.Builder(target).build()
-                                capture.takePicture(options, ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
-                                    override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                        pages.add(FormaScanPage(target))
-                                        status = "Page " + pages.size + " captured. Continue or save as PDF."
-                                        busy = false
+                                var target: File? = null
+                                try {
+                                    val captureTarget = File.createTempFile(
+                                        "forma-scan-",
+                                        ".jpg",
+                                        context.cacheDir
+                                    )
+                                    target = captureTarget
+                                    val options = ImageCapture.OutputFileOptions.Builder(captureTarget).build()
+                                    capture.takePicture(
+                                        options,
+                                        ContextCompat.getMainExecutor(context),
+                                        object : ImageCapture.OnImageSavedCallback {
+                                            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                                                if (!captureTarget.isFile || captureTarget.length() <= 0L) {
+                                                    if (captureTarget.exists() && !captureTarget.delete()) {
+                                                        android.util.Log.w("FormaScan", "Invalid capture cleanup failed.")
+                                                    }
+                                                    status = "Capture did not produce a usable image. Try again."
+                                                    busy = false
+                                                    return
+                                                }
+                                                pages.add(FormaScanPage(captureTarget))
+                                                status = "Page " + pages.size + " captured. Continue or save as PDF."
+                                                busy = false
+                                            }
+
+                                            override fun onError(exception: ImageCaptureException) {
+                                                if (captureTarget.exists() && !captureTarget.delete()) {
+                                                    android.util.Log.w("FormaScan", "Failed capture cleanup failed.")
+                                                }
+                                                android.util.Log.w(
+                                                    "FormaScan",
+                                                    "Image capture failed: " + exception.javaClass.simpleName
+                                                )
+                                                status = "Capture failed. Check available storage and try again."
+                                                busy = false
+                                            }
+                                        }
+                                    )
+                                } catch (failure: Exception) {
+                                    target?.let { temporaryFile ->
+                                        if (temporaryFile.exists() && !temporaryFile.delete()) {
+                                            android.util.Log.w("FormaScan", "Capture setup cleanup failed.")
+                                        }
                                     }
-                                    override fun onError(exception: ImageCaptureException) {
-                                        target.delete()
-                                        android.util.Log.w(
-                                            "FormaScan",
-                                            "Image capture failed: " + exception.javaClass.simpleName
-                                        )
-                                        status = "Capture failed. Check available storage and try again."
-                                        busy = false
-                                    }
-                                })
+                                    android.util.Log.w(
+                                        "FormaScan",
+                                        "Capture setup failed: " + failure.javaClass.simpleName
+                                    )
+                                    status = "Camera could not capture this page. Check available storage and try again."
+                                    busy = false
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) { Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White)) }
