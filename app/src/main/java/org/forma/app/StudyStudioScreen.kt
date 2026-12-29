@@ -31,6 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -278,20 +282,27 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     var showDeleteSetConfirmation by remember { mutableStateOf(false) }
     val selectedSet = sets.firstOrNull { it.id == selectedSetId }
 
-    BackHandler(enabled = !isBusy, onBack = onClose)
-    LaunchedEffect(Unit) {
-        try {
-            sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
-            storageAvailable = true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            Log.w("FormaStudyStudio", "Encrypted study storage unavailable: " + failure.javaClass.simpleName)
-            errorMessage = "Secure study storage is unavailable on this device. Your study content was not loaded."
-        } finally {
-            isLoading = false
+    fun loadStudyLibrary() {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
+                storageAvailable = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("FormaStudyStudio", "Encrypted study storage unavailable: " + failure.javaClass.simpleName)
+                storageAvailable = false
+                errorMessage = "Secure study storage is unavailable on this device. Your study content was not loaded."
+            } finally {
+                isLoading = false
+            }
         }
     }
+
+    BackHandler(enabled = !isBusy, onBack = onClose)
+    LaunchedEffect(Unit) { loadStudyLibrary() }
 
     fun persist(updated: List<StudySet>, successMessage: String, afterSave: () -> Unit = {}) {
         scope.launch {
@@ -355,7 +366,14 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
             if (isLoading) {
                 Text("Opening encrypted study library…")
             } else if (!storageAvailable && errorMessage != null) {
-                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Text(
+                    errorMessage.orEmpty(),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    color = MaterialTheme.colorScheme.error
+                )
+                OutlinedButton(onClick = { loadStudyLibrary() }, enabled = !isLoading) {
+                    Text("Try secure storage again")
+                }
             } else if (selectedSet == null) {
                 Text("Your study sets", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(
@@ -382,7 +400,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     Text("No study sets yet. Create one to add notes and flashcards.")
                 } else {
                     sets.forEach { set ->
-                        Card(Modifier.fillMaxWidth().clickable {
+                        Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                             selectedSetId = set.id
                             notesDraft = set.notes
                             reviewIndex = 0
@@ -398,7 +416,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
+                    TextButton(enabled = !isBusy, onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
                     TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
                 Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
@@ -454,7 +472,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     Text("Flashcard review", style = MaterialTheme.typography.titleMedium)
                     val safeIndex = reviewIndex.coerceIn(0, selectedSet.flashcards.lastIndex)
                     val card = selectedSet.flashcards[safeIndex]
-                    Card(Modifier.fillMaxWidth().clickable { answerVisible = !answerVisible }) {
+                    Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) { answerVisible = !answerVisible }) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("CARD ${safeIndex + 1} OF ${selectedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
                             Text(if (answerVisible) card.answer else card.prompt, style = MaterialTheme.typography.titleLarge)
@@ -480,7 +498,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     }
                     selectedSet.flashcards.forEachIndexed { index, item ->
                         Row(
-                            Modifier.fillMaxWidth().clickable {
+                            Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                                 reviewIndex = index
                                 answerVisible = false
                             }.padding(vertical = 5.dp),
@@ -511,9 +529,27 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
                 )
             }
-            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            if (isBusy) Text("Saving encrypted study data…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            errorMessage?.let {
+                Text(
+                    it,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            status?.let {
+                Text(
+                    it,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (isBusy) {
+                Text(
+                    "Saving encrypted study data…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

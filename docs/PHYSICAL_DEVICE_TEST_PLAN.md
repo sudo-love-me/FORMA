@@ -414,6 +414,29 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 9. Cancel the password prompt and force-stop/relaunch before retrying. Confirm the password is not restored from a draft, recent-file metadata or logs.
 
 **Expected:** Password processing stays local; the selected PDF is not silently discarded after an incorrect password; reveal/hide does not mutate the value; backgrounding remasks the field; passwords are not persisted or logged; signed output retains the supported PDF encryption/permission state. Record unsupported encryption modes as Not Applicable/Unsupported, not Pass.
+### ATP-021 — Study Studio learning, timers, encrypted persistence and accessibility
+
+**Traceability:** STU-001 through STU-009; FRM-004; FRM-030
+
+Run on both Samsung Galaxy A33 and Galaxy A07 using synthetic study content only.
+
+1. Open Discover → Study Studio while offline. Create a study set with a short title, notes and at least three flashcards. Confirm the set and cards appear.
+2. Save a notes edit and a Feynman explanation. Leave the set, return, and confirm the latest successfully saved content remains.
+3. Review a flashcard. Confirm the question appears before the answer; reveal and hide the answer using both the card and labelled control. Navigate previous/next and select a card from the list.
+4. Use Blank page. Enter a response before revealing reference notes. Confirm learner text and reference content are distinct and that clearing the response does not alter saved notes.
+5. Use Due review. Confirm a correct self-assessment advances the Leitner box and a missed response returns the card to Box 1. Confirm the displayed schedule matches 1/2/4/9/14-day intervals.
+6. Start a 15-minute practice test. Pause after a short interval, wait while paused, then resume. Confirm the countdown resumes from the preserved remaining time rather than continuing while paused. Switch to another method while running, return, and confirm the timer remains paused with accurate remaining time. Reset and complete/timeout behavior using a test build or controlled test clock if available; do not wait 15 minutes unless needed.
+7. Start a focus session and a break. Confirm pause/resume, reset, mode-exit pause, and the long-break recommendation after four completed focus blocks. Confirm the timer does not continue in the background after leaving its mode.
+8. Force-stop and relaunch FORMA. Confirm study sets, notes, flashcards, Leitner progress, Feynman text and concept-map text are restored. Confirm timers are not restored and are documented as in-memory only.
+9. With TalkBack enabled, navigate all six methods, flashcard review, timer controls, save/delete actions and error/status messages. Confirm tappable cards announce as buttons, controls have meaningful labels, state changes are announced, and reading order is logical.
+10. Increase font/display size and test portrait and landscape where supported. Confirm fields, method selectors, timer controls, progress and action buttons remain reachable without clipping or horizontal scrolling.
+11. Enable Android's reduced-animation setting (or remove animations at system level if that is the device's supported control). Navigate between methods and reveal answers. Record whether transitions appropriately reduce or stop motion; any unsupported behavior is a defect to report, not an assumed Pass.
+12. If safely reproducible, make secure storage unavailable or use a test installation with invalidated Keystore state. Confirm Study Studio fails closed, does not show plaintext fallback, offers a retry path, and never reports a failed save as successful. Do not delete production/user study data to create this condition.
+
+**Expected:** Study workflows preserve the approved learning rules and remain offline. Timer pause/resume and mode exit use accurate remaining time. Encrypted study data survives process restart; timer state does not. TalkBack, larger text and system motion settings do not make core controls inaccessible. Storage/key failures preserve fail-closed behavior and truthful status.
+
+**Record:** Device/model, Android version, app commit, TalkBack/font/motion settings, timer action sequence, observed results, and any defect. Do not capture private study content in screenshots or logs.
+ 
 ## 10. Result status for current devices
 
 No physical-device execution is claimed by this plan. All cases remain Not Run until completed on the actual Galaxy A33 and Galaxy A07. Record emulator/CI results separately.
