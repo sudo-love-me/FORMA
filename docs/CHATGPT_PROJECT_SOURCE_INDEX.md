@@ -76,7 +76,7 @@ The links below point to the repository's `main` branch. The source index itself
 | [Test Strategy](TEST_STRATEGY.md) | Test levels, required workflow coverage, physical-device expectations, exit criteria, and evidence format. |
 | [Requirements Traceability](TRACEABILITY.md) | Maps requirements to implementation and verification status; distinguish implemented from verified and partial. |
 | [Verification Log](VERIFICATION_LOG.md) | Recorded verification evidence. Confirm exact commit, run, scope, and skipped checks. |
-| [Architecture Decision Records](decisions/) | Accepted, proposed, and superseded technical decisions. Check each ADR's status; a proposed ADR is not an approval. |
+| [Architecture Decision Records](adr/) | Accepted, proposed, and superseded technical decisions. Check each ADR's status; a proposed ADR is not an approval. |
 
 ## 5. How an AI assistant must use these sources
 
