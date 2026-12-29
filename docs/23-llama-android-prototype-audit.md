@@ -103,7 +103,7 @@ The standalone `:prototype-android` application is a separate installable Androi
 
 The dependency-free `:prototype-core` parser validates the GGUF magic/version, bounded tensor and metadata counts, unique keys, strict UTF-8, supported scalar types, bounded arrays/strings and an 8 MiB metadata inspection budget. It reports architecture, optional model name, tensor count, metadata count and optional context length. It does not parse tensor descriptors or prove that tensor payloads are valid or safe for native execution. This prototype accepts single-file GGUF only: the presence of `split.count` or `split.no` metadata is rejected before native loading, and the staged artifact is deleted on rejection. Valid imports remain app-private; this prototype has no in-app model-removal UI yet.
 
-Android CI builds the standalone app, runs lint and synthetic metadata tests, and verifies emulator installation/launch and JNI initialization. These checks do not execute model inference. Physical-device SAF-provider testing remains separate.
+Android CI builds the standalone app, runs lint and synthetic metadata tests, verifies emulator installation/launch and JNI initialization, and runs a real offline llama.cpp inference smoke using a separately pinned CI-only GGUF fixture. Physical-device SAF-provider and target-device inference/performance testing remain separate.
 
 ## 10. Native CPU inference implementation
 
@@ -121,7 +121,7 @@ Before tokenization, generation obtains the model's default chat template with `
 
 The metadata parser rejects `split.count` and `split.no`; regression fixtures cover both markers. This intentionally limits the prototype to a single physical GGUF file. Split-model support would require an explicit multi-file import and ordering design and must not be inferred from one selected shard.
 
-This implementation compiles and packages the native runtime but does not include a model artifact. The prototype UI supports explicit model loading, prompt submission, bounded streaming output and cancellation. Model file paths are checked against the canonical app-private prototype directory. A native cancellation or decode failure unloads the context rather than reusing a potentially uncertain inference state. CI #1452 verified the earlier native initialization smoke on x86_64 emulator, but it did not run a real model because no weights are included. The new chat-template and extended-batch changes require their own exact-head CI verification. Actual inference must be demonstrated with a separately licensed, user-supplied GGUF on physical A33/A07 devices before claiming target-device success or choosing a production model.
+This implementation compiles and packages the native runtime but does not include a model artifact. The prototype UI supports explicit model loading, prompt submission, bounded streaming output and cancellation. Model file paths are checked against the canonical app-private prototype directory. A native cancellation or decode failure unloads the context rather than reusing a potentially uncertain inference state. CI #1470 now verifies actual model loading, chat-template formatting, tokenization, CPU decode and generated-token streaming on an x86_64 emulator using the separately pinned CI-only fixture described in Section 11. This establishes an end-to-end emulator inference path only. Actual inference, cancellation latency, memory use, thermal/battery behaviour and repeated load/unload stability must still be measured on the exact physical A33/A07 variants before claiming target-device success or choosing a production model.
 
 ## 11. CI-only real-inference fixture
 
@@ -144,3 +144,27 @@ This emulator inference test validates a real model load and generation path but
 - Android sample JNI implementation: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 - llama.cpp licence at the inspected revision: MIT; preserve the full notice in any copied or distributed source/binary package.
 - LiteRT-LM Kotlin API: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
+
+
+## 13. Exact-head CI verification — run #1470
+
+**Workflow:** Android CI, run [#1470](https://github.com/sudo-love-me/FORMA/actions/runs/52540675362)  
+**Run ID:** `52540675362`  
+**Verified head:** `89a893650d4a2dd6ea35cc4f03829a7d31433f0f`  
+**Branch:** `ai/llama-android-prototype`  
+**Conclusion:** `success` (2026-12-29)
+
+All applicable jobs completed successfully:
+
+- Dependency vulnerability review.
+- Locked dependency verification, Android build, unit tests and Android lint.
+- Emulator instrumentation tests.
+- FORMA installation and launch on the emulator.
+- Real offline llama.cpp inference using the CI-only Qwen3 fixture, including model load and generated-token streaming.
+- OSV dependency vulnerability scan.
+
+The dependency-review prerequisite job was skipped by the workflow's configured event conditions; it is not represented as a passed review. The separate dependency vulnerability review and OSV scan both passed.
+
+The run verifies only the exact commit above. It does not establish physical-device compatibility or performance, validate SAF behaviour across device-specific document providers, approve a model for production, or authorize integration into the production app.
+
+**Next gate:** physical-device evaluation on the exact Samsung Galaxy A33 and A07 variants, recording model/SKU, SoC, RAM, ABI, Android/API level and free storage before testing. Measure cold load, time-to-first-token, generation throughput, peak memory, cancellation latency, repeated load/unload, thermal/battery behaviour and low-storage/error recovery. Preserve the production minSdk 26 boundary; the prototype remains a separate API 33+ application.
