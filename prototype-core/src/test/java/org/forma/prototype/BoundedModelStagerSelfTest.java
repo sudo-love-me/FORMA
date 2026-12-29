@@ -19,6 +19,7 @@ public final class BoundedModelStagerSelfTest {
             malformedAndTruncatedHeadersAreRejected(root);
             sourceFailureIsPropagatedAndCleaned(root);
             identicalModelIsDeduplicated(root);
+            concurrentIdenticalImportsAreSerialized(root);
             invalidLimitsAreRejected();
             System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
         } finally {
@@ -81,6 +82,49 @@ public final class BoundedModelStagerSelfTest {
         Files.write(first.path(), new byte[] {1, 2, 3});
         expectIo(() -> stager.stage(new ByteArrayInputStream(model), root));
         check(partials(root) == 0, "tampered existing artifact is not reused");
+    }
+
+    private static void concurrentIdenticalImportsAreSerialized(Path root) throws Exception {
+        byte[] model = validModel(256);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Path> firstPath = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Path> secondPath = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+
+        Thread first = new Thread(() -> concurrentStage(model, root, ready, start, firstPath, failure));
+        Thread second = new Thread(() -> concurrentStage(model, root, ready, start, secondPath, failure));
+        first.start();
+        second.start();
+        ready.await();
+        start.countDown();
+        first.join(10_000);
+        second.join(10_000);
+
+        check(!first.isAlive() && !second.isAlive(), "concurrent imports complete within timeout");
+        if (failure.get() != null) throw new AssertionError("Concurrent staging failed", failure.get());
+        check(firstPath.get() != null && firstPath.get().equals(secondPath.get()),
+                "concurrent identical imports resolve to one content-addressed artifact");
+        check(partials(root) == 0, "concurrent imports leave no partial files");
+    }
+
+    private static void concurrentStage(
+            byte[] model,
+            Path root,
+            java.util.concurrent.CountDownLatch ready,
+            java.util.concurrent.CountDownLatch start,
+            java.util.concurrent.atomic.AtomicReference<Path> result,
+            java.util.concurrent.atomic.AtomicReference<Throwable> failure
+    ) {
+        ready.countDown();
+        try {
+            start.await();
+            var artifact = new BoundedModelStager(model.length)
+                    .stage(new ByteArrayInputStream(model), root);
+            result.set(artifact.path());
+        } catch (Throwable problem) {
+            failure.compareAndSet(null, problem);
+        }
     }
 
     private static void invalidLimitsAreRejected() {
