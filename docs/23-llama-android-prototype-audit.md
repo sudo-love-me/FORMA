@@ -1,0 +1,99 @@
+# Isolated llama.cpp Android prototype — upstream integration audit
+
+**Status:** Prototype implementation authorised by the existing ADR; production integration is not approved.  
+**Audit date:** 2026-12-29  
+**FORMA baseline:** `9961cf91cc9985afbb8c887c367714696ccc7340`  
+**Upstream llama.cpp revision inspected:** `3234c400b5191de9bab75da54f77ef7c700f6f34` (master at audit time)
+
+## 1. Decision boundary
+
+ADR-001 in `docs/19-adr-local-ai-runtime-prototype.md` selects llama.cpp for the first isolated LLM prototype and keeps LiteRT-LM as a challenger. This document does not change that decision and does not approve a production dependency, model, model distribution method, or user-facing AI feature.
+
+The prototype must remain isolated from the production FORMA application. It must not add a model to the app bundle, request network access, download a model, or alter existing document workflows. Model input is user-selected from local storage and copied into app-private storage only after bounded validation.
+
+## 2. Upstream Android integration reviewed
+
+The current upstream Android guide describes the following Kotlin-facing integration:
+
+1. Parse GGUF metadata with `GgufMetadataReader`.
+2. Obtain an `InferenceEngine` through the `AiChat` facade.
+3. Load the selected model from an app-private filesystem path.
+4. Submit a prompt and collect generated tokens through Kotlin `Flow`.
+
+The example library provides `StateFlow` engine states, model load/unload operations, prompt generation, and cleanup methods. Its Android library build currently specifies compile SDK 36, NDK 29.0.13113456, CMake 3.31.6, and minimum SDK 33. It builds `arm64-v8a` and `x86_64`.
+
+FORMA's current app baseline is minSdk 26, compileSdk 36, AGP 9.5.3, Kotlin 2.5.0, and Gradle 9.6.0. The upstream library's minSdk 33 therefore cannot be added to the existing app without raising the app's minimum Android version. The prototype must be a separate application/module boundary until device compatibility and API requirements are resolved.
+
+## 3. Upstream sample code-review findings
+
+The sample is a useful integration reference, not a production-ready FORMA adapter. The following issues must be addressed before it is used as the prototype implementation:
+
+- The native sample uses process-global model, context, batch, chat-template, and sampler pointers. Operations must remain serial and ownership/cleanup must be made explicit.
+- The native sample configures an 8,192-token context and 512-token batch. These defaults are not an acceptable memory budget for the target-device evaluation without controlled reduction and measurement.
+- The Kotlin wrapper exposes a token `Flow`, but the prototype must bound prompt bytes and generated-token count before calling native code. Flow cancellation must stop generation at a documented safe boundary and restore a valid engine state.
+- In the inspected wrapper, a non-zero native user-prompt processing result returns from the flow while the state is still `ProcessingUserPrompt`. This leaves subsequent calls in a stuck state.
+- The error cleanup path resets the Kotlin state but does not establish that partially allocated native model/context resources were released. Failure during load or prepare must have explicit native rollback.
+- The wrapper's `cleanUp()` uses `runBlocking` on the inference dispatcher. Callers must not invoke blocking cleanup from the Android main thread or while a generation job still owns the engine.
+- Upstream Kotlin and native logging includes model paths and prompt/system-prompt content. FORMA must remove content/path logging and retain only structured, non-PII diagnostic events.
+- JNI calls and native allocation failures must be translated into bounded, safe errors; native pointers must be nulled after release and never freed twice.
+
+These are prototype hardening requirements, not claims that upstream has accepted or fixed them.
+
+## 4. Memory and execution budget
+
+The prototype will use conservative, explicit limits rather than the upstream defaults. Exact values are implementation parameters and must be reported with benchmark results:
+
+- A small, documented maximum GGUF file size for import.
+- Bounded streaming copy into an app-private temporary file; reject early when the byte limit is exceeded.
+- Verify GGUF magic/metadata before model load; do not trust filename, MIME type, or metadata strings as proof of model safety.
+- CPU-only baseline first; no GPU/NPU acceleration assumption.
+- A small context and batch configuration, with a strict prompt-byte and output-token cap.
+- One loaded model and one active inference operation at a time.
+- No model load on application startup.
+- Explicit unload and temporary-file cleanup on cancellation, lifecycle exit, and every failure path.
+- Measure process PSS/RSS and native heap where available. A configured context/file cap is a resource budget, not a guarantee against OS-level OOM; report observed peaks and failures honestly.
+
+The initial prototype will not claim a hard process-memory ceiling unless the selected runtime exposes and enforces one.
+
+## 5. Offline and privacy boundary
+
+- No `INTERNET` permission, HTTP client, remote model catalogue, telemetry, or cloud fallback.
+- Model selection uses Android's Storage Access Framework.
+- Any imported model is staged only in app-private storage, with a bounded copy, integrity check, atomic finalization, and cleanup of incomplete files.
+- Prompts and generated text stay in memory and are not persisted or logged.
+- Treat GGUF metadata, model names, prompt content, and model output as untrusted.
+- The prototype cannot execute tools, invoke application actions, access arbitrary paths, or modify user documents.
+
+## 6. Prototype acceptance gates
+
+The isolated prototype is not considered demonstrated until all applicable gates have evidence:
+
+1. Reproducible native build pinned to an exact upstream llama.cpp commit and preserving the MIT licence notice.
+2. Successful local model import and metadata validation without network access.
+3. Successful prompt inference and token streaming with network disabled.
+4. Explicit context, batch, prompt, output-token, model-file, and concurrency bounds.
+5. Cancellation test proving generation stops promptly, engine state remains usable or safely unloads, and no native resource is freed while in use.
+6. Invalid/truncated/unsupported GGUF, unreadable source, insufficient storage, model-load failure, native decode failure, cancellation, and lifecycle interruption all fail safely.
+7. No prompt, output, model path, or document content in logs.
+8. Automated tests for validation, state transitions, cancellation orchestration, resource cleanup, and failure recovery.
+9. CI build/test evidence on the exact latest commit SHA.
+10. Physical-device measurements on the exact Galaxy A33 and A07 variants: SoC, RAM, ABI, Android/API level, free storage, cold load, time-to-first-token, tokens/second, peak memory, thermal/battery behaviour, cancellation latency, and repeated-run stability.
+
+CI compilation and emulator tests do not prove actual model inference or target-device performance. Physical-device inference evidence is mandatory before runtime selection or production integration.
+
+## 7. Model and device approvals still open
+
+- No exact GGUF artifact is approved. A candidate model name or upstream model-card licence does not automatically clear the quantised GGUF file for redistribution. The prototype must not bundle or download model weights.
+- Exact A33/A07 model numbers, SoCs, RAM, ABI, Android versions, and available storage must be recorded before interpreting performance or compatibility results.
+- The separate prototype minimum SDK must be reconciled with those device OS versions. Do not raise FORMA's production minSdk as a side effect of this experiment.
+- LiteRT-LM remains a challenger. Its current Kotlin API has a separate `.litertlm` model format and its own model/runtime/toolchain requirements; it is not a drop-in replacement for GGUF or the llama.cpp adapter.
+
+## 8. Upstream references
+
+- llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/docs/android.md
+- Android sample library build: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/build.gradle.kts
+- Android sample Kotlin engine: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt
+- Android sample JNI implementation: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+- llama.cpp licence at the inspected revision: MIT; preserve the full notice in any copied or distributed source/binary package.
+- LiteRT-LM Kotlin API: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
+
