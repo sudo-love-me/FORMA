@@ -225,8 +225,12 @@ internal fun saveAndVerifyDocx(context: Context, destination: Uri, bytes: ByteAr
     runCatching { RecentDocumentStore.remember(context, destination) }
 }
 
-private class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
-    private val content = StringBuilder(minOf(maximumCharacters.coerceAtLeast(0), 16_384))
+internal class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
+    init {
+        require(maximumCharacters >= 0) { "The text output limit cannot be negative." }
+    }
+
+    private val content = StringBuilder(minOf(maximumCharacters, 16_384))
 
     override fun write(buffer: CharArray, offset: Int, length: Int) {
         require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {

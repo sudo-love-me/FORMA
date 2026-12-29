@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.zip.ZipInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -177,6 +178,31 @@ class FormaDocumentStudioValidationTest {
         }
         assertTrue(entries.containsKey("[Content_Types].xml"))
         assertTrue(entries["word/document.xml"].orEmpty().contains("Hello FORMA"))
+    }
+
+    @Test
+    fun pdfToWordWriterAcceptsTextUpToExactLimit() {
+        val writer = PdfToWordBoundedWriter(4)
+        writer.write("ab", 0, 2)
+        writer.write(charArrayOf('c', 'd'), 0, 2)
+
+        assertTrue(writer.toString() == "abcd")
+    }
+
+    @Test(expected = IOException::class)
+    fun pdfToWordWriterRejectsTextBeyondLimit() {
+        val writer = PdfToWordBoundedWriter(3)
+        writer.write("abcd", 0, 4)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pdfToWordWriterRejectsInvalidStringBounds() {
+        PdfToWordBoundedWriter(8).write("abc", 2, 2)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun pdfToWordWriterRejectsNegativeLimit() {
+        PdfToWordBoundedWriter(-1)
     }
 
     @Test
