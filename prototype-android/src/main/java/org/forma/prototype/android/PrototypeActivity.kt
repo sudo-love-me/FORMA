@@ -152,7 +152,7 @@ class PrototypeActivity : Activity() {
                 require(!Files.isSymbolicLink(modelFile.toPath()) && Files.isRegularFile(canonicalModel.toPath())) {
                     "Smoke model must be a regular, non-symbolic-link file."
                 }
-                val modelSize = Files.size(canonicalModel)
+                val modelSize = Files.size(canonicalModel.toPath())
                 require(modelSize in 24L..MAX_MODEL_BYTES) { "Smoke model size is outside supported bounds." }
                 val metadata = withContext(Dispatchers.IO) { GgufMetadataReader().read(canonicalModel.toPath()) }
                 require(metadata.architecture() == "qwen3") { "Smoke model architecture is not the pinned Qwen3 test architecture." }
