@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <climits>
 #include <cstring>
 #include <mutex>
 #include <new>

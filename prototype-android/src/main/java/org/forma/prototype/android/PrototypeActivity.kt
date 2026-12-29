@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.util.Log
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -24,7 +23,6 @@ import org.forma.prototype.BoundedModelStager
 import org.forma.prototype.GgufMetadataReader
 import java.io.IOException
 import java.io.File
-import java.io.InputStream
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,7 +49,9 @@ class PrototypeActivity : Activity() {
         super.onCreate(savedInstanceState)
         engine = try {
             LocalInferenceEngine(File(filesDir, "prototype-models"))
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
+            null
+        } catch (_: UnsatisfiedLinkError) {
             null
         }
 
