@@ -181,22 +181,12 @@ class FormaDocumentStudioValidationTest {
 
     @Test
     fun pageEditingOutputStreamAcceptsWritesUpToExactByteLimit() {
-        val destination = ByteArrayOutputStream()
-        PageEditingBoundedOutputStream(4).use { output ->
-            output.write(byteArrayOf(1, 2), 0, 2)
-            output.write(3)
-            output.write(byteArrayOf(4), 0, 1)
-        }
+        val output = PageEditingBoundedOutputStream(4)
+        output.write(byteArrayOf(1, 2), 0, 2)
+        output.write(3)
+        output.write(byteArrayOf(4), 0, 1)
 
-        assertTrue(destination.size() == 0)
-        val verified = ByteArrayOutputStream()
-        PageEditingBoundedOutputStream(4).use { output ->
-            output.write(byteArrayOf(1, 2))
-            output.write(3)
-            output.write(byteArrayOf(4))
-            verified.write(output.toByteArray())
-        }
-        assertTrue(verified.toByteArray().contentEquals(byteArrayOf(1, 2, 3, 4)))
+        assertTrue(output.toByteArray().contentEquals(byteArrayOf(1, 2, 3, 4)))
     }
 
     @Test(expected = IllegalArgumentException::class)
