@@ -371,7 +371,6 @@ internal fun PageEditingStudioScreen(
                                     modifier = Modifier.align(Alignment.BottomStart)
                                         .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
                                 )
-                                }
                             }
                         } else {
                             Box(Modifier.fillMaxWidth().heightIn(min = 220.dp), contentAlignment = Alignment.Center) {
