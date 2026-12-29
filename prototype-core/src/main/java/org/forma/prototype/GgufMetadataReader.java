@@ -58,6 +58,12 @@ public final class GgufMetadataReader {
                 if (key.isEmpty() || !keys.add(key)) {
                     throw new IOException("GGUF metadata contains an empty or duplicate key.");
                 }
+                // This prototype stages one physical GGUF file only. Reject shard metadata
+                // before native loading; silently accepting one shard would produce an
+                // incomplete model and may trigger unsafe native assumptions.
+                if ("split.count".equals(key) || "split.no".equals(key)) {
+                    throw new IOException("Split GGUF models are not supported by this prototype.");
+                }
                 int type = reader.readInt32();
                 Object value = reader.readValue(type, 0);
                 if ("general.architecture".equals(key) && value instanceof String) {
