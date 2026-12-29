@@ -83,6 +83,27 @@ private const val PAGE_EDITING_MAX_OUTPUT_BYTES = 50L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PAGE_EDITING_LOG_TAG = "FormaPageEditing"
 
+
+internal data class PageEditingThumbnailSize(val width: Int, val height: Int)
+
+internal fun calculatePageEditingThumbnailSize(
+    pageWidth: Int,
+    pageHeight: Int,
+    maximumDimension: Int = 180
+): PageEditingThumbnailSize {
+    require(pageWidth > 0 && pageHeight > 0) { "PDF page dimensions must be positive." }
+    require(maximumDimension in 1..512) { "Thumbnail dimensions must be between 1 and 512 pixels." }
+    val scale = minOf(
+        maximumDimension.toFloat() / pageWidth.toFloat(),
+        maximumDimension.toFloat() / pageHeight.toFloat(),
+        1f
+    )
+    return PageEditingThumbnailSize(
+        width = (pageWidth * scale).toInt().coerceAtLeast(1),
+        height = (pageHeight * scale).toInt().coerceAtLeast(1)
+    )
+}
+
 internal class PageEditingBoundedOutputStream(
     private val maximumBytes: Int
 ) : ByteArrayOutputStream() {
@@ -174,6 +195,9 @@ internal fun PageEditingStudioScreen(
                     selectedPage = 0
                     pageInput = "1"
                     annotation = ""
+                    showNotePreview = false
+                    appliedAnnotation = ""
+                    appliedPage = -1
                     preview = firstPagePreview
                     status = "Page 1 of " + loaded.second + "."
                 } catch (failure: InvalidPasswordException) {
@@ -708,15 +732,8 @@ private suspend fun renderPageEditingThumbnail(context: Context, bytes: ByteArra
             PdfRenderer(descriptor).use { renderer ->
                 require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is outside the document." }
                 renderer.openPage(pageIndex).use { page ->
-                    val maximumDimension = 180
-                    val scale = minOf(
-                        maximumDimension.toFloat() / page.width.toFloat(),
-                        maximumDimension.toFloat() / page.height.toFloat(),
-                        1f
-                    )
-                    val width = (page.width * scale).toInt().coerceAtLeast(1)
-                    val height = (page.height * scale).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                    val size = calculatePageEditingThumbnailSize(page.width, page.height)
+                    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.RGB_565)
                     try {
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         coroutineContext.ensureActive()
