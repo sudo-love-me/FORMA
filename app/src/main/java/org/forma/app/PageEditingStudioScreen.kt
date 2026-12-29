@@ -8,7 +8,16 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +25,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,10 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -103,6 +120,9 @@ internal fun PageEditingStudioScreen(
     var pageInput by remember { mutableStateOf("1") }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var annotation by remember { mutableStateOf("") }
+    var showNotePreview by remember { mutableStateOf(false) }
+    var appliedAnnotation by remember { mutableStateOf("") }
+    var appliedPage by remember { mutableStateOf(-1) }
     var pendingOutput by remember { mutableStateOf<ByteArray?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -208,73 +228,158 @@ internal fun PageEditingStudioScreen(
         }
     }
 
+    fun selectPage(targetPage: Int, bytes: ByteArray) {
+        if (targetPage !in 0 until pageCount || busy) return
+        selectedPage = targetPage
+        pageInput = (targetPage + 1).toString()
+        annotation = ""
+        showNotePreview = false
+        appliedAnnotation = ""
+        appliedPage = -1
+        renderSelectedPage(bytes, targetPage)
+    }
+
+    val noteAppliedForCurrentPage = appliedPage == selectedPage && appliedAnnotation.isNotBlank()
+    val workingBytes = pendingOutput ?: sourceBytes
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Page Editing Studio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                    Text("PDF page notes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("FORMA", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("DOCUMENT STUDIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = onClose, enabled = !busy) { Text("Close") }
             }
-            Text(
-                "Review pages and add a short text note to a selected page. FORMA creates a separate PDF copy; it never overwrites the source.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedButton(
-                onClick = { openPdf.launch(arrayOf("application/pdf")) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (sourceBytes == null) "Choose PDF" else "Choose a different PDF") }
 
-            val currentPreview = preview
-            if (currentPreview != null) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(sourceName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Image(
-                            bitmap = currentPreview.asImageBitmap(),
-                            contentDescription = "Preview of PDF page ${selectedPage + 1}",
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
-                                .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Page Editing", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text("Add a text note to a selected PDF page.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                        Text("PDF", modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (sourceBytes == null) "No document selected" else sourceName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2
                         )
+                        Text(
+                            if (sourceBytes == null) "Choose a local PDF to begin" else "$pageCount pages · Original document",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy) {
+                        Text(if (sourceBytes == null) "Choose" else "Change")
+                    }
+                }
+            }
+
+            if (sourceBytes == null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Your document workspace", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Select a PDF stored on your device. FORMA works on a local copy and keeps the original unchanged.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy) { Text("Choose PDF") }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Document preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Page " + (selectedPage + 1) + " of " + pageCount, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                val currentPreview = preview
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (currentPreview != null) {
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(max = 560.dp)
+                                    .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Image(
+                                    bitmap = currentPreview.asImageBitmap(),
+                                    contentDescription = "Preview of PDF page " + (selectedPage + 1),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                AnimatedVisibility(
+                                    visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                                    enter = fadeIn() + slideInVertically { it / 3 },
+                                    exit = fadeOut() + slideOutVertically { it / 3 }
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        shape = RoundedCornerShape(6.dp),
+                                        shadowElevation = 3.dp
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("ADDED NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Text(annotation, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Box(Modifier.fillMaxWidth().heightIn(min = 220.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(
-                                onClick = {
-                                    val bytes = pendingOutput ?: sourceBytes
-                                    if (bytes != null && selectedPage > 0) {
-                                        selectedPage -= 1
-                                        pageInput = (selectedPage + 1).toString()
-                                        renderSelectedPage(bytes, selectedPage)
-                                    }
-                                },
+                                onClick = { val bytes = workingBytes; if (bytes != null && selectedPage > 0) selectPage(selectedPage - 1, bytes) },
                                 enabled = !busy && selectedPage > 0
                             ) { Text("Previous") }
-                            Text("Page ${selectedPage + 1} / ${pageCount}", style = MaterialTheme.typography.labelLarge)
+                            Text("Page " + (selectedPage + 1) + " / " + pageCount, style = MaterialTheme.typography.labelLarge)
                             OutlinedButton(
-                                onClick = {
-                                    val bytes = pendingOutput ?: sourceBytes
-                                    if (bytes != null && selectedPage < pageCount - 1) {
-                                        selectedPage += 1
-                                        pageInput = (selectedPage + 1).toString()
-                                        renderSelectedPage(bytes, selectedPage)
-                                    }
-                                },
+                                onClick = { val bytes = workingBytes; if (bytes != null && selectedPage < pageCount - 1) selectPage(selectedPage + 1, bytes) },
                                 enabled = !busy && selectedPage < pageCount - 1
                             ) { Text("Next") }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = pageInput,
-                                onValueChange = { pageInput = it.take(10) },
+                                onValueChange = { pageInput = it.filter(Char::isDigit).take(10) },
                                 modifier = Modifier.weight(1f),
                                 label = { Text("Go to page") },
                                 singleLine = true,
@@ -283,13 +388,9 @@ internal fun PageEditingStudioScreen(
                             Button(
                                 onClick = {
                                     val target = parsePdfPageNumber(pageInput, pageCount)
-                                    val bytes = pendingOutput ?: sourceBytes
-                                    if (target == null) {
-                                        status = "Enter a page number from 1 to ${pageCount}."
-                                    } else if (bytes != null) {
-                                        selectedPage = target
-                                        renderSelectedPage(bytes, target)
-                                    }
+                                    val bytes = workingBytes
+                                    if (target == null) status = "Enter a page number from 1 to " + pageCount + "."
+                                    else if (bytes != null) selectPage(target, bytes)
                                 },
                                 enabled = !busy
                             ) { Text("Go") }
@@ -297,20 +398,65 @@ internal fun PageEditingStudioScreen(
                     }
                 }
 
+                Text("Page navigator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Select a page to edit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val thumbnailSource = workingBytes
+                if (thumbnailSource != null) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(pageCount, key = { it }) { pageIndex ->
+                            PageEditingThumbnail(
+                                bytes = thumbnailSource,
+                                pageIndex = pageIndex,
+                                selected = pageIndex == selectedPage,
+                                enabled = !busy,
+                                onClick = { selectPage(pageIndex, thumbnailSource) }
+                            )
+                        }
+                    }
+                }
+
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("Add a text note", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Add a text note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Page " + (selectedPage + 1), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(
+                            "This note will be placed near the lower-left of the selected page in your exported copy.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         OutlinedTextField(
                             value = annotation,
-                            onValueChange = { annotation = it.take(120) },
+                            onValueChange = { annotation = it.take(120); showNotePreview = false },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Note text") },
-                            supportingText = { Text("Up to 120 basic English characters. Added near the lower-left of the selected page.") },
+                            supportingText = { Text(annotation.length.toString() + "/120 characters · Basic English letters, numbers and punctuation") },
+                            enabled = !busy && !noteAppliedForCurrentPage,
                             singleLine = true
                         )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                when {
+                                    noteAppliedForCurrentPage -> "Added to working copy"
+                                    annotation.isNotBlank() -> "Unsaved draft"
+                                    else -> "No note entered"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (noteAppliedForCurrentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (noteAppliedForCurrentPage) {
+                                Text("Page " + (appliedPage + 1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { showNotePreview = !showNotePreview },
+                            enabled = !busy && !noteAppliedForCurrentPage && annotation.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (showNotePreview) "Hide note preview" else "Preview note on page") }
                         Button(
                             onClick = {
-                                val bytes = pendingOutput ?: sourceBytes
+                                val bytes = workingBytes
                                 if (bytes == null) {
                                     status = "Choose a PDF first."
                                 } else {
@@ -322,24 +468,27 @@ internal fun PageEditingStudioScreen(
                                     }
                                     if (validatedText != null) {
                                         busy = true
-                                        status = "Adding the note to page ${selectedPage + 1}…"
+                                        status = "Adding the note to page " + (selectedPage + 1) + "…"
                                         scope.launch {
                                             try {
                                                 val generated = withContext(Dispatchers.IO) {
                                                     addPageEditingAnnotation(context, bytes, selectedPage, validatedText)
                                                 }
                                                 pendingOutput = generated
+                                                appliedAnnotation = validatedText
+                                                appliedPage = selectedPage
+                                                showNotePreview = false
                                                 try {
                                                     val updatedPreview = withContext(Dispatchers.IO) {
                                                         renderPageEditingPreview(context, generated, selectedPage)
                                                     }
                                                     preview = updatedPreview
-                                                    status = "Note added to the selected page. Review the updated preview and save a separate copy."
+                                                    status = "Note added to the working copy. Review it before exporting."
                                                 } catch (cancelled: CancellationException) {
                                                     throw cancelled
                                                 } catch (previewFailure: Exception) {
                                                     Log.w(PAGE_EDITING_LOG_TAG, "Edited PDF preview refresh failed: " + previewFailure.javaClass.simpleName)
-                                                    status = "The note was added. Preview refresh failed, but the separate PDF copy is ready to save."
+                                                    status = "The note was added to the working copy, but preview refresh failed. You can still export the separate copy."
                                                 }
                                             } catch (failure: InvalidPasswordException) {
                                                 status = "This PDF is encrypted. Password-protected PDF editing is not currently verified on this device."
@@ -355,21 +504,25 @@ internal fun PageEditingStudioScreen(
                                     }
                                 }
                             },
-                            enabled = !busy && annotation.isNotBlank(),
+                            enabled = !busy && annotation.isNotBlank() && !noteAppliedForCurrentPage,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Add note to page") }
+                        ) { Text(if (noteAppliedForCurrentPage) "Note added to working copy" else "Add note to page") }
                     }
                 }
-            }
 
-            val readyOutput = pendingOutput
-            if (readyOutput != null && !busy) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Review edited copy", style = MaterialTheme.typography.titleMedium)
-                        Text("${readyOutput.size} bytes generated. Save it as a new PDF file.", style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { savePdf.launch(pageEditingOutputName(sourceName)) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Save separate PDF copy")
+                val readyOutput = pendingOutput
+                if (readyOutput != null && !busy) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("Export edited document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Your original PDF stays unchanged. Export creates a separate PDF copy.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = { savePdf.launch(pageEditingOutputName(sourceName)) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Export edited PDF")
+                            }
                         }
                     }
                 }
@@ -382,7 +535,72 @@ internal fun PageEditingStudioScreen(
                 }
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text("Original document protected · Local-first workflow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+
+@Composable
+private fun PageEditingThumbnail(
+    bytes: ByteArray,
+    pageIndex: Int,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var thumbnail by remember(bytes, pageIndex) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(bytes, pageIndex) {
+        try {
+            thumbnail = withContext(Dispatchers.IO) {
+                renderPageEditingThumbnail(context, bytes, pageIndex)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(PAGE_EDITING_LOG_TAG, "Page thumbnail failed: " + failure.javaClass.simpleName)
+        }
+    }
+    DisposableEffect(thumbnail) {
+        val bitmapToDispose = thumbnail
+        onDispose { bitmapToDispose?.recycle() }
+    }
+    Column(
+        modifier = Modifier.width(72.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(9.dp)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        val image = thumbnail
+        if (image != null) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = "Select page " + (pageIndex + 1),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.toFloat())
+            )
+        } else {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(0.72f).background(MaterialTheme.colorScheme.surfaceContainerLow),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            }
+        }
+        Text(
+            (pageIndex + 1).toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }
 
@@ -471,6 +689,48 @@ private suspend inline fun <T> withPageEditingPdfDocument(
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
             Log.w(PAGE_EDITING_LOG_TAG, "Temporary PDF processing file could not be deleted.")
+        }
+    }
+}
+
+
+private suspend fun renderPageEditingThumbnail(context: Context, bytes: ByteArray, pageIndex: Int): Bitmap {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
+    val file = File.createTempFile("forma-page-thumb-", ".pdf", context.cacheDir)
+    try {
+        FileOutputStream(file).use { output ->
+            output.write(bytes)
+            output.fd.sync()
+        }
+        coroutineContext.ensureActive()
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is outside the document." }
+                renderer.openPage(pageIndex).use { page ->
+                    val maximumDimension = 180
+                    val scale = minOf(
+                        maximumDimension.toFloat() / page.width.toFloat(),
+                        maximumDimension.toFloat() / page.height.toFloat(),
+                        1f
+                    )
+                    val width = (page.width * scale).toInt().coerceAtLeast(1)
+                    val height = (page.height * scale).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                    try {
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        coroutineContext.ensureActive()
+                        return bitmap
+                    } catch (failure: Throwable) {
+                        bitmap.recycle()
+                        throw failure
+                    }
+                }
+            }
+        }
+    } finally {
+        if (file.exists() && !file.delete()) {
+            Log.w(PAGE_EDITING_LOG_TAG, "Temporary PDF thumbnail could not be deleted.")
         }
     }
 }
