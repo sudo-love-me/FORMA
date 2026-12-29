@@ -104,29 +104,27 @@ public final class BoundedModelStager {
             try {
                 // A hard link publishes the completed inode atomically without replacing
                 // an existing destination. The temporary and final paths share one directory.
-                try {
-                    Files.createLink(destination, temporary);
-                } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                    throw new IOException("Private model storage denied: atomic publication.", denied);
-                }
-                try {
-                    try {
-                Files.deleteIfExists(temporary);
-            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                throw new IOException("Private model storage denied: temporary cleanup.", denied);
-            }
-                } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                    throw new IOException("Private model storage denied: temporary cleanup after publication.", denied);
-                }
+                Files.createLink(destination, temporary);
             } catch (FileAlreadyExistsException existing) {
                 verifyExisting(destination, total, sha256);
+            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                throw new IOException("Private model storage denied: atomic publication.", denied);
             } catch (UnsupportedOperationException unsupported) {
                 throw new IOException("Atomic model publication is not supported by this storage.", unsupported);
+            }
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                throw new IOException("Private model storage denied: temporary cleanup after publication.", denied);
             }
             return new ModelArtifact(destination, total, sha256);
         } finally {
             // Also retries cleanup if unlinking the temporary hard link failed after publish.
-            Files.deleteIfExists(temporary);
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                throw new IOException("Private model storage denied: temporary cleanup.", denied);
+            }
         }
     }
 
