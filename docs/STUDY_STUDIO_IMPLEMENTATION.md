@@ -1,41 +1,42 @@
-# Study Studio — Initial Offline Implementation
+# Study Studio — Offline Learning Workspace
 
-**Status:** Founder-approved initial behavior for this implementation batch; not a new approved roadmap commitment or a production AI feature.
+**Status:** Expanded implementation scope for the existing founder-approved offline Study Studio. No approval for AI generation, cloud services, accounts or document ingestion is implied.
 
-## Scope
+## Learning methods
+- Active recall: prompts stay visible while learners attempt retrieval; answers are revealed only on request.
+- Blank-page testing: learners write what they remember before comparing their notes.
+- Spaced repetition and Leitner scheduling: five boxes use intervals of 1, 2, 4, 9 and 14 days. Correct recall advances one box; a missed answer returns the card to Box 1. Due dates use local calendar epoch days.
+- Interleaving: due review and practice sessions rotate cards across study sets.
+- Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling.
+- Feynman technique: save a plain-language explanation per study set for revision.
+- Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a local preview renders the relationships.
+- Focus blocks: 25-minute and 45-minute focus sessions and 5-minute breaks, with pause and reset controls.
 
-- Create and delete named study sets.
-- Write and save user-authored notes in a study set.
-- Create, review, reveal, navigate and delete user-authored question/answer flashcards.
-- Work without an account, network connection, cloud service or AI model.
-- Preserve study sets between app launches using encrypted local storage.
+## Persistence and migration
+- Learning progress, review dates, Feynman explanations and concept relationships are included in the encrypted study library.
+- The versioned codec reads version 1 libraries with safe defaults (Box 1, immediately due, no review history) and writes version 2 on the next successful save.
+- Existing AES-GCM Android Keystore encryption context remains unchanged; only ciphertext is stored.
+- No plaintext fallback is permitted. Storage errors fail closed.
 
-## Security and data handling
+## Resource and input limits
+- Existing set, card, note, prompt, answer and serialized-library limits remain enforced.
+- Review counters are non-negative and validated against integer overflow.
+- Leitner boxes are restricted to 1–5; review epoch days cannot be negative.
+- Feynman explanations are limited to 5,000 characters.
+- Concept maps are limited to 10,000 characters and 100 relationship lines; malformed directed edges are rejected.
+- Practice queues remain bounded by the 1,000-card library cap.
+- Focus timers are in-memory only and stop when their Compose effect is cancelled.
 
-- Study-set content is private user content.
-- The app encrypts the serialized study library with AES-GCM using the existing non-exportable Android Keystore key helper and a purpose-specific authenticated-encryption context.
-- Only ciphertext is written to SharedPreferences. If hardware-backed Keystore access, authentication, decryption or persistence fails, the feature fails closed and does not fall back to plaintext.
-- Study text is held in Compose memory while the screen is open; it is not stored in ordinary saved-instance state or logged.
-- Logs contain only operation names and exception class names, never study content.
-- Input lengths, identifiers, set/card counts, serialized byte size, malformed UTF-8, malformed Base64 and trailing data are validated.
-
-## Initial resource limits
-
-- 50 study sets.
-- 100 flashcards per set; 1,000 flashcards total.
-- 80-character set titles.
-- 10,000-character notes.
-- 1,000-character flashcard prompts and 2,000-character answers.
-- 1.5 MB serialized library.
+## UI and transitions
+- Study methods are presented as labelled mode chips.
+- Method content transitions use short fade and vertical-slide animations.
+- Review cards expose answers only after explicit learner action.
+- Mixed sessions identify the source study set and current progress.
+- Leitner box counts expose the current review distribution.
+- Focus timer uses a Compose lifecycle-bound countdown.
 
 ## Explicit exclusions
-
-No AI summaries, generated answers, OCR, exam-paper interpretation, network calls, accounts, synchronization, cloud processing, sharing, or automatic import from documents are included. Those require separate product, privacy, architecture and security review.
+No AI generation, OCR, network calls, accounts, cloud sync, cloud processing, sharing, automatic document import, or claims of guaranteed learning outcomes. Concept maps are authored text relationships with a preview, not an automatic graph-layout editor.
 
 ## Verification
-
-StudyStudioCodecTest covers serialization round trips, exact field boundaries, maximum set/card counts, malformed identifiers and content, control characters, oversize input, malformed/truncated payloads and trailing bytes. Android Keystore persistence and physical-device behavior require device verification; an emulator pass does not establish hardware-backed Keystore availability on all target devices.
-
-## Product boundary still unresolved
-
-ID & Photo / ID & Receipts remain planned. The current product source does not define supported ID formats, photo dimensions, crop/print layouts, receipt data model, retention behavior or acceptance criteria. Do not mark that card available until those are approved and implemented.
+JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state and malformed concept relationships. Exact-head Android CI and physical-device hardware-backed Keystore verification remain required.

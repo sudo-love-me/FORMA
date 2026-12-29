@@ -121,4 +121,80 @@ class StudyStudioCodecTest {
         assertTrue(StudySetValidator.isCanonicalId(UUID.randomUUID().toString()))
         assertFalse(StudySetValidator.isCanonicalId("123"))
     }
+
+    @Test
+    fun codecMigratesVersionOneStudySetsWithDefaultLearningProgress() {
+        val set = sampleSet()
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.DataOutputStream(bytes).use { output ->
+            fun write(value: String) {
+                val encoded = value.toByteArray(Charsets.UTF_8)
+                output.writeInt(encoded.size); output.write(encoded)
+            }
+            output.writeInt(1); output.writeInt(1)
+            write(set.id); write(set.title); write(set.notes)
+            output.writeInt(1)
+            write(set.flashcards.single().id); write(set.flashcards.single().prompt); write(set.flashcards.single().answer)
+        }
+        val migrated = StudySetCodec.decode(java.util.Base64.getEncoder().encodeToString(bytes.toByteArray())).single()
+        assertEquals(1, migrated.flashcards.single().leitnerBox)
+        assertEquals(0, migrated.flashcards.single().reviewCount)
+        assertEquals("", migrated.feynmanExplanation)
+    }
+
+    @Test
+    fun reviewSchedulerAdvancesLeitnerBoxesWithIncreasingIntervals() {
+        var card = sampleSet().flashcards.single()
+        var day = 20L
+        listOf(2 to 22L, 3 to 26L, 4 to 35L, 5 to 49L).forEach { (box, due) ->
+            card = StudyLearningEngine.grade(card, true, day)
+            assertEquals(box, card.leitnerBox)
+            assertEquals(due, card.dueEpochDay)
+            day = due
+        }
+    }
+
+    @Test
+    fun missedReviewReturnsCardToBoxOneAndSchedulesOneDayLater() {
+        val card = sampleSet().flashcards.single().copy(leitnerBox = 5, dueEpochDay = 100L)
+        val updated = StudyLearningEngine.grade(card, false, 100L)
+        assertEquals(1, updated.leitnerBox)
+        assertEquals(101L, updated.dueEpochDay)
+        assertEquals(1, updated.reviewCount)
+        assertEquals(0, updated.correctCount)
+    }
+
+    @Test
+    fun dueCardsInterleaveStudySetsAndExcludeFutureReviews() {
+        val first = sampleSet()
+        val second = sampleSet().copy(title = "Chemistry")
+        val future = first.flashcards.single().copy(dueEpochDay = 500L)
+        val due = StudyLearningEngine.dueCards(listOf(first.copy(flashcards = first.flashcards + future), second), 10L)
+        assertEquals(listOf("Biology", "Chemistry"), due.map { it.setTitle })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun schedulerRejectsNegativeReviewDay() {
+        StudyLearningEngine.grade(sampleSet().flashcards.single(), true, -1L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsInvalidLeitnerBox() {
+        val set = sampleSet()
+        StudySetValidator.validate(listOf(set.copy(flashcards = listOf(set.flashcards.single().copy(leitnerBox = 6)))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsInvalidReviewCounters() {
+        val set = sampleSet()
+        StudySetValidator.validate(listOf(set.copy(flashcards = listOf(set.flashcards.single().copy(
+            reviewCount = 1, correctCount = 2
+        )))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun conceptMapRejectsMalformedRelationship() {
+        StudyLearningEngine.validateConceptMap("Cell -> ")
+    }
+
 }
