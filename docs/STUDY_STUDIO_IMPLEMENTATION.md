@@ -26,7 +26,8 @@
 - Feynman explanations are limited to 5,000 characters.
 - Concept maps are limited to 10,000 characters and 100 relationship lines; malformed directed edges are rejected.
 - Practice queues remain bounded by the 1,000-card library cap.
-- Focus and practice timer state is in-memory only and is not restored after process death or screen recreation. While the workspace remains composed, the timer uses Android's monotonic elapsed-realtime clock; leaving the Focus Timer mode pauses it and preserves the recalculated remaining time. Resetting or selecting another duration clears the previous deadline.
+- Focus and practice timer state is in-memory only and is not restored after process death or screen recreation.
+- Removing a study set or flashcard rewrites the current encrypted library; it does not guarantee physical erasure of prior storage remnants, filesystem journal data or device backups. While the workspace remains composed, the timer uses Android's monotonic elapsed-realtime clock; leaving the Focus Timer mode pauses it and preserves the recalculated remaining time. Resetting or selecting another duration clears the previous deadline.
 
 ## UI and transitions
 - Study methods are presented as labelled mode chips.

@@ -331,12 +331,17 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     if (showDeleteSetConfirmation && selectedSet != null) {
         AlertDialog(
             onDismissRequest = { if (!isBusy) showDeleteSetConfirmation = false },
-            title = { Text("Delete study set?") },
-            text = { Text("This permanently deletes the set, its notes and all its flashcards from this device.") },
+            title = { Text("Remove study set?") },
+            text = {
+                Text(
+                    "Remove this set, its notes and flashcards from your Study Studio library? " +
+                        "FORMA cannot guarantee erasure of older encrypted storage remnants or device backups."
+                )
+            },
             confirmButton = {
                 TextButton(enabled = !isBusy, onClick = {
                     showDeleteSetConfirmation = false
-                    persist(sets.filterNot { it.id == selectedSet.id }, "Study set deleted.") {
+                    persist(sets.filterNot { it.id == selectedSet.id }, "Study set removed from the library.") {
                         selectedSetId = null
                         notesDraft = ""
                     }
@@ -512,7 +517,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                                     if (set.id == selectedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
                                     else set
                                 }
-                                persist(updated, "Flashcard deleted.") {
+                                persist(updated, "Flashcard removed.") {
                                     reviewIndex = (index - 1).coerceAtLeast(0)
                                     answerVisible = false
                                 }
@@ -531,12 +536,14 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
                 )
             }
-            errorMessage?.let {
-                Text(
-                    it,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-                    color = MaterialTheme.colorScheme.error
-                )
+            if (storageAvailable) {
+                errorMessage?.let {
+                    Text(
+                        it,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
             status?.let {
                 Text(
