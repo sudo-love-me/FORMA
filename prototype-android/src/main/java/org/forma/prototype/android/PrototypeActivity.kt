@@ -132,6 +132,7 @@ class PrototypeActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
+            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
         }
         try {
             startActivityForResult(intent, REQUEST_MODEL)

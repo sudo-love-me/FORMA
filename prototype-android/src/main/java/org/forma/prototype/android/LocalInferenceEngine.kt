@@ -103,18 +103,18 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                         when (result) {
                             RESULT_OK -> close()
                             RESULT_CANCELLED -> {
-                                nativeUnload(handle)
-                                terminalState = State.INITIALIZED
-                                close(GenerationCancelledException())
+                                val unloaded = unloadNativeSafely()
+                                terminalState = if (unloaded) State.INITIALIZED else State.ERROR
+                                if (unloaded) close(GenerationCancelledException()) else close(NativeInferenceException(RESULT_CLEANUP_FAILED))
                             }
                             else -> {
-                                nativeUnload(handle)
+                                unloadNativeSafely()
                                 terminalState = State.ERROR
                                 close(NativeInferenceException(result))
                             }
                         }
                     } catch (failure: Throwable) {
-                        nativeUnload(handle)
+                        unloadNativeSafely()
                         terminalState = State.ERROR
                         close(failure)
                     }
@@ -170,6 +170,12 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             }
         }
 
+    private fun unloadNativeSafely(): Boolean = try {
+        nativeUnload(handle) == RESULT_OK
+    } catch (_: Throwable) {
+        false
+    }
+
     private fun checkOpen() {
         check(!closed && handle != 0L) { "Inference engine is closed." }
     }
@@ -215,5 +221,6 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         const val MAX_OUTPUT_TOKENS = 128
         private const val RESULT_OK = 0
         private const val RESULT_CANCELLED = 4
+        private const val RESULT_CLEANUP_FAILED = 9
     }
 }
