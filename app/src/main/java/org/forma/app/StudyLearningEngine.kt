@@ -55,9 +55,9 @@ internal object StudyLearningEngine {
         val lines = value.lineSequence().filter { it.isNotBlank() }.toList()
         require(lines.size <= 100) { "Concept map supports at most 100 relationships." }
         lines.forEach { line ->
-            if ("->" in line) {
-                val parts = line.split("->")
-                require(parts.size == 2 && parts.all { it.trim().isNotEmpty() }) { "Each arrow needs two concepts." }
+            val parts = line.split("->")
+            require(parts.size == 2 && parts.all { it.trim().isNotEmpty() }) {
+                "Each relationship must contain exactly two concepts separated by an arrow."
             }
         }
     }

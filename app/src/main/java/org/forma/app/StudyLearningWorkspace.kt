@@ -143,7 +143,7 @@ internal fun StudyLearningWorkspace(
                                             label = { Text("Try to answer from memory") }, enabled = !isBusy
                                         )
                                         if (referenceVisible) Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
-                                        OutlinedButton(enabled = !isBusy && practiceSeconds > 0, onClick = { referenceVisible = !referenceVisible }) {
+                                        OutlinedButton(enabled = !isBusy, onClick = { referenceVisible = !referenceVisible }) {
                                             Text(if (referenceVisible) "Hide answer" else "Reveal answer")
                                         }
                                     }
@@ -213,6 +213,7 @@ internal fun StudyLearningWorkspace(
                                 TextButton(onClick = {
                                     queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
                                     questionIndex = 0; answer = ""; answerRevealed = false; correct = 0; completed = 0
+                                    practiceSeconds = 15 * 60; practiceTimerRunning = false; practiceStarted = false
                                 }) { Text("Start another test") }
                             } else {
                                 val item = queue[questionIndex]
@@ -224,7 +225,7 @@ internal fun StudyLearningWorkspace(
                                 if (answerRevealed) {
                                     Text("Expected answer: " + item.card.answer)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(enabled = !isBusy, onClick = {
+                                        OutlinedButton(enabled = !isBusy && practiceSeconds > 0, onClick = {
                                             val graded = StudyLearningEngine.grade(item.card, false, today)
                                             onPersist(allSets.map { set ->
                                                 if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
@@ -243,7 +244,7 @@ internal fun StudyLearningWorkspace(
                                             correct++; completed++; questionIndex++; answer = ""; answerRevealed = false
                                         }) { Text("Correct") }
                                     }
-                                } else Button(enabled = answer.isNotBlank(), onClick = { answerRevealed = true }) {
+                                } else Button(enabled = answer.isNotBlank() && practiceStarted && practiceSeconds > 0, onClick = { answerRevealed = true }) {
                                     Text("Check answer")
                                 }
                             }
