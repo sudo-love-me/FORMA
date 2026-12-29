@@ -15,3 +15,9 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 - The memory preflight is advisory; it is not a hard memory limit.
 - Android CI performs a real offline inference smoke with a SHA-256-pinned Apache-2.0 Qwen3 0.6B Q4_K_M test artifact; the model is CI-only and is not packaged or downloaded by the app.
 - Actual model inference and performance measurements on target devices remain required before runtime selection or production use.
+
+## CI verification
+
+Android CI run [#1470](https://github.com/sudo-love-me/FORMA/actions/runs/52540675362) passed on commit `89a893650d4a2dd6ea35cc4f03829a7d31433f0f`. It built and linted the modules, ran unit and instrumentation tests, installed/launched FORMA on an x86_64 emulator, and completed a real offline llama.cpp inference smoke using the CI-only SHA-256-pinned Qwen3 fixture described in the audit document. Dependency vulnerability review and OSV scanning also passed.
+
+This is emulator evidence, not physical-device acceptance or a production model/runtime approval. Physical testing on the exact A33/A07 variants is still required.
