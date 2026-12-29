@@ -1,7 +1,7 @@
 # FORMA requirements traceability
 
 **Status:** Evidence-based working map; requirements remain subject to founder approval.
-**Last reconciled:** 27 December 2026
+**Last reconciled:** 29 December 2026
 
 States distinguish implementation from verification:
 - **Implemented:** source behavior exists in `main`; acceptance testing may still be incomplete.
@@ -62,3 +62,22 @@ States distinguish implementation from verification:
 - Record preconditions, data, steps, expected/actual results, environment, app commit, tester and date.
 - Do not mark a requirement verified solely because code exists or CI passes when physical-device/user acceptance is required.
 - Record exceptions, assumptions and deferred criteria explicitly.
+
+
+## Study Studio implementation traceability
+
+The following identifiers are implementation traceability labels, **not new FRM requirement IDs**. The current formal requirements baseline does not assign Study Studio a dedicated FRM identifier. The founder explicitly authorized the offline/manual learning scope in the project conversation; this table records its implementation and verification evidence without silently changing the formal product baseline.
+
+| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
+|---|---|---|---|---|
+| STU-001 | Create study sets, personal notes and question/answer flashcards offline. | `StudyStudioScreen.kt`, `StudySetStore` | Exact-head run #1383 passed on the implementation commit; physical device persistence test pending. | Implemented; device verification pending |
+| STU-002 | Active recall and blank-page testing before reference notes/answers are shown. | `StudyLearningWorkspace.kt` | UI behavior requires emulator/device acceptance. | Implemented; UI acceptance pending |
+| STU-003 | Five-box Leitner spaced repetition with 1/2/4/9/14-day intervals and missed-card reset. | `StudyLearningEngine.kt` | `StudyStudioCodecTest`: interval progression, missed reset, due filtering and interleaving; exact-head run #1383 passed. | Implemented; device acceptance pending |
+| STU-004 | Interleaved written-response practice tests with a 15-minute timer. | `StudyLearningWorkspace.kt`, `StudyLearningEngine.kt` | Scheduler and queue tests plus monotonic deadline, pause/resume, expiry, invalid clock and overflow tests; exact-head run #1396 passed. | Implemented; UI acceptance pending |
+| STU-005 | Feynman plain-language explanations saved per study set. | `StudySet`, `StudyLearningWorkspace.kt` | Codec round-trip and field-boundary tests. | Implemented |
+| STU-006 | User-authored concept relationships and local map/flow preview. | `StudyLearningEngine.validateConceptMap`, `StudyLearningWorkspace.kt` | Malformed relationship and size validation tests. | Implemented |
+| STU-007 | Focus timer with 25/45-minute blocks, 5/15-minute breaks and long-break recommendation after four focus blocks; monotonic deadline arithmetic, pause/reset, and mode-exit pause behavior. | `StudyLearningWorkspace.kt`, `StudyLearningEngine.kt` | JVM tests cover deadline calculation, partial-second rounding, expiry, invalid durations and overflow; physical interaction acceptance pending. State remains in-memory only. | Implemented; UI acceptance pending |
+| STU-008 | Encrypted persistence of review progress and study fields; backward-compatible v1-to-v2 codec migration. | `StudySetStore`, `RecentDocumentCrypto`, `StudySetCodec` | Codec migration/round-trip tests; physical hardware-backed Keystore verification pending. Set/card removal rewrites the active encrypted dataset but does not claim guaranteed physical erasure. | Implemented; device verification pending |
+| STU-009 | FORMA-themed learning workspace with coordinated method transitions, animated answer/reference reveal, a compact two-column study-method selector, contextual method descriptions, explicit session controls, accessible tappable-card semantics, announced persistence feedback, and reduced-motion-aware transitions. Practice tests show question progress and animate reference-answer reveal; spaced-repetition box summaries reflow into a narrow-screen-safe layout with clearer due-card and prompt hierarchy. | `StudyLearningWorkspace.kt`; uses `MaterialTheme.colorScheme` semantic tokens and equal-width method controls. | Exact-head run #1396 passed build, JVM tests, lint, emulator instrumentation and launch smoke test; TalkBack, text scaling and reduced-motion acceptance remain physical-device checks. | Implemented; UI/device acceptance pending |
+
+**Current verification boundary (29 December 2026):** Android CI run [#52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed on application-code commit `431f5f9b05b956610401b1746f7805a13f24d7d9`. The current branch head is documentation-only commit `54ba1a9fc01261a2855f65b0089a69feaf5fffdc`, whose exact-head workflow remains queued. Build, JVM unit tests, lint, emulator instrumentation, install/launch, dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in configuration is unavailable; OSV scans `app/gradle.lockfile` only. Samsung Galaxy A33/A07 physical-device persistence, hardware-backed Keystore, camera/provider, accessibility, motion and interaction acceptance remain outstanding. PR #87 is open/draft/unmerged.

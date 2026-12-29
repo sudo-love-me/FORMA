@@ -6,6 +6,8 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
+**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+
 ## 1. Authority and references
 
 Use this plan with:
@@ -56,7 +58,7 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Current debug APK and ADB installation
 
-The post-PR77 debug APK is available as the `forma-debug-apk` artifact from [successful Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794). It was built from main commit `1f74ee1804e106596c65169dae230da3e737bc25`, application ID `org.forma.app`, version `0.1.0`, version code `1`.
+The current PR #87 debug APK is available as the `forma-debug-apk` artifact from [successful exact-head Android CI run #1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681). The artifact was built from PR head `0e68d783512fd5b545bcf82d37de5c85a66f0895` (application code from `bcc978cd2842afc46608bbbf1e19ee9490d59dc1` plus documentation-only reconciliation). Verify the downloaded APK filename and record its version/version code from Android app details. This is a debug artifact, not a production-signed release APK.
 
 1. Open the workflow run and download the `forma-debug-apk` artifact.
 2. Extract the ZIP and locate `app-debug.apk`.
@@ -414,6 +416,72 @@ These scenarios supplement the original ATP cases for the newer FORMA Sheets and
 9. Cancel the password prompt and force-stop/relaunch before retrying. Confirm the password is not restored from a draft, recent-file metadata or logs.
 
 **Expected:** Password processing stays local; the selected PDF is not silently discarded after an incorrect password; reveal/hide does not mutate the value; backgrounding remasks the field; passwords are not persisted or logged; signed output retains the supported PDF encryption/permission state. Record unsupported encryption modes as Not Applicable/Unsupported, not Pass.
+
+### ATP-021 — Study Studio learning, timers, encrypted persistence and accessibility
+
+**Traceability:** STU-001 through STU-009; FRM-004; FRM-030
+
+Run on both Samsung Galaxy A33 and Galaxy A07 using synthetic study content only.
+
+1. Open Discover → Study Studio while offline. Create two study sets with short titles, notes and at least three flashcards each. Confirm both sets and their cards appear.
+2. Save a notes edit and a Feynman explanation. Leave the set, return, and confirm the latest successfully saved content remains.
+3. Review a flashcard. Confirm the question appears before the answer; reveal and hide the answer using both the card and labelled control. Navigate previous/next and select a card from the list.
+4. Use Blank page. Enter a response before revealing reference notes. Confirm learner text and reference content are distinct and that clearing the response does not alter saved notes.
+5. Use Due review. Confirm a correct self-assessment advances the Leitner box and a missed response returns the card to Box 1. Confirm the displayed schedule matches 1/2/4/9/14-day intervals.
+6. Start a 15-minute mixed practice test. Confirm questions rotate across both study sets. Pause after a short interval, wait while paused, then resume. Confirm the countdown resumes from the preserved remaining time rather than continuing while paused. Switch to another method while running, return, and confirm the timer remains paused with accurate remaining time. Reset and complete/timeout behavior using a test build or controlled test clock if available; do not wait 15 minutes unless needed.
+7. Start a focus session and a break. Confirm pause/resume, reset, mode-exit pause, and the long-break recommendation after four completed focus blocks. Confirm the timer does not continue in the background after leaving its mode.
+8. Use Concept map. Save at least two valid directed relationships and confirm the local preview matches them. Enter a malformed multiple-arrow relationship and confirm save is rejected with clear, non-sensitive feedback.
+9. Force-stop and relaunch FORMA. Confirm study sets, notes, flashcards, Leitner progress, Feynman text and concept-map text are restored. Confirm timers are not restored and are documented as in-memory only.
+10. Remove a disposable study set. Confirm it disappears from the library and its cards/notes are no longer presented. Treat this as logical removal from the active encrypted dataset, not proof of secure erasure from storage remnants or backups.
+11. With TalkBack enabled, navigate all six methods, flashcard review, timer controls, save/remove actions and error/status messages. Confirm tappable cards announce as buttons, controls have meaningful labels, state changes are announced, and reading order is logical.
+12. Increase font/display size and test portrait and landscape where supported. Confirm fields, method selectors, timer controls, progress and action buttons remain reachable without clipping or horizontal scrolling.
+13. Enable Android's reduced-animation setting (or remove animations at system level if that is the device's supported control). Navigate between methods and reveal answers. Record whether transitions appropriately reduce or stop motion; any unsupported behavior is a defect to report, not an assumed Pass.
+14. If safely reproducible, make secure storage unavailable or use a test installation with invalidated Keystore state. Confirm Study Studio fails closed, does not show plaintext fallback, offers a retry path, and never reports a failed save as successful. Do not delete production/user study data to create this condition.
+
+**Expected:** Study workflows preserve the approved learning rules and remain offline. Timer pause/resume and mode exit use accurate remaining time. Encrypted study data survives process restart; timer state does not. TalkBack, larger text and system motion settings do not make core controls inaccessible. Storage/key failures preserve fail-closed behavior and truthful status.
+
+**Record:** Device/model, Android version, app commit, TalkBack/font/motion settings, timer action sequence, observed results, and any defect. Do not capture private study content in screenshots or logs.
+ 
+
+### ATP-022 — Scan Studio and multi-page camera capture
+
+**Traceability:** PR #87 implementation scope; FRM-011, FRM-015, FRM-032 and FRM-064 where applicable. Camera capture does not currently have a dedicated formal FRM requirement ID.
+
+1. Open Discover → Scan Studio → Quick Scan. Confirm Android requests camera permission only after the user explicitly enters the scanner.
+2. Deny camera permission. Confirm the screen explains the requirement and offers a clear retry/settings path without crashing. Grant permission and confirm the camera preview starts.
+3. Capture at least three synthetic paper pages. Confirm the page count increments and thumbnails appear in capture order.
+4. Open a captured-page preview, close it, then delete a page. Confirm only the selected page is removed and remaining pages retain their order.
+5. Capture another page and create a PDF. Confirm the Android document picker opens for a destination.
+6. Cancel the destination picker. Confirm the captured pages remain available and the app does not claim a save.
+7. Save to a local device destination. Reopen the PDF independently and verify page count, page order, legibility and orientation.
+8. Confirm the saved document appears in Scan Library / Recent Files where applicable and opens from there.
+9. Repeat with airplane mode enabled and a local destination.
+10. Start a scan, press Back/Close, choose Keep scanning, then repeat and confirm Discard scan explicitly removes the unsaved temporary capture from the active workflow.
+11. If a safe provider failure can be reproduced, attempt save to a destination that refuses writes or read-back. Confirm FORMA does not report success and retains the captured pages for retry. Do not fill device storage.
+12. Background and resume during camera preview. Confirm CameraX is rebound to the active lifecycle and no camera resource remains active after leaving the scanner.
+13. Record any camera permission denial, camera-in-use conflict, low-storage failure, preview stall, overheating, crash or unexpected memory pressure.
+
+**Expected:** Camera permission is least-privilege and user-initiated; multi-page capture/review/delete works; PDF creation is bounded; save success follows read-back byte verification; failed/cancelled saves retain the scan; the source captures are not exposed in logs. A physical camera test is mandatory because emulator CI cannot validate the actual camera pipeline.
+
+### ATP-023 — Convert Studio and Page Editing Studio
+
+**Traceability:** FRM-011, FRM-015, FRM-059, FRM-061, FRM-062 and FRM-064 where applicable.
+
+1. Open a multi-page PDF containing selectable text and launch Convert Studio.
+2. Review the extraction preview. Confirm the displayed limitation states that layout, images, tables, charts and OCR are not reconstructed.
+3. Export to TXT with page separators enabled. Reopen the output and confirm page text and separators.
+4. Repeat with page separators disabled. Confirm page text remains in order without blank page breaks.
+5. Export to DOCX. Reopen the document in a trusted viewer and verify that the text is present and the file is a valid DOCX package.
+6. Use an image-only PDF. Confirm the app does not claim OCR extraction and reports that no selectable text is available.
+7. Test a malformed, unsupported or oversized PDF. Confirm bounded processing, safe error feedback and no source modification.
+8. Open Page Editing Studio with a multi-page PDF. Navigate to a non-first page and add a short supported text note.
+9. Preview the result and save it to a new destination. Reopen the output and confirm the note is on the selected page and the original source remains unchanged.
+10. Cancel export or use a safe failing destination. Confirm no success message is shown and the source remains intact.
+11. Repeat with invalid/overlong note text if the UI permits input. Confirm validation prevents unsupported characters/lengths before export.
+12. Test an encrypted/password-protected PDF and record Unsupported where the current runtime does not support it; do not mark it Pass.
+
+**Expected:** Conversion extracts selectable text only and accurately communicates fidelity limitations. Page Editing adds a bounded page-content text note, not a movable annotation object. Both workflows save a separate output and preserve the source on cancellation/failure.
+
 ## 10. Result status for current devices
 
 No physical-device execution is claimed by this plan. All cases remain Not Run until completed on the actual Galaxy A33 and Galaxy A07. Record emulator/CI results separately.

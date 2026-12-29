@@ -99,6 +99,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.ExitTransition
@@ -108,6 +109,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -948,6 +950,8 @@ private fun FormaWorkspace(
     val draftScope = rememberCoroutineScope()
     val restoredDraft = remember { TextDraftStore.load(context) }
     var selectedTab by rememberSaveable { mutableStateOf(WorkspaceTab.HOME) }
+    var scanStudioSection by rememberSaveable { mutableStateOf(ScanStudioSection.TOOLKIT) }
+    var isScanCapturing by rememberSaveable { mutableStateOf(false) }
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     var isSearchClearing by remember { mutableStateOf(false) }
@@ -957,6 +961,7 @@ private fun FormaWorkspace(
         label = "search-clear-dissolve"
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
+    var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1056,10 +1061,11 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
-    BackHandler(enabled = hasOpenWorkspace) {
+    BackHandler(enabled = hasOpenWorkspace && !isStudyStudioOpen) {
         when {
+            isStudyStudioOpen -> isStudyStudioOpen = false
             activeToolName != null -> activeToolName = null
             isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
             showSheetsHome -> showSheetsHome = false
@@ -1832,6 +1838,7 @@ private fun FormaWorkspace(
     val destinationKey = when {
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
+        isStudyStudioOpen -> "study-studio"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
         imageUri != null -> "image-viewer"
@@ -1847,11 +1854,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && selectedTab != WorkspaceTab.SCAN && !galleryOpen && !isViewingExternalDocument && !isImeVisible
+    val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
-            if (!isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -1937,104 +1944,128 @@ private fun FormaWorkspace(
         bottomBar = {
             AnimatedVisibility(
                 visible = navVisible,
-                enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                    slideInVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 },
+                enter = fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(animationSpec = tween(220)) { height -> height / 3 },
                 exit = if (isImeVisible) {
                     ExitTransition.None
                 } else {
-                    fadeOut(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                        slideOutVertically(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) { height -> height / 3 }
+                    fadeOut(animationSpec = tween(180)) +
+                        slideOutVertically(animationSpec = tween(180)) { height -> height / 3 }
                 }
             ) {
-                val navShape = RoundedCornerShape(percent = 50)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(top = 4.dp, bottom = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth(0.76f)
-                            .shadow(18.dp, navShape)
-                            .clip(navShape)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
-                                    )
-                                ),
-                                navShape
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                                shape = navShape
-                            )
-                    ) {
-                        val tabCount = WorkspaceTab.entries.size
-                        val slotWidth = maxWidth / tabCount
-                        val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
-                        val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
-                        val pillOffset by animateDpAsState(
-                            targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
-                            animationSpec = spring(
-                                dampingRatio = 0.78f,
-                                stiffness = 420f
-                            ),
-                            label = "navigation-selection-glide"
+                AnimatedContent(
+                    targetState = selectedTab == WorkspaceTab.SCAN,
+                    transitionSpec = {
+                        if (targetState) {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> height / 3 }) togetherWith
+                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> -height / 3 })
+                        } else {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> -height / 3 }) togetherWith
+                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> height / 3 })
+                        }
+                    },
+                    label = "primary-secondary-navigation-transition"
+                ) { isScanNavigation ->
+                    if (isScanNavigation) {
+                        ScanStudioBottomBar(
+                            selectedSection = scanStudioSection,
+                            onBack = { selectedTab = WorkspaceTab.HOME },
+                            onLibrary = { scanStudioSection = ScanStudioSection.LIBRARY },
+                            onToolkit = { scanStudioSection = ScanStudioSection.TOOLKIT },
+                            onQuickScan = { isScanCapturing = true }
                         )
+                    } else {
+                        val navShape = RoundedCornerShape(percent = 50)
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffset, y = 4.dp)
-                                .size(width = selectedPillWidth, height = 56.dp)
-                                .background(Color.White, CircleShape)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().height(64.dp),
-                            horizontalArrangement = Arrangement.spacedBy(0.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(top = 4.dp, bottom = 20.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            WorkspaceTab.entries.forEach { tab ->
-                                val isSelected = selectedTab == tab
-                                val pressState = rememberFormaPressState()
-                                val selectionScale by animateFloatAsState(
-                                    targetValue = if (isSelected) 1f else 0.96f,
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.76f)
+                                    .shadow(18.dp, navShape)
+                                    .clip(navShape)
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+                                            )
+                                        ),
+                                        navShape
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                                        shape = navShape
+                                    )
+                            ) {
+                                val tabCount = WorkspaceTab.entries.size
+                                val slotWidth = maxWidth / tabCount
+                                val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
+                                val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
+                                val pillOffset by animateDpAsState(
+                                    targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
                                     animationSpec = spring(
-                                        dampingRatio = 0.76f,
-                                        stiffness = 520f
+                                        dampingRatio = 0.78f,
+                                        stiffness = 420f
                                     ),
-                                    label = "navigation-item-scale"
+                                    label = "navigation-selection-glide"
                                 )
-                                val iconTint by animateColorAsState(
-                                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = tween(durationMillis = 180),
-                                    label = "navigation-icon-tint"
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = pillOffset, y = 4.dp)
+                                        .size(width = selectedPillWidth, height = 56.dp)
+                                        .background(Color.White, CircleShape)
                                 )
-                                Column(
-                                    modifier = Modifier.weight(1f).fillMaxSize()
-                                        .scale(pressState.scale * selectionScale)
-                                        .clickable(
-                                            interactionSource = pressState.interactionSource,
-                                            indication = LocalIndication.current
-                                        ) { selectedTab = tab }
-                                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier.size(24.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        FormaSvgIcon(
-                                            assetName = tab.iconAsset,
-                                            contentDescription = tab.label,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = iconTint
+                                    WorkspaceTab.entries.forEach { tab ->
+                                        val isSelected = selectedTab == tab
+                                        val pressState = rememberFormaPressState()
+                                        val selectionScale by animateFloatAsState(
+                                            targetValue = if (isSelected) 1f else 0.96f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.76f,
+                                                stiffness = 520f
+                                            ),
+                                            label = "navigation-item-scale"
                                         )
+                                        val iconTint by animateColorAsState(
+                                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            animationSpec = tween(durationMillis = 180),
+                                            label = "navigation-icon-tint"
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f).fillMaxSize()
+                                                .scale(pressState.scale * selectionScale)
+                                                .clickable(
+                                                    interactionSource = pressState.interactionSource,
+                                                    indication = LocalIndication.current
+                                                ) { selectedTab = tab }
+                                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(24.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FormaSvgIcon(
+                                                    assetName = tab.iconAsset,
+                                                    contentDescription = tab.label,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = iconTint
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2120,6 +2151,8 @@ private fun FormaWorkspace(
                     }
                 }
             )
+        } else if (isStudyStudioOpen) {
+            StudyStudioScreen(onClose = { isStudyStudioOpen = false })
         } else if (activeToolName != null) {
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
@@ -2334,12 +2367,20 @@ private fun FormaWorkspace(
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
+                onOpenStudyStudio = { isStudyStudioOpen = true }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
-                onClose = { selectedTab = WorkspaceTab.HOME },
-                onSaved = { recentDocuments = RecentDocumentStore.load(context) }
+                onSaved = { recentDocuments = RecentDocumentStore.load(context) },
+                recentDocuments = recentDocuments,
+                onOpenRecent = openRecentDocument,
+                onToolSelected = { activeToolName = it.name },
+                onOpenStudyStudio = { isStudyStudioOpen = true },
+                selectedSection = scanStudioSection,
+                onSectionSelected = { scanStudioSection = it },
+                isCapturing = isScanCapturing,
+                onCaptureChanged = { isScanCapturing = it }
             )
             WorkspaceTab.CREATE -> CreateContent(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),

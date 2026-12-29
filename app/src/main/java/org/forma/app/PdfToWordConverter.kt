@@ -2,6 +2,7 @@ package org.forma.app
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import android.provider.OpenableColumns
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -15,11 +16,14 @@ import java.io.Writer
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 private const val PDF_TO_WORD_MAX_SOURCE_BYTES = 15L * 1024L * 1024L
 private const val PDF_TO_WORD_MAX_PAGES = 500
 private const val PDF_TO_WORD_MAX_TEXT_CHARS = 2_000_000
 private const val PDF_TO_WORD_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+private const val PDF_TO_WORD_LOG_TAG = "FormaPdfToWord"
 private const val PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 internal const val PDF_TO_WORD_PREVIEW_CHARS = 900
 internal const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -32,7 +36,9 @@ internal data class PdfToWordAnalysis(
     val pageText: List<String>
 )
 
-internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
+internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
     try {
         val sourceName = queryPdfDisplayName(context, uri)
@@ -43,6 +49,7 @@ internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""
                 val headerBytes = ByteArray(1024)
                 var headerCount = 0
                 while (true) {
+                    coroutineContext.ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     if (headerCount < headerBytes.size) {
@@ -61,24 +68,30 @@ internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""
                 output.fd.sync()
             }
         } ?: error("FORMA could not read the selected PDF.")
+        coroutineContext.ensureActive()
         return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
     } finally {
-        temporaryPdf.delete()
+        if (temporaryPdf.exists() && !temporaryPdf.delete()) {
+            Log.w(PDF_TO_WORD_LOG_TAG, "Temporary source PDF could not be deleted from the app cache.")
+        }
     }
 }
 
-internal fun extractPdfTextFromFile(
+internal suspend fun extractPdfTextFromFile(
     context: Context,
     pdfFile: File,
     sourceName: String,
     password: String = ""
 ): PdfToWordAnalysis {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     PDFBoxResourceLoader.init(context.applicationContext)
     PDDocument.load(
         pdfFile,
         password,
         MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
     ).use { document ->
+        coroutineContext.ensureActive()
         val pageCount = document.numberOfPages
         require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) {
             "This PDF must contain between 1 and 500 pages."
@@ -88,6 +101,7 @@ internal fun extractPdfTextFromFile(
         var totalCharacters = 0
         var pagesWithText = 0
         for (pageIndex in 1..pageCount) {
+            coroutineContext.ensureActive()
             val stripper = PDFTextStripper().apply {
                 sortByPosition = true
                 startPage = pageIndex
@@ -95,6 +109,7 @@ internal fun extractPdfTextFromFile(
             }
             val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalRawCharacters)
             stripper.writeText(document, boundedWriter)
+            coroutineContext.ensureActive()
             val rawText = boundedWriter.toString()
             totalRawCharacters = Math.addExact(totalRawCharacters, rawText.length)
             val text = rawText.replace("\u0000", "").trim()
@@ -221,8 +236,12 @@ internal fun saveAndVerifyDocx(context: Context, destination: Uri, bytes: ByteAr
     runCatching { RecentDocumentStore.remember(context, destination) }
 }
 
-private class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
-    private val content = StringBuilder(minOf(maximumCharacters.coerceAtLeast(0), 16_384))
+internal class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writer() {
+    init {
+        require(maximumCharacters >= 0) { "The text output limit cannot be negative." }
+    }
+
+    private val content = StringBuilder(minOf(maximumCharacters, 16_384))
 
     override fun write(buffer: CharArray, offset: Int, length: Int) {
         require(offset >= 0 && length >= 0 && offset <= buffer.size - length) {

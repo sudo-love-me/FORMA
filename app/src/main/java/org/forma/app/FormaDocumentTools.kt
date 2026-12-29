@@ -57,11 +57,13 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 
 internal enum class FormaDocumentTool(val title: String, val description: String) {
-    EDIT_PDF("Edit PDF", "Add a text annotation to the first page of a PDF."),
+    EDIT_PDF("Edit PDF", "Review PDF pages and add a text note to a selected page."),
     PDF_SIGNATURE("PDF Signature", "Create a signature, position it on a PDF page, and save a separate copy."),
-    CONVERT("Convert", "Convert a text-based PDF into an editable Word document or plain text."),
+    CONVERT("Convert", "Extract selectable PDF text into Word or plain text."),
     IMAGE_TO_PDF("Image to PDF", "Create a PDF from multiple images."),
     PDF_TO_WORD("PDF to Word", "Extract selectable PDF text into a simple Word document."),
     EXPORT_AS_PDF("Export as PDF", "Create a paginated PDF from a text, Markdown or CSV document.")
@@ -72,6 +74,16 @@ private data class ToolOutput(val bytes: ByteArray, val mimeType: String, val fi
 
 @Composable
 internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Unit, onSaved: () -> Unit) {
+    if (tool == FormaDocumentTool.CONVERT) {
+        ConvertStudioScreen(onClose = onClose, onSaved = onSaved)
+        return
+    }
+
+    if (tool == FormaDocumentTool.EDIT_PDF) {
+        PageEditingStudioScreen(onClose = onClose, onSaved = onSaved)
+        return
+    }
+
     if (tool == FormaDocumentTool.IMAGE_TO_PDF) {
         ImageToPdfScreen(onClose = onClose, onSaved = onSaved)
         return
@@ -83,7 +95,8 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
     }
 
     if (tool == FormaDocumentTool.PDF_TO_WORD) {
-        PdfToWordScreen(onClose = onClose, onSaved = onSaved)
+        // Keep the dedicated Discover entry point while using the maintained conversion workflow.
+        ConvertStudioScreen(onClose = onClose, onSaved = onSaved, initialFormat = ConvertStudioFormat.WORD)
         return
     }
 
@@ -111,8 +124,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     signaturePng = bytes
                     signatureStrokes = emptyList()
                     status = "Saved signature loaded. Choose a PDF to place it."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = failure.message ?: "Could not load this signature."
+                    android.util.Log.w("FormaDocumentTools", "Signature load failed: " + failure.javaClass.simpleName)
+                    status = "Could not load this signature. Check that it is a valid transparent PNG."
                 }
             }
         }
@@ -123,12 +139,14 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(png) }
-                            ?: error("The selected location could not be opened.")
+                        saveAndVerifyToolOutput(context, uri, png)
                     }
-                    status = "Signature saved for future use."
+                    status = "Signature saved and verified for future use."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = "Could not save signature. ${failure.message ?: ""}"
+                    android.util.Log.w("FormaDocumentTools", "Signature save failed: " + failure.javaClass.simpleName)
+                    status = "Could not verify the saved signature. Check the destination before retrying."
                 }
             }
         }
@@ -165,8 +183,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                             else -> saveWord.launch(result.fileName)
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not process this file."
+                    android.util.Log.w("FormaDocumentTools", "Document processing failed: " + failure.javaClass.simpleName)
+                    status = "FORMA could not process this file. Check the file type and size, then try again."
                 } finally {
                     busy = false
                 }
@@ -283,7 +304,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                                 val dy = drag.y / size.height * (signatureWidth * signatureBitmap.height / signatureBitmap.width)
                                                 signaturePosition = Offset(
                                                     (signaturePosition.x + dx).coerceIn(0f, 1f - signatureWidth),
-                                                    (signaturePosition.y + dy).coerceIn(0f, 1f - (signatureWidth * signatureBitmap.height.toFloat() / signatureBitmap.width))
+                                                    (signaturePosition.y + dy).coerceIn(0f, (1f - (signatureWidth * signatureBitmap.height.toFloat() / signatureBitmap.width)).coerceAtLeast(0f))
                                                 )
                                             }
                                         },
@@ -307,8 +328,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                         pendingOutput = ToolOutput(output, "application/pdf", "FORMA-signed-copy.pdf")
                                         status = "Signature placed. Choose where to save the signed PDF."
                                         savePdf.launch("FORMA-signed-copy.pdf")
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
                                     } catch (failure: Exception) {
-                                        status = failure.message ?: "Could not apply the signature."
+                                        android.util.Log.w("FormaDocumentTools", "PDF signature application failed: " + failure.javaClass.simpleName)
+                                        status = "Could not apply the signature. Check the PDF and signature image, then try again."
                                     } finally { busy = false }
                                 }
                             },
@@ -420,27 +444,38 @@ private fun renderPdfPreview(context: Context, bytes: ByteArray): Bitmap {
 }
 
 private fun createSignaturePng(strokes: List<List<Offset>>): ByteArray {
+    require(strokes.isNotEmpty()) { "Draw a signature before exporting it." }
+    require(strokes.flatten().all { it.x.isFinite() && it.y.isFinite() && it.x in 0f..1f && it.y in 0f..1f }) {
+        "Signature drawing contains invalid coordinates."
+    }
     val bitmap = Bitmap.createBitmap(1200, 360, Bitmap.Config.ARGB_8888)
-    val canvas = AndroidCanvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.BLACK
-        style = Paint.Style.STROKE
-        strokeWidth = 9f
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    strokes.forEach { stroke ->
-        if (stroke.isNotEmpty()) {
-            val path = AndroidPath()
-            path.moveTo(stroke.first().x * bitmap.width, stroke.first().y * bitmap.height)
-            stroke.drop(1).forEach { path.lineTo(it.x * bitmap.width, it.y * bitmap.height) }
-            canvas.drawPath(path, paint)
+    try {
+        val canvas = AndroidCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = 9f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
-    }
-    return ByteArrayOutputStream().use { output ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        strokes.forEach { stroke ->
+            if (stroke.isNotEmpty()) {
+                val path = AndroidPath()
+                path.moveTo(stroke.first().x * bitmap.width, stroke.first().y * bitmap.height)
+                stroke.drop(1).forEach { path.lineTo(it.x * bitmap.width, it.y * bitmap.height) }
+                canvas.drawPath(path, paint)
+            }
+        }
+        return ByteArrayOutputStream().use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "FORMA could not encode the signature image."
+            }
+            output.toByteArray().also { encoded ->
+                check(encoded.isNotEmpty()) { "FORMA generated an empty signature image." }
+            }
+        }
+    } finally {
         bitmap.recycle()
-        output.toByteArray()
     }
 }
 
@@ -451,21 +486,70 @@ private fun applySignatureToPdf(
     position: Offset,
     widthFraction: Float
 ): ByteArray {
+    require(pdfBytes.isNotEmpty()) { "Choose a valid PDF before placing the signature." }
+    require(signaturePng.isNotEmpty()) { "Choose or create a valid signature image." }
+    require(widthFraction.isFinite() && widthFraction in 0.01f..1f) { "Signature size is outside the supported range." }
+    require(position.x.isFinite() && position.y.isFinite()) { "Signature position is invalid." }
     PDFBoxResourceLoader.init(context)
     PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
         require(document.numberOfPages > 0) { "This PDF has no pages." }
         val page = document.getPage(0)
         val box = page.cropBox
+        require(box.width > 0f && box.height > 0f) { "The selected PDF page has invalid dimensions." }
         val image = PDImageXObject.createFromByteArray(document, signaturePng, "FORMA signature")
-        val drawWidth = box.width * widthFraction
-        val drawHeight = drawWidth * image.height / image.width
-        val x = (box.lowerLeftX + box.width * position.x).coerceIn(box.lowerLeftX, box.upperRightX - drawWidth)
-        val topY = box.upperRightY - box.height * position.y
+        require(image.width > 0 && image.height > 0) { "The signature image has invalid dimensions." }
+        val requestedWidth = box.width * widthFraction
+        val widthAllowedByHeight = box.height * image.width.toFloat() / image.height.toFloat()
+        val drawWidth = minOf(requestedWidth, box.width, widthAllowedByHeight)
+        val drawHeight = drawWidth * image.height.toFloat() / image.width.toFloat()
+        require(drawWidth.isFinite() && drawHeight.isFinite() && drawWidth > 0f && drawHeight > 0f) {
+            "The signature cannot fit on the selected PDF page."
+        }
+        val normalizedX = position.x.coerceIn(0f, 1f)
+        val normalizedY = position.y.coerceIn(0f, 1f)
+        val x = (box.lowerLeftX + box.width * normalizedX).coerceIn(box.lowerLeftX, box.upperRightX - drawWidth)
+        val topY = box.upperRightY - box.height * normalizedY
         val y = (topY - drawHeight).coerceIn(box.lowerLeftY, box.upperRightY - drawHeight)
         PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
             stream.drawImage(image, x, y, drawWidth, drawHeight)
         }
         return ByteArrayOutputStream().use { output -> document.save(output); output.toByteArray() }
+    }
+}
+
+private const val MAX_TOOL_OUTPUT_BYTES = 25 * 1024 * 1024
+
+internal fun toolOutputDigestsMatch(expectedDigest: ByteArray, actualDigest: ByteArray): Boolean =
+    MessageDigest.isEqual(expectedDigest, actualDigest)
+
+private fun saveAndVerifyToolOutput(context: Context, uri: Uri, bytes: ByteArray) {
+    require(bytes.isNotEmpty() && bytes.size <= MAX_TOOL_OUTPUT_BYTES) {
+        "The generated file is empty or exceeds the 25 MB save limit."
+    }
+    val expectedDigest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+        output.write(bytes)
+        output.flush()
+    } ?: error("The selected save location could not be opened.")
+
+    val actualDigest = context.contentResolver.openInputStream(uri)?.use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(count.toLong() <= MAX_TOOL_OUTPUT_BYTES.toLong() - total) {
+                "The saved file exceeds the 25 MB verification limit."
+            }
+            total += count
+            digest.update(buffer, 0, count)
+        }
+        digest.digest()
+    } ?: error("The saved file could not be reopened for verification.")
+
+    check(toolOutputDigestsMatch(expectedDigest, actualDigest)) {
+        "The saved file does not match the generated output."
     }
 }
 
@@ -481,15 +565,27 @@ private fun saveToolOutput(
         setBusy(true)
         try {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(output.bytes) }
-                    ?: error("The selected save location could not be opened.")
+                saveAndVerifyToolOutput(context, uri, output.bytes)
             }
-            RecentDocumentStore.remember(context, uri)
-            setStatus("Saved " + output.fileName + ".")
+            try {
+                RecentDocumentStore.remember(context, uri)
+            } catch (indexFailure: Exception) {
+                android.util.Log.w(
+                    "FormaDocumentTools",
+                    "Recent-document indexing failed: " + indexFailure.javaClass.simpleName
+                )
+            }
+            setStatus("Saved and verified " + output.fileName + ".")
             clearOutput()
             onSaved()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
-            setStatus("Save failed. Your original file is unchanged. " + (failure.message ?: "Try another location."))
+            android.util.Log.w(
+                "FormaDocumentTools",
+                "Output save or verification failed: " + failure.javaClass.simpleName
+            )
+            setStatus("Save could not be verified. Your original file is unchanged. Check the destination before retrying.")
         } finally { setBusy(false) }
     }
 }

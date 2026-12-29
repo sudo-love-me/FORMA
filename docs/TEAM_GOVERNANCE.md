@@ -59,6 +59,24 @@ Contributors may submit code, documentation, designs, tests, accessibility repor
 8. **Automated gate:** Require applicable CI checks to pass before merge. A green CI result is evidence for the checks it ran, not proof of correctness or security.
 9. **Maintainer authorization:** The founder decides whether and when to merge. No AI assistant may merge without explicit repository-owner authorization.
 
+### 4.1 Batch-based delivery and pull-request discipline
+
+The default delivery model is one development PR for the complete feature or a closely related development scope. Do not create a separate PR for every small task, file or incremental improvement when the work belongs to the same coherent scope.
+
+For each development scope, AI assistants and contributors MUST:
+
+1. Keep the related implementation within one development PR, unless a genuine technical, security, release or dependency boundary requires separation.
+2. Investigate the affected code, requirements, dependencies, risks and acceptance criteria before beginning the implementation batch.
+3. Plan related changes together and implement them as one coordinated batch across all affected files.
+4. Group the completed batch into a small number of meaningful commits. Do not create a separate commit for every file or trivial edit.
+5. Avoid pushing intermediate states that are not useful for review or verification. Where CI is triggered by each push or PR update, batch work before pushing to reduce redundant workflow runs.
+6. Run targeted checks during development as appropriate, then run the full required CI suite at meaningful verification checkpoints and against the final candidate commit.
+7. If verification fails, correct the cause and rerun the necessary checks. Before requesting review, verify that the latest PR head commit—not an earlier commit—has the required passing evidence.
+8. Keep the PR in draft status until the implementation, self-review and verification are complete and the founder is ready to review it.
+9. Do not merge, close, mark ready for review, or otherwise change the PR's review/merge state without the founder's explicit authorization.
+
+A single PR may contain multiple coordinated commits. The objective is one reviewable PR per coherent feature or related scope, not one PR per commit. This rule does not justify combining unrelated features or weakening required CI, security checks, reviewability or rollback safety. CI execution policy may be optimized separately, but required quality and security gates MUST NOT be skipped merely to reduce workflow usage.
+
 ## 5. Solo-maintainer compensating controls
 
 Because there is no second human reviewer, the project MUST compensate with:

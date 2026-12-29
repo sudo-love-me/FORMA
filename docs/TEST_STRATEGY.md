@@ -30,8 +30,11 @@
 5. Save/export, cancel, simulate provider write failure, retry, and confirm source preservation.
 6. Exercise PDF rendering and page navigation with ordinary, large, tall, malformed, and encrypted samples where supported.
 7. Exercise editor draft autosave, background flush, force-stop/restart, explicit discard, and successful save.
-8. Verify clipboard, keyboard, accessibility, font scaling, contrast, touch targets, compact layouts, and light/dark themes.
-9. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
+8. Verify clipboard, keyboard, accessibility, font scaling, contrast, touch targets, compact layouts, reduced motion, and light/dark themes.
+9. For Scan Studio, verify camera permission gating, multi-page capture/review/delete, PDF bounds, cancellation, destination failure, SHA-256 read-back verification and retention of unsaved captures.
+10. For Convert Studio and Page Editing Studio, verify selectable-text-only extraction, TXT/DOCX output validity, page separators, selected-page note placement, bounded input/output and source preservation on cancellation/failure.
+11. For Study Studio, verify encrypted persistence/recovery, timer deadline pause/resume/expiry behavior, Leitner scheduling, accessibility semantics, reduced motion and process-restart boundaries.
+12. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
 
 ## Current physical test devices
 
