@@ -1,7 +1,7 @@
 # FORMA requirements traceability
 
 **Status:** Evidence-based working map; requirements remain subject to founder approval.
-**Last reconciled:** 27 December 2026
+**Last reconciled:** 29 December 2026
 
 States distinguish implementation from verification:
 - **Implemented:** source behavior exists in `main`; acceptance testing may still be incomplete.
@@ -70,13 +70,13 @@ The following identifiers are implementation traceability labels, **not new FRM 
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| STU-001 | Create study sets, personal notes and question/answer flashcards offline. | `StudyStudioScreen.kt`, `StudySetStore` | Existing codec validation and encrypted-store workflow; physical device persistence test pending. | Implemented; device verification pending |
+| STU-001 | Create study sets, personal notes and question/answer flashcards offline. | `StudyStudioScreen.kt`, `StudySetStore` | Exact-head run #1383 passed on the implementation commit; physical device persistence test pending. | Implemented; device verification pending |
 | STU-002 | Active recall and blank-page testing before reference notes/answers are shown. | `StudyLearningWorkspace.kt` | UI behavior requires emulator/device acceptance. | Implemented; UI acceptance pending |
-| STU-003 | Five-box Leitner spaced repetition with 1/2/4/9/14-day intervals and missed-card reset. | `StudyLearningEngine.kt` | `StudyStudioCodecTest`: interval progression, missed reset, due filtering and interleaving. | Implemented; exact-head CI pending |
-| STU-004 | Interleaved written-response practice tests with a 15-minute timer. | `StudyLearningWorkspace.kt`, `StudyLearningEngine.kt` | Scheduler and queue unit tests; timed interaction acceptance pending. | Implemented; UI acceptance pending |
+| STU-003 | Five-box Leitner spaced repetition with 1/2/4/9/14-day intervals and missed-card reset. | `StudyLearningEngine.kt` | `StudyStudioCodecTest`: interval progression, missed reset, due filtering and interleaving; exact-head run #1383 passed. | Implemented; device acceptance pending |
+| STU-004 | Interleaved written-response practice tests with a 15-minute timer. | `StudyLearningWorkspace.kt`, `StudyLearningEngine.kt` | Scheduler and queue unit tests passed in exact-head run #1383; timed interaction acceptance pending. | Implemented; UI acceptance pending |
 | STU-005 | Feynman plain-language explanations saved per study set. | `StudySet`, `StudyLearningWorkspace.kt` | Codec round-trip and field-boundary tests. | Implemented |
 | STU-006 | User-authored concept relationships and local map/flow preview. | `StudyLearningEngine.validateConceptMap`, `StudyLearningWorkspace.kt` | Malformed relationship and size validation tests. | Implemented |
 | STU-007 | Focus timer with 25/45-minute blocks, 5/15-minute breaks and long-break recommendation after four focus blocks. | `StudyLearningWorkspace.kt` | Timer is lifecycle-bound and in-memory; manual interaction acceptance pending. | Implemented; UI acceptance pending |
 | STU-008 | Encrypted persistence of review progress and study fields; backward-compatible v1-to-v2 codec migration. | `StudySetStore`, `RecentDocumentCrypto`, `StudySetCodec` | Codec migration/round-trip tests; physical hardware-backed Keystore verification pending. | Implemented; device verification pending |
 
-**Current verification boundary:** Android CI run #1382 is queued for commit `faef1a0c44d9ba7934ff721531306cdf0681c252`. Do not mark exact-head CI complete until the run succeeds on the final PR head. Samsung physical-device persistence and interaction tests remain outstanding.
+**Current verification boundary:** Android CI run #1383 passed on application implementation commit `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18` (PR #87). It passed dependency vulnerability review, OSV lockfile scan, locked-dependency verification, build, JVM tests, lint, emulator instrumentation and emulator app-launch smoke test. The documentation reconciliation commits that follow this application commit require their own exact-head CI result. Samsung physical-device persistence and interaction tests remain outstanding.
