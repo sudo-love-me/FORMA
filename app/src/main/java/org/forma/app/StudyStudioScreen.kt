@@ -602,7 +602,7 @@ private fun GuidedStudyPathOverview(hasStudySets: Boolean) {
                 )
             }
 
-            stages.chunked(2).forEach { stageRow ->
+            stages.asList().chunked(2).forEach { stageRow ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
