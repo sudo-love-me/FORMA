@@ -105,7 +105,7 @@ internal fun FormaScanScreen(
             }
         }
 
-    }    }
+    }
 }
 
 @Composable
