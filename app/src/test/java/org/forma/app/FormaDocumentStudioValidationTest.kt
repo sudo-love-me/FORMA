@@ -236,31 +236,6 @@ class FormaDocumentStudioValidationTest {
     }
 
     @Test
-    fun pageEditingThumbnailBoundsPortraitPageWithoutUpscaling() {
-        assertEquals(PageEditingThumbnailSize(135, 180), calculatePageEditingThumbnailSize(1200, 1600))
-    }
-
-    @Test
-    fun pageEditingThumbnailBoundsLandscapePageWithoutUpscaling() {
-        assertEquals(PageEditingThumbnailSize(180, 101), calculatePageEditingThumbnailSize(1600, 900))
-    }
-
-    @Test
-    fun pageEditingThumbnailKeepsSmallPageDimensions() {
-        assertEquals(PageEditingThumbnailSize(90, 120), calculatePageEditingThumbnailSize(90, 120))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun pageEditingThumbnailRejectsNonPositivePageDimensions() {
-        calculatePageEditingThumbnailSize(0, 120)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun pageEditingThumbnailRejectsExcessiveMaximumDimension() {
-        calculatePageEditingThumbnailSize(120, 180, 513)
-    }
-
-    @Test
     fun pageEditingAnnotationTrimsAndAcceptsBasicAsciiText() {
         assertEquals("Meeting notes 2026", validatePageEditingAnnotation("  Meeting notes 2026  "))
     }

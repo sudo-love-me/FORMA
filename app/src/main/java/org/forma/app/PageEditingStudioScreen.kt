@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -350,7 +352,7 @@ internal fun PageEditingStudioScreen(
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (currentPreview != null) {
-                            Box(
+                            BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .heightIn(max = 560.dp)
                                     .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
@@ -365,7 +367,7 @@ internal fun PageEditingStudioScreen(
                                 )
                                 AnimatedVisibility(
                                     visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f),
                                     enter = fadeIn() + slideInVertically { it / 3 },
                                     exit = fadeOut() + slideOutVertically { it / 3 }
                                 ) {
@@ -376,7 +378,7 @@ internal fun PageEditingStudioScreen(
                                         shadowElevation = 3.dp
                                     ) {
                                         Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("ADDED NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Text("NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                             Text(annotation, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
@@ -403,7 +405,7 @@ internal fun PageEditingStudioScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = pageInput,
-                                onValueChange = { pageInput = it.filter(Char::isDigit).take(10) },
+                                onValueChange = { pageInput = it.filter { character -> character in '0'..'9' }.take(10) },
                                 modifier = Modifier.weight(1f),
                                 label = { Text("Go to page") },
                                 singleLine = true,
@@ -598,7 +600,7 @@ private fun PageEditingThumbnail(
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                 shape = RoundedCornerShape(9.dp)
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -733,7 +735,7 @@ private suspend fun renderPageEditingThumbnail(context: Context, bytes: ByteArra
                 require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is outside the document." }
                 renderer.openPage(pageIndex).use { page ->
                     val size = calculatePageEditingThumbnailSize(page.width, page.height)
-                    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.RGB_565)
+                    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
                     try {
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         coroutineContext.ensureActive()
