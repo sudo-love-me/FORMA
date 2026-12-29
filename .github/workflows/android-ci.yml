@@ -295,7 +295,7 @@ jobs:
           adb install prototype-android/build/outputs/apk/debug/prototype-android-debug.apk
           adb shell am start -W -n org.forma.prototype.android/.PrototypeActivity
           for attempt in $(seq 1 30); do
-            if grep -F "FORMA_AI_PROTOTYPE: Native runtime initialized" <(adb logcat -d -s FORMA_AI_PROTOTYPE:I) >/dev/null; then
+            if grep -F "Native runtime initialized" <(adb logcat -d -s FORMA_AI_PROTOTYPE:I) >/dev/null; then
               echo "Isolated native runtime initialized on the emulator."
               break
             fi

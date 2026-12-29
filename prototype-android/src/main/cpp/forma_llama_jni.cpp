@@ -46,6 +46,7 @@ struct Session {
     llama_sampler * sampler = nullptr;
     llama_batch batch{};
     bool batchAllocated = false;
+    uint32_t contextTokenLimit = kContextTokens;
 };
 
 std::once_flag backendInitFlag;
@@ -247,8 +248,20 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
             return kCancelled;
         }
 
+        const int32_t trainedContext = llama_model_n_ctx_train(session->model);
+        if (trainedContext <= 0) {
+            releaseResources(*session);
+            return kNotReady;
+        }
+        session->contextTokenLimit = std::min(
+                static_cast<uint32_t>(kContextTokens), static_cast<uint32_t>(trainedContext));
+        if (session->contextTokenLimit <= static_cast<uint32_t>(kOutputTokenLimit)) {
+            releaseResources(*session);
+            return kNotReady;
+        }
+
         llama_context_params contextParams = llama_context_default_params();
-        contextParams.n_ctx = kContextTokens;
+        contextParams.n_ctx = session->contextTokenLimit;
         contextParams.n_batch = kBatchTokens;
         contextParams.n_ubatch = kBatchTokens;
         contextParams.n_seq_max = 1;
@@ -319,7 +332,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         if (required >= 0 || required == INT32_MIN) return kPromptTooLong;
         const size_t tokenCount = static_cast<size_t>(-required);
         if (tokenCount == 0 || tokenCount > kPromptTokenLimit
-                || tokenCount + static_cast<size_t>(maximumTokens) > kContextTokens) {
+                || tokenCount + static_cast<size_t>(maximumTokens) > session->contextTokenLimit) {
             return kPromptTooLong;
         }
 
