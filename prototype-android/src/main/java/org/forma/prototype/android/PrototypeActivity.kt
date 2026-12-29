@@ -276,8 +276,10 @@ class PrototypeActivity : Activity() {
                 loadButton.isEnabled = true
             } catch (failure: CancellationException) {
                 throw failure
-            } catch (_: Exception) {
-                status.text = "Import failed safely. The selected file may be invalid, truncated, too large, or storage may be unavailable."
+            } catch (failure: Exception) {
+                val category = classifyImportFailure(failure)
+                Log.w(TAG, "Model import failed; category=$category; exception_type=${failure.javaClass.simpleName}")
+                status.text = importFailureMessage(category)
             } finally {
                 if (!destroyed.get()) {
                     modelButton.isEnabled = true
@@ -285,6 +287,65 @@ class PrototypeActivity : Activity() {
                 }
             }
         }
+    }
+
+    private enum class ImportFailureCategory {
+        FILE_ACCESS, STORAGE_FULL, SIZE_LIMIT, INVALID_HEADER, UNSUPPORTED_VERSION,
+        SPLIT_MODEL, TRUNCATED_METADATA, INVALID_METADATA, IO_FAILURE
+    }
+
+    /** Maps known local parser/stager failures to safe guidance without exposing provider data. */
+    private fun classifyImportFailure(failure: Throwable): ImportFailureCategory {
+        var current: Throwable? = failure
+        while (current != null) {
+            if (current is SecurityException || current is java.io.FileNotFoundException) {
+                return ImportFailureCategory.FILE_ACCESS
+            }
+            if (current is java.nio.file.FileSystemException) {
+                val reason = current.reason.orEmpty().lowercase()
+                if (reason.contains("no space") || reason.contains("enospc") || reason.contains("quota")) {
+                    return ImportFailureCategory.STORAGE_FULL
+                }
+            }
+            current = current.cause
+        }
+        val message = failure.message.orEmpty().lowercase()
+        return when {
+            message.contains("exceeds the configured size limit") -> ImportFailureCategory.SIZE_LIMIT
+            message.contains("not a valid gguf header") || message.contains("gguf magic is invalid") ->
+                ImportFailureCategory.INVALID_HEADER
+            message.contains("version is not supported") || message.contains("version is unsupported") ->
+                ImportFailureCategory.UNSUPPORTED_VERSION
+            message.contains("split gguf") -> ImportFailureCategory.SPLIT_MODEL
+            message.contains("truncated") || failure is java.io.EOFException ->
+                ImportFailureCategory.TRUNCATED_METADATA
+            message.contains("metadata") || message.contains("gguf") ||
+                message.contains("array") || message.contains("string") ->
+                ImportFailureCategory.INVALID_METADATA
+            failure is IOException -> ImportFailureCategory.IO_FAILURE
+            else -> ImportFailureCategory.FILE_ACCESS
+        }
+    }
+
+    private fun importFailureMessage(category: ImportFailureCategory): String = when (category) {
+        ImportFailureCategory.FILE_ACCESS ->
+            "The selected file could not be read. Reopen it from My Files and try again."
+        ImportFailureCategory.STORAGE_FULL ->
+            "There is not enough free internal storage to import this model. Free space and retry."
+        ImportFailureCategory.SIZE_LIMIT ->
+            "This model exceeds the prototype's 1.5 GB import limit. Choose a smaller single-file GGUF."
+        ImportFailureCategory.INVALID_HEADER ->
+            "The selected file does not contain a valid GGUF header. It may be an incomplete download or a different file type."
+        ImportFailureCategory.UNSUPPORTED_VERSION ->
+            "This GGUF version is not supported by the prototype."
+        ImportFailureCategory.SPLIT_MODEL ->
+            "This is a split GGUF model. The prototype currently accepts single-file GGUF models only."
+        ImportFailureCategory.TRUNCATED_METADATA ->
+            "The GGUF metadata ended unexpectedly. The file may be incomplete or damaged; verify its size and SHA-256."
+        ImportFailureCategory.INVALID_METADATA ->
+            "The GGUF metadata is malformed or exceeds the prototype's safety limits. This model cannot be imported."
+        ImportFailureCategory.IO_FAILURE ->
+            "The file could not be copied into private app storage. Check storage availability and the document provider, then retry."
     }
 
     private fun importModel(uri: Uri): Pair<Path, String> {
