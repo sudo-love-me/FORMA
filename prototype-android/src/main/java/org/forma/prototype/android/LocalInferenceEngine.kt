@@ -105,22 +105,22 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                             }
                         )
                         when (result) {
-                            RESULT_OK -> close()
+                            RESULT_OK -> this@callbackFlow.close()
                             RESULT_CANCELLED -> {
                                 val unloaded = unloadNativeSafely()
                                 terminalState = if (unloaded) State.INITIALIZED else State.ERROR
-                                if (unloaded) close(GenerationCancelledException()) else close(NativeInferenceException(RESULT_CLEANUP_FAILED))
+                                if (unloaded) this@callbackFlow.close(GenerationCancelledException()) else this@callbackFlow.close(NativeInferenceException(RESULT_CLEANUP_FAILED))
                             }
                             else -> {
                                 unloadNativeSafely()
                                 terminalState = State.ERROR
-                                close(NativeInferenceException(result))
+                                this@callbackFlow.close(NativeInferenceException(result))
                             }
                         }
                     } catch (failure: Throwable) {
                         unloadNativeSafely()
                         terminalState = State.ERROR
-                        close(failure)
+                        this@callbackFlow.close(failure)
                     }
                 }
 
