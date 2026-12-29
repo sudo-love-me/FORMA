@@ -72,6 +72,33 @@ class FormaDocumentStudioValidationTest {
     }
 
     @Test
+    fun recentDocumentUriValidationAcceptsContentProviderDocuments() {
+        assertTrue(RecentDocumentStore.isValidDocumentUri("content://com.example.documents/document/primary%3Areport.pdf"))
+    }
+
+    @Test
+    fun recentDocumentUriValidationRejectsNonContentAndMalformedUris() {
+        assertFalse(RecentDocumentStore.isValidDocumentUri(""))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("https://example.com/report.pdf"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("file:///data/local/tmp/report.pdf"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content:///missing-authority"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider"))
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider/report\u0000.pdf"))
+    }
+
+    @Test
+    fun recentDocumentUriValidationRejectsOversizedValues() {
+        assertFalse(RecentDocumentStore.isValidDocumentUri("content://provider/" + "x".repeat(8200)))
+    }
+
+    @Test
+    fun recentDocumentDisplayNameRemovesControlsAndBoundsLength() {
+        assertEquals("Quarterly report.pdf", RecentDocumentStore.sanitizeDisplayName("  Quarterly\n report.pdf  "))
+        assertEquals(255, RecentDocumentStore.sanitizeDisplayName("x".repeat(300)).length)
+        assertEquals("Untitled file", RecentDocumentStore.sanitizeDisplayName("\u0000 \n "))
+    }
+
+    @Test
     fun convertStudioCreatesUtf8TextWithOptionalPageSeparators() {
         val analysis = PdfToWordAnalysis(
             sourceName = "Quarterly Report.pdf",
