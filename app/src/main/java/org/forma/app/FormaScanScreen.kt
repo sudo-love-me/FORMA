@@ -586,6 +586,17 @@ private suspend fun Context.awaitCameraProvider(): ProcessCameraProvider =
         }, ContextCompat.getMainExecutor(this))
     }
 
+/**
+ * Enforces the bounded cumulative decode-work budget for a multi-page scan.
+ * Each page bitmap is recycled before the next page is decoded, so this is a
+ * processing-work limit, not a claim about simultaneously resident bitmap memory.
+ */
+internal fun isWithinScanPixelBudget(processedPixels: Long, nextPagePixels: Long): Boolean =
+    processedPixels >= 0L &&
+        nextPagePixels > 0L &&
+        processedPixels <= MAX_SCAN_TOTAL_PIXELS &&
+        nextPagePixels <= MAX_SCAN_TOTAL_PIXELS - processedPixels
+
 private suspend fun createScanPdf(context: Context, pages: List<File>): File {
     require(pages.isNotEmpty()) {
         "Capture at least one page before creating a PDF."
@@ -600,7 +611,7 @@ private suspend fun createScanPdf(context: Context, pages: List<File>): File {
     val document = PdfDocument()
     var output: File? = null
     var primaryFailure: Throwable? = null
-    var totalDecodedPixels = 0L
+    var totalProcessedPixels = 0L
 
     try {
         for ((index, file) in pages.withIndex()) {
@@ -637,13 +648,12 @@ private suspend fun createScanPdf(context: Context, pages: List<File>): File {
 
             try {
                 val decodedPixels = bitmap.width.toLong() * bitmap.height.toLong()
-                if (decodedPixels <= 0L ||
-                    decodedPixels > MAX_SCAN_PAGE_PIXELS ||
-                    decodedPixels > MAX_SCAN_TOTAL_PIXELS - totalDecodedPixels
+                if (decodedPixels > MAX_SCAN_PAGE_PIXELS ||
+                    !isWithinScanPixelBudget(totalProcessedPixels, decodedPixels)
                 ) {
-                    throw ScanLimitException("The scan exceeds the safe aggregate image-memory budget.")
+                    throw ScanLimitException("The scan exceeds the safe aggregate image-processing pixel limit.")
                 }
-                totalDecodedPixels += decodedPixels
+                totalProcessedPixels += decodedPixels
 
                 val pageWidth = 595
                 val pageHeight = 842

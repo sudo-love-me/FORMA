@@ -12,6 +12,23 @@ import java.security.MessageDigest
 class FormaDocumentStudioValidationTest {
 
     @Test
+    fun scanPixelBudgetAcceptsExactAggregateLimit() {
+        assertTrue(isWithinScanPixelBudget(22_000_000L, 2_000_000L))
+    }
+
+    @Test
+    fun scanPixelBudgetRejectsAggregateLimitOverflow() {
+        assertFalse(isWithinScanPixelBudget(22_000_001L, 2_000_000L))
+    }
+
+    @Test
+    fun scanPixelBudgetRejectsInvalidCountersAndEmptyPages() {
+        assertFalse(isWithinScanPixelBudget(-1L, 1L))
+        assertFalse(isWithinScanPixelBudget(0L, 0L))
+        assertFalse(isWithinScanPixelBudget(24_000_001L, 1L))
+    }
+
+    @Test
     fun scanOutputStreamAcceptsWritesUpToExactByteLimit() {
         val destination = ByteArrayOutputStream()
         LimitedOutputStream(destination, 4).use { output ->
