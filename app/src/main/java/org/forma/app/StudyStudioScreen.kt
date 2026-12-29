@@ -382,6 +382,34 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     Text("Try secure storage again")
                 }
             } else if (selectedSet == null) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("LEARNING WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("Six ways to study", style = MaterialTheme.typography.titleLarge)
+                        Text("Build a study set, then use evidence-based practice methods to strengthen recall and understanding.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val learningMethods = listOf(
+                            "01  DUE REVIEW" to "Spaced repetition with scheduled recall.",
+                            "02  BLANK PAGE" to "Retrieve what you remember before checking notes.",
+                            "03  PRACTICE TEST" to "Mixed questions in a timed self-assessment.",
+                            "04  FEYNMAN" to "Explain a concept in plain language.",
+                            "05  CONCEPT MAP" to "Make relationships between ideas visible.",
+                            "06  FOCUS TIMER" to "Structure focused work and restorative breaks."
+                        )
+                        learningMethods.chunked(2).forEach { methodRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                methodRow.forEach { (title, description) ->
+                                    Surface(Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
+                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("Create or open a study set to activate these methods. Your study library stays encrypted on this device.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Text("Your study sets", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(
                     value = newSetTitle,
