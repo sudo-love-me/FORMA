@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private enum class ScanStudioSection {
+internal enum class ScanStudioSection {
     LIBRARY,
     TOOLKIT
 }
@@ -59,20 +59,22 @@ internal fun FormaScanScreen(
     onSaved: () -> Unit,
     recentDocuments: List<RecentDocument>,
     onOpenRecent: (RecentDocument) -> Unit,
-    onToolSelected: (FormaDocumentTool) -> Unit
+    onToolSelected: (FormaDocumentTool) -> Unit,
+    selectedSection: ScanStudioSection,
+    onSectionSelected: (ScanStudioSection) -> Unit,
+    isCapturing: Boolean,
+    onCaptureChanged: (Boolean) -> Unit
 ) {
-    var selectedSection by rememberSaveable { mutableStateOf(ScanStudioSection.TOOLKIT) }
-    var isCapturing by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     BackHandler(enabled = !isCapturing && selectedSection != ScanStudioSection.TOOLKIT) {
-        selectedSection = ScanStudioSection.TOOLKIT
+        onSectionSelected(ScanStudioSection.TOOLKIT)
     }
 
     if (isCapturing) {
         FormaCameraCaptureScreen(
             modifier = modifier,
-            onClose = { isCapturing = false },
+            onClose = { onCaptureChanged(false) },
             onSaved = onSaved
         )
         return
@@ -91,7 +93,7 @@ internal fun FormaScanScreen(
                 ScanStudioSection.TOOLKIT -> ScanToolkitContent(
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
-                    onQuickScan = { isCapturing = true },
+                    onQuickScan = { onCaptureChanged(true) },
                     onToolSelected = onToolSelected
                 )
                 ScanStudioSection.LIBRARY -> ScanLibraryContent(
@@ -103,14 +105,7 @@ internal fun FormaScanScreen(
             }
         }
 
-        ScanStudioBottomBar(
-            selectedSection = selectedSection,
-            onBack = onClose,
-            onLibrary = { selectedSection = ScanStudioSection.LIBRARY },
-            onToolkit = { selectedSection = ScanStudioSection.TOOLKIT },
-            onQuickScan = { isCapturing = true }
-        )
-    }
+    }    }
 }
 
 @Composable
@@ -426,7 +421,7 @@ private fun ScanLibraryContent(
 }
 
 @Composable
-private fun ScanStudioBottomBar(
+internal fun ScanStudioBottomBar(
     selectedSection: ScanStudioSection,
     onBack: () -> Unit,
     onLibrary: () -> Unit,
