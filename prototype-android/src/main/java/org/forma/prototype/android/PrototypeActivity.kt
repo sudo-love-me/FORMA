@@ -176,8 +176,67 @@ class PrototypeActivity : Activity() {
                 check(outputChunks > 0 && output.text.isNotBlank()) {
                     "The native runtime returned no generated text."
                 }
-                status.text = "Offline inference smoke passed."
-                Log.i(TAG, "Offline inference smoke passed; output_chunks=$outputChunks")
+
+                // Verify that a rejected native model load releases partial resources and
+                // does not poison the session for a subsequent valid load.
+                inference.unloadModel()
+                val invalidModel = modelDirectory.toPath().resolve("invalid-recovery-test.gguf")
+                try {
+                    Files.write(invalidModel, byteArrayOf(
+                        0x47, 0x47, 0x55, 0x46, 0x03, 0x00, 0x00, 0x00,
+                        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+                    ))
+                    var invalidLoadRejected = false
+                    try {
+                        inference.loadModel(invalidModel.toFile())
+                    } catch (expected: LocalInferenceEngine.NativeInferenceException) {
+                        invalidLoadRejected = true
+                    }
+                    check(invalidLoadRejected) { "The native runtime accepted a deliberately invalid GGUF fixture." }
+                } finally {
+                    Files.deleteIfExists(invalidModel)
+                }
+
+                // Reload the valid model after the failed load and prove the session recovers.
+                inference.loadModel(canonicalModel.toFile())
+                var cancellationRequested = false
+                var cancellationObserved = false
+                try {
+                    inference.generate(prompt, maximumTokens = LocalInferenceEngine.MAX_OUTPUT_TOKENS).collect { piece ->
+                        if (piece.isNotEmpty() && !cancellationRequested) {
+                            cancellationRequested = true
+                            inference.cancelGeneration()
+                        }
+                    }
+                } catch (_: LocalInferenceEngine.GenerationCancelledException) {
+                    cancellationObserved = true
+                }
+                check(cancellationRequested && cancellationObserved
+                        && inference.state.value == LocalInferenceEngine.State.INITIALIZED) {
+                    "Native generation cancellation did not unload the interrupted session safely."
+                }
+
+                // A second valid load and completed generation proves recovery after cancellation.
+                inference.loadModel(canonicalModel.toFile())
+                output.text = ""
+                var recoveryChunks = 0
+                inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
+                    if (piece.isNotEmpty()) {
+                        recoveryChunks++
+                        output.append(piece)
+                    }
+                }
+                check(recoveryChunks > 0 && output.text.isNotBlank()) {
+                    "The runtime did not recover after cancellation."
+                }
+                inference.unloadModel()
+                check(inference.state.value == LocalInferenceEngine.State.INITIALIZED) {
+                    "Explicit unload did not return the runtime to its initialized state."
+                }
+
+                status.text = "Offline inference, cancellation, reload and failure-recovery smoke passed."
+                Log.i(TAG, "Offline inference and lifecycle smoke passed; initial_chunks=$outputChunks recovery_chunks=$recoveryChunks")
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
