@@ -310,7 +310,7 @@ jobs:
             --es forma.prototype.smoke_prompt "Reply with READY."
 
           for attempt in $(seq 1 240); do
-            if adb logcat -d -s FORMA_AI_PROTOTYPE:I | grep -F "Offline inference smoke passed" >/dev/null; then
+            if adb logcat -d -s FORMA_AI_PROTOTYPE:I | grep -F "Offline inference and lifecycle smoke passed;" >/dev/null; then
               echo "Pinned Apache-2.0 Qwen3 GGUF completed actual offline inference on the emulator."
               break
             fi
