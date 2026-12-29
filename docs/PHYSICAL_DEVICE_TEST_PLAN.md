@@ -6,7 +6,9 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**Merged baseline:** PR #87 was merged at `9961cf91cc9985afbb8c887c367714696ccc7340`. The founder reports physical-device acceptance passed on Galaxy A33 and A07; detailed case-by-case ATP results are not yet recorded.
+
+**Current feature under test:** PR #90 Guided Study Path, head `09a96fa6ce563b241759377044d70e8523968cd5`. Exact-head Android CI run [#52502144246](https://github.com/sudo-love-me/FORMA/actions/runs/52502144246) is pending completion. Do not use the older PR #87 APK to test the guided path. Wait for the exact-head PR #90 artifact and record its SHA-256 before device testing. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
@@ -58,36 +60,10 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Current debug APK and ADB installation
 
-The current PR #87 debug APK is available as the `forma-debug-apk` artifact from [successful exact-head Android CI run #1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681). The artifact was built from PR head `0e68d783512fd5b545bcf82d37de5c85a66f0895` (application code from `bcc978cd2842afc46608bbbf1e19ee9490d59dc1` plus documentation-only reconciliation). Verify the downloaded APK filename and record its version/version code from Android app details. This is a debug artifact, not a production-signed release APK.
+The PR #90 Guided Study Path APK is not yet approved for physical-device testing. Wait for the exact current PR head to pass Android CI and for its `forma-debug-apk` artifact to be available. Record the exact PR head SHA, artifact source, APK version/version code and SHA-256 before installing. Do not use the older PR #87 APK to validate PR #90 changes.
 
-1. Open the workflow run and download the `forma-debug-apk` artifact.
-2. Extract the ZIP and locate `app-debug.apk`.
-3. Connect one test device at a time where possible. If more than one device/emulator is connected, always pass the exact device serial with `-s`.
+The artifact will be a debug acceptance build, not a production-signed release APK.
 
-Windows PowerShell example:
-
-```powershell
-$adb = "C:\platform-tools\adb.exe"
-& $adb devices -l
-
-# Replace this with the exact serial shown by adb devices -l.
-$serial = "<DEVICE_SERIAL>"
-$apk = ".\app-debug.apk"
-
-& $adb -s $serial install -r $apk
-if ($LASTEXITCODE -ne 0) {
-    throw "APK installation failed for device $serial"
-}
-
-& $adb -s $serial shell monkey -p org.forma.app 1
-if ($LASTEXITCODE -ne 0) {
-    throw "FORMA launch failed for device $serial"
-}
-```
-
-This is a CI debug artifact for acceptance testing, not a production-signed release APK. Do not distribute it as a release build. Keep the APK source run, commit SHA, device serial, Android version and test report together.
-
-For diagnostic capture, clear the target device's log buffer immediately before reproducing a defect, then export only the relevant time window. Review and redact logs before sharing; never upload raw logs that may contain personal information or other apps' data.
 
 ## 4. Result rules
 
