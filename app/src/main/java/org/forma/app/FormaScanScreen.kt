@@ -22,7 +22,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
@@ -403,30 +404,62 @@ internal fun FormaCameraCaptureScreen(
                     )
                 }
                 if (pages.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        pages.forEachIndexed { index, page ->
-                            val thumbnailState by produceState<Bitmap?>(initialValue = null, key1 = page.file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(page.file, 240) } }
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        itemsIndexed(
+                            items = pages,
+                            key = { _, page -> page.file.absolutePath }
+                        ) { index, page ->
+                            val thumbnailState by produceState<Bitmap?>(
+                                initialValue = null,
+                                key1 = page.file
+                            ) {
+                                value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    decodeScanPreview(page.file, 240)
+                                }
+                            }
                             val thumbnail = thumbnailState
                             Box(
-                                Modifier.size(width = 54.dp, height = 66.dp).clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF303030)).border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                Modifier.size(width = 54.dp, height = 66.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF303030))
+                                    .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                                     .clickable { previewPageIndex = index },
                                 contentAlignment = Alignment.BottomCenter
                             ) {
-                                if (thumbnail != null) Image(
-                                    bitmap = thumbnail.asImageBitmap(),
-                                    contentDescription = "Preview captured page ${index + 1}",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                                if (thumbnail != null) {
+                                    Image(
+                                        bitmap = thumbnail.asImageBitmap(),
+                                        contentDescription = "Preview captured page ${index + 1}",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Text(
+                                    "${index + 1}",
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(Color.Black.copy(alpha = 0.65f))
+                                        .padding(vertical = 2.dp),
+                                    color = Color.White,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
-                                Text("${index + 1}", modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.65f)).padding(vertical = 2.dp), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
                         }
-                        TextButton(onClick = {
-                            pages.lastOrNull()?.file?.delete()
-                            if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
-                            status = "Last captured page removed."
-                        }, enabled = pages.isNotEmpty() && !busy) { Text("Remove last", color = Color.White) }
+                        item(key = "remove-last-page") {
+                            TextButton(
+                                onClick = {
+                                    pages.lastOrNull()?.file?.delete()
+                                    if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex)
+                                    status = "Last captured page removed."
+                                },
+                                enabled = pages.isNotEmpty() && !busy
+                            ) {
+                                Text("Remove last", color = Color.White)
+                            }
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
