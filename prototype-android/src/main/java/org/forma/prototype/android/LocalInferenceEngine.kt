@@ -38,6 +38,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     }
     private val dispatcher: CoroutineDispatcher = executor.asCoroutineDispatcher()
     private val operationMutex = Mutex()
+    private val nativeHandleLock = Any()
     private val mutableState = MutableStateFlow(State.INITIALIZED)
     val state: StateFlow<State> = mutableState.asStateFlow()
 
@@ -61,7 +62,6 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         val canonicalPath = canonicalFile.path
         mutableState.value = State.LOADING
         try {
-            nativeResetCancellation(handle)
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
             if (result != RESULT_OK) throw NativeInferenceException(result)
             mutableState.value = State.READY
@@ -85,11 +85,14 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 checkOpen()
                 check(mutableState.value == State.READY) { "Load a model before generating a response." }
                 mutableState.value = State.GENERATING
-                nativeResetCancellation(handle)
 
                 var terminalState = State.READY
                 val worker = launch(dispatcher) {
                     try {
+                        synchronized(nativeHandleLock) {
+                            check(!closed) { "Inference engine is closed." }
+                            nativeResetCancellation(handle)
+                        }
                         val result = nativeGenerate(
                             handle,
                             promptBytes,
@@ -97,7 +100,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                             TokenCallback { bytes ->
                                 if (bytes.isNotEmpty()) {
                                     val sent = trySend(String(bytes, StandardCharsets.UTF_8))
-                                    if (sent.isFailure) nativeCancel(handle)
+                                    if (sent.isFailure) requestNativeCancellation()
                                 }
                             }
                         )
@@ -122,10 +125,10 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 }
 
                 try {
-                    awaitClose { nativeCancel(handle) }
+                    awaitClose { requestNativeCancellation() }
                 } finally {
                     withContext(NonCancellable) {
-                        nativeCancel(handle)
+                        requestNativeCancellation()
                         worker.join()
                         if (!closed) mutableState.value = terminalState
                     }
@@ -137,13 +140,18 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     fun cancelGeneration() {
         if (closed) return
         mutableState.value = State.CANCELLING
-        nativeCancel(handle)
+        requestNativeCancellation()
     }
 
     suspend fun unloadModel() = operationMutex.withLock {
         if (closed) return@withLock
-        nativeCancel(handle)
-        val result = withContext(dispatcher) { nativeUnload(handle) }
+        requestNativeCancellation()
+        val result = withContext(dispatcher) {
+            synchronized(nativeHandleLock) {
+                check(!closed) { "Inference engine is closed." }
+                nativeUnload(handle)
+            }
+        }
         if (result != RESULT_OK) {
             mutableState.value = State.ERROR
             throw NativeInferenceException(result)
@@ -156,6 +164,10 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             try {
                 val future: Future<*> = executor.submit {
                     try {
+                        synchronized(nativeHandleLock) {
+                            check(!closed) { "Inference engine is closed." }
+                            nativeResetCancellation(handle)
+                        }
                         val result = operation()
                         if (continuation.isActive) continuation.resume(result)
                     } catch (failure: Throwable) {
@@ -163,13 +175,19 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                     }
                 }
                 continuation.invokeOnCancellation {
-                    nativeCancel(handle)
+                    requestNativeCancellation()
                     future.cancel(true)
                 }
             } catch (rejected: RejectedExecutionException) {
                 continuation.resumeWithException(IllegalStateException("Native worker is unavailable.", rejected))
             }
         }
+
+    private fun requestNativeCancellation() {
+        synchronized(nativeHandleLock) {
+            if (!closed) nativeCancel(handle)
+        }
+    }
 
     private fun unloadNativeSafely(): Boolean = try {
         nativeUnload(handle) == RESULT_OK
@@ -182,14 +200,19 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     }
 
     override fun close() {
-        if (closed) return
-        closed = true
-        mutableState.value = State.CLOSED
-        nativeCancel(handle)
-        try {
-            executor.execute { nativeDestroy(handle) }
-        } catch (_: RejectedExecutionException) {
-            // The native worker was already shut down; no further JNI work can be scheduled.
+        synchronized(nativeHandleLock) {
+            if (closed) return
+            closed = true
+            mutableState.value = State.CLOSED
+            // Cancellation is direct so an active JNI call can observe it.
+            nativeCancel(handle)
+            try {
+                // The single-thread executor queues destruction after any active native call.
+                // New native operations check closed before entering JNI.
+                executor.execute { nativeDestroy(handle) }
+            } catch (_: RejectedExecutionException) {
+                // The executor is shut down only by this close path; retain a safe failure guard.
+            }
         }
         dispatcher.let { (it as? java.io.Closeable)?.close() }
     }
