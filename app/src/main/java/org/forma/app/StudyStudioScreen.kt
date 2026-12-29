@@ -46,12 +46,23 @@ import java.nio.charset.CodingErrorAction
 import java.util.Base64
 import java.util.UUID
 
-internal data class StudyFlashcard(val id: String, val prompt: String, val answer: String)
+internal data class StudyFlashcard(
+    val id: String,
+    val prompt: String,
+    val answer: String,
+    val leitnerBox: Int = 1,
+    val dueEpochDay: Long = 0L,
+    val lastReviewedEpochDay: Long? = null,
+    val reviewCount: Int = 0,
+    val correctCount: Int = 0
+)
 internal data class StudySet(
     val id: String,
     val title: String,
     val notes: String,
-    val flashcards: List<StudyFlashcard>
+    val flashcards: List<StudyFlashcard>,
+    val feynmanExplanation: String = "",
+    val conceptMap: String = ""
 )
 
 internal object StudySetValidator {
@@ -62,6 +73,8 @@ internal object StudySetValidator {
     const val MAX_NOTES_CHARS = 10_000
     const val MAX_PROMPT_CHARS = 1_000
     const val MAX_ANSWER_CHARS = 2_000
+    const val MAX_FEYNMAN_CHARS = 5_000
+    const val MAX_CONCEPT_MAP_CHARS = 10_000
     const val MAX_SERIALIZED_BYTES = 1_500_000
 
     fun validate(sets: List<StudySet>): List<StudySet> {
@@ -76,6 +89,12 @@ internal object StudySetValidator {
             require(set.notes.length <= MAX_NOTES_CHARS && !containsUnsupportedControls(set.notes)) {
                 "Study notes exceed the supported limit or contain unsupported characters."
             }
+            require(set.feynmanExplanation.length <= MAX_FEYNMAN_CHARS && !containsUnsupportedControls(set.feynmanExplanation)) {
+                "Feynman explanation is invalid."
+            }
+            require(set.conceptMap.length <= MAX_CONCEPT_MAP_CHARS && !containsUnsupportedControls(set.conceptMap)) {
+                "Concept map is invalid."
+            }
             require(set.flashcards.size <= MAX_CARDS_PER_SET) { "Too many flashcards in one study set." }
             require(set.flashcards.map { it.id }.toSet().size == set.flashcards.size) {
                 "Flashcard identifiers must be unique within a study set."
@@ -83,6 +102,10 @@ internal object StudySetValidator {
             totalCards = Math.addExact(totalCards, set.flashcards.size)
             set.flashcards.forEach { card ->
                 require(isCanonicalId(card.id)) { "Invalid flashcard identifier." }
+                require(card.leitnerBox in 1..5) { "Flashcard review box is invalid." }
+                require(card.dueEpochDay >= 0L) { "Flashcard due date is invalid." }
+                require(card.lastReviewedEpochDay == null || card.lastReviewedEpochDay >= 0L) { "Flashcard review date is invalid." }
+                require(card.reviewCount >= 0 && card.correctCount in 0..card.reviewCount) { "Flashcard review counters are invalid." }
                 require(card.prompt == card.prompt.trim() && card.prompt.isNotBlank() &&
                     card.prompt.length <= MAX_PROMPT_CHARS && !containsUnsupportedControls(card.prompt)
                 ) { "Flashcard question is invalid." }
@@ -103,7 +126,7 @@ internal object StudySetValidator {
 }
 
 internal object StudySetCodec {
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MAX_ENCODED_CHARS = StudySetValidator.MAX_SERIALIZED_BYTES * 2
 
     fun encode(sets: List<StudySet>): String {
@@ -116,11 +139,19 @@ internal object StudySetCodec {
                 writeString(output, set.id)
                 writeString(output, set.title)
                 writeString(output, set.notes)
+                writeString(output, set.feynmanExplanation)
+                writeString(output, set.conceptMap)
                 output.writeInt(set.flashcards.size)
                 set.flashcards.forEach { card ->
                     writeString(output, card.id)
                     writeString(output, card.prompt)
                     writeString(output, card.answer)
+                    output.writeInt(card.leitnerBox)
+                    output.writeLong(card.dueEpochDay)
+                    output.writeBoolean(card.lastReviewedEpochDay != null)
+                    card.lastReviewedEpochDay?.let(output::writeLong)
+                    output.writeInt(card.reviewCount)
+                    output.writeInt(card.correctCount)
                 }
             }
         }
@@ -144,7 +175,8 @@ internal object StudySetCodec {
         }
         try {
             DataInputStream(ByteArrayInputStream(raw)).use { input ->
-                require(input.readInt() == VERSION) { "Stored study data version is unsupported." }
+                val version = input.readInt()
+                require(version in 1..VERSION) { "Stored study data version is unsupported." }
                 val setCount = input.readInt()
                 require(setCount in 0..StudySetValidator.MAX_SETS) { "Stored study set count is invalid." }
                 val sets = ArrayList<StudySet>(setCount)
@@ -152,19 +184,27 @@ internal object StudySetCodec {
                     val id = readString(input, 64)
                     val title = readString(input, StudySetValidator.MAX_TITLE_CHARS * 4)
                     val notes = readString(input, StudySetValidator.MAX_NOTES_CHARS * 4)
+                    val feynman = if (version >= 2) readString(input, StudySetValidator.MAX_FEYNMAN_CHARS * 4) else ""
+                    val conceptMap = if (version >= 2) readString(input, StudySetValidator.MAX_CONCEPT_MAP_CHARS * 4) else ""
                     val cardCount = input.readInt()
                     require(cardCount in 0..StudySetValidator.MAX_CARDS_PER_SET) {
                         "Stored flashcard count is invalid."
                     }
                     val cards = ArrayList<StudyFlashcard>(cardCount)
                     repeat(cardCount) {
-                        cards += StudyFlashcard(
-                            readString(input, 64),
-                            readString(input, StudySetValidator.MAX_PROMPT_CHARS * 4),
-                            readString(input, StudySetValidator.MAX_ANSWER_CHARS * 4)
-                        )
+                        val cardId = readString(input, 64)
+                        val prompt = readString(input, StudySetValidator.MAX_PROMPT_CHARS * 4)
+                        val answer = readString(input, StudySetValidator.MAX_ANSWER_CHARS * 4)
+                        cards += if (version >= 2) {
+                            val box = input.readInt()
+                            val due = input.readLong()
+                            val reviewed = if (input.readBoolean()) input.readLong() else null
+                            val reviews = input.readInt()
+                            val correct = input.readInt()
+                            StudyFlashcard(cardId, prompt, answer, box, due, reviewed, reviews, correct)
+                        } else StudyFlashcard(cardId, prompt, answer)
                     }
-                    sets += StudySet(id, title, notes, cards)
+                    sets += StudySet(id, title, notes, cards, feynman, conceptMap)
                 }
                 require(input.available() == 0) { "Stored study data contains trailing content." }
                 return StudySetValidator.validate(sets)
@@ -457,6 +497,14 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 } else {
                     Text("Add your first question and answer to begin reviewing flashcards.")
                 }
+            }
+            if (selectedSet != null && storageAvailable) {
+                StudyLearningWorkspace(
+                    selectedSet = selectedSet,
+                    allSets = sets,
+                    isBusy = isBusy,
+                    onPersist = { updated, message -> persist(updated, message) }
+                )
             }
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
