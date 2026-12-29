@@ -52,6 +52,8 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -401,7 +403,9 @@ internal fun pageEditingOutputName(sourceName: String): String {
     return "${base}-edited.pdf"
 }
 
-private fun readPageEditingPdf(context: Context, uri: Uri): ByteArray {
+private suspend fun readPageEditingPdf(context: Context, uri: Uri): ByteArray {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     val output = ByteArrayOutputStream()
     context.contentResolver.openInputStream(uri)?.use { input ->
         val buffer = ByteArray(8192)
@@ -409,6 +413,7 @@ private fun readPageEditingPdf(context: Context, uri: Uri): ByteArray {
         val header = ByteArray(1024)
         var headerCount = 0
         while (true) {
+            coroutineContext.ensureActive()
             val count = input.read(buffer)
             if (count < 0) break
             require(count.toLong() <= PAGE_EDITING_MAX_INPUT_BYTES - total) {
@@ -429,7 +434,8 @@ private fun readPageEditingPdf(context: Context, uri: Uri): ByteArray {
     return output.toByteArray()
 }
 
-private fun countPageEditingPdfPages(context: Context, bytes: ByteArray): Int {
+private suspend fun countPageEditingPdfPages(context: Context, bytes: ByteArray): Int {
+    currentCoroutineContext().ensureActive()
     PDFBoxResourceLoader.init(context.applicationContext)
     return withPageEditingPdfDocument(context, bytes) { document ->
         validatePdfPageCount(document.numberOfPages)
@@ -437,21 +443,29 @@ private fun countPageEditingPdfPages(context: Context, bytes: ByteArray): Int {
     }
 }
 
-private inline fun <T> withPageEditingPdfDocument(
+private suspend inline fun <T> withPageEditingPdfDocument(
     context: Context,
     bytes: ByteArray,
     action: (PDDocument) -> T
 ): T {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     val temporaryPdf = File.createTempFile("forma-page-edit-", ".pdf", context.cacheDir)
     try {
         FileOutputStream(temporaryPdf).use { output ->
             output.write(bytes)
             output.fd.sync()
         }
+        coroutineContext.ensureActive()
         val memoryUsage = MemoryUsageSetting
             .setupTempFileOnly(PAGE_EDITING_MAX_PARSER_STORAGE_BYTES)
             .setTempDir(context.cacheDir)
-        return PDDocument.load(temporaryPdf, "", memoryUsage).use(action)
+        val result = PDDocument.load(temporaryPdf, "", memoryUsage).use { document ->
+            coroutineContext.ensureActive()
+            action(document)
+        }
+        coroutineContext.ensureActive()
+        return result
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
             Log.w(PAGE_EDITING_LOG_TAG, "Temporary PDF processing file could not be deleted.")
@@ -459,13 +473,16 @@ private inline fun <T> withPageEditingPdfDocument(
     }
 }
 
-private fun renderPageEditingPreview(context: Context, bytes: ByteArray, pageIndex: Int): Bitmap {
+private suspend fun renderPageEditingPreview(context: Context, bytes: ByteArray, pageIndex: Int): Bitmap {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     val file = File.createTempFile("forma-page-preview-", ".pdf", context.cacheDir)
     try {
         FileOutputStream(file).use { output ->
             output.write(bytes)
             output.fd.sync()
         }
+        coroutineContext.ensureActive()
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is outside the document." }
@@ -474,8 +491,9 @@ private fun renderPageEditingPreview(context: Context, bytes: ByteArray, pageInd
                     val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
                     try {
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        coroutineContext.ensureActive()
                         return bitmap
-                    } catch (failure: Exception) {
+                    } catch (failure: Throwable) {
                         bitmap.recycle()
                         throw failure
                     }
@@ -489,7 +507,8 @@ private fun renderPageEditingPreview(context: Context, bytes: ByteArray, pageInd
     }
 }
 
-private fun addPageEditingAnnotation(context: Context, bytes: ByteArray, pageIndex: Int, text: String): ByteArray {
+private suspend fun addPageEditingAnnotation(context: Context, bytes: ByteArray, pageIndex: Int, text: String): ByteArray {
+    currentCoroutineContext().ensureActive()
     val validatedText = validatePageEditingAnnotation(text)
     PDFBoxResourceLoader.init(context.applicationContext)
     return withPageEditingPdfDocument(context, bytes) { document ->

@@ -55,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.awaitDispose
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -428,8 +429,12 @@ internal fun FormaCameraCaptureScreen(
                                 initialValue = null,
                                 key1 = page.file
                             ) {
-                                value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val decodedBitmap = withContext(kotlinx.coroutines.Dispatchers.IO) {
                                     decodeScanPreview(page.file, 240)
+                                }
+                                value = decodedBitmap
+                                awaitDispose {
+                                    decodedBitmap?.recycle()
                                 }
                             }
                             val thumbnail = thumbnailState

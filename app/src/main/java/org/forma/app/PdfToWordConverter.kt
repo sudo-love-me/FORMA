@@ -16,6 +16,8 @@ import java.io.Writer
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 private const val PDF_TO_WORD_MAX_SOURCE_BYTES = 15L * 1024L * 1024L
 private const val PDF_TO_WORD_MAX_PAGES = 500
@@ -34,7 +36,9 @@ internal data class PdfToWordAnalysis(
     val pageText: List<String>
 )
 
-internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
+internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
     try {
         val sourceName = queryPdfDisplayName(context, uri)
@@ -45,6 +49,7 @@ internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""
                 val headerBytes = ByteArray(1024)
                 var headerCount = 0
                 while (true) {
+                    coroutineContext.ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     if (headerCount < headerBytes.size) {
@@ -63,6 +68,7 @@ internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""
                 output.fd.sync()
             }
         } ?: error("FORMA could not read the selected PDF.")
+        coroutineContext.ensureActive()
         return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
@@ -71,18 +77,21 @@ internal fun analysePdfForWord(context: Context, uri: Uri, password: String = ""
     }
 }
 
-internal fun extractPdfTextFromFile(
+internal suspend fun extractPdfTextFromFile(
     context: Context,
     pdfFile: File,
     sourceName: String,
     password: String = ""
 ): PdfToWordAnalysis {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
     PDFBoxResourceLoader.init(context.applicationContext)
     PDDocument.load(
         pdfFile,
         password,
         MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
     ).use { document ->
+        coroutineContext.ensureActive()
         val pageCount = document.numberOfPages
         require(pageCount in 1..PDF_TO_WORD_MAX_PAGES) {
             "This PDF must contain between 1 and 500 pages."
@@ -92,6 +101,7 @@ internal fun extractPdfTextFromFile(
         var totalCharacters = 0
         var pagesWithText = 0
         for (pageIndex in 1..pageCount) {
+            coroutineContext.ensureActive()
             val stripper = PDFTextStripper().apply {
                 sortByPosition = true
                 startPage = pageIndex
@@ -99,6 +109,7 @@ internal fun extractPdfTextFromFile(
             }
             val boundedWriter = PdfToWordBoundedWriter(PDF_TO_WORD_MAX_TEXT_CHARS - totalRawCharacters)
             stripper.writeText(document, boundedWriter)
+            coroutineContext.ensureActive()
             val rawText = boundedWriter.toString()
             totalRawCharacters = Math.addExact(totalRawCharacters, rawText.length)
             val text = rawText.replace("\u0000", "").trim()
