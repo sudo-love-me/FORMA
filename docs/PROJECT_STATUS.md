@@ -34,10 +34,10 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 ### PR #90 — Guided Study Path for Study Studio
 
 - State: **Open / Draft / Unmerged**. Branch: `feature/study-guided-learning-path`.
-- Exact current head: `09a96fa6ce563b241759377044d70e8523968cd5`; base main: `9961cf91cc9985afbb8c887c367714696ccc7340`.
-- Android CI run [#52502144246](https://github.com/sudo-love-me/FORMA/actions/runs/52502144246) is running for this feature branch. OSV scan and dependency vulnerability review passed; Android build/tests/lint/emulator job is still in progress. The optional Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in configuration is unavailable.
+- Exact current head: `1ac932fcebac32299b1c59bb3d19364b214e87b8`; base main: `9961cf91cc9985afbb8c887c367714696ccc7340`.
+- Android CI run [#52505147539 / #1422](https://github.com/sudo-love-me/FORMA/actions/runs/52505147539) is queued for the latest visibility correction. The prior code-only head `4bb86fbf35d3688634c831eca9633b7a9df28bc8` passed run #1419; that result does not verify this newer UI correction. The optional Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in configuration is unavailable.
 - No artifact or physical-device readiness is claimed until CI completes successfully on the exact current head.
-- Adds a six-stage guided cycle over existing methods: Prepare, Learn, Recall, Practise, Reflect and Retain. The individual study methods remain independently accessible.
+- Adds a six-stage guided cycle over existing methods: Prepare, Learn, Recall, Practise, Reflect and Retain. The landing screen now presents the six-stage overview before the study-set library, and the interactive progress card appears immediately below a selected set title, before note/flashcard editing. Individual methods remain independently accessible.
 - Progress is learner-confirmed, session-only, bounded to six steps, and resets when leaving the selected study set. No new persistence format, permission, dependency, network, account, cloud processing or AI capability is introduced.
 
 ### PR #87 — Scan, Convert, Page Editing and Study Studio (merged)
