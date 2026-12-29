@@ -161,73 +161,49 @@ internal fun ConvertStudioScreen(
             }
 
             val report = analysis
-            if (report != null) {
-                ConvertStudioSectionCard(
-                    section = "02",
-                    title = "SOURCE ANALYSIS",
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                        Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            ConvertMetric("Pages", report.pageCount.toString())
-                            ConvertMetric("Text pages", report.pagesWithText.toString())
-                            ConvertMetric("Characters", report.characterCount.toString())
-                        }
-                        HorizontalDivider()
-                        Text("Extracted text preview", style = MaterialTheme.typography.titleSmall)
-                        Surface(
-                            Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 240.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            shape = MaterialTheme.shapes.medium
-                        ) {
-                            Text(
-                                report.pageText.joinToString("\n\n").take(PDF_TO_WORD_PREVIEW_CHARS).ifBlank { "No selectable text was found." },
-                                Modifier.padding(12.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 12,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
-                            Text("Preview shortened. The full extracted text is used for the output.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            ConvertStudioSectionCard(section = "02", title = "SOURCE ANALYSIS", containerColor = MaterialTheme.colorScheme.surface) {
+                if (report == null) {
+                    Text("PENDING · Choose a source PDF to analyse its selectable text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        ConvertMetric("Pages", report.pageCount.toString())
+                        ConvertMetric("Text pages", report.pagesWithText.toString())
+                        ConvertMetric("Characters", report.characterCount.toString())
+                    }
+                    HorizontalDivider()
+                    Text("Extracted text preview", style = MaterialTheme.typography.titleSmall)
+                    Surface(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 240.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), shape = MaterialTheme.shapes.medium) {
+                        Text(report.pageText.joinToString("\n\n").take(PDF_TO_WORD_PREVIEW_CHARS).ifBlank { "No selectable text was found." }, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
+                        Text("Preview shortened. The full extracted text is used for the output.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-
-                ConvertStudioSectionCard(
-                    section = "03",
-                    title = "OUTPUT FORMAT",
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = format == ConvertStudioFormat.WORD, onClick = { format = ConvertStudioFormat.WORD; output = null })
-                            Text("Word document (.docx)")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = format == ConvertStudioFormat.TEXT, onClick = { format = ConvertStudioFormat.TEXT; output = null })
-                            Text("Plain text (.txt)")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(
-                                checked = keepPageBreaks,
-                                onCheckedChange = { keepPageBreaks = it; output = null }
-                            )
-                            Text("Keep page separators")
-                        }
-                        Text(
-                            "Conversion preserves extracted text and optional page boundaries. It does not reconstruct original layout, images, tables, fonts or charts.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            }
+            ConvertStudioSectionCard(section = "03", title = "OUTPUT FORMAT", containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = format == ConvertStudioFormat.WORD, onClick = { format = ConvertStudioFormat.WORD; output = null }, enabled = report != null && !busy)
+                    Text("Word document (.docx)")
                 }
-
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = format == ConvertStudioFormat.TEXT, onClick = { format = ConvertStudioFormat.TEXT; output = null }, enabled = report != null && !busy)
+                    Text("Plain text (.txt)")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = keepPageBreaks, onCheckedChange = { keepPageBreaks = it; output = null }, enabled = report != null && !busy)
+                    Text("Keep page separators")
+                }
+                Text("Conversion preserves extracted text and optional page boundaries. It does not reconstruct original layout, images, tables, fonts or charts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
                     onClick = {
+                        val source = report ?: return@Button
                         busy = true
                         output = null
                         status = "Generating the output locally…"
                         scope.launch {
                             try {
-                                val generated = withContext(Dispatchers.Default) { createConvertStudioOutput(report, format, keepPageBreaks) }
+                                val generated = withContext(Dispatchers.Default) { createConvertStudioOutput(source, format, keepPageBreaks) }
                                 output = generated
                                 status = "Output generated. Review the details, then save a separate copy."
                             } catch (cancelled: CancellationException) {
@@ -240,27 +216,22 @@ internal fun ConvertStudioScreen(
                             }
                         }
                     },
-                    enabled = !busy && report.pageText.any { it.isNotBlank() },
+                    enabled = !busy && report != null && report.pageText.any { it.isNotBlank() },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Generate output") }
+                if (report == null) Text("This step becomes available after source analysis.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
             val readyOutput = output
-            if (readyOutput != null && !busy) {
-                ConvertStudioSectionCard(
-                    section = "04",
-                    title = "REVIEW AND SAVE",
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                        Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
-                        Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
-                        Button(
-                            onClick = {
-                                if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(readyOutput.fileName)
-                                else saveText.launch(readyOutput.fileName)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Save separate copy") }
+            ConvertStudioSectionCard(section = "04", title = "REVIEW AND SAVE", containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+                if (readyOutput == null || busy) {
+                    Text("PENDING · Generate an output to review its filename, size and save destination.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
+                    Text("\${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = {
+                        if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(readyOutput.fileName)
+                        else saveText.launch(readyOutput.fileName)
+                    }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Save separate copy") }
                 }
             }
 
