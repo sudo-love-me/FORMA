@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.LaunchedEffect
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -82,6 +85,27 @@ private const val PAGE_EDITING_MAX_INPUT_BYTES = 25L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_OUTPUT_BYTES = 50L * 1024L * 1024L
 private const val PAGE_EDITING_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
 private const val PAGE_EDITING_LOG_TAG = "FormaPageEditing"
+
+
+internal data class PageEditingThumbnailSize(val width: Int, val height: Int)
+
+internal fun calculatePageEditingThumbnailSize(
+    pageWidth: Int,
+    pageHeight: Int,
+    maximumDimension: Int = 180
+): PageEditingThumbnailSize {
+    require(pageWidth > 0 && pageHeight > 0) { "PDF page dimensions must be positive." }
+    require(maximumDimension in 1..512) { "Thumbnail dimensions must be between 1 and 512 pixels." }
+    val scale = minOf(
+        maximumDimension.toFloat() / pageWidth.toFloat(),
+        maximumDimension.toFloat() / pageHeight.toFloat(),
+        1f
+    )
+    return PageEditingThumbnailSize(
+        width = (pageWidth * scale).toInt().coerceAtLeast(1),
+        height = (pageHeight * scale).toInt().coerceAtLeast(1)
+    )
+}
 
 internal class PageEditingBoundedOutputStream(
     private val maximumBytes: Int
@@ -174,6 +198,9 @@ internal fun PageEditingStudioScreen(
                     selectedPage = 0
                     pageInput = "1"
                     annotation = ""
+                    showNotePreview = false
+                    appliedAnnotation = ""
+                    appliedPage = -1
                     preview = firstPagePreview
                     status = "Page 1 of " + loaded.second + "."
                 } catch (failure: InvalidPasswordException) {
@@ -268,6 +295,8 @@ internal fun PageEditingStudioScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
@@ -300,6 +329,8 @@ internal fun PageEditingStudioScreen(
             if (sourceBytes == null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     Column(
@@ -318,15 +349,20 @@ internal fun PageEditingStudioScreen(
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Document preview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("01  /  DOCUMENT PREVIEW", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     Text("Page " + (selectedPage + 1) + " of " + pageCount, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 val currentPreview = preview
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (currentPreview != null) {
-                            Box(
+                            BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .heightIn(max = 560.dp)
                                     .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
@@ -339,24 +375,12 @@ internal fun PageEditingStudioScreen(
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                AnimatedVisibility(
+                                PageEditingNotePreviewOverlay(
                                     visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-                                    enter = fadeIn() + slideInVertically { it / 3 },
-                                    exit = fadeOut() + slideOutVertically { it / 3 }
-                                ) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        shape = RoundedCornerShape(6.dp),
-                                        shadowElevation = 3.dp
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("ADDED NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                            Text(annotation, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    }
-                                }
+                                    text = annotation,
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                        .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
+                                )
                             }
                         } else {
                             Box(Modifier.fillMaxWidth().heightIn(min = 220.dp), contentAlignment = Alignment.Center) {
@@ -379,7 +403,7 @@ internal fun PageEditingStudioScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = pageInput,
-                                onValueChange = { pageInput = it.filter(Char::isDigit).take(10) },
+                                onValueChange = { pageInput = it.filter { character -> character in '0'..'9' }.take(10) },
                                 modifier = Modifier.weight(1f),
                                 label = { Text("Go to page") },
                                 singleLine = true,
@@ -398,7 +422,7 @@ internal fun PageEditingStudioScreen(
                     }
                 }
 
-                Text("Page navigator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("02  /  PAGE NAVIGATOR", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text("Select a page to edit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val thumbnailSource = workingBytes
                 if (thumbnailSource != null) {
@@ -415,10 +439,15 @@ internal fun PageEditingStudioScreen(
                     }
                 }
 
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Add a text note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("03  /  ANNOTATION", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text("Page " + (selectedPage + 1), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(
@@ -512,9 +541,14 @@ internal fun PageEditingStudioScreen(
 
                 val readyOutput = pendingOutput
                 if (readyOutput != null && !busy) {
-                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("Export edited document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("04  /  EXPORT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text(
                                 "Your original PDF stays unchanged. Export creates a separate PDF copy.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -540,6 +574,34 @@ internal fun PageEditingStudioScreen(
     }
 }
 
+
+
+
+@Composable
+private fun PageEditingNotePreviewOverlay(
+    visible: Boolean,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut() + slideOutVertically { it / 3 }
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = RoundedCornerShape(6.dp),
+            shadowElevation = 3.dp
+        ) {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
 
 @Composable
 private fun PageEditingThumbnail(
@@ -568,14 +630,19 @@ private fun PageEditingThumbnail(
     }
     Column(
         modifier = Modifier.width(72.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(11.dp))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(9.dp)
+                shape = RoundedCornerShape(11.dp)
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(6.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                else MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(11.dp)
+            )
+            .padding(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -708,15 +775,8 @@ private suspend fun renderPageEditingThumbnail(context: Context, bytes: ByteArra
             PdfRenderer(descriptor).use { renderer ->
                 require(pageIndex in 0 until renderer.pageCount) { "The selected PDF page is outside the document." }
                 renderer.openPage(pageIndex).use { page ->
-                    val maximumDimension = 180
-                    val scale = minOf(
-                        maximumDimension.toFloat() / page.width.toFloat(),
-                        maximumDimension.toFloat() / page.height.toFloat(),
-                        1f
-                    )
-                    val width = (page.width * scale).toInt().coerceAtLeast(1)
-                    val height = (page.height * scale).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                    val size = calculatePageEditingThumbnailSize(page.width, page.height)
+                    val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
                     try {
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         coroutineContext.ensureActive()
