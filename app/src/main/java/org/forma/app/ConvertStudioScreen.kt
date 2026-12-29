@@ -137,9 +137,16 @@ internal fun ConvertStudioScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("1. Choose a source PDF", style = MaterialTheme.typography.titleMedium)
+            ConvertStudioSectionCard(
+                section = "01",
+                title = "CHOOSE A SOURCE PDF",
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                    Text(
+                        "Text-based PDF · Up to 15 MB · Up to 500 pages",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     Text(
                         "Supported input: text-based PDF up to 15 MB and 500 pages. Scanned pages require OCR, which is not included.",
                         style = MaterialTheme.typography.bodySmall,
@@ -153,8 +160,11 @@ internal fun ConvertStudioScreen(
 
             val report = analysis
             if (report != null) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ConvertStudioSectionCard(
+                    section = "02",
+                    title = "SOURCE ANALYSIS",
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
                         Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             ConvertMetric("Pages", report.pageCount.toString())
@@ -182,9 +192,11 @@ internal fun ConvertStudioScreen(
                     }
                 }
 
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("2. Choose output format", style = MaterialTheme.typography.titleMedium)
+                ConvertStudioSectionCard(
+                    section = "03",
+                    title = "OUTPUT FORMAT",
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = format == ConvertStudioFormat.WORD, onClick = { format = ConvertStudioFormat.WORD; output = null })
                             Text("Word document (.docx)")
@@ -235,9 +247,11 @@ internal fun ConvertStudioScreen(
 
             val readyOutput = output
             if (readyOutput != null && !busy) {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("3. Review and save", style = MaterialTheme.typography.titleMedium)
+                ConvertStudioSectionCard(
+                    section = "04",
+                    title = "REVIEW AND SAVE",
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                ) {
                         Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
                         Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
                         Button(
@@ -258,6 +272,46 @@ internal fun ConvertStudioScreen(
                 }
             }
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun ConvertStudioSectionCard(
+    section: String,
+    title: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    content: @Composable Column.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    section,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            content()
         }
     }
 }
