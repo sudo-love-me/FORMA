@@ -1,7 +1,7 @@
 # FORMA — Current Project Status
 
-**Status date:** 27 December 2026  
-**Current main commit:** `1f74ee1804e106596c65169dae230da3e737bc25`  
+**Status date:** 29 December 2026  
+**Current main commit:** `c725fe577946f35e159e0ebab518278821bef85b`  
 **Latest post-merge main run:** #1226 — passed after PR #77  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
@@ -27,6 +27,20 @@
 | #56 | Isolated GridCraft Android build workflow | POC #10; Android CI #803 | Passed; evaluation only |
 
 PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #56 merge commit is `f99e520322168e0ddb3d37c89d64d981664b4380`; post-merge main run #1222 passed build, tests, lint, emulator and app launch. OSV and Dependency Review were skipped on that push. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. PR #73 exact-head run #1202 passed; PR #75 run #1211 passed; PR #76 run #1216 passed. PR #77 merge commit is `1f74ee1804e106596c65169dae230da3e737bc25`; exact-head run #1225 passed dependency verification, build, unit tests, lint, instrumentation tests, emulator boot and app launch, plus OSV. Post-merge main run #1226 passed build, unit tests, lint, emulator boot, instrumentation and app launch. OSV and Dependency Review were skipped on this push; the exact-head PR #77 OSV scan passed.
+
+## Current draft PR verification
+
+### PR #87 — Scan, Convert, Page Editing and Study Studio
+
+- State: **Open / Draft / Unmerged**.
+- Branch: `feature/scan-studio-workspace`.
+- Application implementation commit: `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`.
+- Exact-head Android CI run [#1383](https://github.com/sudo-love-me/FORMA/actions/runs/52466705844) passed on that commit.
+- Passed jobs: OSV dependency vulnerability scan; dependency vulnerability review; locked-dependency verification, Android build, JVM tests and lint; emulator instrumentation tests; emulator install and app-launch smoke test.
+- The optional Dependency Review prerequisite job was skipped because the repository Dependency Graph prerequisite is not enabled. Do not describe that optional GitHub action as having run.
+- No submitted PR reviews or inline review threads were recorded at the time of this reconciliation.
+- Samsung Galaxy A33/A07 physical-device acceptance, hardware-backed Keystore persistence verification and interactive UI acceptance remain **Not Run**. Emulator success does not replace those tests.
+- A documentation-only reconciliation commit follows the verified application commit; its own exact-head CI must be checked separately.
 
 ## Active work and repository reconciliation
 
@@ -62,7 +76,7 @@ The optional GitHub Dependency Review job is skipped because the repository depe
 - CSV uses strict UTF-8 decoding, bounded processing and spreadsheet formula-injection mitigation.
 - PDF preview applies input-size, page-count and bitmap-memory bounds.
 - Signature Studio supports password-protected PDF signing, masked/revealable password entry with background auto-mask, and distinct locally bundled Cursive and Dancing Script typefaces. Preview and export use the same typeface mapping; passwords are not persisted in signing drafts or logs.
-- Study Studio is implemented on draft PR #87 as an offline/manual learning workspace: active recall, blank-page testing, Leitner spaced repetition, interleaved timed practice tests, Feynman explanations, concept maps/flow previews, and focus/break timers. Study content and learning progress are stored as AES-GCM ciphertext using the existing hardware-backed Android Keystore helper. The v1 study codec remains readable through a v2 migration path. Exact-head CI and physical-device Keystore/UI acceptance are still pending; no AI generation, cloud sync, accounts, OCR or automatic document import are included.
+- Study Studio is implemented on draft PR #87 as an offline/manual learning workspace: active recall, blank-page testing, Leitner spaced repetition, interleaved timed practice tests, Feynman explanations, concept maps/flow previews, and focus/break timers. Study content and learning progress are stored as AES-GCM ciphertext using the existing hardware-backed Android Keystore helper. The v1 study codec remains readable through a v2 migration path. Exact-head Android CI run #1383 passed on application commit `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`; physical-device Keystore/UI acceptance remains pending; no AI generation, cloud sync, accounts, OCR or automatic document import are included.
 - SAF folder browsing is read-only, uses persisted read grants and exact tree/document URI validation, and is merged. Real provider and permission-revocation behavior still requires physical-device testing.
 
 ## Physical-device validation
