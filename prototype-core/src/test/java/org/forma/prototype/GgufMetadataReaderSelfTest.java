@@ -89,7 +89,7 @@ public final class GgufMetadataReaderSelfTest {
 
     private static void oversizedArrayIsRejected(Path root) throws Exception {
         Path file = root.resolve("array-count.gguf");
-        Files.write(file, fixture(false, false, false, 100_001, 2048));
+        Files.write(file, fixture(false, false, false, 200_001, 2048));
         expectIo(() -> new GgufMetadataReader().read(file));
     }
 
