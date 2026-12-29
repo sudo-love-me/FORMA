@@ -16,6 +16,7 @@ public final class BoundedModelStager {
     public static final long MAX_ALLOWED_MODEL_BYTES = 1_500_000_000L;
     private static final int HEADER_BYTES = 8;
     private static final int BUFFER_BYTES = 32 * 1024;
+    private static final Object PUBLICATION_LOCK = new Object();
     private final long maximumBytes;
 
     public BoundedModelStager(long maximumBytes) {
@@ -101,30 +102,33 @@ public final class BoundedModelStager {
             validateHeader(header, headerCount);
             String sha256 = toHex(digest.digest());
             Path destination = directory.resolve(sha256 + ".gguf");
-            try {
-                // A hard link publishes the completed inode atomically without replacing
-                // an existing destination. The temporary and final paths share one directory.
-                Files.createLink(destination, temporary);
-            } catch (FileAlreadyExistsException existing) {
-                verifyExisting(destination, total, sha256);
-            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                throw new IOException("Private model storage denied: atomic publication.", denied);
-            } catch (UnsupportedOperationException unsupported) {
-                throw new IOException("Atomic model publication is not supported by this storage.", unsupported);
+            synchronized (PUBLICATION_LOCK) {
+                try {
+                    if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+                        verifyExisting(destination, total, sha256);
+                    } else {
+                        // Both paths are in the same app-private directory. Android's
+                        // default NIO provider uses a same-filesystem rename here. The
+                        // process-wide lock serializes this app's publishers; omitting
+                        // REPLACE_EXISTING preserves the existing-artifact no-overwrite rule.
+                        Files.move(temporary, destination);
+                    }
+                } catch (FileAlreadyExistsException concurrentPublication) {
+                    // Defensive handling for a destination created outside this process lock.
+                    verifyExisting(destination, total, sha256);
+                } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                    throw new IOException("Private model storage denied: atomic publication.", denied);
+                }
             }
-            try {
-                Files.deleteIfExists(temporary);
-            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                throw new IOException("Private model storage denied: temporary cleanup after publication.", denied);
-            }
+            Files.deleteIfExists(temporary);
             return new ModelArtifact(destination, total, sha256);
-        } finally {
-            // Also retries cleanup if unlinking the temporary hard link failed after publish.
+        } catch (IOException | RuntimeException | Error failure) {
             try {
                 Files.deleteIfExists(temporary);
-            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
-                throw new IOException("Private model storage denied: temporary cleanup.", denied);
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
+            throw failure;
         }
     }
 
