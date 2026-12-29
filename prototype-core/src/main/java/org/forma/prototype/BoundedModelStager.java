@@ -30,13 +30,22 @@ public final class BoundedModelStager {
         Objects.requireNonNull(source, "Source stream is required.");
         Objects.requireNonNull(privateDirectory, "Private destination is required.");
         Path directory = privateDirectory.toAbsolutePath().normalize();
-        Files.createDirectories(directory);
+        try {
+            Files.createDirectories(directory);
+        } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+            throw new IOException("Private model storage denied: directory creation.", denied);
+        }
         if (Files.isSymbolicLink(directory)
                 || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Private model destination is not a regular directory.");
         }
 
-        Path temporary = Files.createTempFile(directory, ".forma-model-", ".partial");
+        final Path temporary;
+        try {
+            temporary = Files.createTempFile(directory, ".forma-model-", ".partial");
+        } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+            throw new IOException("Private model storage denied: temporary file creation.", denied);
+        }
         try {
             MessageDigest digest = newSha256();
             byte[] header = new byte[HEADER_BYTES];
@@ -44,7 +53,13 @@ public final class BoundedModelStager {
             byte[] buffer = new byte[BUFFER_BYTES];
             long total = 0L;
 
-            try (OutputStream output = Files.newOutputStream(temporary)) {
+            final OutputStream openedOutput;
+            try {
+                openedOutput = Files.newOutputStream(temporary);
+            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                throw new IOException("Private model storage denied: temporary file opening.", denied);
+            }
+            try (OutputStream output = openedOutput) {
                 while (true) {
                     int count = source.read(buffer);
                     if (count < 0) break;
@@ -56,7 +71,11 @@ public final class BoundedModelStager {
                         }
                         byte value = (byte) one;
                         if (headerCount < HEADER_BYTES) header[headerCount++] = value;
-                        output.write(one);
+                        try {
+                            output.write(one);
+                        } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                            throw new IOException("Private model storage denied: model write.", denied);
+                        }
                         digest.update(value);
                         total++;
                         continue;
@@ -69,7 +88,11 @@ public final class BoundedModelStager {
                         System.arraycopy(buffer, 0, header, headerCount, copy);
                         headerCount += copy;
                     }
-                    output.write(buffer, 0, count);
+                    try {
+                        output.write(buffer, 0, count);
+                    } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                        throw new IOException("Private model storage denied: model write.", denied);
+                    }
                     digest.update(buffer, 0, count);
                     total += count;
                 }
@@ -81,8 +104,20 @@ public final class BoundedModelStager {
             try {
                 // A hard link publishes the completed inode atomically without replacing
                 // an existing destination. The temporary and final paths share one directory.
-                Files.createLink(destination, temporary);
+                try {
+                    Files.createLink(destination, temporary);
+                } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                    throw new IOException("Private model storage denied: atomic publication.", denied);
+                }
+                try {
+                    try {
                 Files.deleteIfExists(temporary);
+            } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                throw new IOException("Private model storage denied: temporary cleanup.", denied);
+            }
+                } catch (java.nio.file.AccessDeniedException | SecurityException denied) {
+                    throw new IOException("Private model storage denied: temporary cleanup after publication.", denied);
+                }
             } catch (FileAlreadyExistsException existing) {
                 verifyExisting(destination, total, sha256);
             } catch (UnsupportedOperationException unsupported) {
