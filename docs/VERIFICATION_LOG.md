@@ -2,11 +2,11 @@
 
 This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
 
-## Current main — passed
+## Current main — passed after PR #87
 
-- **Workflow:** [Android CI run #1226](https://github.com/sudo-love-me/FORMA/actions/runs/52111051794)
-- **Commit:** `1f74ee1804e106596c65169dae230da3e737bc25` (PR #77 merge)
-- **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and app launch passed. OSV and Dependency Review were skipped on this push; exact-head PR #77 run #1225 passed OSV.
+- **Workflow:** [Android CI run #1415](https://github.com/sudo-love-me/FORMA/actions/runs/52500407297)
+- **Commit:** `9961cf91cc9985afbb8c887c367714696ccc7340` (PR #87 merge)
+- **Result:** Android build, JVM unit tests, lint, emulator boot, instrumentation and app launch passed. OSV and Dependency Review were skipped on this main push; exact-head PR #87 run #1414 passed both OSV and dependency vulnerability review.
 
 ## Previous main after PR #56 — passed
 
@@ -54,18 +54,22 @@ The OSV job scans `app/gradle.lockfile` only. The optional GitHub Dependency Rev
 
 ## Physical-device verification
 
-- Samsung Galaxy A33: **Not Run**.
-- Samsung Galaxy A07: **Not Run**.
+- Samsung Galaxy A33: Founder-reported pass for PR #87; detailed ATP record pending. PR #90 not yet tested.
+- Samsung Galaxy A07: Founder-reported pass for PR #87; detailed ATP record pending. PR #90 not yet tested.
 
 Record Android version, app commit, test case, exact result, logs with PII removed and any defect. Emulator testing is not physical-device acceptance testing.
 
-## Draft PR #87 — exact current-head verification
+## Merged PR #87 — exact-head and post-merge verification
 
-- **Workflow:** [Android CI run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731)
-- **Verified application-code commit:** `431f5f9b05b956610401b1746f7805a13f24d7d9` on `feature/scan-studio-workspace`; PR #87 remains open, draft and unmerged.
-- **Current branch head:** documentation-only commit `54ba1a9fc01261a2855f65b0089a69feaf5fffdc`; its exact-head CI run is queued and is not yet claimed as passing.
-- **Result:** passed on the verified application-code commit — locked-dependency verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan.
-- **Artifact:** `forma-debug-apk`, artifact ID `18131528995`, produced by this exact-head run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. Debug build only; not production signed.
-- **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
-- **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
-- **No physical-device result is inferred from CI.**
+- **Merge commit:** `9961cf91cc9985afbb8c887c367714696ccc7340`.
+- **Exact-head workflow:** [Android CI run #1414](https://github.com/sudo-love-me/FORMA/actions/runs/52496592354), on `45e33dd810b0698dd699f6a47678aedf3342470c).
+- **Result:** locked dependency verification, Android build, JVM tests, Android lint, emulator boot/instrumentation, emulator install/launch, dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in configuration is unavailable.
+- **Post-merge main workflow:** [Android CI run #1415](https://github.com/sudo-love-me/FORMA/actions/runs/52500407297) passed build, JVM tests, lint, emulator instrumentation and app launch. OSV and Dependency Review were skipped on that push; the exact-head PR run #1414 passed both vulnerability jobs.
+- **Physical devices:** founder reports acceptance passed on Samsung Galaxy A33 and Galaxy A07. Detailed per-case ATP records are not yet transcribed here.
+
+## Draft PR #90 — Guided Study Path
+
+- **Current head:** `09a96fa6ce563b241759377044d70e8523968cd5`.
+- **Workflow:** [Android CI run #1418](https://github.com/sudo-love-me/FORMA/actions/runs/52502144246).
+- **Current result:** OSV and dependency vulnerability review passed; Android build/test/lint/emulator job was in progress at the time of this record. Dependency Review prerequisite skipped because repository Dependency Graph / opt-in configuration is unavailable.
+- **Physical devices:** Not yet tested. Do not reuse the PR #87 APK to validate this new feature.
