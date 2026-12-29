@@ -95,7 +95,8 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
     }
 
     if (tool == FormaDocumentTool.PDF_TO_WORD) {
-        PdfToWordScreen(onClose = onClose, onSaved = onSaved)
+        // Keep the dedicated Discover entry point while using the maintained conversion workflow.
+        ConvertStudioScreen(onClose = onClose, onSaved = onSaved, initialFormat = ConvertStudioFormat.WORD)
         return
     }
 
