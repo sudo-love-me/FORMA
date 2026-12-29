@@ -303,7 +303,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                                 val dy = drag.y / size.height * (signatureWidth * signatureBitmap.height / signatureBitmap.width)
                                                 signaturePosition = Offset(
                                                     (signaturePosition.x + dx).coerceIn(0f, 1f - signatureWidth),
-                                                    (signaturePosition.y + dy).coerceIn(0f, 1f - (signatureWidth * signatureBitmap.height.toFloat() / signatureBitmap.width))
+                                                    (signaturePosition.y + dy).coerceIn(0f, (1f - (signatureWidth * signatureBitmap.height.toFloat() / signatureBitmap.width)).coerceAtLeast(0f))
                                                 )
                                             }
                                         },
@@ -474,16 +474,29 @@ private fun applySignatureToPdf(
     position: Offset,
     widthFraction: Float
 ): ByteArray {
+    require(pdfBytes.isNotEmpty()) { "Choose a valid PDF before placing the signature." }
+    require(signaturePng.isNotEmpty()) { "Choose or create a valid signature image." }
+    require(widthFraction.isFinite() && widthFraction in 0.01f..1f) { "Signature size is outside the supported range." }
+    require(position.x.isFinite() && position.y.isFinite()) { "Signature position is invalid." }
     PDFBoxResourceLoader.init(context)
     PDDocument.load(ByteArrayInputStream(pdfBytes)).use { document ->
         require(document.numberOfPages > 0) { "This PDF has no pages." }
         val page = document.getPage(0)
         val box = page.cropBox
+        require(box.width > 0f && box.height > 0f) { "The selected PDF page has invalid dimensions." }
         val image = PDImageXObject.createFromByteArray(document, signaturePng, "FORMA signature")
-        val drawWidth = box.width * widthFraction
-        val drawHeight = drawWidth * image.height / image.width
-        val x = (box.lowerLeftX + box.width * position.x).coerceIn(box.lowerLeftX, box.upperRightX - drawWidth)
-        val topY = box.upperRightY - box.height * position.y
+        require(image.width > 0 && image.height > 0) { "The signature image has invalid dimensions." }
+        val requestedWidth = box.width * widthFraction
+        val widthAllowedByHeight = box.height * image.width.toFloat() / image.height.toFloat()
+        val drawWidth = minOf(requestedWidth, box.width, widthAllowedByHeight)
+        val drawHeight = drawWidth * image.height.toFloat() / image.width.toFloat()
+        require(drawWidth.isFinite() && drawHeight.isFinite() && drawWidth > 0f && drawHeight > 0f) {
+            "The signature cannot fit on the selected PDF page."
+        }
+        val normalizedX = position.x.coerceIn(0f, 1f)
+        val normalizedY = position.y.coerceIn(0f, 1f)
+        val x = (box.lowerLeftX + box.width * normalizedX).coerceIn(box.lowerLeftX, box.upperRightX - drawWidth)
+        val topY = box.upperRightY - box.height * normalizedY
         val y = (topY - drawHeight).coerceIn(box.lowerLeftY, box.upperRightY - drawHeight)
         PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
             stream.drawImage(image, x, y, drawWidth, drawHeight)
