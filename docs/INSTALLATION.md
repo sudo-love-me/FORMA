@@ -70,7 +70,7 @@ For the first prototype evaluation, use only the pinned Qwen3 0.6B Q4_K_M test a
 - **Repository:** [Qwen/Qwen3-0.6B-GGUF](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF)
 - **Pinned repository revision:** `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`
 - **Expected SHA-256:** `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`
-- **Approximate download size:** 484 MB (allow additional free storage for the staged app-private copy).
+- **Download size shown by the pinned Hugging Face artifact:** 397 MB (allow additional free storage for the staged app-private copy).
 
 1. On the Android device, open Chrome or another trusted browser.
 2. Open the [direct download for the pinned GGUF file](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf).
