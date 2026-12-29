@@ -6,6 +6,8 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
+**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+
 ## 1. Authority and references
 
 Use this plan with:
