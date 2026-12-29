@@ -11,3 +11,11 @@ val verifyPrototypeCore by tasks.registering(JavaExec::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("org.forma.prototype.BoundedModelStagerSelfTest")
 }
+
+val verifyGgufMetadata by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Runs bounded GGUF metadata parser regression checks."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("org.forma.prototype.GgufMetadataReaderSelfTest")
+}

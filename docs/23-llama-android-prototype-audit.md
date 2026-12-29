@@ -92,15 +92,20 @@ CI compilation and emulator tests do not prove actual model inference or target-
 
 An isolated JVM-only `:prototype-core` module is now included in the repository build. It is not a production app dependency and contains no native code or model weights.
 
-- `BoundedModelStager` streams input to a same-directory temporary file, enforces a configurable maximum capped at 1.5 GB, validates GGUF magic and version (1–3), computes SHA-256 while copying, and publishes to a content-addressed filename only through an atomic move.
+- `BoundedModelStager` streams input to a same-directory temporary file, enforces a configurable maximum capped at 1.5 GB, validates GGUF magic and version (1–3), computes SHA-256 while copying, and publishes to a content-addressed filename using same-directory hard-link creation, which does not replace an existing destination.
 - It rejects invalid destination roots, checks size limits before writing excess bytes, fails closed when atomic publication is unavailable, verifies an existing artifact before reuse, and deletes partial files on failure.
 - The caller owns the source stream. No model path, prompt, model metadata, or document content is logged.
 - Dependency-free regression checks cover successful staging, exact digest/size, oversize input, malformed/truncated headers, source I/O failure, partial-file cleanup, content-addressed reuse, and invalid size limits.
-- Android CI now invokes `:prototype-core:verifyPrototypeCore`.
 
-This is an import/staging primitive only. It is not GGUF metadata parsing, native model loading, actual inference, or a hard process-memory ceiling. The Android SAF adapter, metadata reader, runtime adapter, cancellation and inference remain outstanding.
+## 9. Isolated Android import application and metadata inspection
 
-## 9. Upstream references
+The standalone `:prototype-android` application is a separate installable Android app with minSdk 33. The production `:app` remains minSdk 26 and has no dependency on this prototype. The prototype uses Android's Storage Access Framework picker; it does not request broad storage permission or retain a provider URI grant. It streams the selected document into app-private storage through `BoundedModelStager`, then inspects the GGUF header and metadata.
+
+The dependency-free `:prototype-core` parser validates the GGUF magic/version, bounded tensor and metadata counts, unique keys, strict UTF-8, supported scalar types, bounded arrays/strings and an 8 MiB metadata inspection budget. It reports architecture, optional model name, tensor count, metadata count and optional context length. It does not parse tensor descriptors or prove that tensor payloads are valid or safe for native execution. Malformed metadata is rejected and the newly staged artifact is removed. Valid imports remain app-private; this prototype has no in-app model-removal UI yet.
+
+Android CI builds the standalone app, runs lint, and runs the synthetic metadata parser tests. Emulator install/launch of the prototype and physical-device SAF-provider testing are separate acceptance tasks. No native runtime, model inference, or model weights are included in this batch.
+
+## 10. Upstream references
 
 - llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/docs/android.md
 - Android sample library build: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/build.gradle.kts
@@ -108,4 +113,3 @@ This is an import/staging primitive only. It is not GGUF metadata parsing, nativ
 - Android sample JNI implementation: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
 - llama.cpp licence at the inspected revision: MIT; preserve the full notice in any copied or distributed source/binary package.
 - LiteRT-LM Kotlin API: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
-
