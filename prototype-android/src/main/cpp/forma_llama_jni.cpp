@@ -328,7 +328,8 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         std::string formattedPrompt(
                 reinterpret_cast<const char *>(prompt.data()), prompt.size());
         const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
-        if (chatTemplate != nullptr && chatTemplate[0] != '\0') {
+        const bool usesChatTemplate = chatTemplate != nullptr && chatTemplate[0] != '\0';
+        if (usesChatTemplate) {
             const llama_chat_message message = {"user", formattedPrompt.c_str()};
             const int32_t formattedLength = llama_chat_apply_template(
                     chatTemplate, &message, 1, true, nullptr, 0);
@@ -350,9 +351,15 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
             return kPromptTooLong;
         }
 
+        // The chat template already contains model-specific BOS/control tokens. Parse
+        // those spellings as special tokens without adding another BOS/EOS. Raw prompts
+        // have no template, so let the vocabulary add its configured special tokens.
+        const bool addSpecialTokens = !usesChatTemplate;
+        const bool parseSpecialTokens = usesChatTemplate;
         const int32_t required = llama_tokenize(
                 vocab, formattedPrompt.data(),
-                static_cast<int32_t>(formattedPrompt.size()), nullptr, 0, true, false);
+                static_cast<int32_t>(formattedPrompt.size()), nullptr, 0,
+                addSpecialTokens, parseSpecialTokens);
         if (required >= 0 || required == INT32_MIN) return kPromptTooLong;
         const size_t tokenCount = static_cast<size_t>(-required);
         if (tokenCount == 0 || tokenCount > kPromptTokenLimit
@@ -364,7 +371,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         const int32_t tokenized = llama_tokenize(
                 vocab, formattedPrompt.data(),
                 static_cast<int32_t>(formattedPrompt.size()), tokens.data(),
-                static_cast<int32_t>(tokens.size()), true, false);
+                static_cast<int32_t>(tokens.size()), addSpecialTokens, parseSpecialTokens);
         if (tokenized < 0 || static_cast<size_t>(tokenized) != tokenCount) {
             return kPromptTooLong;
         }
