@@ -190,7 +190,9 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     }
 
     private fun unloadNativeSafely(): Boolean = try {
-        nativeUnload(handle) == RESULT_OK
+        synchronized(nativeHandleLock) {
+            if (closed) false else nativeUnload(handle) == RESULT_OK
+        }
     } catch (_: Throwable) {
         false
     }
