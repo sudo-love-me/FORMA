@@ -60,6 +60,7 @@ internal fun StudyLearningWorkspace(
     var secondsLeft by remember { mutableStateOf(25 * 60) }
     var timerRunning by remember { mutableStateOf(false) }
     var breakMode by remember { mutableStateOf(false) }
+    var completedFocusRounds by remember { mutableStateOf(0) }
     var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
     var practiceTimerRunning by remember(selectedSet.id) { mutableStateOf(false) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
@@ -84,6 +85,7 @@ internal fun StudyLearningWorkspace(
             secondsLeft = (secondsLeft - 1).coerceAtLeast(0)
         } else if (timerRunning && secondsLeft == 0) {
             timerRunning = false
+            if (!breakMode) completedFocusRounds = Math.addExact(completedFocusRounds, 1)
         }
     }
 
@@ -94,7 +96,14 @@ internal fun StudyLearningWorkspace(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StudyMode.values().take(3).forEach { item ->
-                    FilterChip(mode == item, { mode = item }, label = { Text(item.title) }, enabled = !isBusy)
+                    FilterChip(mode == item, {
+                if (item == StudyMode.PRACTICE) {
+                    queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
+                    questionIndex = 0; answer = ""; answerRevealed = false; correct = 0; completed = 0
+                    practiceSeconds = 15 * 60; practiceTimerRunning = false; practiceStarted = false
+                }
+                mode = item
+            }, label = { Text(item.title) }, enabled = !isBusy)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,7 +151,9 @@ internal fun StudyLearningWorkspace(
                                             modifier = Modifier.fillMaxWidth(), minLines = 2,
                                             label = { Text("Try to answer from memory") }, enabled = !isBusy
                                         )
-                                        if (referenceVisible) Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                        AnimatedContent(targetState = referenceVisible, label = "study-answer-reveal") { reveal ->
+                                            if (reveal) Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                        }
                                         OutlinedButton(enabled = !isBusy, onClick = { referenceVisible = !referenceVisible }) {
                                             Text(if (referenceVisible) "Hide answer" else "Reveal answer")
                                         }
@@ -320,7 +331,12 @@ internal fun StudyLearningWorkspace(
                                     Text("Reset")
                                 }
                             }
-                            if (secondsLeft == 0) Text("Session complete. Take a break before the next block.")
+                            if (secondsLeft == 0) {
+                                val longBreakDue = !breakMode && completedFocusRounds > 0 && completedFocusRounds % 4 == 0
+                                Text(if (breakMode) "Break complete. Return when ready."
+                                    else if (longBreakDue) "Four focus blocks complete. Take a 15-minute long break."
+                                    else "Focus block complete. Take a 5-minute break.")
+                            }
                         }
                     }
                 }
