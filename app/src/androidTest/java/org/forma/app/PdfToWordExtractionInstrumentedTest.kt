@@ -17,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class PdfToWordExtractionInstrumentedTest {
@@ -32,7 +33,7 @@ class PdfToWordExtractionInstrumentedTest {
                 document.save(fixture)
             }
 
-            val result = extractPdfTextFromFile(context, fixture, "fixture.pdf")
+            val result = runBlocking { extractPdfTextFromFile(context, fixture, "fixture.pdf") }
             assertEquals(2, result.pageCount)
             assertEquals(2, result.pagesWithText)
             assertEquals("First page text", result.pageText[0])
@@ -52,7 +53,7 @@ class PdfToWordExtractionInstrumentedTest {
                 document.save(fixture)
             }
 
-            val result = analysePdfForWord(context, Uri.fromFile(fixture))
+            val result = runBlocking { analysePdfForWord(context, Uri.fromFile(fixture)) }
             assertEquals(1, result.pageCount)
             assertEquals("Selected through a document URI", result.pageText.single())
         } finally {
@@ -80,16 +81,18 @@ class PdfToWordExtractionInstrumentedTest {
             }
 
             val lockedFailure = runCatching {
-                extractPdfTextFromFile(context, fixture, "protected.pdf")
+                runBlocking { extractPdfTextFromFile(context, fixture, "protected.pdf") }
             }.exceptionOrNull()
             assertTrue(lockedFailure is InvalidPasswordException)
 
-            val result = extractPdfTextFromFile(
-                context,
-                fixture,
-                "protected.pdf",
-                "forma-test-user-password"
-            )
+            val result = runBlocking {
+                extractPdfTextFromFile(
+                    context,
+                    fixture,
+                    "protected.pdf",
+                    "forma-test-user-password"
+                )
+            }
             assertEquals("Protected document text", result.pageText.single())
         } finally {
             fixture.delete()
@@ -108,7 +111,7 @@ class PdfToWordExtractionInstrumentedTest {
             }
 
             val failure = runCatching {
-                extractPdfTextFromFile(context, fixture, "blank.pdf")
+                runBlocking { extractPdfTextFromFile(context, fixture, "blank.pdf") }
             }.exceptionOrNull()
             assertTrue(failure?.message.orEmpty().contains("No selectable text"))
             assertTrue(failure?.message.orEmpty().contains("OCR is not included"))
