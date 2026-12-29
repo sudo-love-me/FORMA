@@ -1,0 +1,444 @@
+package org.forma.app
+
+import android.content.Context
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.nio.charset.CodingErrorAction
+import java.util.Base64
+import java.util.UUID
+
+internal data class StudyFlashcard(val id: String, val prompt: String, val answer: String)
+internal data class StudySet(
+    val id: String,
+    val title: String,
+    val notes: String,
+    val flashcards: List<StudyFlashcard>
+)
+
+internal object StudySetValidator {
+    const val MAX_SETS = 50
+    const val MAX_CARDS_PER_SET = 100
+    const val MAX_TOTAL_CARDS = 1000
+    const val MAX_TITLE_CHARS = 80
+    const val MAX_NOTES_CHARS = 10_000
+    const val MAX_PROMPT_CHARS = 1_000
+    const val MAX_ANSWER_CHARS = 2_000
+    const val MAX_SERIALIZED_BYTES = 1_500_000
+
+    fun validate(sets: List<StudySet>): List<StudySet> {
+        require(sets.size <= MAX_SETS) { "Too many study sets." }
+        require(sets.map { it.id }.toSet().size == sets.size) { "Study set identifiers must be unique." }
+        var totalCards = 0
+        sets.forEach { set ->
+            require(isCanonicalId(set.id)) { "Invalid study set identifier." }
+            require(set.title == set.title.trim() && set.title.isNotBlank() &&
+                set.title.length <= MAX_TITLE_CHARS && set.title.none { it.isISOControl() }
+            ) { "Study set title is invalid." }
+            require(set.notes.length <= MAX_NOTES_CHARS && !containsUnsupportedControls(set.notes)) {
+                "Study notes exceed the supported limit or contain unsupported characters."
+            }
+            require(set.flashcards.size <= MAX_CARDS_PER_SET) { "Too many flashcards in one study set." }
+            require(set.flashcards.map { it.id }.toSet().size == set.flashcards.size) {
+                "Flashcard identifiers must be unique within a study set."
+            }
+            totalCards = Math.addExact(totalCards, set.flashcards.size)
+            set.flashcards.forEach { card ->
+                require(isCanonicalId(card.id)) { "Invalid flashcard identifier." }
+                require(card.prompt == card.prompt.trim() && card.prompt.isNotBlank() &&
+                    card.prompt.length <= MAX_PROMPT_CHARS && !containsUnsupportedControls(card.prompt)
+                ) { "Flashcard question is invalid." }
+                require(card.answer == card.answer.trim() && card.answer.isNotBlank() &&
+                    card.answer.length <= MAX_ANSWER_CHARS && !containsUnsupportedControls(card.answer)
+                ) { "Flashcard answer is invalid." }
+            }
+        }
+        require(totalCards <= MAX_TOTAL_CARDS) { "Too many flashcards." }
+        return sets
+    }
+
+    internal fun isCanonicalId(value: String): Boolean =
+        try { UUID.fromString(value).toString() == value } catch (_: IllegalArgumentException) { false }
+
+    private fun containsUnsupportedControls(value: String): Boolean =
+        value.any { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }
+}
+
+internal object StudySetCodec {
+    private const val VERSION = 1
+    private const val MAX_ENCODED_CHARS = StudySetValidator.MAX_SERIALIZED_BYTES * 2
+
+    fun encode(sets: List<StudySet>): String {
+        StudySetValidator.validate(sets)
+        val buffer = ByteArrayOutputStream()
+        DataOutputStream(buffer).use { output ->
+            output.writeInt(VERSION)
+            output.writeInt(sets.size)
+            sets.forEach { set ->
+                writeString(output, set.id)
+                writeString(output, set.title)
+                writeString(output, set.notes)
+                output.writeInt(set.flashcards.size)
+                set.flashcards.forEach { card ->
+                    writeString(output, card.id)
+                    writeString(output, card.prompt)
+                    writeString(output, card.answer)
+                }
+            }
+        }
+        val raw = buffer.toByteArray()
+        require(raw.size <= StudySetValidator.MAX_SERIALIZED_BYTES) { "Study data exceeds the storage limit." }
+        return Base64.getEncoder().encodeToString(raw).also {
+            require(it.length <= MAX_ENCODED_CHARS) { "Study data exceeds the encoded storage limit." }
+        }
+    }
+
+    fun decode(encoded: String): List<StudySet> {
+        require(encoded.isNotBlank() && encoded.length <= MAX_ENCODED_CHARS) {
+            "Stored study data is empty or oversized."
+        }
+        val raw = try { Base64.getDecoder().decode(encoded) }
+        catch (failure: IllegalArgumentException) {
+            throw IllegalArgumentException("Stored study data is malformed.", failure)
+        }
+        require(raw.isNotEmpty() && raw.size <= StudySetValidator.MAX_SERIALIZED_BYTES) {
+            "Stored study data exceeds the supported size."
+        }
+        try {
+            DataInputStream(ByteArrayInputStream(raw)).use { input ->
+                require(input.readInt() == VERSION) { "Stored study data version is unsupported." }
+                val setCount = input.readInt()
+                require(setCount in 0..StudySetValidator.MAX_SETS) { "Stored study set count is invalid." }
+                val sets = ArrayList<StudySet>(setCount)
+                repeat(setCount) {
+                    val id = readString(input, 64)
+                    val title = readString(input, StudySetValidator.MAX_TITLE_CHARS * 4)
+                    val notes = readString(input, StudySetValidator.MAX_NOTES_CHARS * 4)
+                    val cardCount = input.readInt()
+                    require(cardCount in 0..StudySetValidator.MAX_CARDS_PER_SET) {
+                        "Stored flashcard count is invalid."
+                    }
+                    val cards = ArrayList<StudyFlashcard>(cardCount)
+                    repeat(cardCount) {
+                        cards += StudyFlashcard(
+                            readString(input, 64),
+                            readString(input, StudySetValidator.MAX_PROMPT_CHARS * 4),
+                            readString(input, StudySetValidator.MAX_ANSWER_CHARS * 4)
+                        )
+                    }
+                    sets += StudySet(id, title, notes, cards)
+                }
+                require(input.available() == 0) { "Stored study data contains trailing content." }
+                return StudySetValidator.validate(sets)
+            }
+        } catch (failure: IOException) {
+            throw IllegalArgumentException("Stored study data is truncated or malformed.", failure)
+        }
+    }
+
+    private fun writeString(output: DataOutputStream, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        output.writeInt(bytes.size)
+        output.write(bytes)
+    }
+
+    private fun readString(input: DataInputStream, maximumBytes: Int): String {
+        val length = input.readInt()
+        require(length in 0..maximumBytes && length <= input.available()) { "Stored study text length is invalid." }
+        val bytes = ByteArray(length)
+        input.readFully(bytes)
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try { decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString() }
+        catch (failure: java.nio.charset.CharacterCodingException) {
+            throw IllegalArgumentException("Stored study text is not valid UTF-8.", failure)
+        }
+    }
+}
+
+internal object StudySetStore {
+    private const val PREFERENCES = "forma_study_sets"
+    private const val STORAGE_KEY = "study_sets_encrypted_v1"
+
+    fun load(context: Context): List<StudySet> {
+        val encrypted = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getString(STORAGE_KEY, null) ?: return emptyList()
+        return StudySetCodec.decode(RecentDocumentCrypto.decrypt(encrypted, STORAGE_KEY))
+    }
+
+    fun save(context: Context, sets: List<StudySet>) {
+        val encoded = StudySetCodec.encode(sets)
+        val encrypted = RecentDocumentCrypto.encrypt(encoded, STORAGE_KEY)
+        check(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+            .putString(STORAGE_KEY, encrypted).commit()) { "Encrypted study data could not be committed." }
+    }
+}
+
+@Composable
+internal fun StudyStudioScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sets by remember { mutableStateOf(emptyList<StudySet>()) }
+    var selectedSetId by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isBusy by remember { mutableStateOf(false) }
+    var storageAvailable by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var newSetTitle by remember { mutableStateOf("") }
+    var notesDraft by remember { mutableStateOf("") }
+    var questionDraft by remember { mutableStateOf("") }
+    var answerDraft by remember { mutableStateOf("") }
+    var reviewIndex by remember { mutableStateOf(0) }
+    var answerVisible by remember { mutableStateOf(false) }
+    val selectedSet = sets.firstOrNull { it.id == selectedSetId }
+
+    BackHandler(enabled = true, onBack = onClose)
+    LaunchedEffect(Unit) {
+        try {
+            sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
+            storageAvailable = true
+        } catch (failure: Exception) {
+            Log.w("FormaStudyStudio", "Encrypted study storage unavailable: " + failure.javaClass.simpleName)
+            errorMessage = "Secure study storage is unavailable on this device. Your study content was not loaded."
+        } finally {
+            isLoading = false
+        }
+    }
+
+    fun persist(updated: List<StudySet>, successMessage: String, afterSave: () -> Unit = {}) {
+        scope.launch {
+            isBusy = true
+            status = null
+            try {
+                withContext(Dispatchers.IO) { StudySetStore.save(context, updated) }
+                sets = updated
+                storageAvailable = true
+                errorMessage = null
+                status = successMessage
+                afterSave()
+            } catch (failure: Exception) {
+                Log.w("FormaStudyStudio", "Encrypted study save failed: " + failure.javaClass.simpleName)
+                errorMessage = "FORMA could not securely save these changes. Your previous saved study sets remain unchanged."
+            } finally {
+                isBusy = false
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Study Studio", style = MaterialTheme.typography.headlineMedium)
+                    Text("Create and review your own study material offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Close") }
+            }
+            Text(
+                "Manual study sets and flashcards only. No AI generation, account, upload or network processing.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (isLoading) {
+                Text("Opening encrypted study library…")
+            } else if (!storageAvailable && errorMessage != null) {
+                Text(errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+            } else if (selectedSet == null) {
+                Text("Your study sets", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(
+                    value = newSetTitle,
+                    onValueChange = { newSetTitle = it.take(StudySetValidator.MAX_TITLE_CHARS) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("New study set name") },
+                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") }
+                )
+                Button(
+                    enabled = !isBusy && newSetTitle.trim().isNotEmpty() && sets.size < StudySetValidator.MAX_SETS,
+                    onClick = {
+                        val set = StudySet(UUID.randomUUID().toString(), newSetTitle.trim(), "", emptyList())
+                        persist(sets + set, "Study set created and encrypted.") {
+                            newSetTitle = ""
+                            selectedSetId = set.id
+                            notesDraft = ""
+                            reviewIndex = 0
+                        }
+                    }
+                ) { Text("Create study set") }
+                if (sets.isEmpty()) {
+                    Text("No study sets yet. Create one to add notes and flashcards.")
+                } else {
+                    sets.forEach { set ->
+                        Card(Modifier.fillMaxWidth().clickable {
+                            selectedSetId = set.id
+                            notesDraft = set.notes
+                            reviewIndex = 0
+                            answerVisible = false
+                            status = null
+                        }) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(set.title, style = MaterialTheme.typography.titleMedium)
+                                Text("${set.flashcards.size} flashcards", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
+                    TextButton(enabled = !isBusy, onClick = {
+                        persist(sets.filterNot { it.id == selectedSet.id }, "Study set deleted.") {
+                            selectedSetId = null
+                            notesDraft = ""
+                        }
+                    }) { Text("Delete set") }
+                }
+                Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
+                Text("Study notes", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = notesDraft,
+                    onValueChange = { notesDraft = it.take(StudySetValidator.MAX_NOTES_CHARS) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 8,
+                    label = { Text("Write your own notes") },
+                    supportingText = { Text("${notesDraft.length}/${StudySetValidator.MAX_NOTES_CHARS}") }
+                )
+                Button(
+                    enabled = !isBusy && notesDraft != selectedSet.notes,
+                    onClick = {
+                        persist(sets.map { if (it.id == selectedSet.id) it.copy(notes = notesDraft) else it }, "Study notes saved.")
+                    }
+                ) { Text("Save notes") }
+                Spacer(Modifier.height(4.dp))
+                Text("Add a flashcard", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = questionDraft,
+                    onValueChange = { questionDraft = it.take(StudySetValidator.MAX_PROMPT_CHARS) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Question or prompt") }
+                )
+                OutlinedTextField(
+                    value = answerDraft,
+                    onValueChange = { answerDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 5,
+                    label = { Text("Answer") }
+                )
+                Button(
+                    enabled = !isBusy && questionDraft.trim().isNotEmpty() && answerDraft.trim().isNotEmpty() &&
+                        selectedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
+                    onClick = {
+                        val card = StudyFlashcard(UUID.randomUUID().toString(), questionDraft.trim(), answerDraft.trim())
+                        val updated = sets.map { if (it.id == selectedSet.id) it.copy(flashcards = it.flashcards + card) else it }
+                        persist(updated, "Flashcard saved and encrypted.") {
+                            questionDraft = ""
+                            answerDraft = ""
+                            reviewIndex = selectedSet.flashcards.size
+                            answerVisible = false
+                        }
+                    }
+                ) { Text("Add flashcard") }
+                if (selectedSet.flashcards.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Flashcard review", style = MaterialTheme.typography.titleMedium)
+                    val safeIndex = reviewIndex.coerceIn(0, selectedSet.flashcards.lastIndex)
+                    val card = selectedSet.flashcards[safeIndex]
+                    Card(Modifier.fillMaxWidth().clickable { answerVisible = !answerVisible }) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("CARD ${safeIndex + 1} OF ${selectedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
+                            Text(if (answerVisible) card.answer else card.prompt, style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                if (answerVisible) "Answer — tap to show the question" else "Question — tap to reveal the answer",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        OutlinedButton(enabled = safeIndex > 0, onClick = {
+                            reviewIndex = safeIndex - 1
+                            answerVisible = false
+                        }) { Text("Previous") }
+                        Button(onClick = { answerVisible = !answerVisible }) {
+                            Text(if (answerVisible) "Show question" else "Reveal answer")
+                        }
+                        OutlinedButton(enabled = safeIndex < selectedSet.flashcards.lastIndex, onClick = {
+                            reviewIndex = safeIndex + 1
+                            answerVisible = false
+                        }) { Text("Next") }
+                    }
+                    selectedSet.flashcards.forEachIndexed { index, item ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                reviewIndex = index
+                                answerVisible = false
+                            }.padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${index + 1}. ${item.prompt}", modifier = Modifier.weight(1f), maxLines = 2)
+                            TextButton(enabled = !isBusy, onClick = {
+                                val updated = sets.map { set ->
+                                    if (set.id == selectedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
+                                    else set
+                                }
+                                persist(updated, "Flashcard deleted.") {
+                                    reviewIndex = (index - 1).coerceAtLeast(0)
+                                    answerVisible = false
+                                }
+                            }) { Text("Delete") }
+                        }
+                    }
+                } else {
+                    Text("Add your first question and answer to begin reviewing flashcards.")
+                }
+            }
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            if (isBusy) Text("Saving encrypted study data…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

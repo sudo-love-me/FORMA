@@ -961,6 +961,7 @@ private fun FormaWorkspace(
         label = "search-clear-dissolve"
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
+    var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1060,10 +1061,11 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace) {
         when {
+            isStudyStudioOpen -> isStudyStudioOpen = false
             activeToolName != null -> activeToolName = null
             isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
             showSheetsHome -> showSheetsHome = false
@@ -1836,6 +1838,7 @@ private fun FormaWorkspace(
     val destinationKey = when {
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
+        isStudyStudioOpen -> "study-studio"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
         imageUri != null -> "image-viewer"
@@ -1851,11 +1854,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
+    val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
-            if (!isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -2148,6 +2151,8 @@ private fun FormaWorkspace(
                     }
                 }
             )
+        } else if (isStudyStudioOpen) {
+            StudyStudioScreen(onClose = { isStudyStudioOpen = false })
         } else if (activeToolName != null) {
             FormaDocumentToolScreen(
                 tool = FormaDocumentTool.valueOf(activeToolName!!),
@@ -2362,7 +2367,8 @@ private fun FormaWorkspace(
                 onToolSelected = { activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
-                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE }
+                onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
+                onOpenStudyStudio = { isStudyStudioOpen = true }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -2370,6 +2376,7 @@ private fun FormaWorkspace(
                 recentDocuments = recentDocuments,
                 onOpenRecent = openRecentDocument,
                 onToolSelected = { activeToolName = it.name },
+                onOpenStudyStudio = { isStudyStudioOpen = true },
                 selectedSection = scanStudioSection,
                 onSectionSelected = { scanStudioSection = it },
                 isCapturing = isScanCapturing,

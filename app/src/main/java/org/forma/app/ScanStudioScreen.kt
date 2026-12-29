@@ -59,6 +59,7 @@ internal fun FormaScanScreen(
     recentDocuments: List<RecentDocument>,
     onOpenRecent: (RecentDocument) -> Unit,
     onToolSelected: (FormaDocumentTool) -> Unit,
+    onOpenStudyStudio: () -> Unit,
     selectedSection: ScanStudioSection,
     onSectionSelected: (ScanStudioSection) -> Unit,
     isCapturing: Boolean,
@@ -93,7 +94,8 @@ internal fun FormaScanScreen(
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     onQuickScan = { onCaptureChanged(true) },
-                    onToolSelected = onToolSelected
+                    onToolSelected = onToolSelected,
+                    onOpenStudyStudio = onOpenStudyStudio
                 )
                 ScanStudioSection.LIBRARY -> ScanLibraryContent(
                     documents = recentDocuments,
@@ -112,7 +114,8 @@ private fun ScanToolkitContent(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onQuickScan: () -> Unit,
-    onToolSelected: (FormaDocumentTool) -> Unit
+    onToolSelected: (FormaDocumentTool) -> Unit,
+    onOpenStudyStudio: () -> Unit
 ) {
     val normalizedQuery = searchQuery.trim()
     LazyColumn(
@@ -187,7 +190,8 @@ private fun ScanToolkitContent(
                             subtitle = "Summaries and flashcards",
                             icon = "slideshow",
                             background = Color(0xFF51415F),
-                            available = false
+                            available = true,
+                            onClick = onOpenStudyStudio
                         )
                     }
                 }
@@ -222,11 +226,11 @@ private fun ScanToolkitContent(
             )
             ScanToolCategoryCard(
                 title = "Study Tools",
-                description = "Summaries, exam-paper assistance and flashcards.",
+                description = "Create study sets, write notes and review your own flashcards offline.",
                 icon = "description",
-                status = "Planned",
-                enabled = false,
-                onClick = {},
+                status = "Available",
+                enabled = true,
+                onClick = onOpenStudyStudio,
                 matches = normalizedQuery.isBlank() || listOf("study", "summary", "summarize", "flashcards", "exam").any { it.contains(normalizedQuery, true) || normalizedQuery.contains(it, true) }
             )
             ScanToolCategoryCard(
@@ -250,7 +254,7 @@ private fun ScanToolkitContent(
         }
         item {
             Text(
-                "Available tools run on supported files selected by you. Planned features are not active yet.",
+                "Study sets are stored locally using encrypted Android Keystore-backed storage. AI generation is not included. ID & Receipts remain planned.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -264,10 +268,11 @@ private fun ScanFeaturedMiniCard(
     subtitle: String,
     icon: String,
     background: Color,
-    available: Boolean
+    available: Boolean,
+    onClick: () -> Unit = {}
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().height(90.dp),
+        modifier = Modifier.fillMaxWidth().height(90.dp).clickable(enabled = available, onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = background)
     ) {

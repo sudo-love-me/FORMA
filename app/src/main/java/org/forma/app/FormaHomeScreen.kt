@@ -69,7 +69,8 @@ internal fun FormaHomeContent(
     onToolSelected: (FormaDocumentTool) -> Unit,
     onScan: () -> Unit,
     onShareDocument: () -> Unit,
-    onOpenDiscover: () -> Unit
+    onOpenDiscover: () -> Unit,
+    onOpenStudyStudio: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
     val visibleRecent = recentDocuments.filter {
@@ -84,6 +85,7 @@ internal fun FormaHomeContent(
         FormaHomeAction("PDF to Word", "Extract selectable PDF text") { onToolSelected(FormaDocumentTool.PDF_TO_WORD) },
         FormaHomeAction("Slides", "Create a presentation outline") { onCreatePresentation() },
         FormaHomeAction("Scan", "Capture paper pages and save a PDF") { onScan() },
+        FormaHomeAction("Study Studio", "Create offline study sets and flashcards") { onOpenStudyStudio() },
         FormaHomeAction("Browse files", "Open a file from this device") { onOpenDocument() },
         FormaHomeAction("Share a file", "Use Android's installed sharing options") { onShareDocument() }
     )
@@ -159,7 +161,8 @@ internal fun FormaHomeContent(
                                 "PDF to Word" to "description",
                                 "Export as PDF" to "picture_as_pdf",
                                 "Templates" to "folder_open",
-                                "Slides" to "slideshow"
+                                "Slides" to "slideshow",
+                                "Study Studio" to "description"
                             )
                             quickTools.forEach { (title, iconAsset) ->
                                 val click: () -> Unit = when (title) {
@@ -168,6 +171,7 @@ internal fun FormaHomeContent(
                                     "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
                                     "Templates" -> onOpenDiscover
                                     "Slides" -> onCreatePresentation
+                                    "Study Studio" -> onOpenStudyStudio
                                     "Export as PDF" -> ({ onToolSelected(FormaDocumentTool.EXPORT_AS_PDF) })
                                     else -> onCreateNote
                                 }
