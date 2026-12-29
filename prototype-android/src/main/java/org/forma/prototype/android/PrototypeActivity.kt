@@ -108,7 +108,7 @@ class PrototypeActivity : Activity() {
         content.addView(cancelButton)
 
         status = TextView(this).apply {
-            text = if (engine == null) "Native runtime could not initialize. Reinstall the prototype after checking device ABI support." else "No model selected."
+            text = if (engine == null) "Native runtime could not initialize. Reinstall the prototype after checking device ABI support.\nDiagnostic build: $DIAGNOSTIC_BUILD_ID" else "No model selected. Diagnostic build: $DIAGNOSTIC_BUILD_ID"
             textSize = 14f
         }
         content.addView(status)
@@ -276,13 +276,20 @@ class PrototypeActivity : Activity() {
                 loadButton.isEnabled = true
             } catch (failure: CancellationException) {
                 throw failure
-            } catch (failure: MetadataImportException) {
-                Log.w(TAG, "GGUF metadata validation failed; size_bytes=${failure.sizeBytes}; sha256_match=${failure.matchesPinnedArtifact}")
-                status.text = failure.safeDiagnostic
             } catch (failure: Exception) {
-                val category = classifyImportFailure(failure)
-                Log.w(TAG, "Model import failed; category=$category; exception_type=${failure.javaClass.simpleName}")
-                status.text = importFailureMessage(category)
+                val metadataFailure = findMetadataImportException(failure)
+                if (metadataFailure != null) {
+                    Log.w(TAG, "GGUF metadata validation failed; size_bytes=${metadataFailure.sizeBytes}; sha256_match=${metadataFailure.matchesPinnedArtifact}")
+                    status.text = metadataFailure.safeDiagnostic
+                } else {
+                    val category = classifyImportFailure(failure)
+                    val reason = safeImportFailureReason(failure)
+                    Log.w(TAG, "Model import failed; category=$category; exception_type=${failure.javaClass.simpleName}")
+                    status.text = importFailureMessage(category) +
+                        "\nDiagnostic build: $DIAGNOSTIC_BUILD_ID" +
+                        "\nFailure type: ${failure.javaClass.simpleName}" +
+                        "\nSafe diagnostic: $reason"
+                }
             } finally {
                 if (!destroyed.get()) {
                     modelButton.isEnabled = true
@@ -330,10 +337,60 @@ class PrototypeActivity : Activity() {
         SPLIT_MODEL, TRUNCATED_METADATA, INVALID_METADATA, IO_FAILURE
     }
 
-    /** Maps known local parser/stager failures to safe guidance without exposing provider data. */
+    /** Finds wrapped metadata failures without relying on coroutine exception-wrapper behaviour. */
+    private fun findMetadataImportException(failure: Throwable): MetadataImportException? {
+        var current: Throwable? = failure
+        var depth = 0
+        while (current != null && depth++ < MAX_CAUSE_DEPTH) {
+            if (current is MetadataImportException) return current
+            current = current.cause
+        }
+        return null
+    }
+
+    /** Only fixed, reviewed messages are eligible for display; provider messages remain private. */
+    private fun safeImportFailureReason(failure: Throwable): String {
+        val allowed = setOf(
+            "Selected document cannot be opened.",
+            "Import cancelled.",
+            "Model file exceeds the configured size limit.",
+            "Selected file is not a valid GGUF header.",
+            "GGUF version is not supported by this prototype.",
+            "Existing model artifact failed integrity verification.",
+            "Model file is unavailable.",
+            "Model file size is outside supported bounds.",
+            "GGUF magic is invalid.",
+            "GGUF version is unsupported.",
+            "GGUF header counts exceed supported bounds.",
+            "GGUF metadata is truncated.",
+            "GGUF metadata exceeds the inspection or file bounds.",
+            "GGUF metadata contains an empty or duplicate key.",
+            "GGUF metadata contains invalid UTF-8.",
+            "GGUF metadata array exceeds supported bounds.",
+            "GGUF string exceeds supported bounds.",
+            "GGUF metadata value type is unsupported.",
+            "GGUF architecture metadata is missing.",
+            "GGUF context length is invalid.",
+            "GGUF context length has an invalid type.",
+            "GGUF boolean value is invalid.",
+            "GGUF unsigned integer exceeds supported range.",
+            "Split GGUF models are not supported by this prototype."
+        )
+        var current: Throwable? = failure
+        var depth = 0
+        while (current != null && depth++ < MAX_CAUSE_DEPTH) {
+            val message = current.message
+            if (message != null && allowed.contains(message)) return message
+            current = current.cause
+        }
+        return "No whitelisted local failure reason was available."
+    }
+
+    /** Maps the entire cause chain; wrappers must not collapse a parser error into a generic one. */
     private fun classifyImportFailure(failure: Throwable): ImportFailureCategory {
         var current: Throwable? = failure
-        while (current != null) {
+        var depth = 0
+        while (current != null && depth++ < MAX_CAUSE_DEPTH) {
             if (current is SecurityException || current is java.io.FileNotFoundException) {
                 return ImportFailureCategory.FILE_ACCESS
             }
@@ -343,24 +400,24 @@ class PrototypeActivity : Activity() {
                     return ImportFailureCategory.STORAGE_FULL
                 }
             }
+            val message = current.message.orEmpty().lowercase()
+            when {
+                message.contains("exceeds the configured size limit") -> return ImportFailureCategory.SIZE_LIMIT
+                message.contains("not a valid gguf header") || message.contains("gguf magic is invalid") ->
+                    return ImportFailureCategory.INVALID_HEADER
+                message.contains("version is not supported") || message.contains("version is unsupported") ->
+                    return ImportFailureCategory.UNSUPPORTED_VERSION
+                message.contains("split gguf") -> return ImportFailureCategory.SPLIT_MODEL
+                message.contains("truncated") || current is java.io.EOFException ->
+                    return ImportFailureCategory.TRUNCATED_METADATA
+                message.contains("metadata") || message.contains("gguf") ||
+                    message.contains("array") || message.contains("string") ->
+                    return ImportFailureCategory.INVALID_METADATA
+            }
             current = current.cause
         }
-        val message = failure.message.orEmpty().lowercase()
-        return when {
-            message.contains("exceeds the configured size limit") -> ImportFailureCategory.SIZE_LIMIT
-            message.contains("not a valid gguf header") || message.contains("gguf magic is invalid") ->
-                ImportFailureCategory.INVALID_HEADER
-            message.contains("version is not supported") || message.contains("version is unsupported") ->
-                ImportFailureCategory.UNSUPPORTED_VERSION
-            message.contains("split gguf") -> ImportFailureCategory.SPLIT_MODEL
-            message.contains("truncated") || failure is java.io.EOFException ->
-                ImportFailureCategory.TRUNCATED_METADATA
-            message.contains("metadata") || message.contains("gguf") ||
-                message.contains("array") || message.contains("string") ->
-                ImportFailureCategory.INVALID_METADATA
-            failure is IOException -> ImportFailureCategory.IO_FAILURE
-            else -> ImportFailureCategory.FILE_ACCESS
-        }
+        return if (failure is IOException) ImportFailureCategory.IO_FAILURE
+            else ImportFailureCategory.FILE_ACCESS
     }
 
     private fun importFailureMessage(category: ImportFailureCategory): String = when (category) {
@@ -527,6 +584,8 @@ class PrototypeActivity : Activity() {
         private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
         private const val SMOKE_OUTPUT_TOKENS = 16
         private const val TAG = "FORMA_AI_PROTOTYPE"
+        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-3"
+        private const val MAX_CAUSE_DEPTH = 16
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
         private const val MIN_LOAD_HEADROOM_BYTES = 512L * 1024L * 1024L
