@@ -365,23 +365,12 @@ internal fun PageEditingStudioScreen(
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                AnimatedVisibility(
+                                PageEditingNotePreviewOverlay(
                                     visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f),
-                                    enter = fadeIn() + slideInVertically { it / 3 },
-                                    exit = fadeOut() + slideOutVertically { it / 3 }
-                                ) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        shape = RoundedCornerShape(6.dp),
-                                        shadowElevation = 3.dp
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                            Text(annotation, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    }
+                                    text = annotation,
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                        .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
+                                )
                                 }
                             }
                         } else {
@@ -566,6 +555,34 @@ internal fun PageEditingStudioScreen(
     }
 }
 
+
+
+
+@Composable
+private fun PageEditingNotePreviewOverlay(
+    visible: Boolean,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut() + slideOutVertically { it / 3 }
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = RoundedCornerShape(6.dp),
+            shadowElevation = 3.dp
+        ) {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NOTE PREVIEW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
 
 @Composable
 private fun PageEditingThumbnail(

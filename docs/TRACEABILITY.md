@@ -48,15 +48,6 @@ States distinguish implementation from verification:
 | FRM-066 | PDF password support; PR #75 | Supported password-protected PDFs can be unlocked locally for signing; PDF permission handling and encryption-preserving output are implemented. | Exact-head run #1211 passed. Physical tests for wrong-password retry, user/owner permissions and encrypted output reopening remain pending. | Implemented |
 | FRM-067 | Password visibility; PRs #76 and #77 | Password input is masked by default, has accessible show/hide semantics, and is remasked on `ON_STOP`; password is not written to signing drafts. | PR #76 run #1216 and PR #77 run #1225 passed CI. Physical-device keyboard, screen-reader, background/resume and cancellation checks remain pending. | Implemented |
 
-## Page Editing Studio implementation traceability
-
-The following identifier records implementation behavior and test coverage only. It is **not a new FRM requirement**; the current product requirements baseline does not assign a dedicated FRM ID to the Page Editing text-note workflow.
-
-| Implementation ID | Behavior | Implementation evidence | Verification evidence | Status |
-|---|---|---|---|---|
-| PGE-001 | Select a local PDF, preview pages, navigate with controls and lazy page thumbnails, draft and preview a bounded text note on a selected page, apply the note to a working copy, and export a separately verified PDF while preserving the original. | PageEditingStudioScreen.kt; PDFBox note insertion; Android PdfRenderer page preview and bounded lazy thumbnail rendering; SHA-256 destination read-back verification. | JVM tests cover note validation, bounded output and thumbnail dimensions; exact-head CI run #1399 is pending. ATP-023 covers physical page selection, note preview/application, export/cancellation and source preservation. | Implemented; automated and physical verification pending |
-
-
 ## Verification evidence
 
 - Main commit: `e35c76667624e91ca19218101681ded59fd14a91`.
