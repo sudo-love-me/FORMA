@@ -327,6 +327,18 @@ class StudyStudioCodecTest {
     }
 
     @Test
+    fun guidedStudyPathStagesProvideActionableInstructions() {
+        val stages = StudyPathStage.values()
+        assertEquals(6, stages.size)
+        assertTrue(stages.all { stage ->
+            stage.title.isNotBlank() &&
+                stage.summary.isNotBlank() &&
+                stage.instruction.isNotBlank() &&
+                stage.actionLabel.isNotBlank()
+        })
+    }
+
+    @Test
     fun guidedStudyPathProgressAdvancesOneStepAtATime() {
         var completed = 0
         repeat(StudyPathEngine.totalSteps) {
