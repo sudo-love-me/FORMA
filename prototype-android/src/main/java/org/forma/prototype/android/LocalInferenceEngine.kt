@@ -1,0 +1,195 @@
+package org.forma.prototype.android
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.Closeable
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Single-session, CPU-only prototype adapter. All blocking native work is serialized on one
+ * executor. Cancellation is signalled through an atomic native flag, including while JNI is busy.
+ */
+class LocalInferenceEngine : Closeable {
+    enum class State { INITIALIZED, LOADING, READY, GENERATING, CANCELLING, ERROR, CLOSED }
+
+    private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "forma-local-inference").apply { isDaemon = true }
+    }
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val operationMutex = Mutex()
+    private val mutableState = MutableStateFlow(State.INITIALIZED)
+    val state: StateFlow<State> = mutableState.asStateFlow()
+
+    @Volatile private var closed = false
+    private val handle: Long
+
+    init {
+        System.loadLibrary("forma_llama")
+        handle = nativeCreate()
+        check(handle != 0L) { "Native inference runtime could not be initialized." }
+    }
+
+    suspend fun loadModel(modelFile: File) = operationMutex.withLock {
+        checkOpen()
+        require(modelFile.isFile && modelFile.canRead()) { "The staged model file is unavailable." }
+        require(modelFile.length() in 24L..MAX_MODEL_BYTES) { "The model file is outside the supported size range." }
+        val canonicalPath = modelFile.canonicalPath
+        mutableState.value = State.LOADING
+        try {
+            val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
+            if (result != RESULT_OK) throw NativeInferenceException(result)
+            mutableState.value = State.READY
+        } catch (failure: Throwable) {
+            mutableState.value = if (failure is CancellationException) State.INITIALIZED else State.ERROR
+            throw failure
+        }
+    }
+
+    fun generate(prompt: String, maximumTokens: Int = MAX_OUTPUT_TOKENS): Flow<String> {
+        require(prompt.isNotBlank()) { "Enter a non-empty prompt." }
+        require(maximumTokens in 1..MAX_OUTPUT_TOKENS) { "Output token limit is outside the supported range." }
+        val promptBytes = prompt.toByteArray(StandardCharsets.UTF_8)
+        require(promptBytes.isNotEmpty() && promptBytes.size <= MAX_PROMPT_BYTES) {
+            "Prompt exceeds the supported byte limit."
+        }
+
+        return callbackFlow {
+            operationMutex.withLock {
+                checkOpen()
+                check(mutableState.value == State.READY) { "Load a model before generating a response." }
+                mutableState.value = State.GENERATING
+
+                val worker = launch(dispatcher) {
+                    try {
+                        val result = nativeGenerate(
+                            handle,
+                            promptBytes,
+                            maximumTokens,
+                            TokenCallback { bytes ->
+                                if (bytes.isNotEmpty()) trySend(String(bytes, StandardCharsets.UTF_8))
+                            }
+                        )
+                        when (result) {
+                            RESULT_OK, RESULT_CANCELLED -> close()
+                            else -> close(NativeInferenceException(result))
+                        }
+                    } catch (failure: Throwable) {
+                        close(failure)
+                    }
+                }
+
+                try {
+                    awaitClose { nativeCancel(handle) }
+                } finally {
+                    withContext(NonCancellable) {
+                        nativeCancel(handle)
+                        worker.join()
+                        if (!closed) mutableState.value = State.READY
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelGeneration() {
+        if (closed) return
+        mutableState.value = State.CANCELLING
+        nativeCancel(handle)
+    }
+
+    suspend fun unloadModel() = operationMutex.withLock {
+        if (closed) return@withLock
+        nativeCancel(handle)
+        val result = withContext(dispatcher) { nativeUnload(handle) }
+        if (result != RESULT_OK) {
+            mutableState.value = State.ERROR
+            throw NativeInferenceException(result)
+        }
+        mutableState.value = State.INITIALIZED
+    }
+
+    private suspend fun runCancellableNative(operation: () -> Int): Int =
+        suspendCancellableCoroutine { continuation ->
+            try {
+                val future: Future<*> = executor.submit {
+                    try {
+                        val result = operation()
+                        if (continuation.isActive) continuation.resume(result)
+                    } catch (failure: Throwable) {
+                        if (continuation.isActive) continuation.resumeWithException(failure)
+                    }
+                }
+                continuation.invokeOnCancellation {
+                    nativeCancel(handle)
+                    future.cancel(true)
+                }
+            } catch (rejected: RejectedExecutionException) {
+                continuation.resumeWithException(IllegalStateException("Native worker is unavailable.", rejected))
+            }
+        }
+
+    private fun checkOpen() {
+        check(!closed && handle != 0L) { "Inference engine is closed." }
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        mutableState.value = State.CLOSED
+        nativeCancel(handle)
+        try {
+            executor.execute { nativeDestroy(handle) }
+        } catch (_: RejectedExecutionException) {
+            // The native worker was already shut down; no further JNI work can be scheduled.
+        }
+        executor.shutdown()
+    }
+
+    private fun interface TokenCallback {
+        fun onToken(bytes: ByteArray)
+    }
+
+    private external fun nativeCreate(): Long
+    private external fun nativeLoad(handle: Long, modelPath: String): Int
+    private external fun nativeGenerate(
+        handle: Long,
+        promptBytes: ByteArray,
+        maximumTokens: Int,
+        callback: TokenCallback
+    ): Int
+    private external fun nativeCancel(handle: Long)
+    private external fun nativeUnload(handle: Long): Int
+    private external fun nativeDestroy(handle: Long)
+
+    class NativeInferenceException(val resultCode: Int) :
+        IllegalStateException("Local inference failed safely (code $resultCode).")
+
+    companion object {
+        const val MAX_MODEL_BYTES = 1_500_000_000L
+        const val MAX_PROMPT_BYTES = 8 * 1024
+        const val MAX_OUTPUT_TOKENS = 128
+        private const val RESULT_OK = 0
+        private const val RESULT_CANCELLED = 4
+    }
+}

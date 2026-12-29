@@ -1,0 +1,272 @@
+package org.forma.prototype.android
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.forma.prototype.BoundedModelStager
+import org.forma.prototype.GgufMetadataReader
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Standalone, explicit-import CPU inference demonstrator. No network permission is required. */
+class PrototypeActivity : Activity() {
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val destroyed = AtomicBoolean(false)
+    private var engine: LocalInferenceEngine? = null
+    private var selectedModel: Path? = null
+
+    private lateinit var status: TextView
+    private lateinit var modelButton: Button
+    private lateinit var loadButton: Button
+    private lateinit var generateButton: Button
+    private lateinit var cancelButton: Button
+    private lateinit var promptInput: EditText
+    private lateinit var output: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        engine = try {
+            LocalInferenceEngine()
+        } catch (_: Throwable) {
+            null
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+
+        content.addView(TextView(this).apply {
+            text = "FORMA Local AI Prototype"
+            textSize = 24f
+        })
+        content.addView(TextView(this).apply {
+            text = "Offline CPU inference experiment. Select a local GGUF model, load it explicitly, then submit a short prompt. Model loading can consume substantial RAM and may fail on lower-memory devices."
+            textSize = 15f
+        })
+
+        modelButton = Button(this).apply {
+            text = "Choose local GGUF model"
+            setOnClickListener { openModelPicker() }
+        }
+        content.addView(modelButton)
+
+        loadButton = Button(this).apply {
+            text = "Load model into memory"
+            isEnabled = false
+            setOnClickListener { loadSelectedModel() }
+        }
+        content.addView(loadButton)
+
+        promptInput = EditText(this).apply {
+            hint = "Enter a short prompt (maximum 8 KiB)"
+            minLines = 2
+            maxLines = 5
+            isEnabled = false
+        }
+        content.addView(promptInput)
+
+        generateButton = Button(this).apply {
+            text = "Generate offline response"
+            isEnabled = false
+            setOnClickListener { generateResponse() }
+        }
+        content.addView(generateButton)
+
+        cancelButton = Button(this).apply {
+            text = "Cancel generation"
+            isEnabled = false
+            setOnClickListener { engine?.cancelGeneration(); status.text = "Cancellation requested." }
+        }
+        content.addView(cancelButton)
+
+        status = TextView(this).apply {
+            text = if (engine == null) "Native runtime could not initialize. Reinstall the prototype after checking device ABI support." else "No model selected."
+            textSize = 14f
+        }
+        content.addView(status)
+
+        output = TextView(this).apply {
+            text = "Generated output appears here. Prompts and responses are not saved or logged."
+            textSize = 16f
+            setTextIsSelectable(true)
+        }
+        content.addView(output)
+
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(root)
+        refreshControls()
+    }
+
+    private fun openModelPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            startActivityForResult(intent, REQUEST_MODEL)
+        } catch (_: RuntimeException) {
+            status.text = "The system document picker is unavailable."
+        }
+    }
+
+    @Deprecated("Uses the platform document picker result for this isolated prototype.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_MODEL || resultCode != RESULT_OK || data?.data == null) return
+        val uri = data.data ?: return
+        modelButton.isEnabled = false
+        status.text = "Importing and validating the selected file…"
+        activityScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { importModel(uri) }
+                selectedModel = result.first
+                status.text = result.second
+                loadButton.isEnabled = true
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                status.text = "Import failed safely. The selected file may be invalid, truncated, too large, or storage may be unavailable."
+            } finally {
+                if (!destroyed.get()) {
+                    modelButton.isEnabled = true
+                    refreshControls()
+                }
+            }
+        }
+    }
+
+    private fun importModel(uri: Uri): Pair<Path, String> {
+        val input: InputStream = contentResolver.openInputStream(uri)
+            ?: throw IOException("Selected document cannot be opened.")
+        input.use { source ->
+            val modelDirectory = filesDir.toPath().resolve("prototype-models")
+            val artifact = BoundedModelStager(MAX_MODEL_BYTES).stage(source, modelDirectory)
+            try {
+                val metadata = GgufMetadataReader().read(artifact.path())
+                val info = "Imported model metadata\nArchitecture: ${safeDisplay(metadata.architecture())}\nName: ${safeDisplay(metadata.name())}\nGGUF: ${metadata.version()}\nTensors: ${metadata.tensorCount()}\nFile size: ${artifact.sizeBytes()} bytes\nSHA-256: ${artifact.sha256()}\n\nMetadata inspection is not full tensor validation."
+                return artifact.path() to info
+            } catch (failure: Exception) {
+                try { Files.deleteIfExists(artifact.path()) } catch (_: IOException) { }
+                throw failure
+            }
+        }
+    }
+
+    private fun loadSelectedModel() {
+        val path = selectedModel ?: return
+        val inference = engine ?: return
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        val requiredHeadroom = Files.size(path) + MIN_LOAD_HEADROOM_BYTES
+        if (memory.availMem < requiredHeadroom) {
+            status.text = "Insufficient currently available memory for this model and the prototype's minimum headroom. Choose a smaller model or close other apps."
+            return
+        }
+
+        setBusy(true)
+        status.text = "Loading model. This may take time; keep the app open."
+        activityScope.launch {
+            try {
+                inference.loadModel(path.toFile())
+                status.text = "Model loaded. CPU-only inference is ready."
+                promptInput.isEnabled = true
+                generateButton.isEnabled = true
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                status.text = "Model load failed safely. The model may be unsupported or the device may not have enough memory."
+            } finally {
+                setBusy(false)
+                refreshControls()
+            }
+        }
+    }
+
+    private fun generateResponse() {
+        val inference = engine ?: return
+        val prompt = promptInput.text?.toString().orEmpty()
+        if (prompt.isBlank()) {
+            status.text = "Enter a prompt before generating."
+            return
+        }
+        output.text = ""
+        setBusy(true)
+        status.text = "Generating locally on the CPU…"
+        activityScope.launch {
+            try {
+                inference.generate(prompt).catch { throw it }.collect { token ->
+                    output.append(token)
+                }
+                status.text = "Generation finished."
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                status.text = "Generation failed or was cancelled. The model remains loaded if the runtime recovered."
+            } finally {
+                setBusy(false)
+                refreshControls()
+            }
+        }
+    }
+
+    private fun setBusy(busy: Boolean) {
+        modelButton.isEnabled = !busy
+        loadButton.isEnabled = !busy && selectedModel != null && engine != null
+        generateButton.isEnabled = !busy && engine != null
+        cancelButton.isEnabled = busy
+    }
+
+    private fun refreshControls() {
+        if (destroyed.get()) return
+        val ready = engine?.state?.value == LocalInferenceEngine.State.READY
+        loadButton.isEnabled = selectedModel != null && engine != null && !ready
+        promptInput.isEnabled = ready
+        generateButton.isEnabled = ready
+        cancelButton.isEnabled = false
+    }
+
+    private fun safeDisplay(value: String?): String {
+        if (value.isNullOrBlank()) return "Not declared"
+        return value.filterNot { it.isISOControl() }.take(120).ifBlank { "Not declared" }
+    }
+
+    override fun onDestroy() {
+        destroyed.set(true)
+        activityScope.cancel()
+        engine?.close()
+        engine = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_MODEL = 4107
+        private const val MAX_MODEL_BYTES = 1_500_000_000L
+        private const val MIN_LOAD_HEADROOM_BYTES = 512L * 1024L * 1024L
+    }
+}

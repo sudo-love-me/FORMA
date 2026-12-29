@@ -1,10 +1,13 @@
 # FORMA Local AI Android Prototype
 
-Standalone Android application, separate from production FORMA.
+Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no dependency on this module.
 
-- Prototype minimum API 33; production FORMA remains API 26.
-- Uses Android Storage Access Framework for explicit local GGUF selection.
-- Streams into app-private storage with a bounded importer and SHA-256 content addressing.
-- Inspects bounded GGUF header and metadata only.
-- No native loading, inference, network access, bundled weights or production document integration.
-- Valid imports remain in app-private storage; an in-app removal control is not implemented yet.
+- Explicit Storage Access Framework model selection; bounded streaming to app-private storage.
+- Bounded GGUF metadata inspection before native load.
+- llama.cpp pinned to `3234c400b5191de9bab75da54f77ef7c700f6f34`; GGML submodule recursively fetched at the exact revision recorded by that upstream commit.
+- NDK 29.0.13113456, CMake 3.31.6; CPU-only native build for arm64-v8a and x86_64.
+- Context 512, batch/ubatch 32, two threads, prompt <=8 KiB/384 tokens, output <=128 tokens/16 KiB, model file <=1.5 GB.
+- Kotlin StateFlow/Flow adapter; serialized native work and native cancellation callback.
+- No model weights, network permission, downloads, cloud fallback, telemetry, or production document integration.
+- The memory preflight is advisory; it is not a hard memory limit.
+- Actual model inference on target devices remains required before runtime selection or production use.

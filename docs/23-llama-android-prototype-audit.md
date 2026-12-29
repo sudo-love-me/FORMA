@@ -105,7 +105,21 @@ The dependency-free `:prototype-core` parser validates the GGUF magic/version, b
 
 Android CI builds the standalone app, runs lint, and runs the synthetic metadata parser tests. Emulator install/launch of the prototype and physical-device SAF-provider testing are separate acceptance tasks. No native runtime, model inference, or model weights are included in this batch.
 
-## 10. Upstream references
+## 10. Native CPU inference implementation
+
+The standalone app builds a FORMA-owned JNI adapter against llama.cpp revision `3234c400b5191de9bab75da54f77ef7c700f6f34` using CMake FetchContent with the full immutable commit SHA and recursive GGML submodule checkout. The Android build pins NDK 29.0.13113456 and CMake 3.31.6, and builds arm64-v8a and x86_64. CPU is the only enabled backend; GPU, Vulkan, CUDA, OpenMP, dynamic backend loading, examples, server and upstream common wrapper are disabled. The upstream MIT notice is included in the prototype APK assets.
+
+The native layer owns one opaque session handle per engine. Model, context, batch and sampler pointers are instance-owned, not process-global. Operations are serialized by a native mutex and a single Kotlin worker executor. Cancellation uses an atomic flag read by the llama.cpp CPU abort callback during decode and the model-load progress callback. Destroy is queued after the native worker and the engine signals cancellation before executor shutdown.
+
+Initial resource parameters are deliberately conservative and are prototype parameters, not device memory guarantees: context 512 tokens; batch and ubatch 32; two CPU threads; prompt cap 8 KiB and 384 tokens; output cap 128 tokens and 16 KiB; model file cap 1.5 GB. Model loading is explicit and does not happen at app startup. The UI performs an available-memory preflight with 512 MiB headroom, but this is only a heuristic and cannot prevent native OOM. Model files remain app-private and are not bundled or downloaded.
+
+The Kotlin adapter exposes StateFlow engine state and a cancellable token Flow. The native callback emits UTF-8 byte arrays, avoiding JNI modified-UTF-8 conversion for generated content. Upstream llama.cpp logs are suppressed because the audited sample logs prompt content and model paths. The prototype itself does not log prompts, output, or model paths.
+
+The JNI boundary validates model path file type and size, prompt byte length and UTF-8, prompt token count, generation count, and output byte count. Decode errors and cancellation are returned as explicit status codes. Native resource teardown is idempotent and releases sampler, batch, context, and model in ownership order. A cancelled/failed decode leaves the loaded context available only if the runtime returned cleanly; physical failure-recovery behaviour remains to be verified.
+
+This batch compiles and packages the native runtime but does not include a model artifact. Actual inference must be demonstrated with a separately licensed user-supplied GGUF on physical A33/A07 devices before claiming target-device success or choosing a production model/runtime.
+
+## 11. Upstream references
 
 - llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/docs/android.md
 - Android sample library build: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/build.gradle.kts

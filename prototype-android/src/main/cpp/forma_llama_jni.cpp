@@ -1,0 +1,391 @@
+#include <jni.h>
+#include <android/log.h>
+#include <llama.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+#include <new>
+#include <string>
+#include <sys/stat.h>
+#include <thread>
+#include <vector>
+
+namespace {
+
+constexpr jlong kMaximumModelBytes = 1'500'000'000LL;
+constexpr jint kContextTokens = 512;
+constexpr jint kPromptTokenLimit = 384;
+constexpr jint kOutputTokenLimit = 128;
+constexpr jint kBatchTokens = 32;
+constexpr jint kPromptByteLimit = 8 * 1024;
+constexpr jint kOutputByteLimit = 16 * 1024;
+constexpr jint kTokenPieceByteLimit = 1024;
+
+enum ResultCode : jint {
+    kSuccess = 0,
+    kNotReady = 1,
+    kInvalidInput = 2,
+    kPromptTooLong = 3,
+    kCancelled = 4,
+    kDecodeFailed = 5,
+    kOutputLimit = 6,
+    kCallbackFailed = 7,
+    kNativeAllocationFailed = 8
+};
+
+struct Session {
+    std::mutex operationMutex;
+    std::atomic<bool> cancelRequested{false};
+    llama_model * model = nullptr;
+    llama_context * context = nullptr;
+    llama_sampler * sampler = nullptr;
+    llama_batch batch{};
+    bool batchAllocated = false;
+};
+
+std::once_flag backendInitFlag;
+
+void suppressUpstreamLog(enum ggml_log_level, const char *, void *) {
+    // Upstream sample logs model paths and prompt text. Suppress it entirely.
+}
+
+bool abortInference(void * userData) {
+    const auto * session = static_cast<const Session *>(userData);
+    return session == nullptr || session->cancelRequested.load(std::memory_order_relaxed);
+}
+
+bool continueModelLoad(float, void * userData) {
+    const auto * session = static_cast<const Session *>(userData);
+    return session != nullptr && !session->cancelRequested.load(std::memory_order_relaxed);
+}
+
+void releaseResources(Session & session) {
+    if (session.sampler != nullptr) {
+        llama_sampler_free(session.sampler);
+        session.sampler = nullptr;
+    }
+    if (session.batchAllocated) {
+        llama_batch_free(session.batch);
+        session.batchAllocated = false;
+        session.batch = {};
+    }
+    if (session.context != nullptr) {
+        llama_free(session.context);
+        session.context = nullptr;
+    }
+    if (session.model != nullptr) {
+        llama_model_free(session.model);
+        session.model = nullptr;
+    }
+}
+
+bool validUtf8WithoutNul(const std::vector<uint8_t> & bytes) {
+    size_t i = 0;
+    while (i < bytes.size()) {
+        const uint8_t c = bytes[i];
+        if (c == 0) return false;
+        if (c <= 0x7f) { ++i; continue; }
+
+        uint32_t codePoint = 0;
+        size_t continuationCount = 0;
+        if ((c & 0xe0) == 0xc0) { codePoint = c & 0x1f; continuationCount = 1; if (codePoint < 2) return false; }
+        else if ((c & 0xf0) == 0xe0) { codePoint = c & 0x0f; continuationCount = 2; }
+        else if ((c & 0xf8) == 0xf0) { codePoint = c & 0x07; continuationCount = 3; }
+        else return false;
+
+        if (i + continuationCount >= bytes.size()) return false;
+        for (size_t j = 1; j <= continuationCount; ++j) {
+            const uint8_t next = bytes[i + j];
+            if ((next & 0xc0) != 0x80) return false;
+            codePoint = (codePoint << 6) | (next & 0x3f);
+        }
+        if ((continuationCount == 2 && codePoint < 0x800)
+                || (continuationCount == 3 && codePoint < 0x10000)
+                || codePoint > 0x10ffff
+                || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return false;
+        i += continuationCount + 1;
+    }
+    return true;
+}
+
+jlong toHandle(Session * session) {
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(session));
+}
+
+Session * fromHandle(jlong handle) {
+    if (handle == 0) return nullptr;
+    return reinterpret_cast<Session *>(static_cast<intptr_t>(handle));
+}
+
+bool setBatchToken(llama_batch & batch, int32_t index, llama_token token,
+                   llama_pos position, bool wantLogits) {
+    if (index < 0 || index >= kBatchTokens || batch.token == nullptr
+            || batch.pos == nullptr || batch.n_seq_id == nullptr
+            || batch.seq_id == nullptr || batch.logits == nullptr
+            || batch.seq_id[index] == nullptr) return false;
+    batch.token[index] = token;
+    batch.pos[index] = position;
+    batch.n_seq_id[index] = 1;
+    batch.seq_id[index][0] = 0;
+    batch.logits[index] = wantLogits ? 1 : 0;
+    return true;
+}
+
+jint decodePrompt(Session & session, const std::vector<llama_token> & tokens) {
+    for (size_t offset = 0; offset < tokens.size(); offset += kBatchTokens) {
+        if (session.cancelRequested.load(std::memory_order_relaxed)) return kCancelled;
+        const size_t count = std::min(static_cast<size_t>(kBatchTokens), tokens.size() - offset);
+        session.batch.n_tokens = static_cast<int32_t>(count);
+        for (size_t i = 0; i < count; ++i) {
+            const size_t tokenIndex = offset + i;
+            if (!setBatchToken(session.batch, static_cast<int32_t>(i), tokens[tokenIndex],
+                               static_cast<llama_pos>(tokenIndex), tokenIndex + 1 == tokens.size())) {
+                return kDecodeFailed;
+            }
+        }
+        const int32_t result = llama_decode(session.context, session.batch);
+        if (result != 0) {
+            return session.cancelRequested.load(std::memory_order_relaxed)
+                    ? kCancelled : kDecodeFailed;
+        }
+    }
+    return kSuccess;
+}
+
+} // namespace
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeCreate(JNIEnv *, jobject) {
+    try {
+        std::call_once(backendInitFlag, [] {
+            llama_log_set(suppressUpstreamLog, nullptr);
+            llama_backend_init();
+        });
+        auto * session = new (std::nothrow) Session();
+        if (session == nullptr) return 0;
+        return toHandle(session);
+    } catch (...) {
+        return 0;
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
+        JNIEnv * env, jobject, jlong handle, jstring modelPath) {
+    Session * session = fromHandle(handle);
+    if (session == nullptr || modelPath == nullptr) return kInvalidInput;
+    std::lock_guard<std::mutex> guard(session->operationMutex);
+    if (session->model != nullptr || session->context != nullptr) return kNotReady;
+
+    const char * pathChars = env->GetStringUTFChars(modelPath, nullptr);
+    if (pathChars == nullptr) return kInvalidInput;
+    const std::string path(pathChars);
+    env->ReleaseStringUTFChars(modelPath, pathChars);
+
+    struct stat fileInfo {};
+    if (stat(path.c_str(), &fileInfo) != 0 || !S_ISREG(fileInfo.st_mode)
+            || fileInfo.st_size < 24 || fileInfo.st_size > kMaximumModelBytes) {
+        return kInvalidInput;
+    }
+
+    try {
+        session->cancelRequested.store(false, std::memory_order_relaxed);
+        llama_model_params modelParams = llama_model_default_params();
+        modelParams.n_gpu_layers = 0;
+        modelParams.load_mode = LLAMA_LOAD_MODE_MMAP;
+        modelParams.check_tensors = true;
+        modelParams.progress_callback = continueModelLoad;
+        modelParams.progress_callback_user_data = session;
+
+        session->model = llama_model_load_from_file(path.c_str(), modelParams);
+        if (session->model == nullptr) {
+            releaseResources(*session);
+            return session->cancelRequested.load(std::memory_order_relaxed)
+                    ? kCancelled : kNotReady;
+        }
+        if (session->cancelRequested.load(std::memory_order_relaxed)) {
+            releaseResources(*session);
+            return kCancelled;
+        }
+
+        llama_context_params contextParams = llama_context_default_params();
+        contextParams.n_ctx = kContextTokens;
+        contextParams.n_batch = kBatchTokens;
+        contextParams.n_ubatch = kBatchTokens;
+        contextParams.n_seq_max = 1;
+        contextParams.n_threads = 2;
+        contextParams.n_threads_batch = 2;
+        contextParams.abort_callback = abortInference;
+        contextParams.abort_callback_data = session;
+
+        session->context = llama_init_from_model(session->model, contextParams);
+        if (session->context == nullptr
+                || session->cancelRequested.load(std::memory_order_relaxed)) {
+            releaseResources(*session);
+            return session->cancelRequested.load(std::memory_order_relaxed)
+                    ? kCancelled : kNotReady;
+        }
+
+        session->batch = llama_batch_init(kBatchTokens, 0, 1);
+        if (session->batch.token == nullptr || session->batch.pos == nullptr
+                || session->batch.n_seq_id == nullptr || session->batch.seq_id == nullptr
+                || session->batch.logits == nullptr) {
+            if (session->batch.token != nullptr) {
+                session->batchAllocated = true;
+            }
+            releaseResources(*session);
+            return kNativeAllocationFailed;
+        }
+        session->batchAllocated = true;
+        session->sampler = llama_sampler_init_greedy();
+        if (session->sampler == nullptr) {
+            releaseResources(*session);
+            return kNativeAllocationFailed;
+        }
+        return kSuccess;
+    } catch (...) {
+        releaseResources(*session);
+        return kNativeAllocationFailed;
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
+        JNIEnv * env, jobject, jlong handle, jbyteArray promptBytes,
+        jint maximumTokens, jobject callback) {
+    Session * session = fromHandle(handle);
+    if (session == nullptr || promptBytes == nullptr || callback == nullptr
+            || maximumTokens < 1 || maximumTokens > kOutputTokenLimit) return kInvalidInput;
+
+    const jsize promptLength = env->GetArrayLength(promptBytes);
+    if (promptLength < 1 || promptLength > kPromptByteLimit) return kInvalidInput;
+
+    std::lock_guard<std::mutex> guard(session->operationMutex);
+    if (session->model == nullptr || session->context == nullptr
+            || session->sampler == nullptr || !session->batchAllocated) return kNotReady;
+
+    try {
+        std::vector<uint8_t> prompt(static_cast<size_t>(promptLength));
+        env->GetByteArrayRegion(promptBytes, 0, promptLength,
+                                reinterpret_cast<jbyte *>(prompt.data()));
+        if (env->ExceptionCheck()) return kInvalidInput;
+        if (!validUtf8WithoutNul(prompt)) return kInvalidInput;
+
+        session->cancelRequested.store(false, std::memory_order_relaxed);
+        llama_memory_clear(llama_get_memory(session->context), false);
+        llama_sampler_reset(session->sampler);
+
+        const auto * vocab = llama_model_get_vocab(session->model);
+        if (vocab == nullptr) return kNotReady;
+
+        const int32_t required = llama_tokenize(
+                vocab, reinterpret_cast<const char *>(prompt.data()),
+                static_cast<int32_t>(prompt.size()), nullptr, 0, true, false);
+        if (required >= 0 || required == INT32_MIN) return kPromptTooLong;
+        const size_t tokenCount = static_cast<size_t>(-required);
+        if (tokenCount == 0 || tokenCount > kPromptTokenLimit
+                || tokenCount + static_cast<size_t>(maximumTokens) > kContextTokens) {
+            return kPromptTooLong;
+        }
+
+        std::vector<llama_token> tokens(tokenCount);
+        const int32_t tokenized = llama_tokenize(
+                vocab, reinterpret_cast<const char *>(prompt.data()),
+                static_cast<int32_t>(prompt.size()), tokens.data(),
+                static_cast<int32_t>(tokens.size()), true, false);
+        if (tokenized < 0 || static_cast<size_t>(tokenized) != tokenCount) {
+            return kPromptTooLong;
+        }
+
+        const jint promptResult = decodePrompt(*session, tokens);
+        if (promptResult != kSuccess) return promptResult;
+
+        jclass callbackClass = env->GetObjectClass(callback);
+        if (callbackClass == nullptr) return kCallbackFailed;
+        jmethodID onToken = env->GetMethodID(callbackClass, "onToken", "([B)V");
+        env->DeleteLocalRef(callbackClass);
+        if (onToken == nullptr) return kCallbackFailed;
+
+        std::array<char, kTokenPieceByteLimit> piece{};
+        jint totalOutputBytes = 0;
+        for (jint generated = 0; generated < maximumTokens; ++generated) {
+            if (session->cancelRequested.load(std::memory_order_relaxed)) return kCancelled;
+            const llama_token token = llama_sampler_sample(session->sampler, session->context, -1);
+            if (llama_vocab_is_eog(vocab, token)) return kSuccess;
+
+            llama_sampler_accept(session->sampler, token);
+            const int32_t pieceLength = llama_token_to_piece(
+                    vocab, token, piece.data(), static_cast<int32_t>(piece.size()), 0, true);
+            if (pieceLength < 0 || pieceLength > static_cast<int32_t>(piece.size())) {
+                return kOutputLimit;
+            }
+            if (pieceLength > 0) {
+                if (pieceLength > kOutputByteLimit - totalOutputBytes) return kOutputLimit;
+                jbyteArray tokenArray = env->NewByteArray(pieceLength);
+                if (tokenArray == nullptr) return kNativeAllocationFailed;
+                env->SetByteArrayRegion(tokenArray, 0, pieceLength,
+                                        reinterpret_cast<const jbyte *>(piece.data()));
+                if (!env->ExceptionCheck()) {
+                    env->CallVoidMethod(callback, onToken, tokenArray);
+                }
+                env->DeleteLocalRef(tokenArray);
+                if (env->ExceptionCheck()) return kCallbackFailed;
+                totalOutputBytes += pieceLength;
+            }
+
+            if (generated + 1 < maximumTokens) {
+                session->batch.n_tokens = 1;
+                const llama_pos position = static_cast<llama_pos>(tokenCount + generated);
+                if (!setBatchToken(session->batch, 0, token, position, true)) {
+                    return kDecodeFailed;
+                }
+                const int32_t decodeResult = llama_decode(session->context, session->batch);
+                if (decodeResult != 0) {
+                    return session->cancelRequested.load(std::memory_order_relaxed)
+                            ? kCancelled : kDecodeFailed;
+                }
+            }
+        }
+        return kSuccess;
+    } catch (...) {
+        return kNativeAllocationFailed;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeCancel(
+        JNIEnv *, jobject, jlong handle) {
+    Session * session = fromHandle(handle);
+    if (session != nullptr) {
+        session->cancelRequested.store(true, std::memory_order_relaxed);
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeUnload(
+        JNIEnv *, jobject, jlong handle) {
+    Session * session = fromHandle(handle);
+    if (session == nullptr) return kInvalidInput;
+    std::lock_guard<std::mutex> guard(session->operationMutex);
+    session->cancelRequested.store(true, std::memory_order_relaxed);
+    releaseResources(*session);
+    session->cancelRequested.store(false, std::memory_order_relaxed);
+    return kSuccess;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_forma_prototype_android_LocalInferenceEngine_nativeDestroy(
+        JNIEnv *, jobject, jlong handle) {
+    Session * session = fromHandle(handle);
+    if (session == nullptr) return;
+    session->cancelRequested.store(true, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> guard(session->operationMutex);
+        releaseResources(*session);
+    }
+    delete session;
+}
