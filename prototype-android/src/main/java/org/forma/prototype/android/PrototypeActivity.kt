@@ -354,6 +354,13 @@ class PrototypeActivity : Activity() {
             "Selected document cannot be opened.",
             "Access to the selected document was denied.",
             "Access to private model storage was denied.",
+            "Private model storage denied: directory creation.",
+            "Private model storage denied: temporary file creation.",
+            "Private model storage denied: temporary file opening.",
+            "Private model storage denied: model write.",
+            "Private model storage denied: atomic publication.",
+            "Private model storage denied: temporary cleanup after publication.",
+            "Private model storage denied: temporary cleanup.",
             "Import cancelled.",
             "Model file exceeds the configured size limit.",
             "Selected file is not a valid GGUF header.",
@@ -601,7 +608,7 @@ class PrototypeActivity : Activity() {
         private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
         private const val SMOKE_OUTPUT_TOKENS = 16
         private const val TAG = "FORMA_AI_PROTOTYPE"
-        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-3"
+        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-4"
         private const val MAX_CAUSE_DEPTH = 16
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
