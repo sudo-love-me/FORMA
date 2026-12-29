@@ -55,7 +55,6 @@ internal enum class ScanStudioSection {
 @Composable
 internal fun FormaScanScreen(
     modifier: Modifier = Modifier,
-    onClose: () -> Unit,
     onSaved: () -> Unit,
     recentDocuments: List<RecentDocument>,
     onOpenRecent: (RecentDocument) -> Unit,
