@@ -8,7 +8,7 @@ This plan supplements automated verification. A successful emulator run does not
 
 **Merged baseline:** PR #87 was merged at `9961cf91cc9985afbb8c887c367714696ccc7340`. The founder reports physical-device acceptance passed on Galaxy A33 and A07; detailed case-by-case ATP results are not yet recorded.
 
-**Current feature under test:** PR #90 Guided Study Path, head `09a96fa6ce563b241759377044d70e8523968cd5`. Exact-head Android CI run [#52502144246](https://github.com/sudo-love-me/FORMA/actions/runs/52502144246) is pending completion. Do not use the older PR #87 APK to test the guided path. Wait for the exact-head PR #90 artifact and record its SHA-256 before device testing. This is a debug acceptance build, not a production-signed release.
+**Current feature under test:** PR #90 Guided Study Path, latest application-code commit `1ac932fcebac32299b1c59bb3d19364b214e87b8`. Exact-head Android CI run [#52505147539](https://github.com/sudo-love-me/FORMA/actions/runs/52505147539) is queued for this visibility correction. Do not use the older PR #87 APK to test the guided path. Wait for the exact-head PR #90 artifact and record its SHA-256 before device testing. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
@@ -60,7 +60,7 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Current debug APK and ADB installation
 
-The PR #90 Guided Study Path APK is not yet approved for physical-device testing. Wait for the exact current PR head to pass Android CI and for its `forma-debug-apk` artifact to be available. Record the exact PR head SHA, artifact source, APK version/version code and SHA-256 before installing. Do not use the older PR #87 APK to validate PR #90 changes.
+The PR #90 Guided Study Path APK is not yet approved for physical-device testing. Wait for the latest PR head (including any documentation-only commits after application code commit `1ac932fcebac32299b1c59bb3d19364b214e87b8`) to pass Android CI and for its `forma-debug-apk` artifact to be available. Record the exact PR head SHA, artifact source, APK version/version code and SHA-256 before installing. Do not use the older PR #87 APK to validate PR #90 changes.
 
 The artifact will be a debug acceptance build, not a production-signed release APK.
 
