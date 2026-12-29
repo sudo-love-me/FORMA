@@ -62,6 +62,7 @@ The optional GitHub Dependency Review job is skipped because the repository depe
 - CSV uses strict UTF-8 decoding, bounded processing and spreadsheet formula-injection mitigation.
 - PDF preview applies input-size, page-count and bitmap-memory bounds.
 - Signature Studio supports password-protected PDF signing, masked/revealable password entry with background auto-mask, and distinct locally bundled Cursive and Dancing Script typefaces. Preview and export use the same typeface mapping; passwords are not persisted in signing drafts or logs.
+- Study Studio is implemented on draft PR #87 as an offline/manual learning workspace: active recall, blank-page testing, Leitner spaced repetition, interleaved timed practice tests, Feynman explanations, concept maps/flow previews, and focus/break timers. Study content and learning progress are stored as AES-GCM ciphertext using the existing hardware-backed Android Keystore helper. The v1 study codec remains readable through a v2 migration path. Exact-head CI and physical-device Keystore/UI acceptance are still pending; no AI generation, cloud sync, accounts, OCR or automatic document import are included.
 - SAF folder browsing is read-only, uses persisted read grants and exact tree/document URI validation, and is merged. Real provider and permission-revocation behavior still requires physical-device testing.
 
 ## Physical-device validation
