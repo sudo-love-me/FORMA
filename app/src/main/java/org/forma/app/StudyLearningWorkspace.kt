@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -195,25 +196,50 @@ internal fun StudyLearningWorkspace(
                                 title = "Spaced repetition",
                                 description = "Recall each answer before revealing it. Your assessment updates its Leitner schedule."
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                boxCounts.forEachIndexed { index, count ->
-                                    Surface(
-                                        color = if (index == 0) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = MaterialTheme.shapes.small
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                boxCounts.chunked(3).forEachIndexed { rowIndex, rowCounts ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            Text("BOX ${index + 1}", style = MaterialTheme.typography.labelSmall)
-                                            Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+                                        rowCounts.forEachIndexed { columnIndex, count ->
+                                            val boxIndex = rowIndex * 3 + columnIndex
+                                            Surface(
+                                                modifier = Modifier.weight(1f),
+                                                color = if (boxIndex == 0) MaterialTheme.colorScheme.primaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                                shape = MaterialTheme.shapes.small
+                                            ) {
+                                                Column(
+                                                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text("BOX ${boxIndex + 1}", style = MaterialTheme.typography.labelSmall)
+                                                    Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+                                                }
+                                            }
+                                        }
+                                        repeat(3 - rowCounts.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
                             }
-                            Text(
-                                "${dueCards.size} cards due across ${allSets.size} study sets",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "${dueCards.size} cards due",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    "Across ${allSets.size} study sets",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             if (currentDue == null) {
                                 StudyEmptyState(
                                     title = "You're up to date",
@@ -227,12 +253,29 @@ internal fun StudyLearningWorkspace(
                                         Modifier.fillMaxWidth().padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(
-                                            "${currentDue.setTitle} · BOX ${currentDue.card.leitnerBox}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                "DUE REVIEW",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                "BOX ${currentDue.card.leitnerBox}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(currentDue.setTitle, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(currentDue.card.prompt, style = MaterialTheme.typography.titleLarge)
+                                        Text(
+                                            "Try to recall the answer before revealing it. You can answer aloud or use the field below.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                         OutlinedTextField(
                                             value = recallDraft,
                                             onValueChange = { recallDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
