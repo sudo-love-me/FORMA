@@ -68,6 +68,7 @@ internal fun StudyLearningWorkspace(
     onPersist: (List<StudySet>, String, () -> Unit) -> Unit
 ) {
     var mode by remember(selectedSet.id) { mutableStateOf(StudyMode.REVIEW) }
+    var completedPathSteps by remember(selectedSet.id) { mutableStateOf(0) }
     var reviewDraft by remember(selectedSet.id) { mutableStateOf("") }
     var blankRecallDraft by remember(selectedSet.id) { mutableStateOf("") }
     var reviewAnswerVisible by remember(selectedSet.id) { mutableStateOf(false) }
@@ -177,6 +178,30 @@ internal fun StudyLearningWorkspace(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            GuidedStudyPathCard(
+                completedSteps = completedPathSteps,
+                onOpenStage = { stage ->
+                    selectStudyMode(
+                        selected = studyModeFor(stage),
+                        onModeSelected = { mode = it },
+                        onPracticeReset = {
+                            queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
+                            questionIndex = 0
+                            answer = ""
+                            answerRevealed = false
+                            correct = 0
+                            completed = 0
+                            practiceSeconds = 15 * 60
+                            practiceTimerRunning = false
+                            practiceTimerDeadlineElapsedRealtime = 0L
+                            practiceStarted = false
+                        }
+                    )
+                },
+                onCompleteStep = { completedPathSteps = StudyPathEngine.completeStep(completedPathSteps) },
+                onRestart = { completedPathSteps = 0 }
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudyMode.values().toList().chunked(2).forEach { rowModes ->
@@ -964,4 +989,128 @@ private fun StudyEmptyState(title: String, description: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun GuidedStudyPathCard(
+    completedSteps: Int,
+    onOpenStage: (StudyPathStage) -> Unit,
+    onCompleteStep: () -> Unit,
+    onRestart: () -> Unit
+) {
+    val stages = StudyPathStage.values()
+    val pathComplete = completedSteps == StudyPathEngine.totalSteps
+    val currentStage = stages.getOrNull(completedSteps)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("GUIDED STUDY PATH", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                Text("One session. Six steps.", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Move from preparation to retrieval, practice and long-term retention. You control when each step is complete.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    if (pathComplete) "ALL STEPS COMPLETE" else "STEP ${completedSteps + 1} OF ${stages.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("${completedSteps}/${stages.size} completed",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LinearProgressIndicator(
+                progress = StudyPathEngine.progressFraction(completedSteps),
+                modifier = Modifier.fillMaxWidth()
+            )
+            stages.forEachIndexed { index, stage ->
+                val isDone = index < completedSteps
+                val isCurrent = index == completedSteps && !pathComplete
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = when {
+                        isCurrent -> MaterialTheme.colorScheme.primaryContainer
+                        isDone -> MaterialTheme.colorScheme.surfaceContainerLow
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            if (isDone) "✓" else "%02d".format(index + 1),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isDone || isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stage.title, style = MaterialTheme.typography.labelLarge)
+                            Text(stage.summary, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(when {
+                            isDone -> "DONE"
+                            isCurrent -> "NOW"
+                            else -> "NEXT"
+                        }, style = MaterialTheme.typography.labelSmall,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (pathComplete) {
+                StudyEmptyState(
+                    title = "Learning cycle complete",
+                    description = "You have worked through every stage. Return to Due Review when your next Leitner cards become due."
+                )
+                OutlinedButton(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
+                    Text("Start another study cycle")
+                }
+            } else if (currentStage != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(currentStage.title, style = MaterialTheme.typography.titleMedium)
+                    Text(currentStage.instruction, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { onOpenStage(currentStage) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(currentStage.actionLabel)
+                    }
+                    Button(onClick = onCompleteStep, modifier = Modifier.fillMaxWidth()) {
+                        Text("I've completed this step")
+                    }
+                }
+            }
+            Text(
+                "Progress is kept for this open study session. It resets when you leave this study set.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun studyModeFor(stage: StudyPathStage): StudyMode = when (stage) {
+    StudyPathStage.PREPARE -> StudyMode.MAP
+    StudyPathStage.LEARN -> StudyMode.FOCUS
+    StudyPathStage.RECALL -> StudyMode.RECALL
+    StudyPathStage.PRACTICE -> StudyMode.PRACTICE
+    StudyPathStage.REFLECT -> StudyMode.FEYNMAN
+    StudyPathStage.RETAIN -> StudyMode.REVIEW
 }
