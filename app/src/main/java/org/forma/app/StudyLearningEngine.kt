@@ -36,6 +36,11 @@ internal object StudyLearningEngine {
 
     fun grade(card: StudyFlashcard, remembered: Boolean, today: Long): StudyFlashcard {
         require(today >= 0L && card.leitnerBox in 1..5) { "Review state is invalid." }
+        require(card.reviewCount >= 0 && card.correctCount in 0..card.reviewCount) { "Review counters are invalid." }
+        require(
+            if (card.lastReviewedEpochDay == null) card.reviewCount == 0 && card.correctCount == 0
+            else card.reviewCount > 0 && card.dueEpochDay > card.lastReviewedEpochDay
+        ) { "Review history is inconsistent." }
         require(card.reviewCount < Int.MAX_VALUE) { "Review count limit reached." }
         val reviews = Math.addExact(card.reviewCount, 1)
         val correct = if (remembered) Math.addExact(card.correctCount, 1) else card.correctCount

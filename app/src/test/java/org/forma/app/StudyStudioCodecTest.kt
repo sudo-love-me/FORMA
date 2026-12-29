@@ -217,4 +217,27 @@ class StudyStudioCodecTest {
         assertEquals(listOf(set), StudySetCodec.decode(StudySetCodec.encode(listOf(set))))
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsReviewCountWithoutReviewDate() {
+        val set = sampleSet()
+        StudySetValidator.validate(listOf(set.copy(flashcards = listOf(
+            set.flashcards.single().copy(reviewCount = 1)
+        ))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsDueDateBeforeLastReviewDate() {
+        val set = sampleSet()
+        StudySetValidator.validate(listOf(set.copy(flashcards = listOf(
+            set.flashcards.single().copy(reviewCount = 1, correctCount = 1,
+                lastReviewedEpochDay = 100L, dueEpochDay = 100L)
+        ))))
+    }
+
+    @Test(expected = ArithmeticException::class)
+    fun schedulerRejectsEpochDayOverflow() {
+        StudyLearningEngine.grade(sampleSet().flashcards.single(), true, Long.MAX_VALUE)
+    }
+
 }

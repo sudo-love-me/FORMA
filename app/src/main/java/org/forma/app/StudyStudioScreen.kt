@@ -107,6 +107,10 @@ internal object StudySetValidator {
                 require(card.dueEpochDay >= 0L) { "Flashcard due date is invalid." }
                 require(card.lastReviewedEpochDay == null || card.lastReviewedEpochDay >= 0L) { "Flashcard review date is invalid." }
                 require(card.reviewCount >= 0 && card.correctCount in 0..card.reviewCount) { "Flashcard review counters are invalid." }
+                require(
+                    if (card.lastReviewedEpochDay == null) card.reviewCount == 0 && card.correctCount == 0
+                    else card.reviewCount > 0 && card.dueEpochDay > card.lastReviewedEpochDay
+                ) { "Flashcard review history is inconsistent." }
                 require(card.prompt == card.prompt.trim() && card.prompt.isNotBlank() &&
                     card.prompt.length <= MAX_PROMPT_CHARS && !containsUnsupportedControls(card.prompt)
                 ) { "Flashcard question is invalid." }
