@@ -123,7 +123,20 @@ The metadata parser rejects `split.count` and `split.no`; regression fixtures co
 
 This implementation compiles and packages the native runtime but does not include a model artifact. The prototype UI supports explicit model loading, prompt submission, bounded streaming output and cancellation. Model file paths are checked against the canonical app-private prototype directory. A native cancellation or decode failure unloads the context rather than reusing a potentially uncertain inference state. CI #1452 verified the earlier native initialization smoke on x86_64 emulator, but it did not run a real model because no weights are included. The new chat-template and extended-batch changes require their own exact-head CI verification. Actual inference must be demonstrated with a separately licensed, user-supplied GGUF on physical A33/A07 devices before claiming target-device success or choosing a production model.
 
-## 11. Upstream references
+## 11. CI-only real-inference fixture
+
+To exercise the full native load/template/tokenize/decode path without putting weights in the repository or APK, the Android CI job downloads one pinned, independently licensed test artifact on the runner and streams it into the emulator app's private model directory. The Android application itself remains offline and has no network permission.
+
+- Test-only artifact: `Qwen/Qwen3-0.6B-GGUF`, file `Qwen3-0.6B-Q4_K_M.gguf`.
+- Repository revision: `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`.
+- Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`.
+- Model repository declares Apache-2.0; the source `Qwen/Qwen3-0.6B` model also declares Apache-2.0. The GGUF is used only as a CI test fixture and is not bundled, redistributed by FORMA, or selected for production.
+- A debug-build-only intent hook accepts only the fixed test filename, validates it is a regular file directly inside app-private storage, checks the bounded GGUF metadata/architecture and memory headroom, then loads and generates a short response. The success log contains only a pass marker and output-chunk count; no prompt or generated text is logged.
+- The CI host verifies the downloaded artifact SHA-256 before streaming it to the emulator. The Android process performs inference without network permission.
+
+This emulator inference test validates a real model load and generation path but is not a substitute for target-device performance, thermal, memory, cancellation, or repeated load/unload testing.
+
+## 12. Upstream references
 
 - llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/docs/android.md
 - Android sample library build: https://github.com/ggml-org/llama.cpp/blob/3234c400b5191de9bab75da54f77ef7c700f6f34/examples/llama.android/lib/build.gradle.kts

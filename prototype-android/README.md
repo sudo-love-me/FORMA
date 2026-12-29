@@ -13,4 +13,5 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 - Uses llama.cpp extended batch/process APIs instead of deprecated legacy batch/decode APIs.
 - No model weights, network permission, downloads, cloud fallback, telemetry, or production document integration.
 - The memory preflight is advisory; it is not a hard memory limit.
-- Actual model inference on target devices remains required before runtime selection or production use.
+- Android CI performs a real offline inference smoke with a SHA-256-pinned Apache-2.0 Qwen3 0.6B Q4_K_M test artifact; the model is CI-only and is not packaged or downloaded by the app.
+- Actual model inference and performance measurements on target devices remain required before runtime selection or production use.

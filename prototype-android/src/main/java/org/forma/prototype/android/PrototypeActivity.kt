@@ -126,6 +126,67 @@ class PrototypeActivity : Activity() {
         ))
         setContentView(root)
         refreshControls()
+        runCiInferenceSmokeIfRequested()
+    }
+
+    /** Debug-build-only CI hook. It accepts one fixed filename inside app-private storage. */
+    private fun runCiInferenceSmokeIfRequested() {
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        val requestedName = intent.getStringExtra(EXTRA_SMOKE_MODEL_NAME) ?: return
+        if (requestedName != SMOKE_MODEL_FILENAME) return
+        val prompt = intent.getStringExtra(EXTRA_SMOKE_PROMPT) ?: return
+        val inference = engine ?: return
+        val modelDirectory = File(filesDir, "prototype-models")
+        val modelFile = File(modelDirectory, requestedName)
+
+        setBusy(true)
+        status.text = "Running an isolated offline inference smoke test…"
+        output.text = ""
+        activityScope.launch {
+            try {
+                val canonicalRoot = modelDirectory.canonicalFile
+                val canonicalModel = modelFile.canonicalFile
+                require(canonicalModel.parentFile == canonicalRoot) {
+                    "Smoke model must be a direct child of the private model directory."
+                }
+                require(!Files.isSymbolicLink(modelFile.toPath()) && Files.isRegularFile(canonicalModel.toPath())) {
+                    "Smoke model must be a regular, non-symbolic-link file."
+                }
+                val modelSize = Files.size(canonicalModel)
+                require(modelSize in 24L..MAX_MODEL_BYTES) { "Smoke model size is outside supported bounds." }
+                val metadata = withContext(Dispatchers.IO) { GgufMetadataReader().read(canonicalModel.toPath()) }
+                require(metadata.architecture() == "qwen3") { "Smoke model architecture is not the pinned Qwen3 test architecture." }
+
+                val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+                val memory = ActivityManager.MemoryInfo()
+                manager.getMemoryInfo(memory)
+                require(memory.availMem >= modelSize + MIN_LOAD_HEADROOM_BYTES) {
+                    "Insufficient memory headroom for the smoke model."
+                }
+
+                inference.loadModel(canonicalModel)
+                promptInput.setText(prompt)
+                var outputChunks = 0
+                inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
+                    if (piece.isNotEmpty()) {
+                        outputChunks++
+                        output.append(piece)
+                    }
+                }
+                check(outputChunks > 0 && output.text.isNotBlank()) {
+                    "The native runtime returned no generated text."
+                }
+                status.text = "Offline inference smoke passed."
+                Log.i(TAG, "Offline inference smoke passed; output_chunks=$outputChunks")
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                status.text = "Offline inference smoke failed. Check the CI diagnostic log."
+                Log.e(TAG, "Offline inference smoke failed; failure_type=${failure.javaClass.simpleName}")
+            } finally {
+                if (!destroyed.get()) refreshControls()
+            }
+        }
     }
 
     private fun openModelPicker() {
@@ -289,6 +350,11 @@ class PrototypeActivity : Activity() {
 
     companion object {
         private const val REQUEST_MODEL = 4107
+        private const val EXTRA_SMOKE_MODEL_NAME = "forma.prototype.smoke_model_name"
+        private const val EXTRA_SMOKE_PROMPT = "forma.prototype.smoke_prompt"
+        private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
+        private const val SMOKE_OUTPUT_TOKENS = 16
+        private const val TAG = "FORMA_AI_PROTOTYPE"
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val MIN_LOAD_HEADROOM_BYTES = 512L * 1024L * 1024L
     }
