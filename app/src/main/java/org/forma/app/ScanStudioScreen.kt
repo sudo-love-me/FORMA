@@ -187,7 +187,7 @@ private fun ScanToolkitContent(
                         )
                         ScanFeaturedMiniCard(
                             title = "Study Studio",
-                            subtitle = "Summaries and flashcards",
+                            subtitle = "Study sets and flashcards",
                             icon = "slideshow",
                             background = Color(0xFF51415F),
                             available = true,
@@ -231,7 +231,7 @@ private fun ScanToolkitContent(
                 status = "Available",
                 enabled = true,
                 onClick = onOpenStudyStudio,
-                matches = normalizedQuery.isBlank() || listOf("study", "summary", "summarize", "flashcards", "exam").any { it.contains(normalizedQuery, true) || normalizedQuery.contains(it, true) }
+                matches = normalizedQuery.isBlank() || listOf("study", "notes", "flashcards").any { it.contains(normalizedQuery, true) || normalizedQuery.contains(it, true) }
             )
             ScanToolCategoryCard(
                 title = "ID & Receipts",

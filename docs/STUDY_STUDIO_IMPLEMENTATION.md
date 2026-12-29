@@ -34,7 +34,7 @@ No AI summaries, generated answers, OCR, exam-paper interpretation, network call
 
 ## Verification
 
-StudyStudioCodecTest covers serialization round trips, empty libraries, malformed identifiers and content, control characters, oversize input, malformed/truncated payloads and trailing bytes. Android Keystore persistence and physical-device behavior require device verification; an emulator pass does not establish hardware-backed Keystore availability on all target devices.
+StudyStudioCodecTest covers serialization round trips, exact field boundaries, maximum set/card counts, malformed identifiers and content, control characters, oversize input, malformed/truncated payloads and trailing bytes. Android Keystore persistence and physical-device behavior require device verification; an emulator pass does not establish hardware-backed Keystore availability on all target devices.
 
 ## Product boundary still unresolved
 

@@ -75,6 +75,48 @@ class StudyStudioCodecTest {
     }
 
     @Test
+    fun validatorAcceptsExactFieldBoundaries() {
+        val card = StudyFlashcard(
+            UUID.randomUUID().toString(),
+            "q".repeat(StudySetValidator.MAX_PROMPT_CHARS),
+            "a".repeat(StudySetValidator.MAX_ANSWER_CHARS)
+        )
+        val set = StudySet(
+            UUID.randomUUID().toString(),
+            "t".repeat(StudySetValidator.MAX_TITLE_CHARS),
+            "n".repeat(StudySetValidator.MAX_NOTES_CHARS),
+            listOf(card)
+        )
+        assertEquals(listOf(set), StudySetCodec.decode(StudySetCodec.encode(listOf(set))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsMoreThanMaximumStudySets() {
+        StudySetValidator.validate(List(StudySetValidator.MAX_SETS + 1) { sampleSet().copy(title = "Set $it") })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsMoreThanMaximumCardsPerSet() {
+        val set = sampleSet()
+        val cards = List(StudySetValidator.MAX_CARDS_PER_SET + 1) { index ->
+            StudyFlashcard(UUID.randomUUID().toString(), "Question $index", "Answer $index")
+        }
+        StudySetValidator.validate(listOf(set.copy(flashcards = cards)))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun validatorRejectsTotalCardCountAboveLimit() {
+        val sets = List(11) { setIndex ->
+            val count = if (setIndex == 10) 1 else 100
+            val cards = List(count) { index ->
+                StudyFlashcard(UUID.randomUUID().toString(), "Question $setIndex-$index", "Answer $setIndex-$index")
+            }
+            StudySet(UUID.randomUUID().toString(), "Set $setIndex", "", cards)
+        }
+        StudySetValidator.validate(sets)
+    }
+
+    @Test
     fun canonicalIdValidationAcceptsUuidAndRejectsMalformedValues() {
         assertTrue(StudySetValidator.isCanonicalId(UUID.randomUUID().toString()))
         assertFalse(StudySetValidator.isCanonicalId("123"))
