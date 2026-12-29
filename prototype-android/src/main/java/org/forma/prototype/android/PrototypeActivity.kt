@@ -199,7 +199,7 @@ class PrototypeActivity : Activity() {
                 }
 
                 // Reload the valid model after the failed load and prove the session recovers.
-                inference.loadModel(canonicalModel.toFile())
+                inference.loadModel(canonicalModel)
                 var cancellationRequested = false
                 var cancellationObserved = false
                 try {
@@ -218,7 +218,7 @@ class PrototypeActivity : Activity() {
                 }
 
                 // A second valid load and completed generation proves recovery after cancellation.
-                inference.loadModel(canonicalModel.toFile())
+                inference.loadModel(canonicalModel)
                 output.text = ""
                 var recoveryChunks = 0
                 inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
