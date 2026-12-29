@@ -408,10 +408,31 @@ internal fun StudyLearningWorkspace(
                                 )
                                 else -> {
                                     val item = queue[questionIndex]
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "QUESTION ${questionIndex + 1} OF ${queue.size}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            item.setTitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = {
+                                            questionIndex.toFloat() / queue.size.toFloat()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                     Text(
-                                        "QUESTION ${questionIndex + 1} OF ${queue.size} · ${item.setTitle}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
+                                        "$questionIndex of ${queue.size} completed",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Card(colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.surface
@@ -426,10 +447,19 @@ internal fun StudyLearningWorkspace(
                                                 label = { Text("Your answer") },
                                                 enabled = !isBusy && practiceStarted && practiceSeconds > 0 && !answerRevealed
                                             )
-                                            if (answerRevealed) {
-                                                Text("REFERENCE ANSWER", style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary)
-                                                Text(item.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                            AnimatedVisibility(
+                                                visible = answerRevealed,
+                                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                                exit = fadeOut(tween(120))
+                                            ) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text(
+                                                        "REFERENCE ANSWER",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Text(item.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                                }
                                             }
                                         }
                                     }
