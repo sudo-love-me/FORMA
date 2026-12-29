@@ -311,7 +311,18 @@ internal fun FormaCameraCaptureScreen(
 
     if (previewPageIndex != null && previewPageIndex!! in pages.indices) {
         val pageIndex = previewPageIndex!!
-        val previewBitmapState by produceState<Bitmap?>(initialValue = null, key1 = pages[pageIndex].file) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { decodeScanPreview(pages[pageIndex].file, 1800) } }
+        val previewBitmapState by produceState<Bitmap?>(
+            initialValue = null,
+            key1 = pages[pageIndex].file
+        ) {
+            val decodedBitmap = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                decodeScanPreview(pages[pageIndex].file, 1800)
+            }
+            value = decodedBitmap
+            awaitDispose {
+                decodedBitmap?.recycle()
+            }
+        }
         val previewBitmap = previewBitmapState
         AlertDialog(
             onDismissRequest = { previewPageIndex = null },
