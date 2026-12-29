@@ -460,7 +460,13 @@ class PrototypeActivity : Activity() {
             if (destroyed.get()) throw IOException("Import cancelled.")
             input.use { source ->
             val modelDirectory = filesDir.toPath().resolve("prototype-models")
-            val artifact = BoundedModelStager(MAX_MODEL_BYTES).stage(source, modelDirectory)
+            val artifact = try {
+                BoundedModelStager(MAX_MODEL_BYTES).stage(source, modelDirectory)
+            } catch (denied: java.nio.file.AccessDeniedException) {
+                throw IOException("Access to private model storage was denied.", denied)
+            } catch (denied: SecurityException) {
+                throw IOException("Access to private model storage was denied.", denied)
+            }
             try {
                 val metadata = try {
                     GgufMetadataReader().read(artifact.path())
