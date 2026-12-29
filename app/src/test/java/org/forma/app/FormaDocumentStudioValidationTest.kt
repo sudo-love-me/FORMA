@@ -10,6 +10,46 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
 class FormaDocumentStudioValidationTest {
+
+    @Test
+    fun scanOutputStreamAcceptsWritesUpToExactByteLimit() {
+        val destination = ByteArrayOutputStream()
+        LimitedOutputStream(destination, 4).use { output ->
+            output.write(byteArrayOf(1, 2))
+            output.write(3)
+            output.write(byteArrayOf(4), 0, 1)
+        }
+
+        assertEquals(4, destination.size())
+        assertTrue(destination.toByteArray().contentEquals(byteArrayOf(1, 2, 3, 4)))
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun scanOutputStreamRejectsSingleByteBeyondLimit() {
+        LimitedOutputStream(ByteArrayOutputStream(), 1).use { output ->
+            output.write(byteArrayOf(1, 2))
+        }
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun scanOutputStreamRejectsBulkWriteBeyondLimitWithoutPartialWrite() {
+        val destination = ByteArrayOutputStream()
+        try {
+            LimitedOutputStream(destination, 2).use { output ->
+                output.write(byteArrayOf(1, 2))
+                output.write(byteArrayOf(3))
+            }
+        } finally {
+            assertTrue(destination.toByteArray().contentEquals(byteArrayOf(1, 2)))
+        }
+    }
+
+    @Test(expected = IndexOutOfBoundsException::class)
+    fun scanOutputStreamRejectsInvalidBufferRange() {
+        LimitedOutputStream(ByteArrayOutputStream(), 8).use { output ->
+            output.write(byteArrayOf(1, 2), 1, 2)
+        }
+    }
     @Test
     fun outputVerificationAcceptsMatchingSha256Digests() {
         val bytes = "FORMA verified export".toByteArray(Charsets.UTF_8)
