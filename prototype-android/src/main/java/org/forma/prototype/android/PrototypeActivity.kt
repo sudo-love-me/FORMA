@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -22,15 +23,19 @@ import kotlinx.coroutines.withContext
 import org.forma.prototype.BoundedModelStager
 import org.forma.prototype.GgufMetadataReader
 import java.io.IOException
+import java.io.File
+import java.io.InputStream
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Standalone, explicit-import CPU inference demonstrator. No network permission is required. */
 class PrototypeActivity : Activity() {
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val destroyed = AtomicBoolean(false)
+    private val activeInput = AtomicReference<InputStream?>(null)
     private var engine: LocalInferenceEngine? = null
     private var selectedModel: Path? = null
 
@@ -164,7 +169,10 @@ class PrototypeActivity : Activity() {
     private fun importModel(uri: Uri): Pair<Path, String> {
         val input: InputStream = contentResolver.openInputStream(uri)
             ?: throw IOException("Selected document cannot be opened.")
-        input.use { source ->
+        activeInput.set(input)
+        try {
+            if (destroyed.get()) throw IOException("Import cancelled.")
+            input.use { source ->
             val modelDirectory = filesDir.toPath().resolve("prototype-models")
             val artifact = BoundedModelStager(MAX_MODEL_BYTES).stage(source, modelDirectory)
             try {
@@ -175,6 +183,9 @@ class PrototypeActivity : Activity() {
                 try { Files.deleteIfExists(artifact.path()) } catch (_: IOException) { }
                 throw failure
             }
+            }
+        } finally {
+            activeInput.compareAndSet(input, null)
         }
     }
 
@@ -184,7 +195,12 @@ class PrototypeActivity : Activity() {
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(memory)
-        val requiredHeadroom = Files.size(path) + MIN_LOAD_HEADROOM_BYTES
+        val requiredHeadroom = try {
+            Files.size(path) + MIN_LOAD_HEADROOM_BYTES
+        } catch (_: IOException) {
+            status.text = "The staged model file is no longer available. Import it again."
+            return
+        }
         if (memory.availMem < requiredHeadroom) {
             status.text = "Insufficient currently available memory for this model and the prototype's minimum headroom. Choose a smaller model or close other apps."
             return
@@ -226,7 +242,7 @@ class PrototypeActivity : Activity() {
                 }
                 status.text = "Generation finished."
             } catch (failure: LocalInferenceEngine.GenerationCancelledException) {
-                status.text = "Generation cancelled. The model remains loaded."
+                status.text = "Generation cancelled. Reload the model before generating again."
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
@@ -263,6 +279,8 @@ class PrototypeActivity : Activity() {
     override fun onDestroy() {
         destroyed.set(true)
         activityScope.cancel()
+        val input = activeInput.getAndSet(null)
+        try { input?.close() } catch (_: IOException) { }
         engine?.close()
         engine = null
         super.onDestroy()
