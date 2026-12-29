@@ -123,8 +123,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     signaturePng = bytes
                     signatureStrokes = emptyList()
                     status = "Saved signature loaded. Choose a PDF to place it."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = failure.message ?: "Could not load this signature."
+                    android.util.Log.w("FormaDocumentTools", "Signature load failed: " + failure.javaClass.simpleName)
+                    status = "Could not load this signature. Check that it is a valid transparent PNG."
                 }
             }
         }
@@ -135,12 +138,14 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(png) }
-                            ?: error("The selected location could not be opened.")
+                        saveAndVerifyToolOutput(context, uri, png)
                     }
-                    status = "Signature saved for future use."
+                    status = "Signature saved and verified for future use."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = "Could not save signature. ${failure.message ?: ""}"
+                    android.util.Log.w("FormaDocumentTools", "Signature save failed: " + failure.javaClass.simpleName)
+                    status = "Could not verify the saved signature. Check the destination before retrying."
                 }
             }
         }
@@ -177,8 +182,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                             else -> saveWord.launch(result.fileName)
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not process this file."
+                    android.util.Log.w("FormaDocumentTools", "Document processing failed: " + failure.javaClass.simpleName)
+                    status = "FORMA could not process this file. Check the file type and size, then try again."
                 } finally {
                     busy = false
                 }
@@ -319,8 +327,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                         pendingOutput = ToolOutput(output, "application/pdf", "FORMA-signed-copy.pdf")
                                         status = "Signature placed. Choose where to save the signed PDF."
                                         savePdf.launch("FORMA-signed-copy.pdf")
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
                                     } catch (failure: Exception) {
-                                        status = failure.message ?: "Could not apply the signature."
+                                        android.util.Log.w("FormaDocumentTools", "PDF signature application failed: " + failure.javaClass.simpleName)
+                                        status = "Could not apply the signature. Check the PDF and signature image, then try again."
                                     } finally { busy = false }
                                 }
                             },
@@ -483,6 +494,9 @@ private fun applySignatureToPdf(
 
 private const val MAX_TOOL_OUTPUT_BYTES = 25 * 1024 * 1024
 
+internal fun toolOutputDigestsMatch(expectedDigest: ByteArray, actualDigest: ByteArray): Boolean =
+    MessageDigest.isEqual(expectedDigest, actualDigest)
+
 private fun saveAndVerifyToolOutput(context: Context, uri: Uri, bytes: ByteArray) {
     require(bytes.isNotEmpty() && bytes.size <= MAX_TOOL_OUTPUT_BYTES) {
         "The generated file is empty or exceeds the 25 MB save limit."
@@ -509,7 +523,7 @@ private fun saveAndVerifyToolOutput(context: Context, uri: Uri, bytes: ByteArray
         digest.digest()
     } ?: error("The saved file could not be reopened for verification.")
 
-    check(MessageDigest.isEqual(expectedDigest, actualDigest)) {
+    check(toolOutputDigestsMatch(expectedDigest, actualDigest)) {
         "The saved file does not match the generated output."
     }
 }
