@@ -93,3 +93,62 @@ internal object StudyLearningEngine {
 
     fun todayEpochDay(): Long = LocalDate.now().toEpochDay()
 }
+ 
+internal enum class StudyPathStage(
+    val title: String,
+    val summary: String,
+    val instruction: String,
+    val actionLabel: String
+) {
+    PREPARE(
+        "01 · Prepare",
+        "Review your notes and organise the topic.",
+        "Start with the notes and flashcards above. Use Concept Map to connect the main ideas before focused study.",
+        "Open concept map"
+    ),
+    LEARN(
+        "02 · Learn",
+        "Give the topic a dedicated focus block.",
+        "Choose a 25- or 45-minute focus block. Work through your material without switching tasks.",
+        "Open focus timer"
+    ),
+    RECALL(
+        "03 · Recall",
+        "Retrieve information before checking references.",
+        "Use a blank page to write what you remember. Reveal your notes only after you have attempted recall.",
+        "Open blank page"
+    ),
+    PRACTICE(
+        "04 · Practise",
+        "Test your understanding with mixed questions.",
+        "Complete a timed written-response practice session and assess each answer honestly.",
+        "Open practice test"
+    ),
+    REFLECT(
+        "05 · Reflect",
+        "Find gaps and explain difficult ideas simply.",
+        "Use the Feynman editor to explain a difficult concept in your own words, then compare it with your notes.",
+        "Open Feynman"
+    ),
+    RETAIN(
+        "06 · Retain",
+        "Schedule retrieval over increasing intervals.",
+        "Complete due flashcard reviews. Your self-assessment updates the existing five-box Leitner schedule.",
+        "Open due review"
+    )
+}
+
+internal object StudyPathEngine {
+    val totalSteps: Int
+        get() = StudyPathStage.values().size
+
+    fun completeStep(completedSteps: Int): Int {
+        require(completedSteps in 0..totalSteps) { "Study path progress is invalid." }
+        return if (completedSteps == totalSteps) totalSteps else completedSteps + 1
+    }
+
+    fun progressFraction(completedSteps: Int): Float {
+        require(completedSteps in 0..totalSteps) { "Study path progress is invalid." }
+        return completedSteps.toFloat() / totalSteps.toFloat()
+    }
+}
