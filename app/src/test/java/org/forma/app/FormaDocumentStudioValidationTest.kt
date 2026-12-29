@@ -7,8 +7,30 @@ import org.junit.Test
 import java.util.zip.ZipInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 
 class FormaDocumentStudioValidationTest {
+    @Test
+    fun outputVerificationAcceptsMatchingSha256Digests() {
+        val bytes = "FORMA verified export".toByteArray(Charsets.UTF_8)
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+        assertTrue(toolOutputDigestsMatch(digest, digest.copyOf()))
+    }
+
+    @Test
+    fun outputVerificationRejectsDifferentSha256Digests() {
+        val expected = MessageDigest.getInstance("SHA-256").digest("expected".toByteArray())
+        val actual = MessageDigest.getInstance("SHA-256").digest("different".toByteArray())
+
+        assertFalse(toolOutputDigestsMatch(expected, actual))
+    }
+
+    @Test
+    fun outputVerificationRejectsDifferentDigestLengths() {
+        assertFalse(toolOutputDigestsMatch(ByteArray(32), ByteArray(31)))
+    }
+
     @Test
     fun convertStudioCreatesUtf8TextWithOptionalPageSeparators() {
         val analysis = PdfToWordAnalysis(
