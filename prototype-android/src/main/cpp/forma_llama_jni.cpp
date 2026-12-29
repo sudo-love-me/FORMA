@@ -328,18 +328,18 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         std::string formattedPrompt(
                 reinterpret_cast<const char *>(prompt.data()), prompt.size());
         const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
-        if (chatTemplate != nullptr && chatTemplate[0] != '\\0') {
+        if (chatTemplate != nullptr && chatTemplate[0] != '\0') {
             const llama_chat_message message = {"user", formattedPrompt.c_str()};
             const int32_t formattedLength = llama_chat_apply_template(
                     chatTemplate, &message, 1, true, nullptr, 0);
             if (formattedLength <= 0 || formattedLength > kFormattedPromptByteLimit) {
                 return kPromptTooLong;
             }
-            std::string formatted(static_cast<size_t>(formattedLength) + 1, '\\0');
+            std::string formatted(static_cast<size_t>(formattedLength) + 1, '\0');
             const int32_t written = llama_chat_apply_template(
                     chatTemplate, &message, 1, true, formatted.data(),
                     static_cast<int32_t>(formatted.size()));
-            if (written != formattedLength || formatted[static_cast<size_t>(formattedLength)] != '\\0') {
+            if (written != formattedLength || formatted[static_cast<size_t>(formattedLength)] != '\0') {
                 return kInvalidInput;
             }
             formatted.resize(static_cast<size_t>(formattedLength));
