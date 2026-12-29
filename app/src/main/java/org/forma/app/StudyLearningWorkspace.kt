@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -127,38 +126,56 @@ internal fun StudyLearningWorkspace(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudyMode.values().take(3).forEach { item ->
-                        FilterChip(
-                            selected = mode == item,
-                            onClick = { selectStudyMode(item,
-                                onModeSelected = { mode = it },
-                                onPracticeReset = {
-                                    queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
-                                    questionIndex = 0
-                                    answer = ""
-                                    answerRevealed = false
-                                    correct = 0
-                                    completed = 0
-                                    practiceSeconds = 15 * 60
-                                    practiceTimerRunning = false
-                                    practiceStarted = false
-                                }) },
-                            label = { Text(item.title) },
-                            enabled = !isBusy
-                        )
+                StudyMode.values().toList().chunked(2).forEach { rowModes ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowModes.forEach { item ->
+                            FilterChip(
+                                modifier = Modifier.weight(1f),
+                                selected = mode == item,
+                                onClick = {
+                                    selectStudyMode(
+                                        selected = item,
+                                        onModeSelected = { mode = it },
+                                        onPracticeReset = {
+                                            queue = StudyLearningEngine.allCardsInterleaved(
+                                                allSets,
+                                                System.currentTimeMillis()
+                                            )
+                                            questionIndex = 0
+                                            answer = ""
+                                            answerRevealed = false
+                                            correct = 0
+                                            completed = 0
+                                            practiceSeconds = 15 * 60
+                                            practiceTimerRunning = false
+                                            practiceStarted = false
+                                        }
+                                    )
+                                },
+                                label = { Text(item.title) },
+                                enabled = !isBusy
+                            )
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudyMode.values().drop(3).forEach { item ->
-                        FilterChip(
-                            selected = mode == item,
-                            onClick = { mode = item },
-                            label = { Text(item.title) },
-                            enabled = !isBusy
-                        )
-                    }
-                }
+            }
+
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = {
+                    fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)) togetherWith
+                        fadeOut(tween(120))
+                },
+                label = "study-method-description"
+            ) { selectedMode ->
+                Text(
+                    selectedMode.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             AnimatedContent(
