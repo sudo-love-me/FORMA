@@ -2,7 +2,7 @@
 
 Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no dependency on this module.
 
-- Explicit Storage Access Framework model selection; bounded streaming to app-private storage.
+- Explicit Storage Access Framework model selection; bounded streaming to app-private storage with SHA-256 content addressing and same-directory no-replace publication.
 - Bounded GGUF metadata inspection before native load.
 - llama.cpp pinned to `3234c400b5191de9bab75da54f77ef7c700f6f34`; GGML sources are included in the same pinned repository tree.
 - NDK 29.0.13113456, CMake 3.31.6; CPU-only native build for arm64-v8a and x86_64.
