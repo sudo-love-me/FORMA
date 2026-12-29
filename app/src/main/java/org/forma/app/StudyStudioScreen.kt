@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -235,6 +236,8 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
         try {
             sets = withContext(Dispatchers.IO) { StudySetStore.load(context) }
             storageAvailable = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             Log.w("FormaStudyStudio", "Encrypted study storage unavailable: " + failure.javaClass.simpleName)
             errorMessage = "Secure study storage is unavailable on this device. Your study content was not loaded."
@@ -254,9 +257,11 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 errorMessage = null
                 status = successMessage
                 afterSave()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
                 Log.w("FormaStudyStudio", "Encrypted study save failed: " + failure.javaClass.simpleName)
-                errorMessage = "FORMA could not securely save these changes. Your previous saved study sets remain unchanged."
+                errorMessage = "FORMA could not confirm these changes were saved securely. Check the study library before closing."
             } finally {
                 isBusy = false
             }
