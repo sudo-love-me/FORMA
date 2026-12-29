@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -155,7 +156,6 @@ internal fun ConvertStudioScreen(
                     OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (analysis == null) "Choose PDF" else "Choose a different PDF")
                     }
-                }
             }
 
             val report = analysis
@@ -189,7 +189,6 @@ internal fun ConvertStudioScreen(
                         if (report.characterCount > PDF_TO_WORD_PREVIEW_CHARS) {
                             Text("Preview shortened. The full extracted text is used for the output.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }
                 }
 
                 ConvertStudioSectionCard(
@@ -217,7 +216,6 @@ internal fun ConvertStudioScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
                 }
 
                 Button(
@@ -261,7 +259,6 @@ internal fun ConvertStudioScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Save separate copy") }
-                    }
                 }
             }
 
@@ -281,7 +278,7 @@ private fun ConvertStudioSectionCard(
     section: String,
     title: String,
     containerColor: androidx.compose.ui.graphics.Color,
-    content: @Composable Column.() -> Unit
+    content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
