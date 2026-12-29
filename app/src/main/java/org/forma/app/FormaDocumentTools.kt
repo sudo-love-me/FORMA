@@ -57,6 +57,8 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 
 internal enum class FormaDocumentTool(val title: String, val description: String) {
     EDIT_PDF("Edit PDF", "Review PDF pages and add a text note to a selected page."),
@@ -479,6 +481,39 @@ private fun applySignatureToPdf(
     }
 }
 
+private const val MAX_TOOL_OUTPUT_BYTES = 25 * 1024 * 1024
+
+private fun saveAndVerifyToolOutput(context: Context, uri: Uri, bytes: ByteArray) {
+    require(bytes.isNotEmpty() && bytes.size <= MAX_TOOL_OUTPUT_BYTES) {
+        "The generated file is empty or exceeds the 25 MB save limit."
+    }
+    val expectedDigest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+        output.write(bytes)
+        output.flush()
+    } ?: error("The selected save location could not be opened.")
+
+    val actualDigest = context.contentResolver.openInputStream(uri)?.use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(count.toLong() <= MAX_TOOL_OUTPUT_BYTES.toLong() - total) {
+                "The saved file exceeds the 25 MB verification limit."
+            }
+            total += count
+            digest.update(buffer, 0, count)
+        }
+        digest.digest()
+    } ?: error("The saved file could not be reopened for verification.")
+
+    check(MessageDigest.isEqual(expectedDigest, actualDigest)) {
+        "The saved file does not match the generated output."
+    }
+}
+
 private fun saveToolOutput(
     context: Context, scope: kotlinx.coroutines.CoroutineScope, uri: Uri?, output: ToolOutput?,
     setBusy: (Boolean) -> Unit, setStatus: (String) -> Unit, onSaved: () -> Unit, clearOutput: () -> Unit
@@ -491,15 +526,27 @@ private fun saveToolOutput(
         setBusy(true)
         try {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(output.bytes) }
-                    ?: error("The selected save location could not be opened.")
+                saveAndVerifyToolOutput(context, uri, output.bytes)
             }
-            RecentDocumentStore.remember(context, uri)
-            setStatus("Saved " + output.fileName + ".")
+            try {
+                RecentDocumentStore.remember(context, uri)
+            } catch (indexFailure: Exception) {
+                android.util.Log.w(
+                    "FormaDocumentTools",
+                    "Recent-document indexing failed: " + indexFailure.javaClass.simpleName
+                )
+            }
+            setStatus("Saved and verified " + output.fileName + ".")
             clearOutput()
             onSaved()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
-            setStatus("Save failed. Your original file is unchanged. " + (failure.message ?: "Try another location."))
+            android.util.Log.w(
+                "FormaDocumentTools",
+                "Output save or verification failed: " + failure.javaClass.simpleName
+            )
+            setStatus("Save could not be verified. Your original file is unchanged. Check the destination before retrying.")
         } finally { setBusy(false) }
     }
 }
