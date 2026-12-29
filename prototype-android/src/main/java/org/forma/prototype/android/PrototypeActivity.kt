@@ -403,15 +403,15 @@ class PrototypeActivity : Activity() {
                         artifact.sizeBytes(),
                         artifact.sha256(),
                         matchesPinned,
-                        "GGUF metadata validation failed: $reason\\n" +
-                            "Staged file size: ${artifact.sizeBytes()} bytes\\n" +
-                            "Staged SHA-256: ${artifact.sha256()}\\n" +
-                            "Pinned Qwen3 checksum: ${if (matchesPinned) "MATCH" else "NO MATCH"}\\n" +
+                        "GGUF metadata validation failed: $reason\n" +
+                            "Staged file size: ${artifact.sizeBytes()} bytes\n" +
+                            "Staged SHA-256: ${artifact.sha256()}\n" +
+                            "Pinned Qwen3 checksum: ${if (matchesPinned) "MATCH" else "NO MATCH"}\n" +
                             "The staged file was rejected and will not be loaded.",
                         failure
                     )
                 }
-                val info = "Imported model metadata\\nArchitecture: ${safeDisplay(metadata.architecture())}\\nName: ${safeDisplay(metadata.name())}\\nGGUF: ${metadata.version()}\\nTensors: ${metadata.tensorCount()}\\nFile size: ${artifact.sizeBytes()} bytes\\nSHA-256: ${artifact.sha256()}\\n\\nMetadata inspection is not full tensor validation."
+                val info = "Imported model metadata\nArchitecture: ${safeDisplay(metadata.architecture())}\nName: ${safeDisplay(metadata.name())}\nGGUF: ${metadata.version()}\nTensors: ${metadata.tensorCount()}\nFile size: ${artifact.sizeBytes()} bytes\nSHA-256: ${artifact.sha256()}\n\nMetadata inspection is not full tensor validation."
                 return artifact.path() to info
             } catch (failure: Exception) {
                 try { Files.deleteIfExists(artifact.path()) } catch (_: IOException) { }
