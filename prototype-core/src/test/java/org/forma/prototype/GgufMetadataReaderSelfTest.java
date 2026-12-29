@@ -14,11 +14,13 @@ public final class GgufMetadataReaderSelfTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("forma-gguf-metadata-test-");
         try {
-            validMetadataIsRead();
+            validMetadataAndArraysAreRead();
             truncatedMetadataFailsClosed(root);
             duplicateKeysAreRejected(root);
             oversizedStringIsRejected(root);
+            oversizedArrayIsRejected(root);
             malformedUtf8IsRejected(root);
+            invalidContextLengthIsRejected(root);
             System.out.println("GgufMetadataReaderSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -30,64 +32,85 @@ public final class GgufMetadataReaderSelfTest {
         }
     }
 
-    private static void validMetadataIsRead() throws Exception {
+    private static void validMetadataAndArraysAreRead() throws Exception {
         Path file = Files.createTempFile("forma-valid-", ".gguf");
         try {
-            Files.write(file, fixture(false, false, false));
+            Files.write(file, fixture(false, false, false, 2, 2048));
             GgufMetadataReader.Metadata metadata = new GgufMetadataReader().read(file);
             check(metadata.version() == 3, "version");
             check(metadata.tensorCount() == 12, "tensor count");
-            check(metadata.metadataCount() == 2, "metadata count");
+            check(metadata.metadataCount() == 4, "metadata count");
             check("llama".equals(metadata.architecture()), "architecture");
             check("Synthetic fixture".equals(metadata.name()), "model name");
-            check(metadata.contextLength() == -1, "missing context is represented explicitly");
+            check(metadata.contextLength() == 2048, "context length");
         } finally { Files.deleteIfExists(file); }
     }
 
     private static void truncatedMetadataFailsClosed(Path root) throws Exception {
         Path file = root.resolve("truncated.gguf");
-        byte[] bytes = fixture(false, false, false);
+        byte[] bytes = fixture(false, false, false, 2, 2048);
         Files.write(file, java.util.Arrays.copyOf(bytes, bytes.length - 2));
         expectIo(() -> new GgufMetadataReader().read(file));
     }
 
     private static void duplicateKeysAreRejected(Path root) throws Exception {
         Path file = root.resolve("duplicate.gguf");
-        Files.write(file, fixture(true, false, false));
+        Files.write(file, fixture(true, false, false, 2, 2048));
         expectIo(() -> new GgufMetadataReader().read(file));
     }
 
     private static void oversizedStringIsRejected(Path root) throws Exception {
         Path file = root.resolve("oversized.gguf");
-        Files.write(file, fixture(false, true, false));
+        Files.write(file, fixture(false, true, false, 2, 2048));
+        expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static void oversizedArrayIsRejected(Path root) throws Exception {
+        Path file = root.resolve("array-count.gguf");
+        Files.write(file, fixture(false, false, false, 100_001, 2048));
         expectIo(() -> new GgufMetadataReader().read(file));
     }
 
     private static void malformedUtf8IsRejected(Path root) throws Exception {
         Path file = root.resolve("utf8.gguf");
-        Files.write(file, fixture(false, false, true));
+        Files.write(file, fixture(false, false, true, 2, 2048));
         expectIo(() -> new GgufMetadataReader().read(file));
     }
 
-    private static byte[] fixture(boolean duplicate, boolean oversized, boolean malformedUtf8)
-            throws Exception {
+    private static void invalidContextLengthIsRejected(Path root) throws Exception {
+        Path file = root.resolve("context.gguf");
+        Files.write(file, fixture(false, false, false, 2, 0));
+        expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static byte[] fixture(boolean duplicate, boolean oversized, boolean malformedUtf8,
+                                  long arrayCount, int contextLength) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
-        writeInt(out, 0x46554747); writeInt(out, 3); writeLong(out, 12); writeLong(out, 2);
+        writeInt(out, 0x46554747); writeInt(out, 3); writeLong(out, 12); writeLong(out, 4);
+
         writeString(out, "general.architecture"); writeInt(out, 8);
         if (malformedUtf8) {
             writeLong(out, 2); out.write(new byte[] {(byte) 0xc3, (byte) 0x28});
         } else {
             writeString(out, "llama");
         }
+
+        writeString(out, duplicate ? "general.architecture" : "general.name"); writeInt(out, 8);
         if (oversized) {
-            writeString(out, "general.name"); writeInt(out, 8);
             writeLong(out, 16 * 1024 + 1); out.write(new byte[16 * 1024 + 1]);
-        } else if (duplicate) {
-            writeString(out, "general.architecture"); writeInt(out, 8); writeString(out, "other");
         } else {
-            writeString(out, "general.name"); writeInt(out, 8); writeString(out, "Synthetic fixture");
+            writeString(out, "Synthetic fixture");
         }
+
+        writeString(out, "test.array"); writeInt(out, 9);
+        writeInt(out, 8); writeLong(out, arrayCount);
+        if (arrayCount <= 2) {
+            writeString(out, "alpha"); writeString(out, "beta");
+        }
+
+        writeString(out, "llama.context_length"); writeInt(out, 4);
+        writeInt(out, contextLength);
         out.flush();
         return bytes.toByteArray();
     }

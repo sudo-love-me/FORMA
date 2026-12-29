@@ -109,7 +109,7 @@ public final class PrototypeActivity extends Activity {
                     new GgufMetadataReader().read(stagedPath);
 
             String summary = "Import complete\n"
-                    + "Architecture: " + metadata.architecture() + "\n"
+                    + "Architecture: " + safeDisplay(metadata.architecture()) + "\n"
                     + "Model: " + safeDisplay(metadata.name()) + "\n"
                     + "GGUF version: " + metadata.version() + "\n"
                     + "Tensors: " + metadata.tensorCount() + "\n"

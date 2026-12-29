@@ -52,6 +52,7 @@ public final class GgufMetadataReader {
             String architecture = null;
             String name = null;
             long contextLength = -1L;
+            boolean contextLengthDeclared = false;
             for (long index = 0; index < metadataCount; index++) {
                 String key = reader.readString(MAX_KEY_BYTES);
                 if (key.isEmpty() || !keys.add(key)) {
@@ -63,14 +64,18 @@ public final class GgufMetadataReader {
                     architecture = (String) value;
                 } else if ("general.name".equals(key) && value instanceof String) {
                     name = (String) value;
-                } else if (key.endsWith(".context_length") && value instanceof Number) {
+                } else if (key.endsWith(".context_length")) {
+                    if (!(value instanceof Number)) {
+                        throw new IOException("GGUF context length has an invalid type.");
+                    }
                     contextLength = ((Number) value).longValue();
+                    contextLengthDeclared = true;
                 }
             }
             if (architecture == null || architecture.isBlank()) {
                 throw new IOException("GGUF architecture metadata is missing.");
             }
-            if (contextLength == 0 || contextLength < -1) {
+            if (contextLengthDeclared && contextLength <= 0) {
                 throw new IOException("GGUF context length is invalid.");
             }
             return new Metadata((int) version, tensorCount, metadataCount,
@@ -168,7 +173,7 @@ public final class GgufMetadataReader {
         }
 
         Object readValue(int type, int depth) throws IOException {
-            if (depth > 0 || type < 0 || type > 12) {
+            if (depth > 1 || type < 0 || type > 12 || (depth > 0 && type == 9)) {
                 throw new IOException("GGUF metadata value type is unsupported.");
             }
             switch (type) {
