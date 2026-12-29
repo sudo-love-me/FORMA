@@ -352,6 +352,8 @@ class PrototypeActivity : Activity() {
     private fun safeImportFailureReason(failure: Throwable): String {
         val allowed = setOf(
             "Selected document cannot be opened.",
+            "Access to the selected document was denied.",
+            "Access to private model storage was denied.",
             "Import cancelled.",
             "Model file exceeds the configured size limit.",
             "Selected file is not a valid GGUF header.",
@@ -400,6 +402,9 @@ class PrototypeActivity : Activity() {
                     return ImportFailureCategory.STORAGE_FULL
                 }
             }
+            if (current is java.nio.file.AccessDeniedException) {
+                return ImportFailureCategory.FILE_ACCESS
+            }
             val message = current.message.orEmpty().lowercase()
             when {
                 message.contains("exceeds the configured size limit") -> return ImportFailureCategory.SIZE_LIMIT
@@ -442,8 +447,14 @@ class PrototypeActivity : Activity() {
     }
 
     private fun importModel(uri: Uri): Pair<Path, String> {
-        val input: InputStream = contentResolver.openInputStream(uri)
-            ?: throw IOException("Selected document cannot be opened.")
+        val input: InputStream = try {
+            contentResolver.openInputStream(uri)
+                ?: throw IOException("Selected document cannot be opened.")
+        } catch (denied: java.nio.file.AccessDeniedException) {
+            throw IOException("Access to the selected document was denied.", denied)
+        } catch (denied: SecurityException) {
+            throw IOException("Access to the selected document was denied.", denied)
+        }
         activeInput.set(input)
         try {
             if (destroyed.get()) throw IOException("Import cancelled.")
