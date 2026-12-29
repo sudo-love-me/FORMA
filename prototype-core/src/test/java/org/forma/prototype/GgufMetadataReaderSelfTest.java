@@ -21,6 +21,8 @@ public final class GgufMetadataReaderSelfTest {
             oversizedArrayIsRejected(root);
             malformedUtf8IsRejected(root);
             invalidContextLengthIsRejected(root);
+            splitCountIsRejected(root);
+            splitIndexIsRejected(root);
             System.out.println("GgufMetadataReaderSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -81,6 +83,29 @@ public final class GgufMetadataReaderSelfTest {
         Path file = root.resolve("context.gguf");
         Files.write(file, fixture(false, false, false, 2, 0));
         expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static void splitCountIsRejected(Path root) throws Exception {
+        Path file = root.resolve("split-count.gguf");
+        Files.write(file, splitFixture("split.count"));
+        expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static void splitIndexIsRejected(Path root) throws Exception {
+        Path file = root.resolve("split-index.gguf");
+        Files.write(file, splitFixture("split.no"));
+        expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static byte[] splitFixture(String splitKey) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        writeInt(out, 0x46554747); writeInt(out, 3); writeLong(out, 12); writeLong(out, 3);
+        writeString(out, "general.architecture"); writeInt(out, 8); writeString(out, "llama");
+        writeString(out, splitKey); writeInt(out, 4); writeInt(out, 2);
+        writeString(out, "llama.context_length"); writeInt(out, 4); writeInt(out, 2048);
+        out.flush();
+        return bytes.toByteArray();
     }
 
     private static byte[] fixture(boolean duplicate, boolean oversized, boolean malformedUtf8,
