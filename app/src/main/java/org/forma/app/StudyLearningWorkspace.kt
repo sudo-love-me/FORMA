@@ -1,6 +1,7 @@
 package org.forma.app
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -12,9 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,10 +36,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-private enum class StudyMode(val title: String) {
-    REVIEW("Due review"), RECALL("Blank page"), PRACTICE("Practice test"),
-    FEYNMAN("Feynman"), MAP("Concept map"), FOCUS("Focus timer")
+private enum class StudyMode(val title: String, val description: String) {
+    REVIEW("Due review", "Strengthen memory with scheduled recall"),
+    RECALL("Blank page", "Write what you remember before checking notes"),
+    PRACTICE("Practice test", "Work through a mixed, timed question set"),
+    FEYNMAN("Feynman", "Explain a concept in plain language"),
+    MAP("Concept map", "Make relationships between ideas visible"),
+    FOCUS("Focus timer", "Protect time for uninterrupted study")
 }
+
+private const val STUDY_SCREEN_TRANSITION_MS = 220
+private const val STUDY_REVEAL_TRANSITION_MS = 180
 
 @Composable
 internal fun StudyLearningWorkspace(
@@ -43,7 +55,7 @@ internal fun StudyLearningWorkspace(
     isBusy: Boolean,
     onPersist: (List<StudySet>, String, () -> Unit) -> Unit
 ) {
-    var mode by remember { mutableStateOf(StudyMode.REVIEW) }
+    var mode by remember(selectedSet.id) { mutableStateOf(StudyMode.REVIEW) }
     var recallDraft by remember(selectedSet.id) { mutableStateOf("") }
     var referenceVisible by remember(selectedSet.id) { mutableStateOf(false) }
     var feynman by remember(selectedSet.id) { mutableStateOf(selectedSet.feynmanExplanation) }
@@ -56,19 +68,25 @@ internal fun StudyLearningWorkspace(
     var answerRevealed by remember(selectedSet.id) { mutableStateOf(false) }
     var correct by remember(selectedSet.id) { mutableStateOf(0) }
     var completed by remember(selectedSet.id) { mutableStateOf(0) }
-    var focusLength by remember { mutableStateOf(25 * 60) }
-    var secondsLeft by remember { mutableStateOf(25 * 60) }
-    var timerRunning by remember { mutableStateOf(false) }
-    var breakMode by remember { mutableStateOf(false) }
-    var completedFocusRounds by remember { mutableStateOf(0) }
+    var focusLength by remember(selectedSet.id) { mutableStateOf(25 * 60) }
+    var secondsLeft by remember(selectedSet.id) { mutableStateOf(25 * 60) }
+    var timerRunning by remember(selectedSet.id) { mutableStateOf(false) }
+    var breakMode by remember(selectedSet.id) { mutableStateOf(false) }
+    var completedFocusRounds by remember(selectedSet.id) { mutableStateOf(0) }
     var practiceSeconds by remember(selectedSet.id) { mutableStateOf(15 * 60) }
     var practiceTimerRunning by remember(selectedSet.id) { mutableStateOf(false) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
+
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
     val currentDue = dueCards.firstOrNull()
     val boxCounts = StudyLearningEngine.boxCounts(allSets)
+
+    LaunchedEffect(mode) {
+        if (mode != StudyMode.PRACTICE) practiceTimerRunning = false
+        if (mode != StudyMode.FOCUS) timerRunning = false
+    }
 
     LaunchedEffect(practiceTimerRunning, practiceSeconds) {
         if (practiceTimerRunning && practiceSeconds > 0) {
@@ -89,258 +107,575 @@ internal fun StudyLearningWorkspace(
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Study methods", style = MaterialTheme.typography.titleLarge)
-            Text("Use retrieval, spaced review and concept-building—not passive rereading.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudyMode.values().take(3).forEach { item ->
-                    FilterChip(mode == item, {
-                if (item == StudyMode.PRACTICE) {
-                    queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
-                    questionIndex = 0; answer = ""; answerRevealed = false; correct = 0; completed = 0
-                    practiceSeconds = 15 * 60; practiceTimerRunning = false; practiceStarted = false
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("STUDY WORKSPACE", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                Text("Choose how to learn", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Use retrieval, spaced review and explanation to build durable understanding.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StudyMode.values().take(3).forEach { item ->
+                        FilterChip(
+                            selected = mode == item,
+                            onClick = { selectStudyMode(item,
+                                onModeSelected = { mode = it },
+                                onPracticeReset = {
+                                    queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
+                                    questionIndex = 0
+                                    answer = ""
+                                    answerRevealed = false
+                                    correct = 0
+                                    completed = 0
+                                    practiceSeconds = 15 * 60
+                                    practiceTimerRunning = false
+                                    practiceStarted = false
+                                }) },
+                            label = { Text(item.title) },
+                            enabled = !isBusy
+                        )
+                    }
                 }
-                mode = item
-            }, label = { Text(item.title) }, enabled = !isBusy)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StudyMode.values().drop(3).forEach { item ->
+                        FilterChip(
+                            selected = mode == item,
+                            onClick = { mode = item },
+                            label = { Text(item.title) },
+                            enabled = !isBusy
+                        )
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudyMode.values().drop(3).forEach { item ->
-                    FilterChip(mode == item, { mode = item }, label = { Text(item.title) }, enabled = !isBusy)
-                }
-            }
+
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 12 }) togetherWith
-                        (fadeOut(tween(120)) + slideOutVertically(tween(120)) { -it / 12 })
+                    (fadeIn(tween(STUDY_SCREEN_TRANSITION_MS)) +
+                        slideInVertically(tween(STUDY_SCREEN_TRANSITION_MS)) { height -> height / 16 }) togetherWith
+                        (fadeOut(tween(150)) +
+                            slideOutVertically(tween(150)) { height -> -height / 20 })
                 },
                 label = "study-method-transition"
             ) { selectedMode ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (selectedMode) {
                         StudyMode.REVIEW -> {
-                            Text("Spaced repetition · Leitner system", style = MaterialTheme.typography.titleMedium)
-                            Text("Correct recall advances a card; a missed answer returns it to Box 1.")
+                            StudySectionIntro(
+                                title = "Spaced repetition",
+                                description = "Recall each answer before revealing it. Your assessment updates its Leitner schedule."
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 boxCounts.forEachIndexed { index, count ->
                                     Surface(
-                                        color = if (index == 0) MaterialTheme.colorScheme.secondaryContainer
+                                        color = if (index == 0) MaterialTheme.colorScheme.primaryContainer
                                             else MaterialTheme.colorScheme.surfaceVariant,
                                         shape = MaterialTheme.shapes.small
                                     ) {
-                                        Column(Modifier.padding(8.dp)) {
-                                            Text("B" + (index + 1), style = MaterialTheme.typography.labelSmall)
+                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Text("BOX ${index + 1}", style = MaterialTheme.typography.labelSmall)
                                             Text(count.toString(), style = MaterialTheme.typography.titleMedium)
                                         }
                                     }
                                 }
                             }
-                            Text(dueCards.size.toString() + " due cards across " + allSets.size + " sets")
-                            if (currentDue == null) Text("You are up to date. Add cards or return when a review is due.")
-                            else {
-                                Text(currentDue.setTitle, style = MaterialTheme.typography.labelMedium)
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("BOX " + currentDue.card.leitnerBox + " · " + (dueCards.indexOf(currentDue) + 1) + "/" + dueCards.size)
+                            Text(
+                                "${dueCards.size} cards due across ${allSets.size} study sets",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (currentDue == null) {
+                                StudyEmptyState(
+                                    title = "You're up to date",
+                                    description = "There are no cards due today. Add cards or return when the next review is scheduled."
+                                )
+                            } else {
+                                Card(colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            "${currentDue.setTitle} · BOX ${currentDue.card.leitnerBox}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                         Text(currentDue.card.prompt, style = MaterialTheme.typography.titleLarge)
                                         OutlinedTextField(
-                                            recallDraft, { recallDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
-                                            modifier = Modifier.fillMaxWidth(), minLines = 2,
-                                            label = { Text("Try to answer from memory") }, enabled = !isBusy
+                                            value = recallDraft,
+                                            onValueChange = { recallDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            minLines = 2,
+                                            label = { Text("Try to answer from memory") },
+                                            enabled = !isBusy && !referenceVisible
                                         )
-                                        AnimatedContent(targetState = referenceVisible, label = "study-answer-reveal") { reveal ->
-                                            if (reveal) Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                        AnimatedVisibility(
+                                            visible = referenceVisible,
+                                            enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                            exit = fadeOut(tween(120))
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text("REFERENCE ANSWER", style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary)
+                                                Text(currentDue.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                            }
                                         }
-                                        OutlinedButton(enabled = !isBusy, onClick = { referenceVisible = !referenceVisible }) {
-                                            Text(if (referenceVisible) "Hide answer" else "Reveal answer")
+                                        OutlinedButton(
+                                            enabled = !isBusy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = { referenceVisible = !referenceVisible }
+                                        ) {
+                                            Text(if (referenceVisible) "Hide reference answer" else "Reveal reference answer")
                                         }
                                     }
                                 }
-                                if (referenceVisible) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(enabled = !isBusy, onClick = {
-                                        val graded = StudyLearningEngine.grade(currentDue.card, false, today)
-                                        val updated = allSets.map { set ->
-                                            if (set.id == currentDue.setId) set.copy(flashcards = set.flashcards.map {
-                                                if (it.id == currentDue.card.id) graded else it
-                                            }) else set
+                                AnimatedVisibility(
+                                    visible = referenceVisible,
+                                    enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                    exit = fadeOut(tween(120))
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("How well did you recall it?", style = MaterialTheme.typography.titleSmall)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                enabled = !isBusy,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    val graded = StudyLearningEngine.grade(currentDue.card, false, today)
+                                                    val updated = replaceStudyCard(allSets, currentDue.setId, graded)
+                                                    onPersist(updated, "Card returned to Leitner Box 1.") {
+                                                        recallDraft = ""
+                                                        referenceVisible = false
+                                                    }
+                                                }
+                                            ) { Text("Again") }
+                                            Button(
+                                                enabled = !isBusy,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    val graded = StudyLearningEngine.grade(currentDue.card, true, today)
+                                                    val updated = replaceStudyCard(allSets, currentDue.setId, graded)
+                                                    onPersist(updated, "Review saved. Card advanced to Box ${graded.leitnerBox}.") {
+                                                        recallDraft = ""
+                                                        referenceVisible = false
+                                                    }
+                                                }
+                                            ) { Text("I remembered") }
                                         }
-                                        onPersist(updated, "Card returned to Leitner Box 1.") {
-                                            recallDraft = ""; referenceVisible = false
-                                        }
-                                    }) { Text("Again") }
-                                    Button(enabled = !isBusy, onClick = {
-                                        val graded = StudyLearningEngine.grade(currentDue.card, true, today)
-                                        val updated = allSets.map { set ->
-                                            if (set.id == currentDue.setId) set.copy(flashcards = set.flashcards.map {
-                                                if (it.id == currentDue.card.id) graded else it
-                                            }) else set
-                                        }
-                                        onPersist(updated, "Review saved. Card advanced to Box " + graded.leitnerBox + ".") {
-                                            recallDraft = ""; referenceVisible = false
-                                        }
-                                    }) { Text("I remembered") }
+                                    }
                                 }
                             }
-                            Text("Intervals: 1, 2, 4, 9 and 14 days.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        StudyMode.RECALL -> {
-                            Text("Blank-page testing", style = MaterialTheme.typography.titleMedium)
-                            Text("Write what you remember before looking at the saved notes.")
-                            OutlinedTextField(
-                                recallDraft, { recallDraft = it.take(StudySetValidator.MAX_NOTES_CHARS) },
-                                modifier = Modifier.fillMaxWidth(), minLines = 5,
-                                label = { Text("Recall from memory") }, enabled = !isBusy
+                            Text(
+                                "Review intervals: 1, 2, 4, 9 and 14 days.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(enabled = selectedSet.notes.isNotBlank(), onClick = { referenceVisible = !referenceVisible }) {
-                                Text(if (referenceVisible) "Hide reference" else "Compare with notes")
-                            }
-                            if (referenceVisible) Card(Modifier.fillMaxWidth()) {
-                                Text(selectedSet.notes, Modifier.padding(14.dp))
-                            }
                         }
-                        StudyMode.PRACTICE -> {
-                            Text("Mixed practice test", style = MaterialTheme.typography.titleMedium)
-                            Text("Questions are interleaved across your study sets.")
-                            Text("Time: %02d:%02d".format(practiceSeconds / 60, practiceSeconds % 60),
-                                style = MaterialTheme.typography.titleMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(enabled = !practiceTimerRunning && practiceSeconds > 0, onClick = {
-                                    practiceStarted = true
-                                    practiceTimerRunning = true
-                                }) { Text(if (practiceStarted) "Resume timer" else "Start 15-minute timer") }
-                                OutlinedButton(enabled = practiceTimerRunning, onClick = {
-                                    practiceTimerRunning = false
-                                }) { Text("Pause") }
-                                OutlinedButton(enabled = !practiceTimerRunning, onClick = {
-                                    practiceStarted = false
-                                    practiceSeconds = 15 * 60
-                                }) { Text("Reset timer") }
-                            }
-                            if (practiceSeconds == 0) Text("Time is up. Review the questions you completed.")
-                            if (queue.isEmpty()) Text("Add flashcards to create a practice test.")
-                            else if (questionIndex >= queue.size) {
-                                Text("Completed: " + completed + " · Correct: " + correct)
-                                TextButton(onClick = {
-                                    queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
-                                    questionIndex = 0; answer = ""; answerRevealed = false; correct = 0; completed = 0
-                                    practiceSeconds = 15 * 60; practiceTimerRunning = false; practiceStarted = false
-                                }) { Text("Start another test") }
-                            } else {
-                                val item = queue[questionIndex]
-                                Text((questionIndex + 1).toString() + "/" + queue.size + " · " + item.setTitle)
-                                Text(item.card.prompt, style = MaterialTheme.typography.titleLarge)
-                                OutlinedTextField(answer, { answer = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
-                                    modifier = Modifier.fillMaxWidth(), minLines = 2,
-                                    label = { Text("Your answer") }, enabled = !isBusy && practiceStarted && practiceSeconds > 0 && !answerRevealed)
-                                if (answerRevealed) {
-                                    Text("Expected answer: " + item.card.answer)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(enabled = !isBusy && practiceStarted && practiceSeconds > 0, onClick = {
-                                            val graded = StudyLearningEngine.grade(item.card, false, today)
-                                            onPersist(allSets.map { set ->
-                                                if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
-                                                    if (it.id == item.card.id) graded else it
-                                                }) else set
-                                            }, "Practice result saved.") {
-                                                completed++; questionIndex++; answer = ""; answerRevealed = false
-                                            }
-                                        }) { Text("Missed") }
-                                        Button(enabled = !isBusy && practiceStarted && practiceSeconds > 0, onClick = {
-                                            val graded = StudyLearningEngine.grade(item.card, true, today)
-                                            onPersist(allSets.map { set ->
-                                                if (set.id == item.setId) set.copy(flashcards = set.flashcards.map {
-                                                    if (it.id == item.card.id) graded else it
-                                                }) else set
-                                            }, "Practice result saved.") {
-                                                correct++; completed++; questionIndex++; answer = ""; answerRevealed = false
-                                            }
-                                        }) { Text("Correct") }
-                                    }
-                                } else Button(enabled = answer.isNotBlank() && practiceStarted && practiceSeconds > 0, onClick = { answerRevealed = true }) {
-                                    Text("Check answer")
+
+                        StudyMode.RECALL -> {
+                            StudySectionIntro(
+                                title = "Blank-page recall",
+                                description = "Write what you remember before comparing it with your saved notes."
+                            )
+                            OutlinedTextField(
+                                value = recallDraft,
+                                onValueChange = { recallDraft = it.take(StudySetValidator.MAX_NOTES_CHARS) },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 5,
+                                label = { Text("Recall from memory") },
+                                enabled = !isBusy
+                            )
+                            Button(
+                                enabled = !isBusy && selectedSet.notes.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { referenceVisible = !referenceVisible }
+                            ) { Text(if (referenceVisible) "Hide reference notes" else "Compare with notes") }
+                            AnimatedVisibility(
+                                visible = referenceVisible,
+                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                exit = fadeOut(tween(120))
+                            ) {
+                                Card(colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )) {
+                                    Text(selectedSet.notes, Modifier.padding(16.dp))
                                 }
                             }
                         }
-                        StudyMode.FEYNMAN -> {
-                            Text("Explain it simply", style = MaterialTheme.typography.titleMedium)
-                            Text("Teach the concept to a beginner, find gaps, then revise.")
-                            OutlinedTextField(feynman, { feynman = it.take(StudySetValidator.MAX_FEYNMAN_CHARS) },
-                                modifier = Modifier.fillMaxWidth(), minLines = 5,
-                                label = { Text("Your plain-language explanation") }, enabled = !isBusy)
-                            Button(enabled = !isBusy && feynman != selectedSet.feynmanExplanation, onClick = {
-                                onPersist(allSets.map { if (it.id == selectedSet.id) it.copy(feynmanExplanation = feynman) else it },
-                                    "Feynman explanation saved securely.") { }
-                            }) { Text("Save explanation") }
+
+                        StudyMode.PRACTICE -> {
+                            StudySectionIntro(
+                                title = "Mixed practice test",
+                                description = "Questions rotate across your study sets. Assess your response before moving on."
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("15-minute session", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("%02d:%02d".format(practiceSeconds / 60, practiceSeconds % 60),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary)
+                            }
+                            LinearProgressIndicator(
+                                progress = { practiceSeconds.toFloat() / (15 * 60).toFloat() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = !practiceTimerRunning && practiceSeconds > 0 && !isBusy,
+                                    onClick = { practiceStarted = true; practiceTimerRunning = true }
+                                ) { Text(if (practiceStarted) "Resume" else "Start test") }
+                                OutlinedButton(
+                                    enabled = practiceTimerRunning && !isBusy,
+                                    onClick = { practiceTimerRunning = false }
+                                ) { Text("Pause") }
+                                TextButton(
+                                    enabled = !practiceTimerRunning && !isBusy,
+                                    onClick = {
+                                        practiceStarted = false
+                                        practiceSeconds = 15 * 60
+                                        answer = ""
+                                        answerRevealed = false
+                                    }
+                                ) { Text("Reset") }
+                            }
+                            when {
+                                queue.isEmpty() -> StudyEmptyState(
+                                    title = "No practice cards yet",
+                                    description = "Add flashcards to your study sets to build a mixed practice test."
+                                )
+                                questionIndex >= queue.size -> {
+                                    Card(colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                    )) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("Practice complete", style = MaterialTheme.typography.titleLarge)
+                                            Text("Completed: $completed · Self-assessed as correct: $correct")
+                                            Text("Results are based on your own assessment, not automatic grading.",
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        enabled = !isBusy,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
+                                            questionIndex = 0
+                                            answer = ""
+                                            answerRevealed = false
+                                            correct = 0
+                                            completed = 0
+                                            practiceSeconds = 15 * 60
+                                            practiceTimerRunning = false
+                                            practiceStarted = false
+                                        }
+                                    ) { Text("Start another test") }
+                                }
+                                practiceSeconds == 0 -> StudyEmptyState(
+                                    title = "Time is up",
+                                    description = "Your answers are preserved on this screen. Reset the timer to start another session."
+                                )
+                                else -> {
+                                    val item = queue[questionIndex]
+                                    Text(
+                                        "QUESTION ${questionIndex + 1} OF ${queue.size} · ${item.setTitle}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Card(colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Text(item.card.prompt, style = MaterialTheme.typography.titleLarge)
+                                            OutlinedTextField(
+                                                value = answer,
+                                                onValueChange = { answer = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                minLines = 2,
+                                                label = { Text("Your answer") },
+                                                enabled = !isBusy && practiceStarted && practiceSeconds > 0 && !answerRevealed
+                                            )
+                                            if (answerRevealed) {
+                                                Text("REFERENCE ANSWER", style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary)
+                                                Text(item.card.answer, style = MaterialTheme.typography.bodyLarge)
+                                            }
+                                        }
+                                    }
+                                    if (!answerRevealed) {
+                                        Button(
+                                            enabled = !isBusy && practiceStarted && answer.isNotBlank(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = { answerRevealed = true }
+                                        ) { Text("Reveal answer and self-assess") }
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                enabled = !isBusy && practiceSeconds > 0,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    val graded = StudyLearningEngine.grade(item.card, false, today)
+                                                    onPersist(replaceStudyCard(allSets, item.setId, graded), "Practice result saved.") {
+                                                        completed++
+                                                        questionIndex++
+                                                        answer = ""
+                                                        answerRevealed = false
+                                                    }
+                                                }
+                                            ) { Text("Missed") }
+                                            Button(
+                                                enabled = !isBusy && practiceSeconds > 0,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    val graded = StudyLearningEngine.grade(item.card, true, today)
+                                                    onPersist(replaceStudyCard(allSets, item.setId, graded), "Practice result saved.") {
+                                                        correct++
+                                                        completed++
+                                                        questionIndex++
+                                                        answer = ""
+                                                        answerRevealed = false
+                                                    }
+                                                }
+                                            ) { Text("Correct") }
+                                        }
+                                    }
+                                }
+                            }
                         }
+
+                        StudyMode.FEYNMAN -> {
+                            StudySectionIntro(
+                                title = "Explain it simply",
+                                description = "Teach the concept to a beginner. Use the explanation to identify gaps in your understanding."
+                            )
+                            OutlinedTextField(
+                                value = feynman,
+                                onValueChange = { feynman = it.take(StudySetValidator.MAX_FEYNMAN_CHARS) },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 5,
+                                label = { Text("Your plain-language explanation") },
+                                enabled = !isBusy
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${feynman.length}/${StudySetValidator.MAX_FEYNMAN_CHARS}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(
+                                    enabled = !isBusy && feynman != selectedSet.feynmanExplanation,
+                                    onClick = {
+                                        onPersist(
+                                            allSets.map { if (it.id == selectedSet.id) it.copy(feynmanExplanation = feynman) else it },
+                                            "Feynman explanation saved securely."
+                                        ) { }
+                                    }
+                                ) { Text("Save explanation") }
+                            }
+                        }
+
                         StudyMode.MAP -> {
-                            Text("Concept map and flowchart", style = MaterialTheme.typography.titleMedium)
-                            Text("Enter one relationship per line: Concept A -> Concept B.")
-                            OutlinedTextField(conceptMap, { conceptMap = it.take(StudySetValidator.MAX_CONCEPT_MAP_CHARS) },
-                                modifier = Modifier.fillMaxWidth(), minLines = 5,
-                                label = { Text("Concept relationships") }, enabled = !isBusy)
+                            StudySectionIntro(
+                                title = "Concept map",
+                                description = "Add one directed relationship per line. FORMA previews each valid connection below."
+                            )
+                            OutlinedTextField(
+                                value = conceptMap,
+                                onValueChange = { conceptMap = it.take(StudySetValidator.MAX_CONCEPT_MAP_CHARS) },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 4,
+                                label = { Text("Concept A -> Concept B") },
+                                enabled = !isBusy
+                            )
                             val edges = conceptMap.lineSequence().filter { "->" in it }
                                 .map { it.split("->", limit = 2).map(String::trim) }
-                                .filter { it.size == 2 && it.all(String::isNotBlank) }.take(100).toList()
-                            edges.forEach { (from, to) ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(from); Text("→", color = MaterialTheme.colorScheme.primary); Text(to)
+                                .filter { it.size == 2 && it.all(String::isNotBlank) }
+                                .take(100)
+                                .toList()
+                            if (edges.isNotEmpty()) {
+                                Text("RELATIONSHIP PREVIEW", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary)
+                                edges.forEach { (from, to) ->
+                                    Card(colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(from, modifier = Modifier.weight(1f))
+                                            Text("→", color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 8.dp))
+                                            Text(to, modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
+                            } else {
+                                StudyEmptyState(
+                                    title = "No relationships yet",
+                                    description = "Add a line such as Cell -> Nucleus to preview a connection."
+                                )
                             }
-                            mapError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                            Button(enabled = !isBusy && conceptMap != selectedSet.conceptMap, onClick = {
-                                try {
-                                    StudyLearningEngine.validateConceptMap(conceptMap)
-                                    mapError = null
-                                    onPersist(allSets.map { if (it.id == selectedSet.id) it.copy(conceptMap = conceptMap) else it },
-                                        "Concept map saved securely.") { }
-                                } catch (failure: IllegalArgumentException) {
-                                    mapError = "Check each relationship. Use Concept A -> Concept B."
+                            AnimatedVisibility(
+                                visible = mapError != null,
+                                enter = fadeIn(tween(STUDY_REVEAL_TRANSITION_MS)),
+                                exit = fadeOut(tween(120))
+                            ) {
+                                Text(mapError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                            }
+                            Button(
+                                enabled = !isBusy && conceptMap != selectedSet.conceptMap,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    try {
+                                        StudyLearningEngine.validateConceptMap(conceptMap)
+                                        mapError = null
+                                        onPersist(
+                                            allSets.map { if (it.id == selectedSet.id) it.copy(conceptMap = conceptMap) else it },
+                                            "Concept map saved securely."
+                                        ) { }
+                                    } catch (failure: IllegalArgumentException) {
+                                        mapError = "Check each relationship. Use Concept A -> Concept B."
+                                    }
                                 }
-                            }) { Text("Save concept map") }
+                            ) { Text("Save concept map") }
                         }
+
                         StudyMode.FOCUS -> {
-                            Text("Pomodoro focus timer", style = MaterialTheme.typography.titleMedium)
-                            Text("Work in a focused block, then take a short break.")
+                            StudySectionIntro(
+                                title = if (breakMode) "Take a deliberate break" else "Protect your focus",
+                                description = "Choose a block, start when ready, and pause whenever you need."
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(enabled = !timerRunning, onClick = {
-                                    breakMode = false; focusLength = 25 * 60; secondsLeft = focusLength
-                                }) { Text("25 min") }
-                                OutlinedButton(enabled = !timerRunning, onClick = {
-                                    breakMode = false; focusLength = 45 * 60; secondsLeft = focusLength
-                                }) { Text("45 min") }
-                                OutlinedButton(enabled = !timerRunning, onClick = {
-                                    breakMode = true; focusLength = 5 * 60; secondsLeft = focusLength
-                                }) { Text("5 min break") }
-                                OutlinedButton(enabled = !timerRunning, onClick = {
-                                    breakMode = true; focusLength = 15 * 60; secondsLeft = focusLength
-                                }) { Text("15 min break") }
-                            }
-                            Text("%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
-                                style = MaterialTheme.typography.displaySmall)
-                            Text(if (breakMode) "Break session" else "Focus session")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { timerRunning = !timerRunning }) {
-                                    Text(if (timerRunning) "Pause" else "Start")
+                                listOf(
+                                    Triple("25 min", 25 * 60, false),
+                                    Triple("45 min", 45 * 60, false),
+                                    Triple("5 min break", 5 * 60, true),
+                                    Triple("15 min break", 15 * 60, true)
+                                ).forEach { option ->
+                                    FilterChip(
+                                        selected = focusLength == option.second && breakMode == option.third,
+                                        onClick = {
+                                            breakMode = option.third
+                                            focusLength = option.second
+                                            secondsLeft = option.second
+                                        },
+                                        enabled = !timerRunning && !isBusy,
+                                        label = { Text(option.first) }
+                                    )
                                 }
-                                OutlinedButton(onClick = { timerRunning = false; secondsLeft = focusLength }) {
-                                    Text("Reset")
+                            }
+                            Card(colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )) {
+                                Column(Modifier.fillMaxWidth().padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                                        style = MaterialTheme.typography.displayMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(if (breakMode) "Break session" else "Focus session",
+                                        style = MaterialTheme.typography.titleMedium)
+                                    LinearProgressIndicator(
+                                        progress = { if (focusLength == 0) 0f else secondsLeft.toFloat() / focusLength.toFloat() },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            enabled = secondsLeft > 0 && !isBusy,
+                                            onClick = { timerRunning = !timerRunning }
+                                        ) { Text(if (timerRunning) "Pause" else "Start") }
+                                        OutlinedButton(
+                                            enabled = !isBusy,
+                                            onClick = {
+                                                timerRunning = false
+                                                secondsLeft = focusLength
+                                            }
+                                        ) { Text("Reset") }
+                                    }
                                 }
                             }
                             if (secondsLeft == 0) {
-                                val longBreakDue = !breakMode && completedFocusRounds > 0 && completedFocusRounds % 4 == 0
-                                Text(if (breakMode) "Break complete. Return when ready."
-                                    else if (longBreakDue) "Four focus blocks complete. Take a 15-minute long break."
-                                    else "Focus block complete. Take a 5-minute break.")
+                                val longBreakDue = !breakMode && completedFocusRounds > 0 &&
+                                    completedFocusRounds % 4 == 0
+                                StudyEmptyState(
+                                    title = if (breakMode) "Break complete" else "Focus block complete",
+                                    description = if (breakMode) "Return to your study when you're ready."
+                                    else if (longBreakDue) "Four focus blocks completed. Consider taking a 15-minute long break."
+                                    else "Take a 5-minute break before your next focus block."
+                                )
                             }
+                            Text(
+                                "Completed focus blocks in this session: $completedFocusRounds",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private fun selectStudyMode(
+    selected: StudyMode,
+    onModeSelected: (StudyMode) -> Unit,
+    onPracticeReset: () -> Unit
+) {
+    if (selected == StudyMode.PRACTICE) {
+        onPracticeReset()
+    }
+    onModeSelected(selected)
+}
+
+private fun replaceStudyCard(
+    sets: List<StudySet>,
+    setId: String,
+    updatedCard: StudyFlashcard
+): List<StudySet> = sets.map { set ->
+    if (set.id == setId) {
+        set.copy(flashcards = set.flashcards.map { card ->
+            if (card.id == updatedCard.id) updatedCard else card
+        })
+    } else {
+        set
+    }
+}
+
+@Composable
+private fun StudySectionIntro(title: String, description: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(description, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun StudyEmptyState(title: String, description: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
