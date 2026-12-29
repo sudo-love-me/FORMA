@@ -93,7 +93,7 @@ internal object StudyLearningEngine {
 
     fun todayEpochDay(): Long = LocalDate.now().toEpochDay()
 }
- 
+
 internal enum class StudyPathStage(
     val title: String,
     val summary: String,
