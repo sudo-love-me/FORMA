@@ -10,7 +10,7 @@
 - Practice tests: flashcard prompts become written-response questions; self-assessed outcomes update review scheduling.
 - Feynman technique: save a plain-language explanation per study set for revision.
 - Concept maps and flowcharts: author relationships as one directed edge per line using `Concept A -> Concept B`; a local preview renders the relationships.
-- Focus blocks: 25-minute and 45-minute focus sessions, 5-minute short breaks and 15-minute long breaks, with pause and reset controls. After four completed focus blocks, the interface recommends a long break. After four completed focus blocks, the interface recommends a long break.
+- Focus blocks: 25-minute and 45-minute focus sessions, 5-minute short breaks and 15-minute long breaks, with pause and reset controls. After four completed focus blocks, the interface recommends a long break.
 - Timed practice: written-response tests provide a 15-minute countdown, pause/resume and reset.
 
 ## Persistence and migration
@@ -40,4 +40,4 @@
 No AI generation, OCR, network calls, accounts, cloud sync, cloud processing, sharing, automatic document import, or claims of guaranteed learning outcomes. Concept maps are authored text relationships with a preview, not an automatic graph-layout editor.
 
 ## Verification
-JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state and malformed concept relationships. Exact-head Android CI and physical-device hardware-backed Keystore verification remain required.
+JVM tests cover v1-to-v2 migration, v2 round trips, Leitner intervals, missed-card reset, due-date filtering, mixed-set interleaving, invalid review state and malformed concept relationships. Exact-head Android CI run #1383 passed on application commit `f97ee227b7fbb15b8d1cfc9a90c1da24206d0e18`, including locked-dependency verification, build, JVM tests, lint, emulator instrumentation and app-launch smoke test. Physical-device hardware-backed Keystore verification and Samsung UI acceptance remain required.
