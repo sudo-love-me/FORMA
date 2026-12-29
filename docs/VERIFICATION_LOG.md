@@ -58,3 +58,14 @@ The OSV job scans `app/gradle.lockfile` only. The optional GitHub Dependency Rev
 - Samsung Galaxy A07: **Not Run**.
 
 Record Android version, app commit, test case, exact result, logs with PII removed and any defect. Emulator testing is not physical-device acceptance testing.
+
+## Draft PR #87 — exact current-head verification
+
+- **Workflow:** [Android CI run #1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681)
+- **PR head:** `0e68d783512fd5b545bcf82d37de5c85a66f0895` on `feature/scan-studio-workspace`.
+- **Application code commit:** `bcc978cd2842afc46608bbbf1e19ee9490d59dc1`; current PR head adds documentation-only reconciliation.
+- **Result:** passed — strict locked-dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests, emulator installation and app-launch smoke test, dependency vulnerability review and OSV scan.
+- **Artifacts:** `forma-debug-apk` and `forma-launch-diagnostics` were produced by this exact-head run. The APK is a debug artifact and is intended only for controlled physical-device acceptance.
+- **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow variables are not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
+- **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. The cases are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`, including ATP-021 Study Studio, ATP-022 Scan Studio, and ATP-023 Convert/Page Editing.
+- **No device result is inferred from CI.**

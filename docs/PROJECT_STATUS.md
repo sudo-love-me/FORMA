@@ -34,12 +34,18 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 
 - State: **Open / Draft / Unmerged**.
 - Branch: `feature/scan-studio-workspace`.
-- Latest pre-refinement head: `1db1ea844cad84bed44179bd8fa0913c6acb7503`.
-- Exact-head Android CI run [#1388](https://github.com/sudo-love-me/FORMA/actions/runs/52475013890) passed on that commit: dependency vulnerability review, OSV lockfile scan, locked-dependency verification, Android build, JVM tests, lint, emulator instrumentation, and emulator install/launch.
-- The optional Dependency Review prerequisite job was skipped because the repository Dependency Graph prerequisite is not enabled; it is not reported as a completed GitHub Dependency Review scan.
-- The coordinated Study Studio recall/comparison refinement is a subsequent commit in this PR and requires its own exact-head CI verification.
-- No submitted PR reviews or inline review threads were recorded at the time of this reconciliation.
-- Samsung Galaxy A33/A07 physical-device acceptance, hardware-backed Keystore persistence verification and interactive UI acceptance remain **Not Run**. Emulator success does not replace those tests.
+- Current PR head: `0e68d783512fd5b545bcf82d37de5c85a66f0895`.
+- Application implementation commit: `bcc978cd2842afc46608bbbf1e19ee9490d59dc1`; the current head adds documentation-only verification reconciliation.
+- Exact-head Android CI run [#1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681) passed on current PR head `0e68d783512fd5b545bcf82d37de5c85a66f0895`: locked-dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation, emulator installation/app-launch smoke test, dependency vulnerability review and OSV scan.
+- The `forma-debug-apk` artifact is attached to run #1396 and is the current build for device acceptance. It is a debug artifact, not a production-signed release.
+- Scan Studio has bounded source image size, page count, per-page and aggregate decode-work pixels, generated PDF size, temporary output, cancellation checks, SHA-256 read-back verification and fail-safe retention of captured pages when save verification fails. Scan-specific unit coverage exists for aggregate pixel boundaries, output-stream exact/over-limit behavior and invalid buffer ranges; the prior note saying scan unit tests were wholly outstanding was stale.
+- Convert Studio extracts selectable PDF text to TXT/DOCX and explicitly does not claim OCR or layout reconstruction. Page Editing Studio appends a bounded text note to a selected page and exports a separate PDF; it is not a movable annotation editor.
+- Study Studio implements the authorized offline/manual six-method learning workspace with encrypted local persistence, backward-compatible codec migration, monotonic focus/practice timers, reduced-motion handling, accessibility semantics, persistence concurrency controls and regression coverage.
+- Formal product boundary: Study Studio has implementation traceability IDs STU-001 through STU-009, not new FRM requirements. Camera-based Scan Studio and Page Editing's text-note operation do not have dedicated formal FRM IDs in the current requirements baseline; their implementation in this draft PR must not be represented as a newly approved product requirement. ID & Receipts remains deferred pending a founder-approved workflow definition.
+- The optional GitHub Dependency Review prerequisite is skipped because repository Dependency Graph / workflow variables are not enabled. OSV scans the checked-in application Gradle lockfile; it does not claim comprehensive coverage of every build/plugin dependency graph.
+- No PR review submissions or inline review threads are currently recorded.
+- Samsung Galaxy A33 and Galaxy A07 physical-device acceptance, including hardware-backed Keystore verification, camera/provider behavior, interactive workflows, accessibility, motion and resource behavior, remain **Not Run**.
+- The PR remains open and draft. Do not merge or mark ready without explicit founder authorization. 
 
 ## Active work and repository reconciliation
 
