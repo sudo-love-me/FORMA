@@ -69,7 +69,9 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 
 ## Draft PR #90 — Guided Study Path
 
-- **Current head:** `09a96fa6ce563b241759377044d70e8523968cd5`.
-- **Workflow:** [Android CI run #1418](https://github.com/sudo-love-me/FORMA/actions/runs/52502144246).
-- **Current result:** OSV and dependency vulnerability review passed; Android build/test/lint/emulator job was in progress at the time of this record. Dependency Review prerequisite skipped because repository Dependency Graph / opt-in configuration is unavailable.
-- **Physical devices:** Not yet tested. Do not reuse the PR #87 APK to validate this new feature.
+- **Latest application-code commit:** `1ac932fcebac32299b1c59bb3d19364b214e87b8`.
+- **Prior code-only head:** `4bb86fbf35d3688634c831eca9633b7a9df28bc8`; Android CI run [#1419](https://github.com/sudo-love-me/FORMA/actions/runs/52502372269) passed on that earlier code, before the landing-screen and selected-set visibility correction.
+- **Latest verification:** Android CI run [#1422](https://github.com/sudo-love-me/FORMA/actions/runs/52505147539) is queued/pending for the updated code. No pass is claimed for the visibility correction until that run completes against the latest PR head.
+- **Changes requiring verification:** landing screen displays all six stage summaries before the study-set library; selected-set interactive path appears immediately below the set title and before editing controls; unit test checks every stage has non-empty title, summary, instruction and action label.
+- **Physical devices:** PR #90 not tested. Use only the exact latest-head artifact after CI passes; do not reuse the PR #87 APK or the earlier PR #90 artifact.
+- **Dependency limitation:** GitHub Dependency Review remains unavailable because repository Dependency Graph / opt-in configuration is not enabled. Record OSV and dependency-review results separately for the exact head.
