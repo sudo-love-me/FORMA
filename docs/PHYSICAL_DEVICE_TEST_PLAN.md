@@ -505,3 +505,29 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+### ATP-024 — Isolated local llama.cpp runtime on Galaxy A07
+
+**Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
+
+**Test build:** PR #93 exact tested application commit `5b05a41df2ad534fc285192e4a532109dd71e5db`; GitHub Actions run [#1531](https://github.com/sudo-love-me/FORMA/actions/runs/52678924630), artifact `forma-debug-apk` ID `18211570710`. Debug build only.
+
+**Pinned model fixture:** Qwen3 0.6B Q4_K_M, single-file GGUF, pinned Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`. Download URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf. Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. This is a test/evaluation fixture, not a production model recommendation.
+
+**Preconditions:** Use a Galaxy A07 with adequate free storage for the ~397 MB model and app-private staging. Close other heavy applications. Record the device's Android version/build, available storage and available memory. Do not use private documents or sensitive prompts.
+
+1. Download the `forma-debug-apk` artifact from run #1531, extract the APK and install it. If Android reports an update/signature conflict, do not bypass it; report the exact message. This is a debug test build and may require uninstalling a differently signed prototype build, which removes that prototype's app data.
+2. Download the pinned GGUF from the URL above. Verify its SHA-256 locally using a trusted checksum utility before importing. Do not proceed if the checksum differs.
+3. Open the prototype app and explicitly import the downloaded GGUF through the system file picker. Confirm metadata review shows the expected Qwen3 0.6B model identity and the app completes bounded staging.
+4. Load the model. Confirm the loading indicator and elapsed-time display remain responsive. Record cold load duration and any memory-preflight rejection. Do not force bypass memory checks.
+5. Enter the synthetic prompt: `Reply with READY.` Generate once. Confirm a visible user-facing answer appears and no internal `<think>` reasoning text is displayed. Record time to first visible output and total generation duration.
+6. Generate a second short synthetic prompt. Confirm the model remains responsive and no previous answer is accidentally presented as the new answer.
+7. Start a longer synthetic generation and press Cancel. Confirm cancellation returns control promptly, no stale output appears, and the app does not reuse an uncertain native context.
+8. Reload the model and generate `Reply with READY.` again. Confirm successful recovery after cancellation.
+9. Unload the model and navigate away/exit. Confirm no crash, freeze or persistent loading state.
+10. If the app rejects the model, generation produces no visible answer, only internal reasoning appears, the device becomes unstable, or the app crashes/restarts, stop testing and report the exact screen/message. Do not repeatedly retry a failure that causes memory pressure or overheating.
+
+**Record:** Device model/variant, Android build/API level, app commit, model SHA-256, available storage/memory before load, cold load time, time to first visible output, total generation time, cancellation latency, reload result, thermal behaviour, and exact outcome. Screenshots must not contain private content. Never include raw logs containing prompts or paths.
+
+**Expected:** The pinned test model loads only after live memory preflight; synthetic prompts produce visible user-facing output without internal reasoning; cancellation and reload are safe; unload/exit do not crash. A successful emulator run does not substitute for this physical-device test.
+
+**Status:** Not Run — founder physical-device acceptance required.
