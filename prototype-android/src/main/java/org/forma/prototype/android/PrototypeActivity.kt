@@ -208,6 +208,36 @@ class PrototypeActivity : Activity() {
                     "Insufficient memory headroom for the smoke model."
                 }
 
+                // Exercise cancellation during native model loading, not only during
+                // token generation. The runtime must return to INITIALIZED and remain reloadable.
+                smokeStage = "cancel-load"
+                var loadCancellationRequested = false
+                var loadCancellationObserved = false
+                val loadCancellationWatcher = launch {
+                    while (isActive && inference.state.value != LocalInferenceEngine.State.LOADING) {
+                        delay(1L)
+                    }
+                    if (inference.state.value == LocalInferenceEngine.State.LOADING) {
+                        delay(25L)
+                        if (inference.state.value == LocalInferenceEngine.State.LOADING) {
+                            loadCancellationRequested = true
+                            inference.cancelGeneration()
+                        }
+                    }
+                }
+                try {
+                    inference.loadModel(canonicalModel, metadata.architecture())
+                } catch (_: LocalInferenceEngine.ModelLoadCancelledException) {
+                    loadCancellationObserved = true
+                } finally {
+                    loadCancellationWatcher.cancel()
+                    loadCancellationWatcher.join()
+                }
+                check(loadCancellationRequested && loadCancellationObserved &&
+                        inference.state.value == LocalInferenceEngine.State.INITIALIZED) {
+                    "Native model-load cancellation did not return the runtime to a reloadable state."
+                }
+
                 smokeStage = "load-model"
                 inference.loadModel(canonicalModel, metadata.architecture())
                 promptInput.setText(prompt)
@@ -619,6 +649,10 @@ class PrototypeActivity : Activity() {
                 status.text = "Model loaded. CPU-only inference is ready."
                 promptInput.isEnabled = true
                 generateButton.isEnabled = true
+            } catch (failure: LocalInferenceEngine.ModelLoadCancelledException) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
+                loadTimer.text = "Load cancelled after ${formatElapsedTime(elapsed)}"
+                status.text = "Model loading was cancelled safely. The runtime is ready to retry."
             } catch (failure: CancellationException) {
                 val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
                 loadTimer.text = "Load cancelled after ${formatElapsedTime(elapsed)}"
