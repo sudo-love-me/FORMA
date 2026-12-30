@@ -10,7 +10,7 @@ The fixed synthetic query searches Philippine government domains but only accept
 
 > site:gov.ph — Who is the current President of the Philippines? Prioritize the official Presidential Communications Office source and identify the current office holder.
 
-This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. It does not parse or validate publication/update dates, create user-facing citations, or call the local model. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
+The current offline/live test oracle checks for the synthetic officeholder keyword terms "Ferdinand" and "Marcos". This is a narrow keyword-presence check, not publication-date parsing, proof of current officeholder status, or independent factual verification. It does not ask a model to answer the question. It verifies retrieval and extraction only. It does not parse or validate publication/update dates, create user-facing citations, or call the local model. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
 ## Scope and safeguards
 
@@ -51,7 +51,7 @@ Accordingly, this POC is limited to synthetic public queries and transient in-me
 ## Acceptance criteria
 
 - MCP tool discovery returns you-search and you-extract with expected input schemas.
-- Search returns an HTTPS page on the exact `pco.gov.ph` host; extracted text must contain the synthetic officeholder keyword test terms. This is not date parsing or independent factual verification.
+- Search uses a fixed synthetic query scoped to Philippine government sources. Extraction accepts only HTTPS URLs whose hostname is exactly `pco.gov.ph`; other government subdomains are rejected. Extracted text must contain the synthetic officeholder keyword test terms. This is not date parsing or independent factual verification.
 - URL-only extraction returns non-empty Markdown or HTML within the response bound.
 - JSON and SSE responses are parsed by matching JSON-RPC request IDs.
 - Invalid URLs, non-government hosts, oversized bodies, malformed responses, unexpected content types, remote errors, and network failures fail closed.
