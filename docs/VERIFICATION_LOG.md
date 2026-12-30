@@ -69,3 +69,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
+
+## Draft PR #93 — isolated local llama.cpp runtime evaluation
+
+- **Verified application-code commit:** `5b05a41df2ad534fc285192e4a532109dd71e5db` on `ai/llama-android-prototype`; PR #93 remains open, draft and unmerged.
+- **Exact-head workflow:** [Android CI run #1531](https://github.com/sudo-love-me/FORMA/actions/runs/52678924630), completed successfully for that exact commit.
+- **Automated evidence:** locked dependency verification, Android build, JVM self-tests, Android lint, emulator boot, instrumentation tests, app install/launch, OSV scan and dependency vulnerability review passed. The CI log confirms the pinned Qwen3 0.6B Q4_K_M fixture completed actual offline llama.cpp inference on the emulator. Dependency Review prerequisite was skipped by the configured repository prerequisite; it is not counted as a pass.
+- **Artifact:** `forma-debug-apk`, artifact ID `18211570710`, produced by run #1531; artifact ZIP SHA-256 `9cca30a47b65182588114397028d3d5a1a9026b400c2596e4f4d91e397066100`. The APK is a debug build, not production-signed. Artifact expires 2027-01-13.
+- **Pinned model fixture:** Qwen3 0.6B Q4_K_M from Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`; expected SHA-256 `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. It is downloaded by CI, verified, and not committed or packaged in the APK.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. ATP-024 now specifies the Galaxy A07 local-runtime test. Emulator success is not physical-device acceptance.
+- **Scope:** this verifies only an isolated local runtime evaluation prototype. It does not approve production runtime/model selection, distribution, production integration or a change to supported devices.
