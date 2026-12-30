@@ -94,10 +94,19 @@ class FormaResearchImportPolicyTest {
     }
 
     @Test
-    fun acceptsMultibyteUnicodeWithinCharacterBoundary() {
-        val text = "漢".repeat(9_000)
+    fun acceptsMultibyteUnicodeBelowByteBoundary() {
+        val text = "漢".repeat(FormaResearchImportPolicy.MAX_TEXT_BYTES / 3)
         val result = validate(text = text)
         assertTrue(result is FormaResearchImportPolicy.Result.Accepted)
+    }
+
+    @Test
+    fun rejectsMultibyteUnicodeAboveByteBoundary() {
+        val text = "漢".repeat(FormaResearchImportPolicy.MAX_TEXT_BYTES / 3 + 1)
+        assertEquals(
+            FormaResearchImportPolicy.Rejection.OVERSIZED_TEXT,
+            (validate(text = text) as FormaResearchImportPolicy.Result.Rejected).reason
+        )
     }
 
     @Test
