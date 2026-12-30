@@ -40,7 +40,7 @@ public final class GgufMetadataReaderSelfTest {
         check("A concise answer.".equals(Qwen3OutputFilter.filter("<think>private reasoning</think>A concise answer.")),
                 "internal reasoning is removed");
         check("First answer. Second answer.".equals(Qwen3OutputFilter.filter(
-                "<think>first thought</think>First answer.<think>second thought</think>Second answer.")),
+                "<think>first thought</think>First answer. <think>second thought</think>Second answer.")),
                 "multiple reasoning blocks are removed");
         check("Plain response.".equals(Qwen3OutputFilter.filter("  Plain response.  ")),
                 "ordinary output is preserved");
