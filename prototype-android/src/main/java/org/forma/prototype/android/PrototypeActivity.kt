@@ -684,7 +684,7 @@ class PrototypeActivity : Activity() {
         private const val EXTRA_SMOKE_MODEL_NAME = "forma.prototype.smoke_model_name"
         private const val EXTRA_SMOKE_PROMPT = "forma.prototype.smoke_prompt"
         private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
-        private const val SMOKE_OUTPUT_TOKENS = 16
+        private const val SMOKE_OUTPUT_TOKENS = 64
         private const val TAG = "FORMA_AI_PROTOTYPE"
         private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-5"
         private const val MAX_CAUSE_DEPTH = 16
