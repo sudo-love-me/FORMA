@@ -146,6 +146,7 @@ These are historical records, not proof that the current main head or any open P
 - Physical tests include SAF provider variations, permission revocation/reselection, large/malformed/encrypted PDFs, Sheets import/export/recovery, CSV save/recovery, signature workflow, password keyboard/remasking and accessibility.
 - Dependency Review has been skipped because repository dependency-graph prerequisite is not enabled; full plugin/buildscript/resolved dependency SBOM coverage is incomplete.
 - Ruleset required CI status contexts were recorded as not configured in the 27 December outstanding-work register; re-check live settings before release.
+- CI debug-APK update compatibility remains unresolved. The PR #90 APK installed successfully after the previous installation was uninstalled. GitHub-hosted runners may generate different default debug certificates; old/new APK certificate fingerprints have not been compared, so a signing mismatch is plausible but not conclusively confirmed. Do not treat PR debug APKs as update-compatible or production-signed. Any stable signing identity must remain outside source control and must never be exposed to untrusted pull-request code.
 - Accessibility, compatibility, performance and security claims require evidence; no certification is claimed.
 
 ## 10. Current project snapshot and delivery constraints
@@ -161,15 +162,19 @@ The roadmap is directional and contains no promised dates. A task checked off in
 
 ## 11. Documentation baseline and live PR status
 
-This source is a maintained baseline, not a live dashboard. The following repository facts were checked during the 30 December 2026 consolidation review:
+This source is a maintained evidence snapshot, not a live dashboard. The following repository facts were checked on 30 December 2026 and must be refreshed before a later release decision:
 
-- The current `main` baseline was recorded as `9961cf91cc9985afbb8c887c367714696ccc7340` in the project review context. Re-fetch `main` and the relevant workflow runs before relying on this SHA for a later release decision.
-- PR #88 (governance/source index) and PR #89 (five-source consolidation) were both open, draft and unmerged at the start of this consolidation batch.
-- PR #89 is the intended combined documentation PR. It contains the five maintained source documents and is being extended with the source index and the governance batch-delivery amendment.
-- The exact PR head, mergeability and CI result must be rechecked after the final documentation commit. No passing CI result is claimed here for the post-consolidation head.
-- PRs and branches are proposals until merged. Their contents do not establish current implementation on `main`.
+- `main` remains at `9961cf91cc9985afbb8c887c367714696ccc7340`; no changes from this development batch were made to `main`.
+- PRs #89–#94 are open, draft and unmerged. Their contents are proposals and do not establish implementation on `main`.
+- PR #89 — five-source governance baseline: head `0daf5b6774791f2a58d11e9c067c800908ac0135`; Android CI run `52656873576` passed on that exact head.
+- PR #90 — guided Study Studio path: head `098b0853c828cc7335f8fdc11e49c1bc3408efab`; Android CI run `52511321207` passed on that exact head. Founder-reported Galaxy A07 installation and requested physical-device checks passed after a clean install.
+- PR #91 — local AI architecture and YouTube boundary reconciliation: head `be4d9c5ef6bcd4ca323cbd7924b1d3db4904b27c`; Android CI run `52657601773` passed on that exact head.
+- PR #92 — offline benchmark harness: head `9111090f3fb200d29120702c396c584411912b09`; Android CI run `52516129677` passed on that exact head. No physical model benchmark is claimed.
+- PR #93 — isolated llama.cpp Android prototype: head `dcb6b779d7e81f46422a37542a4cc1daf710817e`; Android CI run `52644449937` passed on that exact head. The founder reported successful A07 model import, load and response generation; complete device-performance and lifecycle measurements remain outstanding.
+- PR #94 — Research Online handoff/source inbox: head `f60651f75f8d8c44e7759d4ee8b7321a3b24d174`; Android CI run `52650965998` passed on that exact head. The founder subsequently cancelled Research Online and directed that existing YouTube functionality be preserved. This PR is therefore superseded by product direction but remains open pending an explicit close/retarget decision.
+- For these recorded runs, Android build/test/emulator checks, OSV scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped because repository prerequisites were not enabled; skipped is not a pass.
 
-The PR inventory and workflow evidence are time-sensitive. Consult GitHub directly for current state; do not treat this section as a substitute for live PR and exact-head CI inspection.
+This PR inventory and workflow evidence are time-sensitive. Consult GitHub directly for current state; do not treat this section as a substitute for live PR and exact-head CI inspection.
 
 ## 12. Traceability maintenance rules
 
