@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 export const MCP_ENDPOINT = 'https://api.you.com/mcp/free';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
-export const SYNTHETIC_QUERY = 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
+export const SYNTHETIC_QUERY = 'site:gov.ph Who is the current President of the Philippines? Prioritize the official Presidential Communications Office source and identify the current office holder.';
 
 const CLIENT_INFO = Object.freeze({ name: 'forma-synthetic-poc', version: '0.1.0' });
 const MAX_RESPONSE_BYTES = 512 * 1024;
