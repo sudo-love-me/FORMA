@@ -509,7 +509,7 @@ Record the Android provider/package, device model, Android build, app commit, ex
 
 **Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
 
-**Test build:** PR #93 exact tested application commit `5b05a41df2ad534fc285192e4a532109dd71e5db`; GitHub Actions run [#1531](https://github.com/sudo-love-me/FORMA/actions/runs/52678924630), artifact `forma-debug-apk` ID `18211570710`. Debug build only.
+**Test build:** PR #93 latest verified head `d6ce59cfaa915d554695c1baaf3f252dc99ab75e`; exact-head GitHub Actions run [#1543](https://github.com/sudo-love-me/FORMA/actions/runs/52683263969), artifact `forma-debug-apk` ID `18212824767`. Use the `prototype-android-debug.apk` contained in the artifact ZIP (not the separate `app-debug.apk`). Extracted prototype APK SHA-256: `8a2d6d64d8c3bfb3d0e0db72fc5a7b20369d835848abb3de02b8d6e9dcfe1d8d`. Debug build only; not production-signed.
 
 **Pinned model fixture:** Qwen3 0.6B Q4_K_M, single-file GGUF, pinned Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`. Download URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf. Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. This is a test/evaluation fixture, not a production model recommendation.
 
