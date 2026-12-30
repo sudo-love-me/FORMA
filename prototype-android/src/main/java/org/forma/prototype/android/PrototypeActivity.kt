@@ -308,6 +308,7 @@ class PrototypeActivity : Activity() {
                         "native_result_code=$nativeResultCode; engine_state=${inference.state.value}"
                 )
             } finally {
+                setBusy(false)
                 if (!destroyed.get()) refreshControls()
             }
         }
