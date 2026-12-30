@@ -1,14 +1,14 @@
 # FORMA AI — Screen and Interaction Specification
 
 **Document ID:** FORMA-AI-003  
-**Status:** Proposed implementation specification; Unified Home with Study and Work sections approved by founder on 30 December 2026; remaining screen details pending review  
+**Status:** Founder-approved pilot UX defaults for `study.explain` and `work.report.outline`; production model/runtime, dependency, device and release gates remain separate  
 **Prepared:** 30 December 2026  
 **Related:** FORMA-AI-001, FORMA-AI-002, FORMA Sources 1–5  
 **Design workspace:** https://uxpilot.ai/a/ui-design?page=o3GjPOpJJZLvo2cbkmpp
 
 ## 1. Purpose and authority
 
-This document translates the ten generated UX Pilot concepts into an implementation-oriented screen and interaction contract. The designs are completed in UX Pilot, but completion is not founder approval. This specification is a proposal for review and must not be treated as authorization to integrate a production model, add a runtime dependency, distribute model files, introduce network services or change the production app.
+This document translates the ten generated UX Pilot concepts into an implementation-oriented screen and interaction contract. UX Pilot completion is not itself founder approval. The founder has approved the Unified Home navigation, the two pilot workflows, and the initial UX defaults recorded below. This does not authorize a production model/runtime, new inference dependency, model distribution, network service, or production release.
 
 The product direction is one integrated, optional FORMA AI experience. Study is the leading workflow for students' learning, revision and examination preparation. Work supports document tasks, office productivity, reporting and business tasks.
 
@@ -52,7 +52,16 @@ Ten completed UX Pilot concepts currently exist on the design page:
 | FORMA AI - Spreadsheet Insights | f91b8f31-33ee-4538-95f4-5ba60a4296df | Read-only range analysis and review |
 | FORMA AI - Report Draft Review | 9d57a88e-71fc-4c53-a8f6-40a39e0093b6 | Review/edit draft and explicit insertion |
 
-**Founder-approved navigation decision (30 December 2026):** Unified Home is the single FORMA AI landing screen. Study and Work appear as two clearly differentiated sections on that same screen, with Study first in visual hierarchy and Work available as the second major section. The separate Home concept is retained as a design reference only; it is not a second destination. This approval settles the landing-screen and section-versus-tabs decision, but does not approve every screen detail or production implementation.
+**Founder-approved navigation decision (30 December 2026):** Unified Home is the single FORMA AI landing screen. Study and Work appear as two clearly differentiated sections on that same screen, with Study first in visual hierarchy and Work available as the second major section. The separate Home concept is retained as a design reference only; it is not a second destination.
+
+**Founder-approved pilot UX defaults (30 December 2026):**
+- Study starts from explicitly selected notes in the existing Study Studio. No context-free question mode in the initial pilot.
+- Work starts from explicitly selected text notes. No automatic workspace scan, recent-file enumeration or implicit file inclusion.
+- The initial result action is review and copy only. No automatic insertion, saving or modification of source documents.
+- Study uses one student-friendly explanation style. Work uses one standard report-outline structure. Additional style/template controls are out of initial pilot scope.
+- If a local inference runtime is not configured and ready, the UI must state that AI is unavailable/not configured and must not simulate a generated result.
+
+These approvals settle the initial workflow UX defaults, but do not approve every screen detail, inference runtime, model distribution or production release.
 
 ## 4. Screen-level interaction contracts
 
@@ -64,7 +73,7 @@ Ten completed UX Pilot concepts currently exist on the design page:
 - Provide a clear path back to the originating FORMA module. AI remains optional.
 
 ### 4.2 Study Setup
-- Require a supported task and explicit learning-material selection or a clearly labelled no-document mode.
+- Require `study.explain` and explicit selection of notes in the existing Study Studio. No-document mode is excluded from the initial pilot.
 - Use bounded controls for topic/scope, question count and difficulty; reject invalid or out-of-range values.
 - Show selected source name and type without exposing raw SAF URIs or private paths.
 - Make clear that generated questions are practice material, not official examination content.
@@ -97,7 +106,7 @@ Ten completed UX Pilot concepts currently exist on the design page:
 
 ### 4.7 Create Report
 - Require explicit source selection and show a context preview.
-- Offer a bounded report type/section configuration.
+- Use the single standard report-outline structure for the initial pilot; no template picker or additional report types.
 - Return a draft that separates source-derived facts from assumptions, missing information and unresolved fields.
 - Never invent figures, names, dates, citations or business commitments.
 - Preserve the original source.
@@ -112,8 +121,7 @@ Ten completed UX Pilot concepts currently exist on the design page:
 ### 4.9 Report Draft Review
 - Present generated content as an editable draft.
 - Clearly distinguish extracted facts, assumptions and unresolved placeholders.
-- Actions may include edit, regenerate, copy and explicit insert/export.
-- Insert/export must target a user-confirmed destination and preserve the source document.
+- Initial pilot actions are review, edit in the transient draft surface, and copy. Do not implement insert/export or persistent save in this pilot.
 - No automatic overwrite, save or destructive operation.
 
 ## 5. Shared state, errors and lifecycle
@@ -151,14 +159,13 @@ Every workflow must define:
 
 ## 8. Implementation sequence and gates
 
-1. Founder reviews the ten UX Pilot concepts and accepts or requests revisions; the single Unified Home landing screen with Study and Work sections is already approved.
+1. Implement the approved Unified Home with Study first and Work second, plus the two approved bounded pilot entry flows.
 2. Finalize semantic theme tokens and contrast evidence, including rust usage.
 3. Define stable task IDs, request/result types, limits and error taxonomy independent of a model runtime.
-4. Implement UI state machines against a fake inference adapter with unit and Compose UI tests.
-5. Add context-provider contracts with synthetic fixtures and explicit-scope tests.
+4. Implement UI state machines and explicit context selection. Use deterministic test doubles only in tests; production UI must show unavailable/not configured until a real approved local adapter exists.
+5. Add context-provider contracts with synthetic fixtures and exact-scope tests.
 6. Run security tests for prompt injection, malformed/oversized context, malformed output, cancellation, duplicate actions, stale results and privacy-safe logging.
 7. Only after separate approval, connect an evaluated local inference adapter and perform physical-device memory/lifecycle tests.
-8. Pilot one Study and one Work workflow only after founder approval and evidence review.
 
 No production model, inference runtime, model distribution strategy, minimum RAM threshold or first production pilot is selected by this document.
 
@@ -174,10 +181,10 @@ No production model, inference runtime, model distribution strategy, minimum RAM
 | Source 4: privacy, untrusted content and least privilege | Context and all AI operations | Prompt-injection, no-network, no-secret/logging and scoped-access tests |
 | Source 5: exact evidence and acceptance | All implementation batches | Exact-head CI, test IDs, physical-device evidence and founder acceptance |
 
-## 10. Open founder decisions
+## 10. Remaining gates and founder decisions
 
-1. Review and accept the remaining screen-level UX details after reviewing the UX Pilot page; Unified Home with Study and Work sections is already approved.
-2. Select the first Study and first Work workflow for any future pilot.
-3. Separately approve production model/runtime, model distribution and minimum supported device requirements after evaluation.
+1. Review any material screen-level behavior that falls outside the approved pilot defaults before implementation.
+2. Separately approve production model/runtime, model distribution, dependency/license posture and minimum supported device requirements after evaluation.
+3. Review measured quality, latency, peak memory, lifecycle behavior and security evidence before any limited pilot release.
 
-Until these decisions are made, this document remains a proposed implementation specification.
+The two pilot workflows and defaults above are approved for implementation. This does not constitute approval of a production inference integration or release.
