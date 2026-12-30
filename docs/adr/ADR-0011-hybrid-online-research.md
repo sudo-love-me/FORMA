@@ -55,3 +55,9 @@ FORMA's local-AI direction preserves on-device inference and rejects silent clou
 ## Revisit triggers
 
 Revisit when a provider offers a compliant no-cost API, a separately approved backend becomes available, provider terms change, or device/user testing demonstrates that browser-mediated research is insufficient.
+
+## Provider feasibility assessment — 30 December 2026
+
+The candidate comparison and recommendation are recorded in `docs/22-web-search-provider-evaluation.md`. No candidate currently satisfies all approved constraints for general in-app web search. Brave provides structured results but requires credit-card activation despite monthly credits; Google Custom Search JSON API is closed to new customers; DuckDuckGo's published Instant Answer API is not full web search; and Wikimedia APIs are a narrower reference source, not a general search index.
+
+**Decision remains unchanged:** no provider, backend, API credential, WebView-based general browsing, scraping, unrestricted URL fetcher or Android `INTERNET` permission is approved. A provider-specific data-flow and threat review plus founder approval are required before implementation. The evaluation does not authorize spending, account creation or a change to the zero-spending constraint.

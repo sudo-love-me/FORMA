@@ -90,3 +90,10 @@ The following identifier is an implementation traceability label, not a new FRM 
 | Implementation ID | Authorized behavior | Design evidence | Verification evidence | Status |
 |---|---|---|---|---|
 | RSRCH-001 | Local-first research orchestration; visible user-controlled Research Online action; automatic research off by default; explicit query preview; user-shared sources treated as untrusted; no silent document transfer or cloud inference. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0011-hybrid-online-research.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`; `docs/SECURITY_PRIVACY.md`. | PR #91 exact-head Android CI run [#1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271) passed on the preceding documentation head `8e29310c4f21453a6625afd2fd86dd3364b85da8`. | Design documented; application implementation not started. |
+
+
+## General web-search provider feasibility
+
+| Implementation ID | Authorized behavior | Evidence | Verification / remaining decision | Status |
+|---|---|---|---|---|
+| RSRCH-004 | Assess general web-search provider feasibility against zero-spend, provider terms, privacy, credentials and security constraints without enabling network access. | `docs/22-web-search-provider-evaluation.md`; ADR-0011. | Official provider documentation reviewed on 30 December 2026. No provider selected; founder approval is required before changing the no-provider/no-INTERNET boundary. | Assessment documented; in-app retrieval not approved or implemented. |
