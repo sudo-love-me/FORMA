@@ -76,3 +76,18 @@ The prototype deliberately rejects incoming ClipData and file/stream shares. Som
 ### Verification
 
 The exact PR head and CI results are recorded in the PR description and `docs/VERIFICATION_LOG.md` after the current workflow completes. Emulator/CI results do not replace physical-device share-target testing.
+
+
+## Controlled browser search handoff — Batch C1
+
+**Status:** Implemented on PR #95; exact-head CI pending.
+
+- Unified Home now provides a bounded 256-character research query field and an explicit **Search online** action.
+- Before leaving FORMA, an in-app disclosure explains that the query is handed to an external Android search app/provider, that the provider may retain it and receive network metadata, and that internet data charges may apply.
+- The user must explicitly confirm. Cancel leaves FORMA in place.
+- On confirmation, FORMA uses Android `ACTION_WEB_SEARCH` through the system chooser. It does not hard-code a search provider or fetch search results itself.
+- Query validation rejects blank, oversized, control-character and malformed-surrogate input.
+- Only the entered query is sent to the search intent. No selected Study Studio notes, work document, clipboard content or app context is attached.
+- No `INTERNET` permission, HTTP client, WebView, paid API, API key, backend, telemetry or dependency was added.
+- After reviewing a page, the user can share selected text back to the existing bounded import activity. URL-only shares remain unfetched.
+- This is a browser/search-app handoff, not an in-app search results feature. Device support depends on installed apps that handle Android `ACTION_WEB_SEARCH`; if none is available, FORMA reports that and suggests manual browser search.
