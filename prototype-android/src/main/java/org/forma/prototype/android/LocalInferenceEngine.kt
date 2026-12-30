@@ -119,7 +119,11 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                         )
                         if (result == RESULT_OK || result == RESULT_OUTPUT_LIMIT) {
                             val rawOutput = String(generatedBytes.toByteArray(), StandardCharsets.UTF_8)
-                            val userFacingOutput = org.forma.prototype.Qwen3OutputFilter.filter(rawOutput)
+                            val userFacingOutput = if (qwen3NoThinking) {
+                                org.forma.prototype.Qwen3OutputFilter.filter(rawOutput)
+                            } else {
+                                rawOutput.trim()
+                            }
                             if (userFacingOutput.isBlank()) {
                                 unloadNativeSafely()
                                 terminalState = State.ERROR

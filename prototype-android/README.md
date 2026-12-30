@@ -6,10 +6,10 @@ Isolated Android API 33+ app. Production FORMA remains minSdk 26 and has no depe
 - Bounded GGUF metadata inspection before native load.
 - llama.cpp pinned to `3234c400b5191de9bab75da54f77ef7c700f6f34`; GGML sources are included in the same pinned repository tree.
 - NDK 29.0.13113456, CMake 3.31.6; CPU-only native build for arm64-v8a and x86_64.
-- Context 512, batch/ubatch 16, two threads, prompt <=8 KiB/384 tokens, output <=128 tokens/16 KiB, model file <=1.5 GB.
-- Kotlin StateFlow/Flow adapter; serialized native work and native cancellation callback.
+- Context 384, batch/ubatch 16, two threads, prompt <=8 KiB/256 tokens, output <=128 tokens/16 KiB, model file <=1.5 GB.
+- Kotlin StateFlow/Flow adapter; serialized native work, native cancellation callback, bounded response buffering and Qwen3 reasoning suppression.
 - Model loading displays an indeterminate horizontal progress indicator and a monotonic elapsed-time counter; the timer stops on success, failure or cancellation. No percentage is shown because the current native progress callback is not yet bridged to UI progress updates.
-- Applies the model-declared chat template with a bounded assistant-generation prefix, parses its control tokens, and avoids duplicate BOS/EOS insertion; raw prompt is used only when the model has no template.
+- Applies the model-declared chat template with a bounded assistant-generation prefix, parses its control tokens, and avoids duplicate BOS/EOS insertion; Qwen3 uses `/no_think` and its internal reasoning is removed before display.
 - Single-file GGUF only; metadata declaring `split.count` or `split.no` is rejected before native loading.
 - Uses llama.cpp extended batch/process APIs instead of deprecated legacy batch/decode APIs.
 - No model weights, network permission, downloads, cloud fallback, telemetry, or production document integration.
