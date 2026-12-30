@@ -190,6 +190,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
 
     private suspend fun runCancellableNative(operation: () -> Int): Int =
         suspendCancellableCoroutine { continuation ->
+            val operationSucceeded = java.util.concurrent.atomic.AtomicBoolean(false)
             try {
                 val future: Future<*> = executor.submit {
                     try {
@@ -198,6 +199,9 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                             nativeResetCancellation(handle)
                         }
                         val result = operation()
+                        if (result == RESULT_OK) {
+                            operationSucceeded.set(true)
+                        }
                         if (continuation.isActive) continuation.resume(result)
                     } catch (failure: Throwable) {
                         if (continuation.isActive) continuation.resumeWithException(failure)
@@ -205,6 +209,26 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 }
                 continuation.invokeOnCancellation {
                     requestNativeCancellation()
+
+                    // A native load can finish successfully just as its caller is cancelled.
+                    // Queue cleanup on the same single-thread executor so it runs only after
+                    // the in-flight JNI operation has returned and released its native mutex.
+                    // This closes the narrow race where Kotlin observes cancellation while
+                    // llama.cpp has already published a loaded model.
+                    try {
+                        executor.execute {
+                            if (operationSucceeded.get()) {
+                                synchronized(nativeHandleLock) {
+                                    if (!closed && nativeUnload(handle) != RESULT_OK) {
+                                        mutableState.value = State.ERROR
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_: RejectedExecutionException) {
+                        // close() queues nativeDestroy on this executor; destruction owns
+                        // final resource cleanup if the executor is already shutting down.
+                    }
                     future.cancel(true)
                 }
             } catch (rejected: RejectedExecutionException) {
