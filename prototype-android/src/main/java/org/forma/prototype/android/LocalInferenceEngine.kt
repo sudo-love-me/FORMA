@@ -195,12 +195,15 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         suspendCancellableCoroutine { continuation ->
             val operationSucceeded = java.util.concurrent.atomic.AtomicBoolean(false)
             try {
+                // Reset before dispatching the native operation. Otherwise a fast user
+                // cancellation can set the flag while the task is queued, only for the
+                // worker to clear it immediately before entering JNI.
+                synchronized(nativeHandleLock) {
+                    check(!closed) { "Inference engine is closed." }
+                    nativeResetCancellation(handle)
+                }
                 val future: Future<*> = executor.submit {
                     try {
-                        synchronized(nativeHandleLock) {
-                            check(!closed) { "Inference engine is closed." }
-                            nativeResetCancellation(handle)
-                        }
                         val result = operation()
                         if (result == RESULT_OK) {
                             operationSucceeded.set(true)
