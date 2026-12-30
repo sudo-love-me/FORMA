@@ -67,7 +67,7 @@ internal fun ResearchOnlineScreen(
 
     fun addPreviewToInbox(draft: ResearchShareDraft) {
         try {
-            val source = ResearchSourceFactory.fromExplicitShare(
+            val source = ResearchSourceFactory.fromReviewedDraft(
                 draft = draft,
                 receivedAtEpochMillis = System.currentTimeMillis()
             )

@@ -122,7 +122,7 @@ class ResearchContractsTest {
     }
     @Test
     fun acceptsExplicitHttpsLinkShareAsUrlMetadataOnly() {
-        val source = ResearchSourceFactory.fromExplicitShare(
+        val source = ResearchSourceFactory.fromReviewedDraft(
             ResearchShareDraft("https://example.com/article", "Example article"),
             100L
         )
@@ -134,7 +134,7 @@ class ResearchContractsTest {
 
     @Test
     fun treatsNonHttpsSharedContentAsUntrustedTextRatherThanFetchingIt() {
-        val source = ResearchSourceFactory.fromExplicitShare(
+        val source = ResearchSourceFactory.fromReviewedDraft(
             ResearchShareDraft("http://example.com/article"),
             100L
         )
@@ -161,7 +161,7 @@ class ResearchContractsTest {
     @Test
     fun rejectsNegativeShareTimestamp() {
         assertThrows(IllegalArgumentException::class.java) {
-            ResearchSourceFactory.fromExplicitShare(ResearchShareDraft("text"), -1L)
+            ResearchSourceFactory.fromReviewedDraft(ResearchShareDraft("text"), -1L)
         }
     }
 }

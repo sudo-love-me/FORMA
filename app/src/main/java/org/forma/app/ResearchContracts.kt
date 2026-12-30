@@ -127,7 +127,7 @@ data class ResearchShareDraft(
 }
 
 internal object ResearchSourceFactory {
-    fun fromExplicitShare(draft: ResearchShareDraft, receivedAtEpochMillis: Long): ResearchSource {
+    fun fromReviewedDraft(draft: ResearchShareDraft, receivedAtEpochMillis: Long): ResearchSource {
         require(receivedAtEpochMillis >= 0L) { "Research source timestamp is invalid." }
         val content = draft.text.trim()
         require(content.isNotEmpty()) { "Shared research text is empty." }
@@ -138,13 +138,13 @@ internal object ResearchSourceFactory {
             origin = draft.origin,
             url = if (isUrl) content else null,
             title = draft.title.trim(),
-            excerpt = if (isUrl) "" else content,
+            excerpt = if (isUrl) "" else draft.text,
             receivedAtEpochMillis = receivedAtEpochMillis
         )
     }
 
     fun fromUserPaste(text: String, receivedAtEpochMillis: Long): ResearchSource =
-        fromExplicitShare(
+        fromReviewedDraft(
             ResearchShareDraft(text = text, origin = ResearchSourceOrigin.USER_PASTE),
             receivedAtEpochMillis
         )

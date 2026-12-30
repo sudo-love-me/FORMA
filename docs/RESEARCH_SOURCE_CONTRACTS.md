@@ -36,4 +36,4 @@ No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, 
 
 ## Verification
 
-`ResearchContractsTest` covers query and source bounds, explicit HTTPS shares, non-HTTPS text treatment, paste origin, invalid timestamps and malformed fields. UI, chooser behavior and cross-app share handling still require Android instrumentation and physical-device acceptance.
+`ResearchContractsTest` covers query and source bounds, explicit HTTPS shares, non-HTTPS text treatment, paste origin, invalid timestamps and malformed fields. `ResearchShareIntentResolutionTest` verifies that FORMA is an Android Sharesheet target for `text/plain` and does not accept PDF attachments through the research share filter. Chooser and cross-app behavior still require physical-device acceptance.
