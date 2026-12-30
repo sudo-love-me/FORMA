@@ -127,7 +127,7 @@ class PrototypeActivity : Activity() {
         content.addView(loadTimer)
 
         promptInput = EditText(this).apply {
-            hint = "Enter a short prompt (maximum 8 KiB)"
+            hint = "Enter a short prompt (maximum 7 KiB plus device clock context)"
             minLines = 2
             maxLines = 5
             isEnabled = false
@@ -575,6 +575,11 @@ class PrototypeActivity : Activity() {
     private fun loadSelectedModel() {
         val path = selectedModel ?: return
         val inference = engine ?: return
+        if (inference.state.value != LocalInferenceEngine.State.INITIALIZED) {
+            status.text = "The runtime is not in a safe state for loading. Close and reopen the prototype."
+            refreshControls()
+            return
+        }
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(memory)
@@ -691,10 +696,11 @@ class PrototypeActivity : Activity() {
             currentState == LocalInferenceEngine.State.GENERATING ||
             currentState == LocalInferenceEngine.State.CANCELLING
         val busy = manualBusy || importingModel || nativeBusy
-        modelButton.isEnabled = !busy
-        switchModelButton.isEnabled = !busy && selectedModel != null
+        val canManageModel = currentState == LocalInferenceEngine.State.INITIALIZED || ready
+        modelButton.isEnabled = !busy && canManageModel
+        switchModelButton.isEnabled = !busy && selectedModel != null && canManageModel
         unloadButton.isEnabled = !busy && ready
-        loadButton.isEnabled = !busy && selectedModel != null && engine != null && !ready
+        loadButton.isEnabled = !busy && selectedModel != null && engine != null && currentState == LocalInferenceEngine.State.INITIALIZED
         promptInput.isEnabled = !busy && ready
         generateButton.isEnabled = !busy && ready
         cancelButton.isEnabled = !importingModel && nativeBusy
@@ -748,7 +754,7 @@ class PrototypeActivity : Activity() {
         private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
         private const val SMOKE_OUTPUT_TOKENS = 64
         private const val TAG = "FORMA_AI_PROTOTYPE"
-        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-5"
+        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-6"
         private const val MAX_CAUSE_DEPTH = 16
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
