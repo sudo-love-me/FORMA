@@ -227,13 +227,13 @@ class MainActivity : ComponentActivity() {
 
     private fun readResearchShare(incoming: Intent?): ResearchShareDraft? {
         if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return null
-        val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
-        val sharedTitle = incoming.getStringExtra(Intent.EXTRA_SUBJECT)
-            ?: incoming.getStringExtra(Intent.EXTRA_TITLE).orEmpty()
         return try {
+            val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
+            val sharedTitle = incoming.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString().orEmpty()
             ResearchShareDraft(text = sharedText, title = sharedTitle)
-        } catch (_: IllegalArgumentException) {
-            Toast.makeText(this, "The shared text is empty or exceeds FORMA's research source limit.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            // Cross-app extras are untrusted and may have unexpected parcelable types.
+            Toast.makeText(this, "The shared text is invalid or exceeds FORMA's research source limit.", Toast.LENGTH_LONG).show()
             null
         }
     }
