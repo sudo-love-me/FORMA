@@ -278,6 +278,6 @@ Before Batch C:
 **Implementation status (30 December 2026):**
 - Batch A research and architecture are recorded in this document.
 - Batch B source-import prototype is implemented on draft PR #95, branch `feature/forma-ai-pilot-shell`. The exact Batch B head `8750ae6430b77ec8938c8cb42d23f9b00305c211` passed Android CI #1556 (run `52689668601`).
-- Batch C1 external search handoff is implemented on the same draft PR. It uses Android `ACTION_WEB_SEARCH` only after explicit in-app disclosure and confirmation. The exact current PR #95 head is `7ec27db4a8578b03e1410684efa3198a169c835f`; Android CI #1559 (run `52691011310`) is pending.
+- Batch C1 external search handoff is implemented on the same draft PR. It uses Android `ACTION_WEB_SEARCH` only after explicit in-app disclosure and confirmation. Exact PR #95 head `7ec27db4a8578b03e1410684efa3198a169c835f` passed Android CI #1559 (run `52691011310`), including build, JVM tests, lint, instrumentation, emulator install/launch, dependency vulnerability review and OSV scan. The optional Dependency Review prerequisite was skipped because repository configuration is not enabled.
 - No direct network client, `INTERNET` permission, paid search service, hosted backend, URL fetching, cloud inference or production model/runtime integration is implemented.
 - Physical-device verification of browser/search chooser behavior and Sharesheet compatibility remains outstanding.
