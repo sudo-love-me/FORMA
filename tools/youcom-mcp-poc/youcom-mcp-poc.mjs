@@ -9,7 +9,7 @@ const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_SEARCH_RESULTS = 5;
 const EXPECTED_OFFICEHOLDER_TERMS = ['president', 'ferdinand', 'marcos'];
-const EXTRACTED_CONTENT_KEYS = new Set(['contents', 'full_page', 'markdown', 'html', 'text', 'content', 'body', 'raw', 'page_content', 'data']);
+const EXCLUDED_METADATA_KEYS = new Set(['type', 'url', 'title', 'source', 'id', 'domain', 'date', 'published_at', 'updated_at', 'metadata', 'query', 'score', 'rank', 'favicon', 'image', 'thumbnail', 'author', 'language', 'country', 'content_type', 'mime_type', 'status', 'name', 'description', 'summary']);
 
 export class McpPocError extends Error {
   constructor(code) {
@@ -200,14 +200,15 @@ function getOfficialGovPhUrl(results) {
   throw new McpPocError('official_gov_ph_source_not_found');
 }
 
-function collectTextValues(value, output, depth = 0) {
+function collectTextValues(value, output, depth = 0, keyName = '') {
   if (depth > 8 || output.length >= 64) return;
   if (typeof value === 'string') {
+    if (EXCLUDED_METADATA_KEYS.has(keyName.toLowerCase())) return;
     const candidate = value.trim();
     if (!candidate) return;
     if (candidate.startsWith('{') || candidate.startsWith('[')) {
       try {
-        collectTextValues(JSON.parse(candidate), output, depth + 1);
+        collectTextValues(JSON.parse(candidate), output, depth + 1, keyName);
         return;
       } catch {
         // Treat non-JSON text as extracted content.
@@ -217,12 +218,12 @@ function collectTextValues(value, output, depth = 0) {
     return;
   }
   if (Array.isArray(value)) {
-    for (const item of value) collectTextValues(item, output, depth + 1);
+    for (const item of value) collectTextValues(item, output, depth + 1, keyName);
     return;
   }
   if (value && typeof value === 'object') {
     for (const [key, child] of Object.entries(value)) {
-      if (EXTRACTED_CONTENT_KEYS.has(key.toLowerCase())) collectTextValues(child, output, depth + 1);
+      if (!EXCLUDED_METADATA_KEYS.has(key.toLowerCase())) collectTextValues(child, output, depth + 1, key);
     }
   }
 }
