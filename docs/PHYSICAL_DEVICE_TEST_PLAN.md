@@ -543,3 +543,42 @@ Record the Android provider/package, device model, Android build, app commit, ex
 - Any crash, rejection, truncation or accessibility issue.
 
 **Pass condition:** all expected behavior is observed. If a browser attaches ClipData and the import is rejected, record it as a compatibility limitation; do not loosen the validator without reviewing the actual payload and adding a regression test.
+
+
+## ATP-026 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
+
+**Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
+
+**Preconditions**
+- Install the debug APK built from the exact PR #95 head recorded in the verification log.
+- Record device model/variant and Android version.
+- Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
+
+**Steps**
+1. Open FORMA → AI Unified Home → Research.
+2. Enter the synthetic query and tap **Search online**.
+3. Verify that FORMA displays the disclosure before launching another app. Confirm it explains external query handling, possible provider retention, no automatic attachment of Study/Work context and possible data charges.
+4. Tap **Cancel**. Verify FORMA remains open and no search app is launched.
+5. Tap **Search online** again, then tap **Continue**.
+6. Verify Android displays the system search-app chooser or an available search handler. Select a browser/search app if offered.
+7. Verify the external app receives the entered query and FORMA remains in the background. Do not infer that FORMA can see search results.
+8. If no compatible handler is available, verify FORMA displays its safe fallback message and does not crash.
+9. Repeat with a query containing Unicode characters. Verify it remains intact and no malformed text is sent.
+10. Verify that no selected Study Studio notes or Work document content appears in the external search query.
+
+**Expected**
+- No external app opens before the explicit disclosure confirmation.
+- Cancel performs no handoff.
+- Continue sends only the bounded query using Android `ACTION_WEB_SEARCH`.
+- FORMA does not make a direct network request and has no research-specific `INTERNET` permission.
+- No compatible search handler results in a safe message, not a crash.
+- Query text is not written to logs or persistent app storage.
+
+**Record**
+- Device and Android version.
+- Available chooser targets and selected app.
+- Whether cancel prevented handoff.
+- Whether the selected app received the exact query.
+- Any crash, missing handler, accessibility issue or disclosure text clipping.
+
+**Pass condition:** all expected behavior is observed on each target device. If `ACTION_WEB_SEARCH` is unsupported on a device, record the limitation; do not silently replace it with a hard-coded provider URL or add direct networking.
