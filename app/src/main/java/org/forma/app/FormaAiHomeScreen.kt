@@ -417,6 +417,27 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                 }
             }
 
+            FormaAiSectionCard(
+                title = "RESEARCH",
+                subtitle = "Bring selected public sources into FORMA without uploading your private notes.",
+                accent = FormaAiPalette.Rust,
+                surfaceColor = surfaceColor,
+                foreground = foreground,
+                muted = muted
+            ) {
+                Text(
+                    "Search in your browser, then use Share → FORMA to import selected page text.",
+                    color = foreground,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "FORMA previews shared text before accepting it. Link-only shares are not downloaded. " +
+                        "Research content stays temporary on this screen, and local AI synthesis is not configured yet.",
+                    color = muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
