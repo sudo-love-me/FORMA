@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.forma.prototype.BoundedModelStager
@@ -40,6 +42,8 @@ class PrototypeActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var modelButton: Button
     private lateinit var loadButton: Button
+    private lateinit var loadProgress: android.widget.ProgressBar
+    private lateinit var loadTimer: TextView
     private lateinit var generateButton: Button
     private lateinit var cancelButton: Button
     private lateinit var promptInput: EditText
@@ -84,6 +88,24 @@ class PrototypeActivity : Activity() {
             setOnClickListener { loadSelectedModel() }
         }
         content.addView(loadButton)
+
+        loadProgress = android.widget.ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            isIndeterminate = true
+            visibility = android.view.View.GONE
+            contentDescription = "Model loading progress"
+        }
+        content.addView(loadProgress)
+
+        loadTimer = TextView(this).apply {
+            text = "Load time: 00:00"
+            visibility = android.view.View.GONE
+            textSize = 14f
+        }
+        content.addView(loadTimer)
 
         promptInput = EditText(this).apply {
             hint = "Enter a short prompt (maximum 8 KiB)"
@@ -522,22 +544,49 @@ class PrototypeActivity : Activity() {
         }
 
         setBusy(true)
-        status.text = "Loading model. This may take time; keep the app open."
+        val loadStartedAt = android.os.SystemClock.elapsedRealtime()
+        loadProgress.visibility = android.view.View.VISIBLE
+        loadTimer.visibility = android.view.View.VISIBLE
+        loadTimer.text = "Load time: 00:00"
+        status.text = "Loading model. Progress is indeterminate while the native runtime loads tensors."
         activityScope.launch {
+            val timerJob = launch {
+                while (isActive) {
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
+                    loadTimer.text = "Load time: ${formatElapsedTime(elapsed)}"
+                    delay(250L)
+                }
+            }
             try {
                 inference.loadModel(path.toFile())
+                val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
+                loadTimer.text = "Loaded in ${formatElapsedTime(elapsed)}"
                 status.text = "Model loaded. CPU-only inference is ready."
                 promptInput.isEnabled = true
                 generateButton.isEnabled = true
             } catch (failure: CancellationException) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
+                loadTimer.text = "Load cancelled after ${formatElapsedTime(elapsed)}"
                 throw failure
             } catch (_: Exception) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
+                loadTimer.text = "Load failed after ${formatElapsedTime(elapsed)}"
                 status.text = "Model load failed safely. The model may be unsupported or the device may not have enough memory."
             } finally {
+                timerJob.cancel()
+                loadProgress.visibility = android.view.View.GONE
                 setBusy(false)
                 refreshControls()
             }
         }
+    }
+
+    private fun formatElapsedTime(elapsedMillis: Long): String {
+        val safeElapsedMillis = elapsedMillis.coerceAtLeast(0L)
+        val totalSeconds = safeElapsedMillis / 1_000L
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        return "%02d:%02d".format(java.util.Locale.ROOT, minutes, seconds)
     }
 
     private fun generateResponse() {
