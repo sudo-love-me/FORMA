@@ -90,3 +90,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **ATP-026:** Earlier founder report recorded disclosure/cancel and confirmed external search handoff as passed.
 - These are founder-reported physical-device results, not independently observed by CI. No screenshots/logs were supplied. They apply only to Galaxy A07 and the identified debug build. They do not establish external provider privacy or search-result correctness.
 - **Still outstanding:** Galaxy A33; broader PR #95 device acceptance (Study set loading/selection, Work local-provider selection and rejection paths, theme, font scaling, accessibility, rotation/background/lifecycle and low-memory behavior). Android/Chrome versions and device build details were not recorded.
+
+
+## PR #95 — latest exact-head documentation and device-evidence verification
+
+- **Current PR head at verification:** `c8ec07af4b1ce59b629d2f55f0984a011de08eda`.
+- **Workflow:** [Android CI #1566](https://github.com/sudo-love-me/FORMA/actions/runs/52699276407) — passed on this exact head.
+- **Checks:** locked dependency verification, Android build, JVM tests, Android lint, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped and is not counted as a pass.
+- **Artifact:** `forma-debug-apk`, artifact ID `18219392969`, produced from this exact head. This is a debug build, not production-signed. The prior Galaxy A07 acceptance was performed on the same application-code commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; the intervening `c8ec...` changes were documentation-only.
+- **Physical-device report:** Founder-reported Galaxy A07 ATP-025 selected-text import and whole-page rejection passed; ATP-026 disclosure/cancel and external search handoff passed. Android/Chrome versions were not recorded. Galaxy A33 and broader Study/Work/accessibility/lifecycle acceptance remain outstanding.
