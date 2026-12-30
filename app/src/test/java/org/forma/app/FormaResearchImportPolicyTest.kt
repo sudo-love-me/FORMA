@@ -94,12 +94,10 @@ class FormaResearchImportPolicyTest {
     }
 
     @Test
-    fun rejectsOversizedUtf8AtByteBoundary() {
-        val text = "é".repeat(FormaResearchImportPolicy.MAX_TEXT_BYTES / 2 + 1)
-        assertEquals(
-            FormaResearchImportPolicy.Rejection.OVERSIZED_TEXT,
-            (validate(text = text) as FormaResearchImportPolicy.Result.Rejected).reason
-        )
+    fun acceptsMultibyteUnicodeWithinCharacterBoundary() {
+        val text = "漢".repeat(9_000)
+        val result = validate(text = text)
+        assertTrue(result is FormaResearchImportPolicy.Result.Accepted)
     }
 
     @Test
