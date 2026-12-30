@@ -582,3 +582,17 @@ Record the Android provider/package, device model, Android build, app commit, ex
 - Any crash, missing handler, accessibility issue or disclosure text clipping.
 
 **Pass condition:** all expected behavior is observed on each target device. If `ACTION_WEB_SEARCH` is unsupported on a device, record the limitation; do not silently replace it with a hard-coded provider URL or add direct networking.
+
+
+## PR #95 — Galaxy A07 research handoff acceptance evidence (30 December 2026)
+
+**Tester report:** Founder-reported physical-device results. Device: Samsung Galaxy A07. Android version/build and Chrome version were not supplied and are therefore recorded as **Not recorded**. Build: PR #95 commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; Android CI run #1564 (run ID `52695672060`); debug APK artifact `18217393630`; APK SHA-256 `33dfb0b3b1d6acf4d6d6540a2cf5f4e359eefd35efe5b9d764fd442f4a4734ff`.
+
+| Test case | Result | Reported observation | Scope / limitation |
+|---|---|---|---|
+| ATP-025 — selected-text browser share | **Pass (founder-reported)** | Selected paragraph text shared from Chrome to FORMA and the import workflow completed. | Confirms selected-text compatibility on this Galaxy A07/build only. |
+| ATP-025 — whole-page share rejection | **Pass (founder-reported)** | Chrome whole-page Share does not import URL/page payload as text; unsupported payload is rejected safely. | URL fetching/resolution remains intentionally unsupported. |
+| ATP-026 — disclosure and cancellation | **Pass (founder-reported; prior report)** | Search disclosure and cancellation behaved as expected. | Does not verify provider privacy or result accuracy. |
+| ATP-026 — confirmed search handoff | **Pass (founder-reported; prior report)** | Confirmed search handoff completed through Android's external search handler. | FORMA does not observe or verify external search results. |
+
+The tester reported the requested checks as passed. No screenshots or logs were supplied; no sensitive content is requested. Android/Chrome versions, available storage, network state and precise test time are not recorded. This is limited device evidence, not full PR #95 acceptance. Study-set selection, Work document-provider behavior, accessibility/font scaling, theme, rotation, lifecycle and broader core workflows remain outstanding. Galaxy A33 remains Not Run.
