@@ -113,7 +113,7 @@ test('live-call contract applies provider-side domain filtering and URL-only ext
       return jsonResponse({
         jsonrpc: '2.0',
         id: request.id,
-        result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/news/', title: 'Synthetic fixture' }] } } },
+        result: { structuredContent: { results: { web: [], news: [{ url: 'https://pco.gov.ph/news/', title: 'Synthetic fixture' }] } } },
       });
     }
     assert.equal(request.params.name, 'you-extract');
@@ -132,10 +132,10 @@ test('live-call contract applies provider-side domain filtering and URL-only ext
   assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[1].params.arguments, {
-    query: 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
+    query: 'Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
   });
   assert.deepEqual(calls[1].params._meta['com.you.com/search'], {
-    count: 5,
+    count: 10,
     country: 'PH',
     language: 'EN',
     safesearch: 'strict',

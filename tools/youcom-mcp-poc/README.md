@@ -6,9 +6,9 @@
 
 Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a primary Presidential Communications Office source, and extract that page for a future on-device synthesis step.
 
-The fixed synthetic query is restricted to pco.gov.ph and asks who is the current President of the Philippines, with an official source publication or update date:
+The fixed synthetic query asks who is the current President of the Philippines, with an official source publication or update date. The provider-side domain filter restricts results to pco.gov.ph:
 
-> site:pco.gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
+> Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
 
 This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
@@ -17,7 +17,7 @@ This POC also checks that extracted public text contains the dated test terms "F
 - Fixed endpoint: https://api.you.com/mcp/free only.
 - No API key, account, OAuth, credit card, cookie, browser session, or backend.
 - Uses the documented Streamable HTTP MCP protocol version 2026-07-28.
-- Calls tools/list, you-search (maximum five results with the provider-side include_domains filter restricted to pco.gov.ph), and you-extract (URL argument only).
+- Calls tools/list, you-search (maximum ten results with provider-side include_domains restricted to pco.gov.ph), and you-extract (URL argument only).
 - Sends the pco.gov.ph restriction through both the documented tools/call params._meta override and the X-Search-Include-Domains HTTP header.
 - The query is hard-coded synthetic test data. There is no CLI option to pass a user query or document content.
 - The extracted URL must use HTTPS and the exact pco.gov.ph host; other government subdomains (including embassies) and non-government URLs are rejected.

@@ -2,12 +2,12 @@ import { pathToFileURL } from 'node:url';
 
 export const MCP_ENDPOINT = 'https://api.you.com/mcp/free';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
-export const SYNTHETIC_QUERY = 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
+export const SYNTHETIC_QUERY = 'Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
 
 const CLIENT_INFO = Object.freeze({ name: 'forma-synthetic-poc', version: '0.1.0' });
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
-const MAX_SEARCH_RESULTS = 5;
+const MAX_SEARCH_RESULTS = 10;
 const EXPECTED_OFFICEHOLDER_TERMS = ['ferdinand', 'marcos'];
 
 export class McpPocError extends Error {
@@ -249,9 +249,13 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
       },
     },
   });
-  const results = search?.structuredContent?.results?.web;
-  if (!Array.isArray(results) || results.length === 0) throw new McpPocError('search_returned_no_web_results');
-  const url = getOfficialPcoUrl(results.slice(0, MAX_SEARCH_RESULTS));
+  const resultSet = search?.structuredContent?.results;
+  const results = [
+    ...(Array.isArray(resultSet?.web) ? resultSet.web : []),
+    ...(Array.isArray(resultSet?.news) ? resultSet.news : []),
+  ].slice(0, MAX_SEARCH_RESULTS);
+  if (results.length === 0) throw new McpPocError('search_returned_no_web_or_news_results');
+  const url = getOfficialPcoUrl(results);
 
   if (extractTool.inputSchema.properties?.url?.type !== 'string' ||
       !Array.isArray(extractTool.inputSchema.required) || !extractTool.inputSchema.required.includes('url')) {
@@ -277,7 +281,7 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
   // Never log or persist search results or extracted page content.
   return Object.freeze({
     discoveredTools: tools.length,
-    searchResults: Math.min(results.length, MAX_SEARCH_RESULTS),
+    searchResults: results.length,
     officialSourceDomain: new URL(url).hostname,
     extractedCharacters,
     officeholderEvidenceMatched: true,
