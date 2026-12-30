@@ -144,10 +144,12 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val externalOpenUri = mutableStateOf<Uri?>(null)
+    private val externalResearchShare = mutableStateOf<ResearchShareDraft?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         externalOpenUri.value = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+        externalResearchShare.value = readResearchShare(intent)
         WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             val preferences = getSharedPreferences("forma_preferences", Context.MODE_PRIVATE)
@@ -213,7 +215,9 @@ class MainActivity : ComponentActivity() {
                                 preferences.edit().putString("theme_mode", selected).apply()
                             },
                             externalOpenUri = externalOpenUri.value,
-                            onExternalOpenHandled = { externalOpenUri.value = null }
+                            onExternalOpenHandled = { externalOpenUri.value = null },
+                            externalResearchShare = externalResearchShare.value,
+                            onExternalResearchShareHandled = { externalResearchShare.value = null }
                         )
                     }
                 }
@@ -221,10 +225,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun readResearchShare(incoming: Intent?): ResearchShareDraft? {
+        if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return null
+        val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
+        val sharedTitle = incoming.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
+        return try {
+            ResearchShareDraft(text = sharedText, title = sharedTitle)
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(this, "The shared text is empty or exceeds FORMA's research source limit.", Toast.LENGTH_LONG).show()
+            null
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         externalOpenUri.value = intent.takeIf { it.action == Intent.ACTION_VIEW }?.data
+        externalResearchShare.value = readResearchShare(intent)
     }
 }
 
@@ -942,7 +959,9 @@ private fun FormaWorkspace(
     onFontScaleChange: (Float) -> Unit,
     onThemeModeChange: (String) -> Unit,
     externalOpenUri: Uri?,
-    onExternalOpenHandled: () -> Unit
+    onExternalOpenHandled: () -> Unit,
+    externalResearchShare: ResearchShareDraft?,
+    onExternalResearchShareHandled: () -> Unit
 ) {
     val context = LocalContext.current
     val isImeVisible = rememberFormaImeVisibility()
@@ -962,6 +981,7 @@ private fun FormaWorkspace(
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
+    var isResearchOnlineOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1003,6 +1023,10 @@ private fun FormaWorkspace(
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
+    }
+
+    LaunchedEffect(externalResearchShare) {
+        if (externalResearchShare != null) isResearchOnlineOpen = true
     }
 
     LaunchedEffect(context) {
@@ -1061,10 +1085,11 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || isResearchOnlineOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace && !isStudyStudioOpen) {
         when {
+            isResearchOnlineOpen -> isResearchOnlineOpen = false
             isStudyStudioOpen -> isStudyStudioOpen = false
             activeToolName != null -> activeToolName = null
             isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
@@ -1839,6 +1864,7 @@ private fun FormaWorkspace(
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
         isStudyStudioOpen -> "study-studio"
+        isResearchOnlineOpen -> "research-online"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
         imageUri != null -> "image-viewer"
@@ -1854,11 +1880,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
+    val navVisible = !isResearchOnlineOpen && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
-            if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isResearchOnlineOpen && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -2151,6 +2177,25 @@ private fun FormaWorkspace(
                     }
                 }
             )
+        } else if (isResearchOnlineOpen) {
+            ResearchOnlineScreen(
+                pendingShare = externalResearchShare,
+                onShareHandled = onExternalResearchShareHandled,
+                onOpenSearchApp = { query ->
+                    try {
+                        val searchIntent = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                            putExtra(android.app.SearchManager.QUERY, query)
+                        }
+                        context.startActivity(Intent.createChooser(searchIntent, "Choose a search app"))
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                },
+                onClose = { isResearchOnlineOpen = false }
+            )
         } else if (isStudyStudioOpen) {
             StudyStudioScreen(onClose = { isStudyStudioOpen = false })
         } else if (activeToolName != null) {
@@ -2368,7 +2413,8 @@ private fun FormaWorkspace(
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
                 onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
-                onOpenStudyStudio = { isStudyStudioOpen = true }
+                onOpenStudyStudio = { isStudyStudioOpen = true },
+                onOpenResearchOnline = { isResearchOnlineOpen = true }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
