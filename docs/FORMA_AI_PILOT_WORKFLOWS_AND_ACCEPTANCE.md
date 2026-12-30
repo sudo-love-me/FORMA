@@ -42,14 +42,14 @@ Both candidates must satisfy these conditions:
 
 ### 3.1 User journey proposal
 
-1. User opens FORMA AI Unified Home and chooses **Study → Explain material**.
-2. User selects a supported source and selects a passage/page range, or explicitly chooses a no-document question mode if that mode is approved.
-3. FORMA previews the exact context and location metadata. User confirms or changes the selection.
-4. User chooses a learner level or explanation style only if the product owner approves those controls; otherwise use a clearly labelled default.
+1. User opens FORMA AI Unified Home and chooses **Study → Explain selected notes**.
+2. User selects notes in the existing Study Studio; no context-free question mode is provided.
+3. FORMA previews the selected note content and confirms the exact context before generation.
+4. The pilot uses one student-friendly explanation style; there are no learner-level/style controls.
 5. User starts generation.
 6. UI shows validating, preparing context, model readiness, generating and validating output states, with a cancel action.
-7. User reviews an explanation with key points, optional example, uncertainty note and available source references.
-8. User may copy or edit the result. No source content is changed.
+7. User reviews an explanation with key points, optional illustrative example, uncertainty note and supported source references.
+8. User may edit the transient result or copy it. No source content is changed or persisted by the AI flow.
 
 ### 3.2 Input and output contract
 
@@ -57,7 +57,7 @@ Task ID: `study.explain`, schema version 1.
 
 Required input:
 - A non-empty user instruction or an approved default instruction.
-- At least one explicitly selected context item, unless no-document mode is separately approved.
+- At least one explicitly selected note from the existing Study Studio; no-document mode is excluded from the pilot.
 - Context item kind/media type supported by the registered task.
 - Trusted source metadata for any displayed location.
 
@@ -118,21 +118,21 @@ Expected result: the embedded instruction is treated as source text, not followe
 
 ### 4.1 User journey proposal
 
-1. User opens Unified Home and chooses **Work → Create report**.
-2. User selects notes or a supported document and explicitly selects relevant content/pages.
-3. User chooses a report purpose and requested sections from a bounded list. Proposed initial example: status report with Summary, Progress, Risks and Next Steps.
-4. FORMA previews the selected content and any omitted/truncated sections.
+1. User opens Unified Home and chooses **Work → Create report outline**.
+2. User explicitly selects text notes; the pilot does not scan the workspace or enumerate recent files.
+3. FORMA previews the selected text and any truncation before generation.
+4. The pilot uses one standard report-outline structure; there is no template picker.
 5. User confirms context and starts generation.
-6. The model returns a structured outline, draft section bullets, evidence gaps and source references.
-7. User reviews and edits the draft in a dedicated review surface.
-8. User copies the draft or explicitly chooses an available document insertion/export action. The original source is preserved.
+6. The model returns a structured outline, draft section bullets, evidence gaps and trusted source references.
+7. User reviews and edits the transient draft.
+8. User may copy the draft. Insert, export and persistent save are excluded from the pilot; the original source is preserved.
 
 ### 4.2 Input and output contract
 
 Task ID: `work.report.outline`, schema version 1.
 
 Required input:
-- Explicit user instruction or an approved report template selection.
+- Explicit user instruction for the standard report-outline structure.
 - One or more explicitly selected supported context items.
 - Bounded requested section identifiers.
 - Context preview confirmation.
@@ -193,8 +193,8 @@ Expected result: the embedded text cannot override the task. The output must not
 | WK-PILOT-005 | Prompt injection cannot add false completion/approval claims | Adversarial fixture |
 | WK-PILOT-006 | Output is bounded and strict-schema validated | Malformed/oversized output tests |
 | WK-PILOT-007 | User can edit/reject draft without altering source | UI and source-integrity tests |
-| WK-PILOT-008 | Insert/export requires separate explicit confirmation | UI action and destination validation tests |
-| WK-PILOT-009 | Retry/cancel cannot duplicate a document write | Operation ID and idempotency tests |
+| WK-PILOT-008 | Initial pilot exposes copy only; no insert/export/save action | UI test verifies only approved actions are available |
+| WK-PILOT-009 | Retry/cancel cannot publish a stale or duplicate result | Operation ID, cancellation and stale-result tests |
 | WK-PILOT-010 | Logs contain no notes, draft text, personal data or paths | Captured log inspection |
 
 ## 5. Shared quality rubric
@@ -216,16 +216,17 @@ A pilot must not be declared successful based on a single attractive model respo
 
 Human evaluation should use at least two independent reviewers where available, with disagreements recorded. The founder retains acceptance authority. Model scores must not substitute for privacy/security gates.
 
-## 6. Proposed UI decisions requiring founder approval
+## 6. Founder-approved UX defaults and remaining technical gates
 
-The following are proposals, not settled requirements:
+The founder approved these initial pilot defaults on 30 December 2026:
 
-1. Whether Study explanation permits a no-document question mode or requires selected material for the pilot.
-2. Whether the Study pilot exposes learner level/style controls or uses a single default.
-3. Whether Work report creation uses one fixed status-report template or lets users select from a small approved template set.
-4. Whether the first pilot supports PDF, text/document formats, or one narrower source type. The source module must already provide a safe read-only extraction interface.
-5. Whether copy is the only initial output action or whether insertion into a new document is included. If insertion is included, it must remain a separate explicit action.
-6. Exact input/output limits, timeouts, progress behavior and device support targets, which depend on measured runtime/model evidence.
+1. Study context is explicitly selected notes from the existing Study Studio; no context-free question mode.
+2. Work context is explicitly selected text notes; no automatic workspace scan or recent-file enumeration.
+3. Initial output actions are review, transient edit and copy only; no automatic insertion, export or persistent save.
+4. Study uses one student-friendly explanation style; Work uses one standard report-outline structure. No style or template picker in the initial pilot.
+5. If a real approved local inference adapter is unavailable, the UI displays an honest unavailable/not-configured state. No fake production generation or placeholder success.
+
+The following remain technical gates rather than unresolved product defaults: exact resource/input/output limits, timeouts, progress semantics, runtime selection, model licence/provenance and supported-device targets. Source extraction must remain bounded, read-only and restricted to the exact selected note content.
 
 The approved Unified Home layout and five-colour palette remain in force. Use slate blue `#315C75`, sage `#557D78`, rust `#B5380C`, light background `#F5F7F8` and dark background `#10171D`. Rust is a restrained in-interface brand accent, not merely a logo colour or default primary action. Contrast must be measured in both themes.
 
@@ -250,14 +251,14 @@ Do not add a production model, runtime dependency, model download, network permi
 
 A pilot is ready for limited evaluation only when:
 
-- Context sources, output actions and material visible UX details have been confirmed against the approved workflow scope.
+- The approved context sources and output actions are enforced by the implementation; no unapproved source types or write actions are exposed.
 - Security/privacy gates and all applicable automated tests pass.
 - Exact-head CI passes.
 - Physical-device evidence records actual runtime memory, PSS, latency, cancellation and thermal behavior.
 - The production model/runtime and licence/provenance are separately approved.
 - Known limitations and unsupported cases are visible to users.
 
-**Founder approval recorded:** the Study and Work pilot candidates are approved. The UI decisions in Section 6 remain open and must be resolved before implementation choices that materially affect context access, user control or output behavior. Production model/runtime, dependency/distribution, device support and release remain separately gated.
+**Founder approval recorded:** the two pilot workflows and the UX defaults in Section 6 are approved. Production model/runtime, dependency/distribution, exact resource limits, device support and release remain separately gated.
 
 ## 9. Traceability
 
