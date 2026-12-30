@@ -157,3 +157,27 @@ References:
 - https://developers.google.com/youtube/terms/developer-policies
 - https://developers.google.com/youtube/data/reference/rest/v3/captions/download
 - https://developers.google.com/youtube/player_parameters
+
+
+## Hybrid online research — founder-selected direction C
+
+The founder selected a hybrid research experience: local AI remains the reasoning and synthesis engine, with both automatic research when useful and a visible user-controlled **Research Online** action. This is a product direction, not evidence that a search provider or network implementation is approved.
+
+### Interaction and consent model
+
+- Local inference remains the default. The local model decides whether a question appears to depend on current or externally verifiable information; it does not gain unrestricted tools.
+- Automatic research is **off by default**. It may run only after the user explicitly enables the setting and a reviewed retrieval provider is available. The UI must visibly identify the outbound query, provider, online state, progress and cancellation.
+- If automatic research is off, unavailable, or the provider cannot be verified, the assistant may suggest a search and present a user-confirmed **Search Online** action instead.
+- The user-controlled Research Online action is always available when a supported provider is configured. It must disclose the exact query and source scope before dispatch.
+- General conversational prompts may be reduced to a minimal search query. Document content, selected text, filenames, SAF URIs, credentials, account data, prompts containing private material, and hidden application state are excluded by default.
+- A document-grounded research request must use an explicit selection flow: show the exact excerpt/query that would leave the device and obtain a separate confirmation. No whole-document upload.
+- Research results return as untrusted source records. The local model synthesizes them with citations/links, retrieval time and clear uncertainty. It must distinguish retrieved facts from its own prior knowledge.
+- Users can disable automatic research globally and per module. Offline workflows remain functional; network failure never triggers cloud inference.
+
+### Provider and implementation boundary
+
+No general web-search provider, API credential, backend, paid service, scraping mechanism or unrestricted URL fetcher is approved. A provider must be selected only after terms, privacy, retention, rate limits, availability, licensing, and zero-cost feasibility are reviewed. No provider key may be embedded in the APK.
+
+The first zero-credential feasibility path is browser-mediated research: FORMA may construct a search query and hand it to an external browser only after a user action; the user can share selected page text or a URL back into FORMA. This path does not provide automatic in-app retrieval or claim that a browser result has been verified. Shared material is untrusted and must be labelled as user-supplied source content. A fully automatic provider adapter remains gated on a separately approved, compliant provider and data-flow review.
+
+This architecture does not authorize adding Android INTERNET permission. Any future in-app network client requires a scoped endpoint allowlist, TLS validation, bounded responses, strict parsing, redirect controls, cancellation and network inspection tests.

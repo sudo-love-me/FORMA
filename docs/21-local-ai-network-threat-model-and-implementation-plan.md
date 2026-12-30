@@ -191,3 +191,43 @@ References:
 - Official YouTube API catalogue: https://developers.google.com/youtube/apis
 - Required minimum functionality / embedded player identity: https://developers.google.com/youtube/terms/required-minimum-functionality
 - Branding and prohibited actions: https://developers.google.com/youtube/terms/developer-policies
+
+
+## 8. Hybrid general web research — additional boundary
+
+The founder selected both automatic research when useful and a visible user-controlled Research Online mode. This does not approve a search vendor, API, backend, API key, generic crawler or cloud inference.
+
+### Research interaction flow
+
+1. Local inference receives the user task and determines whether freshness or external verification is material.
+2. With automatic research disabled (the default), the model may return a concise research suggestion and a proposed query. No network request occurs.
+3. With automatic research explicitly enabled, a future approved provider may receive only a minimised general query. The app visibly identifies the provider/query and active online operation and allows cancellation. This mode must not silently include document or personal data.
+4. Research Online always previews the exact outbound query and scope before dispatch.
+5. Selected document excerpts are excluded unless the user separately selects the excerpt and confirms its exact outbound text. Full documents, filenames, SAF URIs, credentials, financial details and hidden state are never included by default.
+6. The retrieval adapter returns bounded source records (canonical URL, title, publisher/domain, retrieval timestamp, excerpt and provider attribution).
+7. The local model treats source records as untrusted data, synthesises only supported claims, preserves source links, identifies conflicting evidence and abstains when evidence is insufficient.
+8. The user can open sources and review the answer. Retrieved content cannot invoke tools, alter files, change settings or authorize further network requests.
+
+### Initial provider-neutral feasibility path
+
+Because no compliant general search provider or backend is approved and the project remains zero-spend, the initial no-credential path is browser-mediated:
+- Build a search query locally and launch an external browser only after an explicit user action.
+- Do not scrape search result pages or arbitrary websites.
+- Allow the user to share selected page text or a URL back to FORMA through Android's share mechanism.
+- Treat shared text/URLs as user-supplied untrusted input, validate size/encoding/scheme/host, and require a user action before adding them to a research context.
+- Do not claim automatic retrieval, source verification, or citation completeness for this path.
+- Do not add INTERNET permission solely for browser handoff.
+
+A future in-app provider adapter requires a separately documented provider decision, lawful/terms-compliant access, a reviewed data-flow, fixed HTTPS endpoints, no embedded secrets, response and time bounds, TLS, redirect validation, rate limiting/abuse controls, cancellation and automated network-boundary tests. If the provider requires a backend credential, the backend must be separately approved, funded within the project constraints, and independently secured; never move the secret into the Android client.
+
+### Additional threat scenarios
+
+| ID | Threat scenario | Required controls | Verification |
+|---|---|---|---|
+| THR-023 | Automatic research sends private prompt/document context without user awareness | Off-by-default setting, query minimisation, visible provider/query/status, no document context by default, cancellation | Outbound-query tests and network capture |
+| THR-024 | Search results or shared pages contain prompt injection or malicious links | Treat source text as data, no tool execution, safe link handling, user-confirmed navigation, strict source schema | Adversarial source corpus |
+| THR-025 | Search provider returns oversized, malformed, misleading or conflicting results | Byte/time/result limits, schema validation, source attribution, conflict disclosure and abstention | Malformed response and contradiction tests |
+| THR-026 | Browser handoff or share intent exposes more text than intended | Construct query from minimal text, preview before dispatch, accept only explicitly shared content, no background import | Intent and privacy regression tests |
+| THR-027 | Provider terms, retention or credentials make retrieval unsuitable | Provider review, no APK secrets, no paid integration without approval, documented retention and rate limits | Licence/terms/security review |
+
+Automatic retrieval remains unavailable until a compliant provider is approved. Browser-mediated handoff is a constrained first step, not a substitute for a fully integrated search provider.

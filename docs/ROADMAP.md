@@ -155,3 +155,18 @@ Next work:
 - [ ] Test URL fuzzing, malicious responses, byte/dimension limits, offline behavior and provider-policy compliance.
 
 The zero-spending constraint and absence of production distribution approval remain unchanged. Play for On-device AI is currently documented as beta; do not create a paid developer account or publish without a separate founder decision.
+
+
+### Stage 9 — Hybrid online research (founder-selected direction C)
+
+- [ ] Keep local inference as the default reasoning and synthesis engine.
+- [ ] Add an off-by-default automatic-research setting; only an approved provider may run automatically after explicit opt-in.
+- [ ] Add a visible Research Online action with exact query/scope preview and cancellation.
+- [ ] Evaluate a zero-credential browser-mediated search handoff and explicit user sharing of selected source text.
+- [ ] Select and review a compliant general search provider before implementing in-app automatic retrieval.
+- [ ] Preserve source URLs, publisher/domain, retrieval time, attribution, uncertainty and conflicting evidence in generated answers.
+- [ ] Add prompt-injection, data-minimisation, malformed-response, offline and network-boundary tests.
+- [ ] Keep private document content out of research requests unless the user explicitly selects and confirms the exact excerpt.
+- [ ] Do not add cloud inference, generic scraping, embedded API credentials or paid services without separate approval.
+
+The selected product direction is hybrid; provider selection and implementation are still gated. Browser-mediated research does not constitute automatic in-app retrieval.

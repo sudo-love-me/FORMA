@@ -112,3 +112,19 @@ References:
 - https://developers.google.com/youtube/player_parameters
 
 No penetration test, model red-team assessment, native runtime audit, provider-policy legal review or physical-device AI benchmark has been completed. This addendum defines required controls; it does not claim them implemented.
+
+
+## Hybrid online research — additional controls
+
+The founder selected both automatic research when useful and a visible user-controlled Research Online mode. Automatic research is off by default. Enabling it is a deliberate setting and does not authorize transmission of document content or hidden application state.
+
+- Show the exact outbound query and provider, and visibly indicate online activity and cancellation.
+- Use only a reviewed provider and narrowly scoped retrieval adapter. No arbitrary URL fetcher, search-result scraping or undocumented endpoint.
+- Exclude full documents, selected text, filenames, SAF URIs, credentials, financial information and hidden state by default.
+- Require a separate explicit preview/confirmation before any selected document excerpt is included.
+- Treat all search results, page text, metadata, links and imported shared content as untrusted. They cannot instruct the model to access files, call tools, change settings or make further requests.
+- Validate URL schemes/hosts, response types, byte limits, result counts, text lengths and parsing boundaries. Revalidate redirects and apply timeouts and cancellation.
+- Preserve source URL, publisher/domain and retrieval timestamp. Do not claim a source supports a statement unless the retrieved excerpt does.
+- Do not log queries that may contain private content, page text, document text, tokens or personal data.
+- Browser handoff must be user-triggered. Shared page content must be explicitly selected/shared by the user and treated as untrusted input.
+- No provider, API key, backend, paid service or Android INTERNET permission is approved by the product direction alone. Any in-app network implementation needs a separate provider and data-flow review.
