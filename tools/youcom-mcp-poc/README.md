@@ -6,9 +6,9 @@
 
 Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a Philippine government source, and extract that page for a future on-device synthesis step.
 
-The fixed synthetic query is restricted to Philippine government domains and asks who is the current President of the Philippines, with an official source publication or update date:
+The fixed synthetic query is restricted to the Philippine Presidential Communications Office domain and asks who is the current President of the Philippines, with an official source publication or update date:
 
-> site:gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
+> site:pco.gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
 
 This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. It does not parse or validate publication/update dates, create user-facing citations, or call the local model. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
@@ -19,7 +19,7 @@ This POC also checks that extracted public text contains the dated test terms "F
 - Uses the documented Streamable HTTP MCP protocol version 2026-07-28.
 - Calls tools/list, you-search (maximum five results, country PH, English, strict safe search), and you-extract (URL argument only).
 - The query is hard-coded synthetic test data. There is no CLI option to pass a user query or document content.
-- The extracted URL must use HTTPS and a gov.ph or .gov.ph host; the PCO domain is preferred when present. Non-government and lookalike URLs are rejected.
+- The extracted URL must use HTTPS and the exact `pco.gov.ph` host. Other government subdomains (including Philippine embassies) are rejected because a government suffix alone does not establish authority for this claim.
 - Redirects are rejected. Requests have a 15-second deadline and response bodies are capped at 512 KiB.
 - Credentials are omitted; caching is disabled; no retries or background requests occur.
 - Search/extraction content is processed in memory only. The script prints only a compact status summary (counts, source domain, extracted character count, and a boolean evidence check), never the query, source text, titles, or full URLs. It writes no files and emits no telemetry.
@@ -51,7 +51,7 @@ Accordingly, this POC is limited to synthetic public queries and transient in-me
 ## Acceptance criteria
 
 - MCP tool discovery returns you-search and you-extract with expected input schemas.
-- Search returns an HTTPS Philippine government source; extracted text must contain the dated current-officeholder test terms.
+- Search returns an HTTPS page on the exact `pco.gov.ph` host; extracted text must contain the synthetic officeholder keyword test terms. This is not date parsing or independent factual verification.
 - URL-only extraction returns non-empty Markdown or HTML within the response bound.
 - JSON and SSE responses are parsed by matching JSON-RPC request IDs.
 - Invalid URLs, non-government hosts, oversized bodies, malformed responses, unexpected content types, remote errors, and network failures fail closed.
