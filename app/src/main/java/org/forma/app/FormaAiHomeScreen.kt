@@ -231,7 +231,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                     )
                 }
                 TextButton(onClick = onClose) {
-                    Text("Close", color = FormaAiPalette.SlateBlue)
+                    Text("Close", color = foreground)
                 }
             }
 
@@ -253,7 +253,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                     isStudyLoading -> Text("Loading the encrypted Study Studio library…", color = muted)
                     studyLoadFailed -> Text(
                         "Secure Study Studio storage is unavailable. Your notes were not loaded.",
-                        color = FormaAiPalette.Rust
+                        color = foreground
                     )
                     studySets.isEmpty() -> Text(
                         "No saved Study Studio notes are available. Create or save notes in Study Studio first.",
@@ -322,7 +322,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         disabledContainerColor = FormaAiPalette.SlateBlue.copy(alpha = 0.28f),
-                        disabledContentColor = foreground.copy(alpha = 0.65f)
+                        disabledContentColor = foreground
                     )
                 ) {
                     Text("Explain selected notes")
@@ -378,7 +378,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                             selectedWorkText = null
                             workStatus = null
                         }) {
-                            Text("Clear", color = FormaAiPalette.Rust)
+                            Text("Clear", color = foreground)
                         }
                     }
                     Surface(
@@ -429,7 +429,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                 ) {
                     Text(
                         "AI STATUS · NOT CONFIGURED",
-                        color = FormaAiPalette.Rust,
+                        color = foreground,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -477,7 +477,7 @@ private fun FormaAiSectionCard(
                     Spacer(modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp))
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, color = accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(title, color = foreground, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
