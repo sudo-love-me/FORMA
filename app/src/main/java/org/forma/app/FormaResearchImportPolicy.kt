@@ -54,7 +54,7 @@ internal object FormaResearchImportPolicy {
         if (hasStream || hasDataUri || hasClipData) {
             return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
         }
-        if (text == null || text.isEmpty()) {
+        if (text == null) {
             return Result.Rejected(Rejection.MISSING_TEXT)
         }
         if (text.length > MAX_TEXT_CHARS) {
@@ -62,6 +62,9 @@ internal object FormaResearchImportPolicy {
         }
 
         val rawText = text.toString()
+        if (rawText.isBlank()) {
+            return Result.Rejected(Rejection.MISSING_TEXT)
+        }
         if (!hasWellFormedUtf16(rawText)) {
             return Result.Rejected(Rejection.INVALID_UNICODE)
         }
