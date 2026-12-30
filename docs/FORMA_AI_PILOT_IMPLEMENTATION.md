@@ -22,11 +22,22 @@
 - Existing documents are read-only in this flow. No insert, export, persistent AI draft or source modification is available.
 - Android may not guarantee physical zeroization of transient strings; the implementation makes no secure-deletion claim.
 
-## Verification
+## Automated verification evidence
 
-- JVM regression tests cover UTF-8, exact and exceeded character/byte boundaries, malformed encoding, blank content, control characters and the local provider allowlist.
-- Android build, lint, instrumentation and dependency scans must be verified against the exact final PR head.
-- Physical-device checks remain necessary for the Android document picker/provider authority behavior, navigation, accessibility, font scaling, light/dark appearance and low-memory lifecycle behavior.
+- GitHub Actions workflow: Android CI run `#1526` (run ID `52669915559`).
+- Verified head: `ac038229b4d40af79369dd49d072fe6719f21393`.
+- Build, locked-dependency verification, JVM tests, Android lint, instrumentation tests, emulator install/launch smoke test, OSV dependency scan and dependency vulnerability review all completed successfully on that exact head.
+- The optional Dependency Review prerequisite job was skipped; it is not recorded as a pass.
+- CI debug APK artifact: `forma-debug-apk`, artifact ID `18207771046`, 17,999,142 bytes, produced by run #1526. Extracted APK size: 18,899,440 bytes. SHA-256: `9addfdf585706355cb5e2c732585310667e529922e65b3b651133fb05354e8d4`. Artifact is a CI debug build, not a production/release-signed APK.
+- This evidence applies only to the exact verified head above. Any subsequent commit requires verification against its own head SHA.
+
+## Physical-device verification still required
+
+- Galaxy A07: open FORMA AI from Home; verify Back/Close navigation and that existing Home/Study Studio remain usable.
+- Study: verify saved Study Studio sets load, selecting one previews only its notes, and secure-storage failure does not expose plaintext fallback.
+- Work: test a local plain-text note from each supported provider; confirm unsupported/cloud provider, unsupported MIME type, malformed or oversized content is rejected safely.
+- Verify light/dark appearance, font scaling, screen-reader labels/focus, rotation/backgrounding and low-memory behavior.
+- No physical-device result is claimed by the emulator run.
 
 ## Not implemented / not approved
 
