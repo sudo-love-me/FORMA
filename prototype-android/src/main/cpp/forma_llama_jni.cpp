@@ -18,10 +18,10 @@
 namespace {
 
 constexpr jlong kMaximumModelBytes = 1'500'000'000LL;
-constexpr jint kContextTokens = 512;
-constexpr jint kPromptTokenLimit = 384;
+constexpr jint kContextTokens = 384;
+constexpr jint kPromptTokenLimit = 256;
 constexpr jint kOutputTokenLimit = 128;
-constexpr jint kBatchTokens = 32;
+constexpr jint kBatchTokens = 16;
 constexpr jint kPromptByteLimit = 8 * 1024;
 constexpr jint kFormattedPromptByteLimit = 16 * 1024;
 constexpr jint kOutputByteLimit = 16 * 1024;
@@ -300,7 +300,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
 extern "C" JNIEXPORT jint JNICALL
 Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         JNIEnv * env, jobject, jlong handle, jbyteArray promptBytes,
-        jint maximumTokens, jobject callback) {
+        jint maximumTokens, jboolean qwen3NoThinking, jobject callback) {
     Session * session = fromHandle(handle);
     if (session == nullptr || promptBytes == nullptr || callback == nullptr
             || maximumTokens < 1 || maximumTokens > kOutputTokenLimit) return kInvalidInput;
@@ -330,7 +330,9 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
         const char * chatTemplate = llama_model_chat_template(session->model, nullptr);
         const bool usesChatTemplate = chatTemplate != nullptr && chatTemplate[0] != '\0';
         if (usesChatTemplate) {
-            const llama_chat_message message = {"user", formattedPrompt.c_str()};
+            std::string messageContent = formattedPrompt;
+            if (qwen3NoThinking == JNI_TRUE) messageContent.append("\n/no_think");
+            const llama_chat_message message = {"user", messageContent.c_str()};
             const int32_t formattedLength = llama_chat_apply_template(
                     chatTemplate, &message, 1, true, nullptr, 0);
             if (formattedLength <= 0 || formattedLength > kFormattedPromptByteLimit) {
@@ -345,6 +347,8 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
             }
             formatted.resize(static_cast<size_t>(formattedLength));
             formattedPrompt.swap(formatted);
+        } else if (qwen3NoThinking == JNI_TRUE) {
+            formattedPrompt.append("\n/no_think");
         }
         if (formattedPrompt.empty()
                 || formattedPrompt.size() > static_cast<size_t>(kFormattedPromptByteLimit)) {
@@ -435,7 +439,7 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeGenerate(
                 }
             }
         }
-        return pendingUtf8.empty() ? kSuccess : kOutputLimit;
+        return kOutputLimit;
     } catch (...) {
         return kNativeAllocationFailed;
     }

@@ -186,7 +186,7 @@ class PrototypeActivity : Activity() {
                     "Insufficient memory headroom for the smoke model."
                 }
 
-                inference.loadModel(canonicalModel)
+                inference.loadModel(canonicalModel, metadata.architecture())
                 promptInput.setText(prompt)
                 var outputChunks = 0
                 inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
@@ -211,7 +211,7 @@ class PrototypeActivity : Activity() {
                     ))
                     var invalidLoadRejected = false
                     try {
-                        inference.loadModel(invalidModel.toFile())
+                        inference.loadModel(invalidModel.toFile(), metadata.architecture())
                     } catch (expected: LocalInferenceEngine.NativeInferenceException) {
                         invalidLoadRejected = true
                     }
@@ -221,18 +221,25 @@ class PrototypeActivity : Activity() {
                 }
 
                 // Reload the valid model after the failed load and prove the session recovers.
-                inference.loadModel(canonicalModel)
+                inference.loadModel(canonicalModel, metadata.architecture())
                 var cancellationRequested = false
                 var cancellationObserved = false
-                try {
-                    inference.generate(prompt, maximumTokens = LocalInferenceEngine.MAX_OUTPUT_TOKENS).collect { piece ->
-                        if (piece.isNotEmpty() && !cancellationRequested) {
-                            cancellationRequested = true
-                            inference.cancelGeneration()
-                        }
+                val cancellationJob = launch {
+                    delay(50L)
+                    if (inference.state.value == LocalInferenceEngine.State.GENERATING) {
+                        cancellationRequested = true
+                        inference.cancelGeneration()
                     }
+                }
+                try {
+                    inference.generate(
+                        "Write a detailed explanation of why automated tests are important.",
+                        maximumTokens = LocalInferenceEngine.MAX_OUTPUT_TOKENS
+                    ).collect { }
                 } catch (_: LocalInferenceEngine.GenerationCancelledException) {
                     cancellationObserved = true
+                } finally {
+                    cancellationJob.cancel()
                 }
                 check(cancellationRequested && cancellationObserved
                         && inference.state.value == LocalInferenceEngine.State.INITIALIZED) {
@@ -558,7 +565,8 @@ class PrototypeActivity : Activity() {
                 }
             }
             try {
-                inference.loadModel(path.toFile())
+                val metadata = withContext(Dispatchers.IO) { GgufMetadataReader().read(path) }
+                inference.loadModel(path.toFile(), metadata.architecture())
                 val elapsed = android.os.SystemClock.elapsedRealtime() - loadStartedAt
                 loadTimer.text = "Loaded in ${formatElapsedTime(elapsed)}"
                 status.text = "Model loaded. CPU-only inference is ready."
@@ -607,6 +615,12 @@ class PrototypeActivity : Activity() {
                 status.text = "Generation finished."
             } catch (failure: LocalInferenceEngine.GenerationCancelledException) {
                 status.text = "Generation cancelled. Reload the model before generating again."
+            } catch (failure: LocalInferenceEngine.NativeInferenceException) {
+                status.text = when (failure.resultCode) {
+                    6 -> "The response reached the 128-token limit and may be incomplete. Shorten the request and reload the model."
+                    9 -> "The model produced no user-facing answer. Internal reasoning is suppressed. Try a shorter prompt."
+                    else -> "Generation failed safely (diagnostic code ${failure.resultCode}). Reload the model before trying again."
+                }
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
@@ -661,6 +675,6 @@ class PrototypeActivity : Activity() {
         private const val MAX_CAUSE_DEPTH = 16
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
-        private const val MIN_LOAD_HEADROOM_BYTES = 512L * 1024L * 1024L
+        private const val MIN_LOAD_HEADROOM_BYTES = 768L * 1024L * 1024L
     }
 }

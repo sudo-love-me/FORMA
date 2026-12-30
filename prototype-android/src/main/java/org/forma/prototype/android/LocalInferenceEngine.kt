@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -43,6 +44,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     @Volatile private var closed = false
+    @Volatile private var qwen3NoThinking = false
     private val handle: Long
 
     init {
@@ -51,7 +53,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         check(handle != 0L) { "Native inference runtime could not be initialized." }
     }
 
-    suspend fun loadModel(modelFile: File) = operationMutex.withLock {
+    suspend fun loadModel(modelFile: File, architecture: String) = operationMutex.withLock {
         checkOpen()
         require(modelFile.isFile && modelFile.canRead()) { "The staged model file is unavailable." }
         require(!java.nio.file.Files.isSymbolicLink(modelFile.toPath())) { "Symbolic-link model paths are not accepted." }
@@ -59,11 +61,16 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         val canonicalRoot = privateModelDirectory.canonicalFile
         val canonicalFile = modelFile.canonicalFile
         require(canonicalFile.parentFile == canonicalRoot) { "Model files must be staged directly in the app-private prototype directory." }
+        require(architecture.isNotBlank() && architecture.length <= MAX_ARCHITECTURE_LENGTH) {
+            "Model architecture metadata is outside supported bounds."
+        }
         val canonicalPath = canonicalFile.path
+        qwen3NoThinking = false
         mutableState.value = State.LOADING
         try {
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
             if (result != RESULT_OK) throw NativeInferenceException(result)
+            qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
             mutableState.value = State.READY
         } catch (failure: Throwable) {
             mutableState.value = if (failure is CancellationException) State.INITIALIZED else State.ERROR
@@ -93,17 +100,35 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                             check(!closed) { "Inference engine is closed." }
                             nativeResetCancellation(handle)
                         }
+                        val generatedBytes = ByteArrayOutputStream()
+                        var generatedByteCount = 0
                         val result = nativeGenerate(
                             handle,
                             promptBytes,
                             maximumTokens,
+                            qwen3NoThinking,
                             TokenCallback { bytes ->
                                 if (bytes.isNotEmpty()) {
-                                    val sent = trySend(String(bytes, StandardCharsets.UTF_8))
-                                    if (sent.isFailure) requestNativeCancellation()
+                                    check(bytes.size <= MAX_OUTPUT_BYTES - generatedByteCount) {
+                                        "Native output exceeded the Kotlin safety limit."
+                                    }
+                                    generatedBytes.write(bytes)
+                                    generatedByteCount += bytes.size
                                 }
                             }
                         )
+                        if (result == RESULT_OK || result == RESULT_OUTPUT_LIMIT) {
+                            val rawOutput = String(generatedBytes.toByteArray(), StandardCharsets.UTF_8)
+                            val userFacingOutput = org.forma.prototype.Qwen3OutputFilter.filter(rawOutput)
+                            if (userFacingOutput.isBlank()) {
+                                unloadNativeSafely()
+                                terminalState = State.ERROR
+                                this@callbackFlow.close(NativeInferenceException(RESULT_NO_USER_FACING_OUTPUT))
+                                return@launch
+                            }
+                            val sent = trySend(userFacingOutput)
+                            if (sent.isFailure) requestNativeCancellation()
+                        }
                         when (result) {
                             RESULT_OK -> this@callbackFlow.close()
                             RESULT_CANCELLED -> {
@@ -230,6 +255,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         handle: Long,
         promptBytes: ByteArray,
         maximumTokens: Int,
+        qwen3NoThinking: Boolean,
         callback: TokenCallback
     ): Int
     private external fun nativeCancel(handle: Long)
@@ -245,8 +271,12 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         const val MAX_MODEL_BYTES = 1_500_000_000L
         const val MAX_PROMPT_BYTES = 8 * 1024
         const val MAX_OUTPUT_TOKENS = 128
+        private const val MAX_OUTPUT_BYTES = 16 * 1024
+        private const val MAX_ARCHITECTURE_LENGTH = 128
         private const val RESULT_OK = 0
         private const val RESULT_CANCELLED = 4
-        private const val RESULT_CLEANUP_FAILED = 9
+        private const val RESULT_CLEANUP_FAILED = 10
+        private const val RESULT_NO_USER_FACING_OUTPUT = 9
+        private const val RESULT_OUTPUT_LIMIT = 6
     }
 }

@@ -15,6 +15,7 @@ public final class GgufMetadataReaderSelfTest {
         Path root = Files.createTempDirectory("forma-gguf-metadata-test-");
         try {
             validMetadataAndArraysAreRead();
+            qwen3OutputFilterSuppressesInternalReasoning();
             qwenSizedTokenizerArrayIsAccepted();
             truncatedMetadataFailsClosed(root);
             duplicateKeysAreRejected(root);
@@ -33,6 +34,20 @@ public final class GgufMetadataReaderSelfTest {
                 });
             }
         }
+    }
+
+    private static void qwen3OutputFilterSuppressesInternalReasoning() {
+        check("A concise answer.".equals(Qwen3OutputFilter.filter("<think>private reasoning</think>A concise answer.")),
+                "internal reasoning is removed");
+        check("First answer. Second answer.".equals(Qwen3OutputFilter.filter(
+                "<think>first thought</think>First answer.<think>second thought</think>Second answer.")),
+                "multiple reasoning blocks are removed");
+        check("Plain response.".equals(Qwen3OutputFilter.filter("  Plain response.  ")),
+                "ordinary output is preserved");
+        check(Qwen3OutputFilter.filter("<think>reasoning only</think>").isEmpty(),
+                "reasoning-only output becomes empty");
+        expectIllegalArgument(() -> Qwen3OutputFilter.filter("<think>unfinished reasoning"));
+        expectIllegalArgument(() -> Qwen3OutputFilter.filter("orphan</think> text"));
     }
 
     private static void validMetadataAndArraysAreRead() throws Exception {
@@ -189,6 +204,11 @@ public final class GgufMetadataReaderSelfTest {
     private static void expectIo(IoAction action) {
         try { action.run(); throw new AssertionError("Expected IOException"); }
         catch (IOException expected) { assertions++; }
+    }
+
+    private static void expectIllegalArgument(Runnable action) {
+        try { action.run(); throw new AssertionError("Expected IllegalArgumentException"); }
+        catch (IllegalArgumentException expected) { assertions++; }
     }
 
     private static void check(boolean condition, String message) {
