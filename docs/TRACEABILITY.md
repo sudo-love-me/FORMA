@@ -83,23 +83,9 @@ The following identifiers are implementation traceability labels, **not new FRM 
 **Current verification boundary (29 December 2026):** Android CI run [#52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed on application-code commit `431f5f9b05b956610401b1746f7805a13f24d7d9`. The current branch head is documentation-only commit `54ba1a9fc01261a2855f65b0089a69feaf5fffdc`, whose exact-head workflow remains queued. Build, JVM unit tests, lint, emulator instrumentation, install/launch, dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in configuration is unavailable; OSV scans `app/gradle.lockfile` only. Samsung Galaxy A33/A07 physical-device persistence, hardware-backed Keystore, camera/provider, accessibility, motion and interaction acceptance remain outstanding. PR #87 is open/draft/unmerged.
 
 
-## Hybrid online research architecture traceability
+## Local AI and YouTube source traceability
 
-The following identifier is an implementation traceability label, not a new FRM requirement. PR #91 records the architecture and governance boundaries. Initial browser/search handoff and source intake are implemented separately in draft PR #94; provider retrieval and local-model synthesis remain unimplemented.
-
-| Implementation ID | Authorized behavior | Design evidence | Verification evidence | Status |
+| Implementation ID | Authorized behavior | Design evidence | Verification / remaining decision | Status |
 |---|---|---|---|---|
-| RSRCH-001 | Local-first research orchestration; visible user-controlled Research Online action; automatic research off by default; explicit query preview; user-shared sources treated as untrusted; no silent document transfer or cloud inference. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0011-hybrid-online-research.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`; `docs/SECURITY_PRIVACY.md`. | PR #91 exact-head Android CI run [#1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271) passed on the preceding documentation head `8e29310c4f21453a6625afd2fd86dd3364b85da8`. | Design documented; application implementation not started. |
-
-
-## General web-search provider feasibility
-
-| Implementation ID | Authorized behavior | Evidence | Verification / remaining decision | Status |
-|---|---|---|---|---|
-| RSRCH-004 | Assess general web-search provider feasibility against zero-spend, provider terms, privacy, credentials and security constraints without enabling network access. | `docs/22-web-search-provider-evaluation.md`; ADR-0011. | Official provider documentation reviewed on 30 December 2026. No provider selected; founder approval is required before changing the no-provider/no-INTERNET boundary. | Assessment documented; in-app retrieval not approved or implemented. |
-
-
-| RSRCH-004 follow-up | Evaluate Google Programmable Search Element against general-web coverage, result reuse, provider terms, Android embedding, privacy and zero-spend requirements. | `docs/22-web-search-provider-evaluation.md`; ADR-0011. | Official Google documentation and Terms of Service reviewed 30 December 2026. Standard element is free but ad-supported and limited to 50 domains / 5,000 URL patterns; new engines are domain-scoped; JSON API closed to new customers; result caching/modification/indexing restricted. | Rejected for general in-app search/source ingestion; possible narrow website-search use requires separate founder approval and terms confirmation. No network code added. |
-
-
-| RSRCH-004 follow-up | Evaluate keyless no-card search options for a controlled in-app POC. | `docs/22-web-search-provider-evaluation.md`; ADR-0011. | You.com keyless MCP: 100 queries/day, no key/account/card, but AUP imposes developer/end-user obligations and free tier lacks enterprise ZDR; default retention period is not fixed in public docs. Firecrawl keyless MCP has per-IP caps and commercial-use/retention concerns. LangSearch needs a secret API key and therefore an approved backend. | You.com recommended for limited POC only; founder approval required before network integration. No app code/permission changed. |
+| AI-LOCAL-001 | App-wide, progressively rolled-out on-device inference using a FORMA-owned task boundary; no cloud inference or silent network fallback. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`. | Runtime/model selection, model provenance, install-time packaging, quality, resource and privacy gates remain open. PR #93 is an isolated prototype, not production integration. | Architecture documented; production AI not approved. |
+| YT-SOURCE-001 | Preserve the existing YouTube feature as a separate, user-initiated metadata/player capability; no scraping, audiovisual downloading or unauthorised caption extraction. | `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`; `docs/SECURITY_PRIVACY.md`. | Exact endpoint-policy approval and implementation security tests remain required. No general web research is authorized. | Scope retained; implementation/verification gates remain. |

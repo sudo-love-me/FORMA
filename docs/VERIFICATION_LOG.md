@@ -71,7 +71,7 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **No physical-device result is inferred from CI.**
 
 
-## Draft PR #91 — hybrid online research architecture
+## Historical PR #91 — hybrid online research architecture (superseded)
 
 - **Workflow:** [Android CI run #1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271)
 - **Exact PR head tested:** `8e29310c4f21453a6625afd2fd86dd3364b85da8` — documentation-only commit on `docs/bundled-local-ai-network-architecture`.
@@ -102,9 +102,14 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
 
 
-## Provider assessment follow-up — keyless search options
+## Historical provider assessment — keyless search options (superseded; no integration)
 
 - **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
 - **Recommendation:** You.com keyless MCP is the leading candidate for a founder-approved limited POC, not a production provider. Its AUP/end-user terms and free-tier retention posture require explicit review.
 - **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
 - **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.
+
+
+## PR #91 — founder scope reconciliation
+
+The founder cancelled Research Online and general web-search integration while directing that the existing YouTube functionality be retained. The PR is being re-scoped to preserve the local-AI architecture, bundled-model decision, runtime evaluation, and the separate YouTube security boundary. The hybrid-research ADR and provider-feasibility document are removed; architecture, roadmap, security and traceability references are reconciled. Historical CI runs above apply only to their recorded earlier commits. The revised head requires a new exact-head Android CI run; no prior run is carried forward as verification of this change.

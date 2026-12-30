@@ -97,17 +97,16 @@ Production integration of a third-party engine requires:
 
 PR #52 proposes a Kotlin/Compose workbook UI, bounded XLSX import/export, a formula evaluator, workbook-wide resource budgets, and Keystore-backed recovery. This is not yet part of the approved main-branch architecture. Rust/GridCraft remains an isolated evaluation candidate in PRs #55 and #56; no production dependency is approved.
 
-## Local Intelligence and network adapter architecture — approved direction
+## Local Intelligence and YouTube source boundary — approved direction
 
-The founder approved app-wide FORMA Intelligence and bundled local-model delivery with the Android app installation. This is a product/delivery decision, not production approval of a runtime or model.
+The founder approved app-wide FORMA Intelligence and bundled local-model delivery with the Android app installation. This is a product/delivery decision, not production approval of a runtime or model. Cloud inference and general web research are outside the approved architecture.
 
 Add these logical components behind FORMA-owned interfaces:
 1. AI task API: typed requests/results; no runtime-specific types exposed to feature modules.
 2. Policy/orchestration: global and per-module enablement, explicit user invocation, input-size limits, context minimisation, cancellation, deadlines and output validation.
 3. Local inference adapter: llama.cpp prototype first under ADR-001, with LiteRT-LM challenger evaluation; no module calls native APIs directly.
 4. Model pack/staging service: resolve installed AI pack, stream to app-private temporary file if required, enforce exact size and SHA-256, atomically promote verified file, and handle low storage/update/process death.
-5. Network source adapter: narrowly scoped HTTPS clients for user-initiated metadata and thumbnails; no generic unrestricted URL fetcher.
-6. YouTube source adapter: strict URL parser, oEmbed metadata, validated thumbnail host and official embedded-player launch. No audiovisual downloading, scraping or unauthorised captions retrieval.
+5. YouTube source adapter: strict URL parser, reviewed fixed HTTPS metadata/thumbnail endpoint, validated thumbnail host and official-player launch. No general web research, generic URL fetcher, audiovisual downloading, scraping or unauthorised captions retrieval.
 7. Result review/application: source references where available; generated output remains a suggestion until user accepts it.
 
 The model is not loaded at application startup. Core editing, file access, save/export and recovery remain functional when AI is disabled, the model is unavailable, or the device cannot run it. Specialist OCR/vision/embedding models require separate task, licence, packaging and benchmark decisions.

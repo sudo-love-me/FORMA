@@ -1,4 +1,4 @@
-# ADR-0010: Bundle FORMA Local Intelligence and establish app-wide task boundary
+# ADR-0010: Bundle FORMA Local Intelligence and retain a narrow YouTube source boundary
 
 - **Status:** Accepted founder product/delivery direction; production runtime and model remain unapproved
 - **Date:** 29 December 2026
@@ -35,11 +35,11 @@ ADR-001 continues to select llama.cpp for the first isolated prototype only. Lit
 
 Initial model candidates for controlled evaluation are Qwen3-0.6B Q4_K_M GGUF and Qwen3-1.7B Q4_K_M GGUF. Published model cards indicate Apache-2.0 licensing; exact quantized artefact provenance, revision, tokenizer, licence notices, checksum and redistribution rights must be independently verified. Neither candidate is approved for distribution.
 
-### Narrow internet source access
+### Narrow YouTube source boundary
 
-Add network access only for explicit user-initiated source retrieval. The first candidate is YouTube metadata/thumbnail retrieval through fixed HTTPS endpoints and playback through the official embedded player. Do not add a generic unrestricted URL-fetching service.
+The only approved network-facing product direction in this ADR is the existing, narrowly scoped YouTube source feature: user-initiated metadata/thumbnail retrieval through fixed, reviewed HTTPS endpoints and playback through the official YouTube player. This does not authorize general web research, a search provider, arbitrary URL fetching, prompt retrieval, or document-content transfer.
 
-The app must not scrape YouTube, use unofficial transcript extractors, or download/cache YouTube audiovisual content for offline playback without prior written approval. YouTube's captions.download method requires permission to edit the video's captions. Lecture Studio must accept user-provided transcripts/caption files and creator-authorised material, then process that material locally.
+The app must not scrape YouTube, use unofficial transcript extractors, or download/cache YouTube audiovisual content for offline playback without prior written approval. User-provided and creator-authorised transcripts are processed locally. YouTube's captions.download method requires permission to edit the video's captions. Lecture Studio must accept user-provided transcripts/caption files and creator-authorised material, then process that material locally.
 
 ### Privacy and failure boundary
 
@@ -58,7 +58,7 @@ Prompts, transcripts, selected document text, embeddings and generated output re
 
 ## Security, privacy and operational consequences
 
-- Adds a network trust boundary requiring strict URL parsing, fixed endpoints, HTTPS, redirect/host allowlists, response byte/time limits, JSON validation and bounded image decoding.
+- The YouTube feature adds a narrow network trust boundary requiring strict URL parsing, fixed endpoints, HTTPS, redirect/host allowlists, response byte/time limits, JSON validation and bounded image decoding. No general research client is permitted.
 - Adds a third-party model supply-chain boundary requiring immutable provenance, licence review, digest verification and release provenance.
 - Adds native inference attack surface and resource exhaustion risk; enforce bounded context/output, single-session concurrency initially, cancellation, lifecycle cleanup, memory and thermal safeguards.
 - Install-time AI-pack staging may require additional temporary storage. The exact overhead must be measured on target devices.
@@ -74,7 +74,7 @@ Prompts, transcripts, selected document text, embeddings and generated output re
 4. Record quality, factual preservation, groundedness, abstention, structured-output validity, latency, memory, battery, thermal, crash, cancellation and offline network evidence.
 5. Review exact model artefact licence, tokenizer, quantisation, provenance, source revision, checksum and redistribution notices.
 6. Prototype install-time AI-pack staging, hash verification, low-storage handling, process-death recovery, update behavior and local bundletool testing.
-7. Add network URL fuzzing, redirect/host allowlist tests, oversized/malformed metadata tests, image decode bounds and offline failure tests.
+7. For the YouTube feature only, add URL fuzzing, redirect/host allowlist tests, oversized/malformed metadata tests, image decode bounds and offline failure tests.
 8. Prove no prompt, transcript, document text, embedding or generated output is transmitted.
 9. Keep app-wide AI disabled by default until the model is loaded and the user explicitly invokes a supported task.
 10. Update the release and distribution decision separately before any Play publication or spending.
@@ -102,3 +102,8 @@ The YouTube oEmbed endpoint is a candidate, not an approved official YouTube Dat
 If embedding the player in Android WebView, implement YouTube's required client identity/referrer behavior and preserve player controls and YouTube branding. If this cannot be verified, open the official YouTube app or system browser.
 
 The inspected repository uses Android Gradle Plugin 9.5.3 and Gradle 9.6.0. Google documents an AGP minimum of 8.8 for AI packs; this does not prove compatibility with the repository's exact plugin/Gradle versions. A reproducible prototype must verify plugin compatibility and bundletool local testing before any dependency or workflow change.
+
+
+## Explicitly excluded network capabilities
+
+This ADR does not authorize general web search, Research Online, browser-mediated source ingestion, generic web retrieval, cloud AI, remote inference, or transmission of prompts/document content. The existing YouTube feature remains a separate user-initiated source/player capability under the restrictions above. Any change to this boundary requires a new founder decision and a separate security/data-flow review.

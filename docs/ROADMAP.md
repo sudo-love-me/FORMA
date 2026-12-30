@@ -92,9 +92,9 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [ ] Benchmark candidate runtimes and appropriately licensed quantised models on low-, mid-, and high-tier Android devices.
 - [ ] Pilot one user-invoked on-device task after quality, resource, privacy, security, and licence gates pass.
 - [ ] Expand local task-specific assistance across modules where measurable value is demonstrated.
-- [ ] Consider optional cloud adapters only after local workflows exist; require explicit per-request consent and never silently fall back.
+- [x] Keep AI inference local-only; no cloud adapter or remote fallback is approved.
 
-Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, a model download, an account, or a network connection. Cloud processing is off by default and requires explicit user choice and consent for each document-content transfer.
+Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, an account, or a network connection. Prompts and document content remain on-device; cloud processing and general web research are not approved.
 
 ### Local AI evaluation deliverable
 - [x] Define runtime/model evaluation framework and candidate comparison.
@@ -157,16 +157,6 @@ Next work:
 The zero-spending constraint and absence of production distribution approval remain unchanged. Play for On-device AI is currently documented as beta; do not create a paid developer account or publish without a separate founder decision.
 
 
-### Stage 9 — Hybrid online research (founder-selected direction C)
+## Network scope clarification — YouTube only
 
-- [ ] Keep local inference as the default reasoning and synthesis engine.
-- [ ] Add an off-by-default automatic-research setting; only an approved provider may run automatically after explicit opt-in.
-- [ ] Add a visible Research Online action with exact query/scope preview and cancellation.
-- [ ] Evaluate a zero-credential browser-mediated search handoff and explicit user sharing of selected source text.
-- [ ] Select and review a compliant general search provider before implementing in-app automatic retrieval.
-- [ ] Preserve source URLs, publisher/domain, retrieval time, attribution, uncertainty and conflicting evidence in generated answers.
-- [ ] Add prompt-injection, data-minimisation, malformed-response, offline and network-boundary tests.
-- [ ] Keep private document content out of research requests unless the user explicitly selects and confirms the exact excerpt.
-- [ ] Do not add cloud inference, generic scraping, embedded API credentials or paid services without separate approval.
-
-The selected product direction is hybrid; provider selection and implementation are still gated. Browser-mediated research does not constitute automatic in-app retrieval.
+The founder has cancelled the proposed Research Online/general web-search feature. Preserve the existing YouTube functionality and its separate metadata/player boundary; do not add general search, browser-mediated source ingestion, a generic URL fetcher, or cloud inference. Any future change requires a new founder decision and security/data-flow review.
