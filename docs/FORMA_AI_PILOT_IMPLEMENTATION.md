@@ -54,7 +54,7 @@
 
 - Added `FormaResearchImportActivity` as a dedicated, exported Android Sharesheet target restricted to `ACTION_SEND` and `text/plain`.
 - The receive boundary accepts only the expected plain-text extra and rejects streams, data URIs and ClipData payloads. It revalidates action and MIME type at runtime.
-- Added `FormaResearchImportPolicy` with a 10,000 UTF-16-code-unit cap, 40 KiB byte cap, bounded title/URL metadata, blank/control-character rejection, well-formed UTF-16 validation and strict HTTPS URL metadata parsing.
+- Added `FormaResearchImportPolicy` with a 16,000 UTF-16-code-unit cap, 40 KiB byte cap, bounded title/URL metadata, blank/control-character rejection, well-formed UTF-16 validation and strict HTTPS URL metadata parsing.
 - A URL-only share is displayed as a link-only item. FORMA does not open or fetch it; the user is told to share selected page text or paste an excerpt.
 - Imported text is previewed and requires explicit confirmation. It remains in Activity/Compose memory only and is discarded when the screen closes. No persistence, logging, network call, cloud transfer or inference call is performed.
 - Added a Research section to Unified Home explaining the browser → Share → FORMA workflow and the current absence of local AI synthesis.
