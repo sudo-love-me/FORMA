@@ -23,3 +23,17 @@ No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, 
 ## Verification
 
 `ResearchContractsTest` covers query bounds and control characters, source identifier/timestamp validation, URL-only and text-only sources, URL scheme/authority/credential/port validation, and oversized/malformed fields.
+
+## Browser handoff and source inbox
+
+- Home > Quick tools includes **Research Online** and opens a dedicated screen.
+- A query is validated and shown verbatim in a confirmation dialog before Android's search-app chooser receives it through `ACTION_WEB_SEARCH`. FORMA does not fetch search results or page contents.
+- Android `ACTION_SEND` with `text/plain` is accepted only as an explicit user share. The incoming text is shown in a preview dialog and is added only after the user confirms.
+- Users may also paste selected text or an HTTPS URL. No clipboard is read automatically.
+- HTTPS URLs are metadata only. Non-HTTPS strings are retained as untrusted text, never opened or fetched.
+- The source inbox is session-only and is cleared when the screen/activity is recreated. This intentionally avoids introducing unreviewed persistence of user-shared source content.
+- The screen does not pass sources to the local model yet. Source-to-model integration requires a separate prompt-injection and context-boundary review.
+
+## Verification
+
+`ResearchContractsTest` covers query and source bounds, explicit HTTPS shares, non-HTTPS text treatment, paste origin, invalid timestamps and malformed fields. UI, chooser behavior and cross-app share handling still require Android instrumentation and physical-device acceptance.

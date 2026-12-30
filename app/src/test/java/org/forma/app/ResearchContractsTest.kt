@@ -120,4 +120,48 @@ class ResearchContractsTest {
             )
         }
     }
+    @Test
+    fun acceptsExplicitHttpsLinkShareAsUrlMetadataOnly() {
+        val source = ResearchSourceFactory.fromExplicitShare(
+            ResearchShareDraft("https://example.com/article", "Example article"),
+            100L
+        )
+        assertEquals("https://example.com/article", source.url)
+        assertEquals("", source.excerpt)
+        assertEquals("Example article", source.title)
+        assertEquals(ResearchSourceOrigin.BROWSER_SHARE, source.origin)
+    }
+
+    @Test
+    fun treatsNonHttpsSharedContentAsUntrustedTextRatherThanFetchingIt() {
+        val source = ResearchSourceFactory.fromExplicitShare(
+            ResearchShareDraft("http://example.com/article"),
+            100L
+        )
+        assertEquals(null, source.url)
+        assertEquals("http://example.com/article", source.excerpt)
+    }
+
+    @Test
+    fun userPasteIsMarkedSeparatelyAndRemainsTextOnly() {
+        val source = ResearchSourceFactory.fromUserPaste("Selected paragraph", 100L)
+        assertEquals(ResearchSourceOrigin.USER_PASTE, source.origin)
+        assertEquals("Selected paragraph", source.excerpt)
+        assertEquals(null, source.url)
+    }
+
+    @Test
+    fun rejectsOversizedOrEmptyShareDrafts() {
+        assertThrows(IllegalArgumentException::class.java) { ResearchShareDraft(" ") }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft("x".repeat(ResearchSourceValidator.MAX_EXCERPT_CHARS + 1))
+        }
+    }
+
+    @Test
+    fun rejectsNegativeShareTimestamp() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchSourceFactory.fromExplicitShare(ResearchShareDraft("text"), -1L)
+        }
+    }
 }

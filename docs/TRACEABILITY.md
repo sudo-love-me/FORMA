@@ -88,3 +88,10 @@ The following identifiers are implementation traceability labels, **not new FRM 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
 | RSRCH-002 | Represent a user-confirmed research query and explicitly shared/pasted source as bounded, untrusted data without network dispatch. | `app/src/main/java/org/forma/app/ResearchContracts.kt`; `docs/RESEARCH_SOURCE_CONTRACTS.md`. | `ResearchContractsTest` covers query/source boundaries and invalid URL forms; exact-head CI evidence will be added after the PR head completes. | Domain contract implemented; UI, persistence and provider remain unimplemented. |
+
+
+## Research Online UI traceability
+
+| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
+|---|---|---|---|---|
+| RSRCH-003 | Place Research Online in Home Quick tools; show query preview and confirmation before external search handoff; preview user-shared text before session-only source intake. | `app/src/main/java/org/forma/app/FormaHomeScreen.kt`; `app/src/main/java/org/forma/app/ResearchOnlineScreen.kt`; `app/src/main/java/org/forma/app/MainActivity.kt`; `app/src/main/AndroidManifest.xml`; `docs/RESEARCH_SOURCE_CONTRACTS.md`. | Unit tests cover source intake validation. Exact-head CI pending. Android Sharesheet and chooser behavior require physical-device validation. | Implemented; device acceptance pending. |
