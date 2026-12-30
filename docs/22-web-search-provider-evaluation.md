@@ -72,3 +72,33 @@ A provider choice alone does not authorize implementation. Complete a provider-s
 ## 7. Decision boundary
 
 This document is an engineering assessment, not a product approval. The current ADR-0011 remains authoritative: no general provider, API credential, backend, scraping, unrestricted URL fetcher or Android `INTERNET` permission is approved. The founder must approve any change to those boundaries.
+
+
+## Google Programmable Search Element — detailed review (30 December 2026)
+
+### What is genuinely free
+
+Google documents the Standard Programmable Search Element as a free client-side JavaScript widget with no daily query limit. The Standard offering displays ads and supports up to 50 distinct domains / 5,000 URL patterns. The ad-free offering is limited to eligible nonprofits; FORMA has no established nonprofit legal status, so that offering is not assumed to be available. Sources: [Programmable Search Engine versions](https://support.google.com/programmable-search/answer/9069107), [Programmable Search Element Control API](https://developers.google.com/custom-search/docs/element).
+
+### Why it does not meet FORMA's general research requirement
+
+1. **New engines are no longer general-web engines.** Google's 20 January 2026 product update states that new engines must use the “Sites to search” feature. The former “Search the entire web” configuration is not available for newly created engines. Existing engines may retain that mode only through 1 January 2027. A new FORMA engine created now would therefore be a restricted-domain search engine, not general web search. Source: [Google's 20 January 2026 product update](https://programmablesearchengine.googleblog.com/2026/01/updates-to-our-web-search-products.html).
+2. **It is a rendered widget, not a supported result-data API.** The Search Element loads Google's JavaScript and renders Google's search box/results UI. The separate Custom Search JSON API is closed to new customers. The Search Element does not provide FORMA with a supported general JSON result feed for its own result cards or local-model context. Sources: [Element Control API](https://developers.google.com/custom-search/docs/element), [Custom Search JSON API status](https://developers.google.com/custom-search/v1/overview).
+3. **The terms restrict result handling.** The current terms define the “Site” as the website where the code renders the search box. They prohibit framing, caching or modifying results except as expressly permitted, prohibit crawling/indexing/storing service results, require Google attribution and require display of advertising where present. The terms also restrict accessing/incorporating the service through means other than the defined Site, except as expressly permitted. A native Android WebView embedding is not established as an approved use by the reviewed documentation; it must not be assumed compliant. Source: [Programmable Search Engine Terms of Service](https://support.google.com/programmable-search/answer/1714300).
+4. **It cannot safely feed FORMA's source pipeline.** Because results cannot be cached, transformed into FORMA-owned result cards, or used as a stored/local-model corpus under the reviewed terms, this widget does not meet the requirement to collect attributed sources and synthesize them locally. Search results may also contain ads that must remain displayed.
+5. **The user query leaves the device.** The widget sends queries to Google's network. Any future use would need a visible Google provider notice, exact-query confirmation, privacy disclosure and a provider-specific data-flow review.
+
+### Recommendation and decision
+
+**Do not adopt Google Programmable Search Element as FORMA's general in-app search provider.** It is a free, ad-supported, domain-focused website widget, not a general-web search API or an extractable source feed. It could be reconsidered only for a separately approved, narrow website-search feature, after confirming that the intended Android embedding method is permitted by Google's current terms. No engine has been created and no Google account, project, billing profile or API key has been configured.
+
+This assessment does not authorize a WebView, Android `INTERNET` permission, JavaScript execution, provider account creation, or network implementation. The current no-provider/no-network decision remains in force.
+
+### What remains viable under the current zero-spending constraint
+
+- Keep the explicit external-browser search handoff and manual user-controlled source sharing in PR #94. Be transparent that this is not in-app search.
+- Continue evaluating a truly no-cost, no-card, terms-compliant general search API. No reviewed candidate currently qualifies.
+- A self-hosted metasearch service such as SearXNG is an architectural alternative, not a zero-cost provider by itself: it requires maintained hosting, outbound network access, abuse controls, privacy policy and operational ownership. No hosting or third-party public instance is approved.
+- A specialist reference adapter (for example, Wikimedia) could be evaluated separately, but it would not satisfy general web search.
+
+A compliant provider and its data-flow controls are prerequisites for the integrated search-results/source-reader/local-synthesis experience. Do not substitute a website wrapper, scrape search HTML, or treat a public metasearch instance as trusted infrastructure.
