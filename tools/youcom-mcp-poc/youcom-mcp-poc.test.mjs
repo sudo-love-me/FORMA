@@ -101,7 +101,7 @@ test('synthetic POC discovers tools, searches, extracts and validates officehold
   assert.equal(summary.extractionSucceeded, true);
   assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
   assert.deepEqual(requests[1].params.arguments, {
-    query: 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
+    query: 'site:gov.ph Who is the current President of the Philippines? Prioritize the official Presidential Communications Office source and identify the current office holder.',
   });
   assert.deepEqual(requests[1].params._meta['com.you.com/search'], {
     count: 5, country: 'PH', language: 'EN', safesearch: 'strict',
