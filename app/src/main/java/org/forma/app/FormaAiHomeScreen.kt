@@ -1,6 +1,9 @@
 package org.forma.app
 
+import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -26,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -163,6 +168,9 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
     var selectedWorkText by remember { mutableStateOf<String?>(null) }
     var isWorkLoading by remember { mutableStateOf(false) }
     var workStatus by remember { mutableStateOf<String?>(null) }
+    var researchQuery by remember { mutableStateOf("") }
+    var researchStatus by remember { mutableStateOf<String?>(null) }
+    var showResearchDisclosure by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
@@ -426,16 +434,97 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                 muted = muted
             ) {
                 Text(
-                    "Search in your browser, then use Share → FORMA to import selected page text.",
+                    "Search opens outside FORMA. Only the query below is sent to the search app you choose; " +
+                        "your Study Studio notes and selected work documents are not attached.",
                     color = foreground,
                     style = MaterialTheme.typography.bodyMedium
                 )
+                OutlinedTextField(
+                    value = researchQuery,
+                    onValueChange = {
+                        researchQuery = it.take(FormaResearchQueryPolicy.MAX_QUERY_CHARS)
+                        researchStatus = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("What do you want to research?") },
+                    supportingText = { Text("Up to ${FormaResearchQueryPolicy.MAX_QUERY_CHARS} characters. Do not enter private or sensitive information.") },
+                    singleLine = true,
+                    maxLines = 1
+                )
+                Button(
+                    onClick = {
+                        val validated = FormaResearchQueryPolicy.validate(researchQuery)
+                        if (validated == null) {
+                            researchStatus = "Enter a valid search query without control characters."
+                        } else {
+                            researchQuery = validated
+                            showResearchDisclosure = true
+                            researchStatus = null
+                        }
+                    },
+                    enabled = researchQuery.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = FormaAiPalette.Rust)
+                ) {
+                    Text("Search online")
+                }
                 Text(
-                    "FORMA previews shared text before accepting it. Link-only shares are not downloaded. " +
-                        "Research content stays temporary on this screen, and local AI synthesis is not configured yet.",
+                    "After reviewing a page in your browser, use Share → FORMA to import selected text. " +
+                        "FORMA previews it before acceptance. Link-only shares are not downloaded. " +
+                        "Research text remains temporary; local AI synthesis is not configured yet.",
                     color = muted,
                     style = MaterialTheme.typography.bodySmall
                 )
+                researchStatus?.let {
+                    Text(it, color = muted, style = MaterialTheme.typography.bodySmall)
+                }
+                if (showResearchDisclosure) {
+                    AlertDialog(
+                        onDismissRequest = { showResearchDisclosure = false },
+                        title = { Text("Search outside FORMA?") },
+                        text = {
+                            Text(
+                                "FORMA will open the Android search chooser with your query. " +
+                                    "The search app or provider you select may receive and retain the query, " +
+                                    "your IP address and other data under its own policies. FORMA does not " +
+                                    "send your documents or notes. Your internet provider may charge for data. " +
+                                    "Continue only if this query contains no private or sensitive information."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showResearchDisclosure = false
+                                    val query = FormaResearchQueryPolicy.validate(researchQuery)
+                                    if (query != null) {
+                                        try {
+                                            val searchIntent = Intent(Intent.ACTION_WEB_SEARCH).apply {
+                                                putExtra(SearchManager.QUERY, query)
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(searchIntent, "Choose search app")
+                                            )
+                                            researchStatus = "Search opened outside FORMA. Review sources before sharing text back."
+                                        } catch (_: ActivityNotFoundException) {
+                                            researchStatus = "No compatible search app was found. Open your browser and search manually."
+                                        } catch (_: SecurityException) {
+                                            researchStatus = "The selected search app could not be opened. Open your browser and search manually."
+                                        }
+                                    } else {
+                                        researchStatus = "The query changed and is no longer valid. Review it and try again."
+                                    }
+                                }
+                            ) {
+                                Text("Continue")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showResearchDisclosure = false }) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
+                }
             }
 
             Card(
