@@ -25,7 +25,7 @@ data class ResearchQuery(val text: String) {
 }
 
 enum class ResearchSourceOrigin {
-    BROWSER_SHARE,
+    ANDROID_SHARESHEET,
     USER_PASTE
 }
 
@@ -113,7 +113,7 @@ internal object ResearchSourceValidator {
 data class ResearchShareDraft(
     val text: String,
     val title: String = "",
-    val origin: ResearchSourceOrigin = ResearchSourceOrigin.BROWSER_SHARE
+    val origin: ResearchSourceOrigin = ResearchSourceOrigin.ANDROID_SHARESHEET
 ) {
     init {
         require(text.isNotBlank()) { "Shared research text is empty." }

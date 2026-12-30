@@ -34,7 +34,7 @@ class ResearchContractsTest {
     fun acceptsHttpsSourceAndUserSharedText() {
         val source = ResearchSource(
             id = UUID.randomUUID().toString(),
-            origin = ResearchSourceOrigin.BROWSER_SHARE,
+            origin = ResearchSourceOrigin.ANDROID_SHARESHEET,
             url = "https://example.com/research/article",
             title = "Research article",
             publisher = "Example Publisher",
@@ -129,7 +129,7 @@ class ResearchContractsTest {
         assertEquals("https://example.com/article", source.url)
         assertEquals("", source.excerpt)
         assertEquals("Example article", source.title)
-        assertEquals(ResearchSourceOrigin.BROWSER_SHARE, source.origin)
+        assertEquals(ResearchSourceOrigin.ANDROID_SHARESHEET, source.origin)
     }
 
     @Test
