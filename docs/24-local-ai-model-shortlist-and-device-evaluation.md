@@ -38,7 +38,7 @@ The supplied Galaxy A07 inventory is:
 
 The device OS version is above the prototype minSdk 33. Exact API level, SoC, ABI, free storage and live available memory are still required. The reported 60% usage is a point-in-time UI reading, not a reliable estimate of memory available to the inference process.
 
-The current prototype memory preflight requires model file size plus 512 MiB of available-memory headroom. This is advisory, not an OOM guarantee. Do not bypass or weaken it for a larger model.
+The current prototype memory preflight requires model file size plus 768 MiB of available-memory headroom. This is advisory, not an OOM guarantee. Do not bypass or weaken it for a larger model.
 
 Evaluation order:
 1. Qwen3 0.6B Q4_K_M baseline, using the exact CI artifact hash.
