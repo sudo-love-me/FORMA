@@ -275,4 +275,9 @@ Before Batch C:
 
 **Not approved by this document:** paid services, hosted infrastructure, public SearXNG default, cloud AI, unrestricted browsing, production model/runtime, production distribution or automatic document uploads.
 
-**Implementation status:** planning only. No application code, Android permission, dependency, production inference integration or release capability is claimed by this document.
+**Implementation status (30 December 2026):**
+- Batch A research and architecture are recorded in this document.
+- Batch B source-import prototype is implemented on draft PR #95, branch `feature/forma-ai-pilot-shell`. The exact Batch B head `8750ae6430b77ec8938c8cb42d23f9b00305c211` passed Android CI #1556 (run `52689668601`).
+- Batch C1 external search handoff is implemented on the same draft PR. It uses Android `ACTION_WEB_SEARCH` only after explicit in-app disclosure and confirmation. The exact current PR #95 head is `7ec27db4a8578b03e1410684efa3198a169c835f`; Android CI #1559 (run `52691011310`) is pending.
+- No direct network client, `INTERNET` permission, paid search service, hosted backend, URL fetching, cloud inference or production model/runtime integration is implemented.
+- Physical-device verification of browser/search chooser behavior and Sharesheet compatibility remains outstanding.
