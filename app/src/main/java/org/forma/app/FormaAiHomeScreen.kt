@@ -442,7 +442,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                 OutlinedTextField(
                     value = researchQuery,
                     onValueChange = {
-                        researchQuery = it.take(FormaResearchQueryPolicy.MAX_QUERY_CHARS)
+                        researchQuery = FormaResearchQueryPolicy.limitInput(it)
                         researchStatus = null
                     },
                     modifier = Modifier.fillMaxWidth(),
