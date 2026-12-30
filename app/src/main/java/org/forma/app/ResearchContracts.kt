@@ -110,7 +110,11 @@ internal object ResearchSourceValidator {
 }
 
 /** User-provided text received through Android's explicit Sharesheet handoff. */
-data class ResearchShareDraft(val text: String, val title: String = "") {
+data class ResearchShareDraft(
+    val text: String,
+    val title: String = "",
+    val origin: ResearchSourceOrigin = ResearchSourceOrigin.BROWSER_SHARE
+) {
     init {
         require(text.isNotBlank()) { "Shared research text is empty." }
         require(text.length <= ResearchSourceValidator.MAX_EXCERPT_CHARS) { "Shared research text exceeds the supported limit." }
@@ -131,7 +135,7 @@ internal object ResearchSourceFactory {
         val isUrl = ResearchSourceValidator.isValidHttpsSourceUrl(content)
         return ResearchSource(
             id = UUID.randomUUID().toString(),
-            origin = ResearchSourceOrigin.BROWSER_SHARE,
+            origin = draft.origin,
             url = if (isUrl) content else null,
             title = draft.title.trim(),
             excerpt = if (isUrl) "" else content,
@@ -140,5 +144,8 @@ internal object ResearchSourceFactory {
     }
 
     fun fromUserPaste(text: String, receivedAtEpochMillis: Long): ResearchSource =
-        fromExplicitShare(ResearchShareDraft(text), receivedAtEpochMillis).copy(origin = ResearchSourceOrigin.USER_PASTE)
+        fromExplicitShare(
+            ResearchShareDraft(text = text, origin = ResearchSourceOrigin.USER_PASTE),
+            receivedAtEpochMillis
+        )
 }

@@ -224,7 +224,7 @@ internal fun ResearchOnlineScreen(
                 OutlinedButton(
                     onClick = {
                         try {
-                            val draft = ResearchShareDraft(pastedText)
+                            val draft = ResearchShareDraft(pastedText, origin = ResearchSourceOrigin.USER_PASTE)
                             pendingPreview = draft
                             statusMessage = null
                         } catch (failure: IllegalArgumentException) {

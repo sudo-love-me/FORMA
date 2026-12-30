@@ -87,7 +87,7 @@ The following identifiers are implementation traceability labels, **not new FRM 
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| RSRCH-002 | Represent a user-confirmed research query and explicitly shared/pasted source as bounded, untrusted data without network dispatch. | `app/src/main/java/org/forma/app/ResearchContracts.kt`; `docs/RESEARCH_SOURCE_CONTRACTS.md`. | `ResearchContractsTest` covers query/source boundaries and invalid URL forms; exact-head CI evidence will be added after the PR head completes. | Domain contract implemented; UI, persistence and provider remain unimplemented. |
+| RSRCH-002 | Represent a user-confirmed research query and explicitly shared/pasted source as bounded, untrusted data without network dispatch. | `app/src/main/java/org/forma/app/ResearchContracts.kt`; `docs/RESEARCH_SOURCE_CONTRACTS.md`. | `ResearchContractsTest` covers query/source boundaries and invalid URL forms; exact-head CI pending. | Domain contract implemented; persistent storage and provider retrieval remain unimplemented. |
 
 
 ## Research Online UI traceability

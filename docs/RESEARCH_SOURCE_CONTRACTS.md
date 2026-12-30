@@ -1,6 +1,6 @@
 # FORMA research source contracts
 
-**Status:** Implemented as bounded Kotlin domain types; no UI, persistence, provider, or network client is included.
+**Status:** Bounded Kotlin domain types and the initial user-facing external-search handoff/source inbox are implemented. No in-app retrieval provider, persistent source store, or AI synthesis integration is included.
 **Scope:** User-visible query text and user-shared source metadata/content boundaries.
 **Related:** PR #91 / ADR-0011 (draft architecture record), docs/SECURITY_PRIVACY.md, docs/TRACEABILITY.md.
 
@@ -16,9 +16,9 @@
 
 ## Security boundary
 
-These types do not establish that a query is free of private information. A future UI must display the exact query and obtain user confirmation before browser handoff. It must display the exact shared excerpt before saving or using it as model context. No whole-document or hidden-state transfer is supported by these contracts.
+These types do not establish that a query is free of private information. The current UI displays the exact normalized query and requires confirmation before handing it to an external Android search app. It previews shared text before adding it to the session inbox. No whole-document or hidden-state transfer is supported.
 
-No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, background import, persistence layer, or AI inference integration is added. Browser handoff and share-intent intake remain a separate UI/lifecycle implementation batch.
+No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, background import, persistent source store, or AI inference integration is added. Android Sharesheet intake is limited to `ACTION_SEND` with `text/plain`; it does not open or fetch shared URLs.
 
 ## Verification
 
@@ -29,9 +29,9 @@ No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, 
 - Home > Quick tools includes **Research Online** and opens a dedicated screen.
 - A query is validated and shown verbatim in a confirmation dialog before Android's search-app chooser receives it through `ACTION_WEB_SEARCH`. FORMA does not fetch search results or page contents.
 - Android `ACTION_SEND` with `text/plain` is accepted only as an explicit user share. The incoming text is shown in a preview dialog and is added only after the user confirms.
-- Users may also paste selected text or an HTTPS URL. No clipboard is read automatically.
+- Users may also paste selected text or an HTTPS URL. Pasted sources are distinguished from browser Sharesheet sources. No clipboard is read automatically.
 - HTTPS URLs are metadata only. Non-HTTPS strings are retained as untrusted text, never opened or fetched.
-- The source inbox is session-only and is cleared when the screen/activity is recreated. This intentionally avoids introducing unreviewed persistence of user-shared source content.
+- The source inbox is session-only and is cleared when the screen/activity is recreated. Each item can be explicitly removed. This avoids introducing unreviewed persistence of user-shared source content.
 - The screen does not pass sources to the local model yet. Source-to-model integration requires a separate prompt-injection and context-boundary review.
 
 ## Verification
