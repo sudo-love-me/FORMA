@@ -72,7 +72,7 @@ internal fun ResearchOnlineScreen(
                 receivedAtEpochMillis = System.currentTimeMillis()
             )
             if (sources.size >= MAX_VISIBLE_RESEARCH_SOURCES) {
-                statusMessage = "The session inbox is full. Remove or export a source before adding another."
+                statusMessage = "The session inbox is full. Remove a source before adding another."
                 return
             }
             sources = sources + source
@@ -276,6 +276,10 @@ internal fun ResearchOnlineScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            TextButton(onClick = {
+                                sources = sources.filterNot { it.id == source.id }
+                                statusMessage = "Source removed from this session's inbox."
+                            }) { Text("Remove source") }
                         }
                     }
                 }
