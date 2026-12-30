@@ -2,13 +2,13 @@ import { pathToFileURL } from 'node:url';
 
 export const MCP_ENDPOINT = 'https://api.you.com/mcp/free';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
-export const SYNTHETIC_QUERY = 'Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
+export const SYNTHETIC_QUERY = 'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
 
 const CLIENT_INFO = Object.freeze({ name: 'forma-synthetic-poc', version: '0.1.0' });
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
-const MAX_SEARCH_RESULTS = 10;
-const EXPECTED_OFFICEHOLDER_TERMS = ['ferdinand', 'marcos'];
+const MAX_SEARCH_RESULTS = 5;
+const EXPECTED_OFFICEHOLDER_TERMS = ['president', 'ferdinand', 'marcos'];
 
 export class McpPocError extends Error {
   constructor(code) {
@@ -145,9 +145,6 @@ export async function postMcpRequest({
     'Mcp-Method': method,
   };
   if (method === 'tools/call') headers['Mcp-Name'] = toolName;
-  if (method === 'tools/call' && toolName === 'you-search') {
-    headers['X-Search-Include-Domains'] = 'pco.gov.ph';
-  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -183,7 +180,8 @@ function requireTool(tools, name) {
   return tool;
 }
 
-function getOfficialPcoUrl(results) {
+function getOfficialGovPhUrl(results) {
+  const officialUrls = [];
   for (const item of results) {
     if (typeof item?.url !== 'string') continue;
     let url;
@@ -193,9 +191,12 @@ function getOfficialPcoUrl(results) {
       continue;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) continue;
-    if (url.hostname.toLowerCase() === 'pco.gov.ph') return url.href;
+    const host = url.hostname.toLowerCase();
+    if (host === 'pco.gov.ph') return url.href;
+    if (host === 'gov.ph' || host.endsWith('.gov.ph')) officialUrls.push(url.href);
   }
-  throw new McpPocError('official_pco_source_not_found');
+  if (officialUrls.length > 0) return officialUrls[0];
+  throw new McpPocError('official_gov_ph_source_not_found');
 }
 
 function getExtractedText(result) {
@@ -244,7 +245,6 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
           country: 'PH',
           language: 'EN',
           safesearch: 'strict',
-          include_domains: ['pco.gov.ph'],
         },
       },
     },
@@ -255,7 +255,7 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
     ...(Array.isArray(resultSet?.news) ? resultSet.news : []),
   ].slice(0, MAX_SEARCH_RESULTS);
   if (results.length === 0) throw new McpPocError('search_returned_no_web_or_news_results');
-  const url = getOfficialPcoUrl(results);
+  const url = getOfficialGovPhUrl(results);
 
   if (extractTool.inputSchema.properties?.url?.type !== 'string' ||
       !Array.isArray(extractTool.inputSchema.required) || !extractTool.inputSchema.required.includes('url')) {

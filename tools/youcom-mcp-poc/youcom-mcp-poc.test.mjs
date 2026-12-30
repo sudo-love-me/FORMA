@@ -40,7 +40,7 @@ test('request metadata and input validation', () => {
   const withHostFilter = buildRequest(2, 'tools/call', {
     name: 'you-search',
     arguments: { query: 'synthetic query' },
-    _meta: { 'com.you.com/search': { include_domains: ['pco.gov.ph'] } },
+    _meta: { 'com.you.com/search': { include_domains: ['tokyope.dfa.gov.ph'] } },
   });
   assert.deepEqual(withHostFilter.params._meta['com.you.com/search'], { include_domains: ['pco.gov.ph'] });
 });
@@ -102,9 +102,6 @@ test('live-call contract applies provider-side domain filtering and URL-only ext
     if (request.method === 'tools/call') {
       assert.equal(options.headers['Mcp-Name'], request.params.name);
       assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
-      if (request.params.name === 'you-search') {
-        assert.equal(options.headers['X-Search-Include-Domains'], 'pco.gov.ph');
-      }
     }
     if (request.method === 'tools/list') {
       return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
@@ -113,11 +110,11 @@ test('live-call contract applies provider-side domain filtering and URL-only ext
       return jsonResponse({
         jsonrpc: '2.0',
         id: request.id,
-        result: { structuredContent: { results: { web: [], news: [{ url: 'https://pco.gov.ph/news/', title: 'Synthetic fixture' }] } } },
+        result: { structuredContent: { results: { web: [], news: [{ url: 'https://tokyope.dfa.gov.ph/news/', title: 'Synthetic fixture' }] } } },
       });
     }
     assert.equal(request.params.name, 'you-extract');
-    assert.deepEqual(request.params.arguments, { url: 'https://pco.gov.ph/news/' });
+    assert.deepEqual(request.params.arguments, { url: 'https://tokyope.dfa.gov.ph/news/' });
     return jsonResponse({
       jsonrpc: '2.0',
       id: request.id,
@@ -132,7 +129,7 @@ test('live-call contract applies provider-side domain filtering and URL-only ext
   assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[1].params.arguments, {
-    query: 'Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
+    query: 'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
   });
   assert.deepEqual(calls[1].params._meta['com.you.com/search'], {
     count: 10,
@@ -152,11 +149,10 @@ test('non-PCO, insecure and lookalike URLs are rejected', async () => {
     return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [
       { url: 'http://127.0.0.1/private' },
       { url: 'https://gov.ph.attacker.example/path' },
-      { url: 'https://tokyope.dfa.gov.ph/news/' },
       { url: 'https://example.com/not-official' },
     ] } } } });
   };
-  await assert.rejects(runSyntheticPoc(fetchImpl), /official_pco_source_not_found/);
+  await assert.rejects(runSyntheticPoc(fetchImpl), /official_gov_ph_source_not_found/);
 });
 
 test('empty extraction is rejected', async () => {
