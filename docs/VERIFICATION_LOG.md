@@ -100,3 +100,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Scope:** provider feasibility assessment; documentation only. No application code, permission, runtime dependency or network behavior changed.
 - **PR state at verification:** open, draft and unmerged; `main` unchanged.
 - **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
+
+
+## Provider assessment follow-up — keyless search options
+
+- **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
+- **Recommendation:** You.com keyless MCP is the leading candidate for a founder-approved limited POC, not a production provider. Its AUP/end-user terms and free-tier retention posture require explicit review.
+- **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
+- **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.

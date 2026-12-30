@@ -102,3 +102,52 @@ This assessment does not authorize a WebView, Android `INTERNET` permission, Jav
 - A specialist reference adapter (for example, Wikimedia) could be evaluated separately, but it would not satisfy general web search.
 
 A compliant provider and its data-flow controls are prerequisites for the integrated search-results/source-reader/local-synthesis experience. Do not substitute a website wrapper, scrape search HTML, or treat a public metasearch instance as trusted infrastructure.
+
+
+## Additional no-card provider candidates — 30 December 2026
+
+The Google review above is not the end of the provider search. A further official-documentation review identified keyless hosted search options. They improve feasibility but do not automatically satisfy FORMA's legal, privacy, availability or product approval gates.
+
+### You.com keyless MCP profile — leading technical POC candidate
+
+- Official endpoint: `https://api.you.com/mcp/free`, Streamable HTTP, no API key, account or OAuth.
+- Published allowance: 100 queries per day. The free profile exposes `you-search`, `you-extract` and `you-discover`; keyless extraction accepts a URL only.
+- Search returns structured web/news results, source URLs, titles, snippets, publication dates and metadata. The full paid REST API has richer extraction controls, but requires an API key; no API key may be packaged in the Android client.
+- This is technically capable of supporting an in-app results view and bounded source extraction without a client secret, subject to rate limits and service availability.
+- You.com's AUP explicitly applies to developers and applications that embed the services. The developer must implement safeguards, bind end users to terms at least as protective as the AUP, use commercially reasonable efforts to monitor/enforce those terms, and promptly notify You.com of material violations. The AUP prohibits sensitive personal data submission without appropriate consent/legal basis, significant Search Content reuse/storage, redistribution as a dataset/feed/index, and model training on Search Content without written authorization. Source links/attribution must be retained.
+- The free tier does not include the enterprise Zero Data Retention agreement. The API documentation says ZDR is an enterprise add-on; the public privacy policy describes retaining user content for the period necessary to provide and secure services without a fixed default number of days. Therefore do not send private document text, filenames, SAF URIs, credentials, financial data or PII. Send only the user-confirmed query. Keep retrieved results ephemeral and use them only for the current user-requested grounded answer; do not build a local index or train/fine-tune on them.
+- The free endpoint is MCP, not an unauthenticated REST JSON endpoint. Android integration would need a tested Streamable HTTP MCP client, bounded JSON-RPC/tool schema parsing, timeouts, cancellation, request limits and robust protocol error handling.
+- No SLA or guaranteed production quota is established by the reviewed free-tier documentation. The 100/day limit is a service cap, not a per-user entitlement guarantee.
+
+Sources: [You.com MCP server](https://you.com/docs/agents/mcp-server), [You.com pricing](https://you.com/pricing/web-search-apis), [You.com Search API docs](https://you.com/docs/guides/search), [You.com AUP](https://you.com/aup), [You.com privacy policy](https://you.com/privacy).
+
+**Assessment:** best candidate for a limited, no-key technical proof of concept. Not approved for production or public distribution until the founder accepts the AUP obligations, query disclosure/retention posture and quota/availability limitations, and app terms/privacy disclosures are addressed.
+
+### Firecrawl keyless MCP — secondary POC candidate
+
+- Official hosted keyless MCP exposes Search, Scrape and Parse without a key; requests are free and limited per source IP by daily request and credit caps. Exact caps are not published in the reviewed rate-limit page. A free API-key plan offers 1,000 credits, but a key must never be embedded in the Android APK.
+- Useful search output can include full page Markdown, which is technically suitable for a local synthesis pipeline. However, the keyless IP-based quota is unsuitable as a dependable app-wide entitlement and may be shared by users behind NAT.
+- Firecrawl's terms prohibit commercial use unless expressly authorized, permit service changes/termination, and incorporate its privacy policy. FORMA's legal/commercial status is not established; future public distribution or monetization would require written clarification. ZDR search is an enterprise feature, not the keyless free plan.
+
+Sources: [Firecrawl keyless rate limits](https://docs.firecrawl.dev/rate-limits), [Firecrawl Search](https://docs.firecrawl.dev/features/search), [Firecrawl terms](https://www.firecrawl.dev/terms-of-service), [Firecrawl privacy policy](https://www.firecrawl.dev/privacy-policy).
+
+**Assessment:** useful for a private engineering evaluation only after terms clarification; not preferred for a public app integration.
+
+### LangSearch free plan — not suitable for a direct mobile integration
+
+- Published free plan includes search and full-page text with a daily token allowance and 5 RPS for new accounts, no per-request fees.
+- The documented API flow requires a bearer API key. A key cannot be placed in the Android app. A backend/proxy would be required to keep it secret, which introduces hosting, operations and a new trust boundary not currently approved.
+- Its privacy policy states it may collect queries, API usage, IP address and device/browser data. Its terms do not guarantee uninterrupted availability and allow service changes/suspension.
+
+Sources: [LangSearch pricing](https://langsearch.com/pricing), [LangSearch terms](https://langsearch.com/terms-of-service), [LangSearch privacy policy](https://langsearch.com/privacy-policy).
+
+**Assessment:** do not integrate directly into Android; reconsider only if an approved backend exists and provider terms/privacy review is completed.
+
+### Updated technical recommendation
+
+1. **Preferred POC candidate:** You.com keyless MCP, because it offers general web search and URL extraction, requires no client API key or payment card, and explicitly supports application integrations. Limit the POC to user-entered, user-confirmed queries; no private-document context; ephemeral source content; source links/attribution; hard local request ceilings; no automatic research; no caching/indexing/training; and no cloud inference.
+2. **Secondary candidate:** Firecrawl keyless MCP for a private comparison only, not a public integration, until commercial-use and retention questions are answered.
+3. **Do not use:** Google Programmable Search Element for general web research; LangSearch direct from the mobile client; public SearXNG instances as trusted infrastructure.
+4. Before a You.com POC enters application code, the founder must explicitly approve the provider and its AUP/data-transfer conditions. Before public release, create user-facing terms/privacy disclosures at least as protective as the AUP, define enforcement/reporting ownership, review data retention with You.com, and test the 100-query daily cap/failure behavior. No document content is to be sent.
+
+This remains a technical recommendation, not provider approval. No Android permission, MCP client, network dependency, account, API key or provider request has been added.
