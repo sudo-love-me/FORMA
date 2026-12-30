@@ -165,7 +165,9 @@ class PrototypeActivity : Activity() {
         status.text = "Running an isolated offline inference smoke test…"
         output.text = ""
         activityScope.launch {
+            var smokeStage = "preflight"
             try {
+                smokeStage = "metadata"
                 val canonicalRoot = modelDirectory.canonicalFile
                 val canonicalModel = modelFile.canonicalFile
                 require(canonicalModel.parentFile == canonicalRoot) {
@@ -186,8 +188,10 @@ class PrototypeActivity : Activity() {
                     "Insufficient memory headroom for the smoke model."
                 }
 
+                smokeStage = "load-model"
                 inference.loadModel(canonicalModel, metadata.architecture())
                 promptInput.setText(prompt)
+                smokeStage = "generate"
                 var outputChunks = 0
                 inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
                     if (piece.isNotEmpty()) {
@@ -201,6 +205,7 @@ class PrototypeActivity : Activity() {
 
                 // Verify that a rejected native model load releases partial resources and
                 // does not poison the session for a subsequent valid load.
+                smokeStage = "unload-model"
                 inference.unloadModel()
                 val invalidModel = modelDirectory.toPath().resolve("invalid-recovery-test.gguf")
                 try {
@@ -211,6 +216,7 @@ class PrototypeActivity : Activity() {
                     ))
                     var invalidLoadRejected = false
                     try {
+                        smokeStage = "invalid-load-recovery"
                         inference.loadModel(invalidModel.toFile(), metadata.architecture())
                     } catch (expected: LocalInferenceEngine.NativeInferenceException) {
                         invalidLoadRejected = true
@@ -221,7 +227,9 @@ class PrototypeActivity : Activity() {
                 }
 
                 // Reload the valid model after the failed load and prove the session recovers.
+                smokeStage = "reload-model"
                 inference.loadModel(canonicalModel, metadata.architecture())
+                smokeStage = "cancellation"
                 var cancellationRequested = false
                 var cancellationObserved = false
                 val cancellationJob = launch {
@@ -270,7 +278,14 @@ class PrototypeActivity : Activity() {
                 throw failure
             } catch (failure: Exception) {
                 status.text = "Offline inference smoke failed. Check the CI diagnostic log."
-                Log.e(TAG, "Offline inference smoke failed; failure_type=${failure.javaClass.simpleName}")
+                val nativeResultCode = (failure as? LocalInferenceEngine.NativeInferenceException)
+                    ?.resultCode?.toString() ?: "not_applicable"
+                Log.e(
+                    TAG,
+                    "Offline inference smoke failed; stage=$smokeStage; " +
+                        "failure_type=${failure.javaClass.simpleName}; " +
+                        "native_result_code=$nativeResultCode; engine_state=${inference.state.value}"
+                )
             } finally {
                 if (!destroyed.get()) refreshControls()
             }
@@ -671,7 +686,7 @@ class PrototypeActivity : Activity() {
         private const val SMOKE_MODEL_FILENAME = "qwen3-0.6b-q4_k_m.gguf"
         private const val SMOKE_OUTPUT_TOKENS = 16
         private const val TAG = "FORMA_AI_PROTOTYPE"
-        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-4"
+        private const val DIAGNOSTIC_BUILD_ID = "GGUF-IMPORT-DIAG-5"
         private const val MAX_CAUSE_DEPTH = 16
         private const val MAX_MODEL_BYTES = 1_500_000_000L
         private const val PINNED_QWEN_SHA256 = "b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
