@@ -176,10 +176,8 @@ No production model, inference runtime, model distribution strategy, minimum RAM
 
 ## 10. Open founder decisions
 
-1. Accept Unified Home as the sole landing screen, or choose the separate Home concept.
-2. Accept the screen-level UX and navigation after reviewing the UX Pilot page.
-3. Confirm whether Study and Work appear as sections on one screen or as tabs/segmented destinations.
-4. Select the first Study and first Work workflow for any future pilot.
-5. Separately approve production model/runtime, model distribution and minimum supported device requirements after evaluation.
+1. Review and accept the remaining screen-level UX details after reviewing the UX Pilot page; Unified Home with Study and Work sections is already approved.
+2. Select the first Study and first Work workflow for any future pilot.
+3. Separately approve production model/runtime, model distribution and minimum supported device requirements after evaluation.
 
 Until these decisions are made, this document remains a proposed implementation specification.
