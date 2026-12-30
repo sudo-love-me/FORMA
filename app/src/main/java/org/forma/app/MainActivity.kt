@@ -962,6 +962,7 @@ private fun FormaWorkspace(
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
+    var isFormaAiOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1061,11 +1062,12 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || isFormaAiOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace && !isStudyStudioOpen) {
         when {
             isStudyStudioOpen -> isStudyStudioOpen = false
+            isFormaAiOpen -> isFormaAiOpen = false
             activeToolName != null -> activeToolName = null
             isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
             showSheetsHome -> showSheetsHome = false
@@ -1838,6 +1840,7 @@ private fun FormaWorkspace(
     val destinationKey = when {
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
+        isFormaAiOpen -> "forma-ai-home"
         isStudyStudioOpen -> "study-studio"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
@@ -1854,11 +1857,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
+    val navVisible = !isFormaAiOpen && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
-            if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (!isFormaAiOpen && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -2151,6 +2154,8 @@ private fun FormaWorkspace(
                     }
                 }
             )
+        } else if (isFormaAiOpen) {
+            FormaAiHomeScreen(onClose = { isFormaAiOpen = false })
         } else if (isStudyStudioOpen) {
             StudyStudioScreen(onClose = { isStudyStudioOpen = false })
         } else if (activeToolName != null) {
@@ -2368,7 +2373,8 @@ private fun FormaWorkspace(
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
                 onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
-                onOpenStudyStudio = { isStudyStudioOpen = true }
+                onOpenStudyStudio = { isStudyStudioOpen = true },
+                onOpenFormaAi = { isFormaAiOpen = true }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
