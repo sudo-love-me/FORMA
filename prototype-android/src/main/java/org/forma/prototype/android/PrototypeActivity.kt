@@ -28,6 +28,9 @@ import java.io.File
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -38,10 +41,14 @@ class PrototypeActivity : Activity() {
     private val activeInput = AtomicReference<InputStream?>(null)
     private var engine: LocalInferenceEngine? = null
     private var selectedModel: Path? = null
+    private var importingModel = false
+    private var manualBusy = false
 
     private lateinit var status: TextView
     private lateinit var modelButton: Button
     private lateinit var loadButton: Button
+    private lateinit var unloadButton: Button
+    private lateinit var switchModelButton: Button
     private lateinit var loadProgress: android.widget.ProgressBar
     private lateinit var loadTimer: TextView
     private lateinit var generateButton: Button
@@ -88,6 +95,20 @@ class PrototypeActivity : Activity() {
             setOnClickListener { loadSelectedModel() }
         }
         content.addView(loadButton)
+
+        unloadButton = Button(this).apply {
+            text = "Unload model from memory"
+            isEnabled = false
+            setOnClickListener { unloadSelectedModel() }
+        }
+        content.addView(unloadButton)
+
+        switchModelButton = Button(this).apply {
+            text = "Switch model"
+            isEnabled = false
+            setOnClickListener { openModelPicker() }
+        }
+        content.addView(switchModelButton)
 
         loadProgress = android.widget.ProgressBar(
             this,
@@ -310,14 +331,20 @@ class PrototypeActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_MODEL || resultCode != RESULT_OK || data?.data == null) return
         val uri = data.data ?: return
-        modelButton.isEnabled = false
+        importingModel = true
+        refreshControls()
         status.text = "Importing and validating the selected file…"
         activityScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { importModel(uri) }
+                val inference = engine ?: throw IllegalStateException("Native runtime is unavailable.")
+                if (inference.state.value == LocalInferenceEngine.State.READY) {
+                    inference.unloadModel()
+                }
                 selectedModel = result.first
+                promptInput.setText("")
+                output.text = "Generated output appears here. Prompts and responses are not saved or logged."
                 status.text = result.second
-                loadButton.isEnabled = true
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
@@ -335,10 +362,8 @@ class PrototypeActivity : Activity() {
                         "\nSafe diagnostic: $reason"
                 }
             } finally {
-                if (!destroyed.get()) {
-                    modelButton.isEnabled = true
-                    refreshControls()
-                }
+                importingModel = false
+                if (!destroyed.get()) refreshControls()
             }
         }
     }
@@ -561,7 +586,9 @@ class PrototypeActivity : Activity() {
             return
         }
         if (memory.availMem < requiredHeadroom) {
-            status.text = "Insufficient currently available memory for this model and the prototype's minimum headroom. Choose a smaller model or close other apps."
+            val availableMiB = memory.availMem / (1024L * 1024L)
+            val requiredMiB = (requiredHeadroom + 1024L * 1024L - 1L) / (1024L * 1024L)
+            status.text = "Insufficient currently available memory for this model and the prototype's minimum headroom.\nAvailable now: ${availableMiB} MiB; preflight requirement: ${requiredMiB} MiB.\nThe model is not loaded. Close other apps or wait for Android to reclaim memory, then retry."
             return
         }
 
@@ -619,12 +646,17 @@ class PrototypeActivity : Activity() {
             status.text = "Enter a prompt before generating."
             return
         }
+        val promptWithClock = buildPromptWithDeviceTime(prompt)
+        if (promptWithClock.toByteArray(Charsets.UTF_8).size > LocalInferenceEngine.MAX_PROMPT_BYTES) {
+            status.text = "The prompt is too long after adding the device clock context. Shorten it and try again."
+            return
+        }
         output.text = ""
         setBusy(true)
-        status.text = "Generating locally on the CPU…"
+        status.text = "Generating locally on the CPU… Device-local date/time context is included."
         activityScope.launch {
             try {
-                inference.generate(prompt).collect { token ->
+                inference.generate(promptWithClock).collect { token ->
                     output.append(token)
                 }
                 status.text = "Generation finished."
@@ -648,20 +680,60 @@ class PrototypeActivity : Activity() {
     }
 
     private fun setBusy(busy: Boolean) {
-        cancelButton.isEnabled = busy
-        modelButton.isEnabled = !busy
-        loadButton.isEnabled = !busy && selectedModel != null && engine != null
-        generateButton.isEnabled = !busy && engine != null
-        cancelButton.isEnabled = busy
+        manualBusy = busy
+        refreshControls()
     }
 
     private fun refreshControls() {
         if (destroyed.get()) return
-        val ready = engine?.state?.value == LocalInferenceEngine.State.READY
-        loadButton.isEnabled = selectedModel != null && engine != null && !ready
-        promptInput.isEnabled = ready
-        generateButton.isEnabled = ready
-        cancelButton.isEnabled = false
+        val currentState = engine?.state?.value ?: LocalInferenceEngine.State.CLOSED
+        val ready = currentState == LocalInferenceEngine.State.READY
+        val nativeBusy = currentState == LocalInferenceEngine.State.LOADING ||
+            currentState == LocalInferenceEngine.State.GENERATING ||
+            currentState == LocalInferenceEngine.State.CANCELLING
+        val busy = manualBusy || importingModel || nativeBusy
+        modelButton.isEnabled = !busy
+        switchModelButton.isEnabled = !busy && selectedModel != null
+        unloadButton.isEnabled = !busy && ready
+        loadButton.isEnabled = !busy && selectedModel != null && engine != null && !ready
+        promptInput.isEnabled = !busy && ready
+        generateButton.isEnabled = !busy && ready
+        cancelButton.isEnabled = !importingModel && nativeBusy
+    }
+
+    private fun unloadSelectedModel() {
+        val inference = engine ?: return
+        if (inference.state.value != LocalInferenceEngine.State.READY) return
+        setBusy(true)
+        status.text = "Unloading model and releasing native resources…"
+        activityScope.launch {
+            try {
+                inference.unloadModel()
+                promptInput.setText("")
+                output.text = "Generated output appears here. Prompts and responses are not saved or logged."
+                status.text = "Model unloaded. The selected model remains available to load again."
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                status.text = "Model unload failed. Do not load another model; close and reopen the prototype before retrying."
+            } finally {
+                setBusy(false)
+                refreshControls()
+            }
+        }
+    }
+
+    /** Adds the Android device's local clock as explicit context; no network time is used. */
+    private fun buildPromptWithDeviceTime(userPrompt: String): String {
+        val now = ZonedDateTime.now()
+        val timestamp = DateTimeFormatter.ofPattern(
+            "uuuu-MM-dd HH:mm:ss XXX '['VV']'",
+            Locale.ROOT
+        ).format(now)
+        return "User request:\n$userPrompt\n\n" +
+            "Trusted runtime context — current device-local date and time: $timestamp. " +
+            "When asked for the current date or time, use this exact device-clock value. " +
+            "Do not substitute a remembered or training-data date."
     }
 
     private fun safeDisplay(value: String?): String {
