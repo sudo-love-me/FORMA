@@ -160,15 +160,17 @@ The repository retains a zero-spending constraint. Desk research on 30 December 
 | Candidate | Evidence | Assessment |
 |---|---|---|
 | Browser handoff + explicit Sharesheet import | Implemented in PR #95; no FORMA search API, backend, credential or INTERNET permission | Best current zero-cost/privacy baseline, but manual and not integrated retrieval |
+| You.com keyless MCP free profile | Official docs currently describe search + page extraction, no API key/account/card, capped at 100 queries/day; uses hosted Streamable HTTP MCP | Strongest no-card technical POC candidate. Its AUP applies to embedded apps and requires end-user terms/safeguards, monitoring and enforcement; significant Search Content reuse/storage is restricted. Free-tier retention/ZDR terms need written clarification. |
+| LangSearch free API | Advertises a $0 plan with daily token allowance, search snippets and full page text; requires an API key | Secondary candidate only if user-managed credentials and provider privacy/retention terms are approved; no shared key in APK. |
 | SearXNG public instance | Open-source metasearch; public instance operators may log/aggregate requests and must be trusted | Not a default privacy guarantee; operator and availability vary |
 | Self-hosted SearXNG | Operator controls configuration/logging | Requires infrastructure, maintenance and operational cost |
 | Brave Search API | Advertises $5/1,000 requests and $5 monthly credits; quickstart requires credit-card activation | Not a no-cost/no-card default; paid use and provider account required |
 | Google Custom Search JSON API | Official documentation says closed to new customers; existing customers transition by 1 January 2027 | Not viable for a new integration |
 | Direct consumer-search scraping | No supported API contract; brittle and policy-sensitive | Reject |
 
-No provider is selected. Do not embed a shared API key in the APK. Keystore storage of a user-held key does not remove provider terms, account, billing, retention or support obligations.
+No production provider is selected. Do not embed a shared API key in the APK. Keystore storage of a user-held key does not remove provider terms, account, billing, retention or support obligations. The You.com keyless free profile is only a POC candidate and still sends the query to You.com.
 
-**Recommendation:** retain browser handoff/share import as the immediate fallback. Evaluate a provider-neutral adapter against a compliant no-cost/no-card endpoint or user-operated SearXNG instance. Do not ship a public instance as a default or claim privacy from its operator. If no provider meets zero-spend and privacy constraints, defer integrated retrieval rather than silently relaxing them.
+**Recommendation:** You.com keyless MCP free profile is the leading candidate for an isolated, synthetic-data technical POC because official documentation currently describes 100 queries/day without API key, account or credit card. It is not approved for production: the AUP imposes obligations on developers embedding the service in end-user applications, restricts Search Content retention/reuse, and free-tier ZDR/retention details are not established. Obtain written provider clarification and legal review before any real user data is sent. LangSearch is a secondary key-required candidate. Keep browser handoff/share import as the immediate fallback. Do not ship a public SearXNG instance as a default or claim privacy from its operator. If no provider meets zero-spend, privacy and terms constraints, defer integrated retrieval rather than silently relaxing them.
 
 ## 7. Security and privacy controls
 

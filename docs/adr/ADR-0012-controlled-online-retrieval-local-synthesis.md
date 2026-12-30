@@ -31,6 +31,8 @@ The local inference direction, zero-spending constraint, privacy baseline and no
 | Local-only | Preserves privacy/offline use but cannot reliably answer current facts without supplied evidence. Retain as offline mode, not the only mode. |
 | Browser handoff + explicit share import | Implemented on PR #95; low cost and no app network permission, but manual and not integrated retrieval. |
 | Direct in-app search + bounded source fetch + local synthesis | Best integrated UX; requires provider, permission, network security, privacy, terms, cost and hostile-content controls. Proposed target only. |
+| You.com keyless MCP free profile | Official docs describe search + extraction without key/account/card, 100 queries/day. Strong POC candidate; AUP imposes end-user terms/safeguard obligations and restricts significant Search Content reuse; free-tier retention/ZDR is unclear. |
+| LangSearch free API | $0 plan with daily token allowance, but requires an API key; secondary candidate only with user-managed credentials and privacy/retention review. |
 | Public SearXNG instance | Open source, but operator is a third party; logging, reliability and terms vary. Not a trusted default. |
 | Self-hosted SearXNG | Operator control, but hosting and maintenance have cost. |
 | Brave Search API | Structured results; monthly credits exist, but credit-card activation and paid prepaid pricing make it unsuitable as a zero-cost default. |
@@ -58,7 +60,7 @@ The local inference direction, zero-spending constraint, privacy baseline and no
 
 ## Revisit triggers
 
-Revisit when a compliant zero-cost provider becomes available, the founder approves a user-operated endpoint, the zero-spend constraint changes, provider terms change, or testing shows browser handoff is insufficient.
+Revisit after written clarification of You.com free-profile retention and AUP obligations, review of LangSearch key/privacy terms, a user-operated SearXNG option, a change to zero-spend constraints, or evidence that browser handoff is insufficient.
 
 ## Research references reviewed 30 December 2026
 
@@ -68,5 +70,10 @@ Revisit when a compliant zero-cost provider becomes available, the founder appro
 - Brave Search API pricing: https://brave.com/search/api/
 - Brave Search API quickstart: https://api-dashboard.search.brave.com/documentation/quickstart
 - Google Custom Search JSON API status: https://developers.google.com/custom-search/v1/overview
+- You.com keyless MCP server and free profile: https://you.com/docs/agents/mcp-server
+- You.com API pricing: https://you.com/pricing/web-search-apis
+- You.com Acceptable Use Policy (effective 22 October 2026): https://you.com/aup
+- You.com Web Search API data-retention documentation: https://you.com/docs/guides/search
+- LangSearch pricing: https://langsearch.com/pricing
 
 No provider or network implementation is approved by this proposed ADR.
