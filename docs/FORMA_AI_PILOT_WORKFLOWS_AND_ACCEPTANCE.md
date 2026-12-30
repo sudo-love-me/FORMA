@@ -1,25 +1,25 @@
 # FORMA AI — Pilot Workflow Proposals and Acceptance Criteria
 
 **Document ID:** FORMA-AI-005  
-**Status:** Proposed pilot scope; requires founder approval before production implementation  
+**Status:** Founder-approved pilot workflow scope; detailed UX, limits, runtime and production-release gates remain subject to separate review  
 **Prepared:** 30 December 2026  
 **Related:** FORMA-AI-001 through FORMA-AI-004 and FORMA Sources 1–5  
 **Purpose:** Convert the approved product direction and proposed AI contracts into two bounded, testable pilot candidates, synthetic fixtures, UX decisions and release gates.
 
 ## 1. Decision status
 
-This document recommends one Study pilot and one Work pilot for a controlled implementation. It does not select or approve production workflows, model/runtime, dependencies, model distribution, supported device floor, cloud services or production release.
+**Founder approval recorded 30 December 2026:** the two pilot workflows below are approved as the initial Study and Work pilot scope for implementation planning and development. Approval does not select a production model/runtime, approve dependencies or model distribution, establish a supported-device floor, authorize cloud services, or approve a production release.
 
 The founder-approved navigation baseline remains unchanged: Unified Home is the sole AI landing screen, with Study first and Work second on the same screen.
 
-### Recommendation for founder review
+### Approved pilot workflows
 
-| Priority | Candidate | Contract task ID | Why this is a suitable pilot |
+| Priority | Approved workflow | Contract task ID | Scope |
 |---|---|---|---|
-| Study | Explain selected lesson material | `study.explain` | Directly supports the primary student use case; read-only; easier to evaluate grounding and explanation quality without creating an assessment engine |
-| Work | Create a report outline from selected notes | `work.report.outline` | Supports office reporting; bounded structured output; review-only; avoids automatic document edits or spreadsheet calculations |
+| Study | Explain selected lesson material | `study.explain` | Grounded, read-only explanation of explicitly selected material |
+| Work | Create a report outline from selected notes | `work.report.outline` | Bounded, review-only report outline based on explicitly selected notes |
 
-These are recommended candidates, not adopted product decisions. The first pilot should not include unrestricted chat, arbitrary file access, autonomous actions, automatic document writes or broad spreadsheet transformations.
+The approval does not extend to unrestricted chat, arbitrary file access, autonomous actions, automatic document writes, broad spreadsheet transformations, cloud inference or general web research. Results remain drafts; source files are not modified.
 
 ## 2. Shared pilot invariants
 
@@ -229,9 +229,9 @@ The following are proposals, not settled requirements:
 
 The approved Unified Home layout and five-colour palette remain in force. Use slate blue `#315C75`, sage `#557D78`, rust `#B5380C`, light background `#F5F7F8` and dark background `#10171D`. Rust is a restrained in-interface brand accent, not merely a logo colour or default primary action. Contrast must be measured in both themes.
 
-## 7. Test and implementation plan after approval
+## 7. Test and implementation plan within the approved pilot scope
 
-The implementation batch should be a single vertical slice with shared infrastructure and both pilot workflows only if the founder approves both:
+The implementation batch should be a single vertical slice with shared infrastructure and both founder-approved pilot workflows:
 
 1. Define the approved task catalog entries and typed Kotlin request/result types.
 2. Implement strict request validation and context selection/preview contracts.
@@ -250,14 +250,14 @@ Do not add a production model, runtime dependency, model download, network permi
 
 A pilot is ready for limited evaluation only when:
 
-- The founder has approved the workflow, context sources, output actions and visible UX details.
+- Context sources, output actions and material visible UX details have been confirmed against the approved workflow scope.
 - Security/privacy gates and all applicable automated tests pass.
 - Exact-head CI passes.
 - Physical-device evidence records actual runtime memory, PSS, latency, cancellation and thermal behavior.
 - The production model/runtime and licence/provenance are separately approved.
 - Known limitations and unsupported cases are visible to users.
 
-**Founder decision required:** approve, reject or revise the proposed Study and Work pilot candidates and the UI decisions in Section 6. Until then, this document is a proposal and production implementation must not proceed on the assumption that the candidates are approved.
+**Founder approval recorded:** the Study and Work pilot candidates are approved. The UI decisions in Section 6 remain open and must be resolved before implementation choices that materially affect context access, user control or output behavior. Production model/runtime, dependency/distribution, device support and release remain separately gated.
 
 ## 9. Traceability
 
