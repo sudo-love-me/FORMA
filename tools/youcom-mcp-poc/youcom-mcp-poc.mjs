@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 export const MCP_ENDPOINT = 'https://api.you.com/mcp/free';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
-export const SYNTHETIC_QUERY = 'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
+export const SYNTHETIC_QUERY = 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
 
 const CLIENT_INFO = Object.freeze({ name: 'forma-synthetic-poc', version: '0.1.0' });
 const MAX_RESPONSE_BYTES = 512 * 1024;
@@ -182,7 +182,6 @@ function requireTool(tools, name) {
 }
 
 function getOfficialGovPhUrl(results) {
-  const officialUrls = [];
   for (const item of results) {
     if (typeof item?.url !== 'string') continue;
     let url;
@@ -192,12 +191,10 @@ function getOfficialGovPhUrl(results) {
       continue;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) continue;
-    const host = url.hostname.toLowerCase();
-    if (host === 'pco.gov.ph') return url.href;
-    if (host === 'gov.ph' || host.endsWith('.gov.ph')) officialUrls.push(url.href);
+    if (url.hostname.toLowerCase() === 'pco.gov.ph') return url.href;
   }
-  if (officialUrls.length > 0) return officialUrls[0];
-  throw new McpPocError('official_gov_ph_source_not_found');
+  // A government suffix is not proof that a source is authoritative for this claim.
+  throw new McpPocError('authoritative_pco_source_not_found');
 }
 
 function collectTextValues(value, output, depth = 0, keyName = '') {
