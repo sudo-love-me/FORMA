@@ -91,3 +91,8 @@ The exact PR head and CI results are recorded in the PR description and `docs/VE
 - No `INTERNET` permission, HTTP client, WebView, paid API, API key, backend, telemetry or dependency was added.
 - After reviewing a page, the user can share selected text back to the existing bounded import activity. URL-only shares remain unfetched.
 - This is a browser/search-app handoff, not an in-app search results feature. Device support depends on installed apps that handle Android `ACTION_WEB_SEARCH`; if none is available, FORMA reports that and suggests manual browser search.
+
+
+## Physical-device acceptance update — 30 December 2026
+
+Founder-reported Galaxy A07 results for the exact CI #1564 debug APK (commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; artifact `18217393630`; SHA-256 `33dfb0b3b1d6acf4d6d6540a2cf5f4e359eefd35efe5b9d764fd442f4a4734ff`): selected-paragraph Chrome Share → FORMA import passed; whole-page share rejection passed. The earlier founder-reported ATP-026 disclosure/cancel and confirmed external search handoff also passed. Android/Chrome versions were not supplied. This does not complete PR #95 device acceptance: Study and Work context selection, local-provider rejection, accessibility/font scaling, theme, rotation and lifecycle checks remain outstanding; Galaxy A33 remains Not Run.
