@@ -72,7 +72,7 @@ internal object FormaResearchImportPolicy {
                 if (itemText.length > MAX_TEXT_CHARS - combined.length - separatorLength) {
                     return Result.Rejected(Rejection.OVERSIZED_TEXT)
                 }
-                if (separatorLength == 1) combined.append('\\n')
+                if (separatorLength == 1) combined.append('\n')
                 combined.append(itemText)
             }
             val clipText = combined.toString()
