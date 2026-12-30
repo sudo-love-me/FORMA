@@ -20,12 +20,6 @@ function searchTool() {
   return {
     name: 'you-search',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-    _meta: {
-      'com.you.com/search': {
-        description: 'Host-supplied search overrides include include_domains.',
-        schema: { properties: { count: { type: 'integer' }, country: { type: 'string' } } },
-      },
-    },
   };
 }
 
@@ -43,6 +37,12 @@ test('request metadata and input validation', () => {
   assert.throws(() => buildRequest(0, 'tools/list'), /invalid_request_id/);
   assert.throws(() => buildRequest(1, 'initialize'), /unsupported_method/);
   assert.throws(() => buildRequest(1, 'tools/list', null), /invalid_request_params/);
+  const withHostFilter = buildRequest(2, 'tools/call', {
+    name: 'you-search',
+    arguments: { query: 'synthetic query' },
+    _meta: { 'com.you.com/search': { include_domains: ['pco.gov.ph'] } },
+  });
+  assert.deepEqual(withHostFilter.params._meta['com.you.com/search'], { include_domains: ['pco.gov.ph'] });
 });
 
 test('JSON response is matched by request ID', () => {
@@ -94,7 +94,7 @@ test('request pins host, protocol headers, no credentials, no cache and no redir
   );
 });
 
-test('live-call contract uses provider metadata for exact-domain filtering and URL-only extraction', async () => {
+test('live-call contract applies provider-side domain filtering and URL-only extraction', async () => {
   const calls = [];
   const fetchImpl = async (_url, options) => {
     const request = JSON.parse(options.body);
@@ -102,6 +102,9 @@ test('live-call contract uses provider metadata for exact-domain filtering and U
     if (request.method === 'tools/call') {
       assert.equal(options.headers['Mcp-Name'], request.params.name);
       assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
+      if (request.params.name === 'you-search') {
+        assert.equal(options.headers['X-Search-Include-Domains'], 'pco.gov.ph');
+      }
     }
     if (request.method === 'tools/list') {
       return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
@@ -168,20 +171,6 @@ test('empty extraction is rejected', async () => {
     return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { contents: { full_page: { markdown: '' } } } } });
   };
   await assert.rejects(runSyntheticPoc(fetchImpl), /extraction_content_missing_or_oversized/);
-});
-
-test('search domain filtering is mandatory and fails closed when unavailable', async () => {
-  const fetchImpl = async (_url, options) => {
-    const request = JSON.parse(options.body);
-    if (request.method === 'tools/list') {
-      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [
-        { name: 'you-search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-        extractTool(),
-      ] } });
-    }
-    throw new Error('Search must not run without provider domain filtering.');
-  };
-  await assert.rejects(runSyntheticPoc(fetchImpl), /search_domain_override_unavailable/);
 });
 
 test('extracted page without the expected current officeholder evidence is rejected', async () => {

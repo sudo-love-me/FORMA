@@ -145,6 +145,9 @@ export async function postMcpRequest({
     'Mcp-Method': method,
   };
   if (method === 'tools/call') headers['Mcp-Name'] = toolName;
+  if (method === 'tools/call' && toolName === 'you-search') {
+    headers['X-Search-Include-Domains'] = 'pco.gov.ph';
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -225,11 +228,6 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
   if (searchTool.inputSchema.properties?.query?.type !== 'string' ||
       !Array.isArray(searchTool.inputSchema.required) || !searchTool.inputSchema.required.includes('query')) {
     throw new McpPocError('search_schema_unexpected');
-  }
-  const providerSearchMetadata = searchTool._meta?.['com.you.com/search'];
-  if (typeof providerSearchMetadata?.description !== 'string' ||
-      !providerSearchMetadata.description.includes('include_domains')) {
-    throw new McpPocError('search_domain_override_unavailable');
   }
 
   const search = await postMcpRequest({

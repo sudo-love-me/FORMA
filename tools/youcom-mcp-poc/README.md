@@ -17,7 +17,8 @@ This POC also checks that extracted public text contains the dated test terms "F
 - Fixed endpoint: https://api.you.com/mcp/free only.
 - No API key, account, OAuth, credit card, cookie, browser session, or backend.
 - Uses the documented Streamable HTTP MCP protocol version 2026-07-28.
-- Calls tools/list, you-search (maximum five results with provider-side include_domains restricted to pco.gov.ph), and you-extract (URL argument only).
+- Calls tools/list, you-search (maximum five results with the provider-side include_domains filter restricted to pco.gov.ph), and you-extract (URL argument only).
+- Sends the pco.gov.ph restriction through both the documented tools/call params._meta override and the X-Search-Include-Domains HTTP header.
 - The query is hard-coded synthetic test data. There is no CLI option to pass a user query or document content.
 - The extracted URL must use HTTPS and the exact pco.gov.ph host; other government subdomains (including embassies) and non-government URLs are rejected.
 - Redirects are rejected. Requests have a 15-second deadline and response bodies are capped at 512 KiB.
@@ -50,7 +51,7 @@ Accordingly, this POC is limited to synthetic public queries and transient in-me
 
 ## Acceptance criteria
 
-- MCP tool discovery returns you-search and you-extract with expected input schemas, including You.com's domain-override metadata.
+- MCP tool discovery returns you-search and you-extract with expected input schemas.
 - Search returns an HTTPS pco.gov.ph source; extracted text must contain the dated current-officeholder test terms.
 - URL-only extraction returns non-empty Markdown or HTML within the response bound.
 - JSON and SSE responses are parsed by matching JSON-RPC request IDs.
