@@ -90,7 +90,7 @@ The search query is sent to the browser/search provider because the user explici
 
 No private file contents, notes, filenames, SAF URIs, app history, model prompts, AI outputs or clipboard contents are appended automatically.
 
-The browser and selected search provider have their own privacy policies, logging, cookies, IP visibility, advertising and retention practices. FORMA cannot guarantee those third parties do not collect the query. The user must be able to cancel or remain offline.
+The browser and selected search provider have their own privacy policies, logging, cookies, IP visibility, advertising and retention practices. FORMA cannot guarantee those third parties do not collect the query. The user must be able to cancel or remain offline. FORMA will not charge for the research workflow or require a paid search account. However, mobile-data or broadband charges may still apply under the user's internet plan, and a search provider may display advertising or apply its own terms.
 
 ### 4.2 Data received by FORMA
 
