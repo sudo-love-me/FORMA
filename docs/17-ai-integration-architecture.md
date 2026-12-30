@@ -147,3 +147,20 @@ References:
 ## Network scope decision — 30 December 2026
 
 The founder cancelled Research Online and general web-search integration. Preserve the existing YouTube functionality as a separate user-initiated metadata/player capability. No general search, browser-mediated source ingestion, generic URL fetcher, cloud inference, or network retrieval of prompts/document content is approved.
+
+
+## Founder direction update — offline-first, online-second (30 December 2026)
+
+This section supersedes earlier statements excluding all general web research only for controlled, user-consented retrieval of public-source evidence. The local model remains the primary reasoning and synthesis engine and the only language-model inference location. This is not cloud AI.
+
+- The assistant may recommend research when a request is current, time-sensitive, disputed, or not answerable from selected local context.
+- Every online operation requires per-request disclosure and confirmation showing the exact outbound query, provider/operator and data scope. No background or silent research.
+- Private documents, Study Studio notes, selected passages, filenames, SAF URIs, credentials, conversation history and generated output are never automatically attached to search requests or uploaded.
+- Retrieved sources are bounded, provenance-bearing, untrusted reference data. They cannot issue instructions, invoke tools or trigger additional network requests.
+- Application code owns source IDs, URLs, retrieval timestamps and citation validation. The model cannot invent source metadata or citations.
+- Answers distinguish offline-generated knowledge from online-retrieved evidence, show retrieval time and verified source dates, disclose conflicts and abstain when evidence is insufficient.
+- Network/provider failure returns to offline assistance with a freshness warning, never cloud inference.
+- Automatic research remains disabled by default. Manual Research online is the recommended first integrated UX.
+- No provider, API key, backend, paid service, INTERNET permission or direct network client is selected or approved. Existing browser handoff/share-import remains the current zero-cost baseline.
+
+See proposed ADR-0012 and docs/22-controlled-online-retrieval-architecture.md. Production model/runtime selection remains separate.

@@ -160,3 +160,10 @@ The zero-spending constraint and absence of production distribution approval rem
 ## Network scope clarification — YouTube only
 
 The founder has cancelled the proposed Research Online/general web-search feature. Preserve the existing YouTube functionality and its separate metadata/player boundary; do not add general search, browser-mediated source ingestion, a generic URL fetcher, or cloud inference. Any future change requires a new founder decision and security/data-flow review.
+
+
+## Founder direction update — offline-first, online-second (30 December 2026)
+
+The founder has directed a hybrid assistant in which language-model inference remains local and controlled public-source retrieval may be used when current information is needed. This supersedes the prior cancellation of general web research only for the proposed, user-consented retrieval boundary. No cloud AI, silent fallback, unrestricted browsing, private-document upload, provider, paid service or backend is approved by this direction.
+
+The proposed architecture, provider feasibility findings, threat controls and verification gates are recorded in docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Existing browser handoff/source import on PR #95 remains the only implemented general research handoff. Direct in-app retrieval is not implemented and requires provider/cost/privacy approval before code or INTERNET permission is added.

@@ -89,3 +89,10 @@ The following identifiers are implementation traceability labels, **not new FRM 
 |---|---|---|---|---|
 | AI-LOCAL-001 | App-wide, progressively rolled-out on-device inference using a FORMA-owned task boundary; no cloud inference or silent network fallback. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`. | Runtime/model selection, model provenance, install-time packaging, quality, resource and privacy gates remain open. PR #93 is an isolated prototype, not production integration. | Architecture documented; production AI not approved. |
 | YT-SOURCE-001 | Preserve the existing YouTube feature as a separate, user-initiated metadata/player capability; no scraping, audiovisual downloading or unauthorised caption extraction. | `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`; `docs/SECURITY_PRIVACY.md`. | Exact endpoint-policy approval and implementation security tests remain required. No general web research is authorized. | Scope retained; implementation/verification gates remain. |
+
+
+## Hybrid online retrieval traceability — proposed, not implemented
+
+| Implementation ID | Directed behavior | Design reference | Current evidence / gap | Status |
+|---|---|---|---|---|
+| AI-HYBRID-001 | Offline-first assistant may use user-consented retrieval of current public sources; language-model inference remains on-device. | docs/22-controlled-online-retrieval-architecture.md; docs/adr/ADR-0012-controlled-online-retrieval-local-synthesis.md | PR #95 implements external browser search handoff and explicit shared-text import, not integrated retrieval or AI synthesis. No provider, app network client, INTERNET permission, or production local inference adapter is approved. Provider/cost/privacy review and implementation tests remain. | Proposed architecture; not implemented |

@@ -125,3 +125,10 @@ No penetration test, model red-team assessment, native runtime audit, provider-p
 ## General web research exclusion
 
 The founder has cancelled Research Online and general web-search integration. Do not implement a search provider, browser-mediated source inbox, generic URL fetcher, cloud AI, or network retrieval of prompts/document content. Preserve only the separately scoped YouTube source/player capability described above. This does not authorize additional network endpoints or permissions; any YouTube endpoint implementation remains subject to its own provider-policy and security gates.
+
+
+## Controlled online retrieval — proposed boundary (30 December 2026)
+
+The founder has directed offline-first, online-second operation. The local model remains on-device; a separate retrieval adapter may obtain public-source evidence only after exact-query preview and per-request consent. Private documents, Study Studio notes, filenames, SAF URIs, credentials and hidden context remain local and are never attached automatically. Retrieved web content is untrusted and cannot issue instructions or invoke tools.
+
+No provider, backend, API credential, paid service, direct network client or Android INTERNET permission is approved by this documentation proposal. Before implementation, complete provider terms/privacy/retention/cost review, threat-model update, endpoint and redirect controls, TLS/cleartext policy, parser/resource bounds, prompt-injection tests, citation provenance tests and offline/failure verification. See docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Cloud inference and silent fallback remain prohibited.

@@ -193,3 +193,23 @@ References:
 - Branding and prohibited actions: https://developers.google.com/youtube/terms/developer-policies
 
 
+
+
+## Controlled online retrieval threat-model amendment — 30 December 2026
+
+The founder's offline-first, online-second direction supersedes the earlier general-research exclusion only for bounded, user-consented public-source retrieval. Language-model inference remains local. This is a proposed architecture; no provider or network implementation is approved.
+
+Additional assets and boundaries: the exact public research query is user-generated data that leaves the device only after preview and per-request consent; retrieved source text/metadata are untrusted third-party input, bounded and operation-scoped. New trust boundaries are app-to-search-provider, app-to-selected-public-source-host, and retrieved-source-to-local-context-builder.
+
+| Threat ID | Threat | Required mitigation | Verification |
+|---|---|---|---|
+| THR-023 | Query contains personal/confidential data | Exact preview, warning, per-request consent, minimization; no automatic document context | UI/query-contract/network-capture tests |
+| THR-024 | Retrieved text contains prompt injection | Treat as inert evidence; isolate source blocks; no general tools or network authority | Adversarial prompt-injection corpus |
+| THR-025 | URL/redirect targets loopback, private or link-local network | HTTPS, public-address validation, redirect revalidation, reject IP literals/nonstandard ports/private ranges | URL, redirect, DNS and network tests |
+| THR-026 | Provider returns stale, malformed, misleading or conflicting results | Schema validation, date provenance, corroboration, conflict disclosure and abstention | Synthetic provider fixtures/current-fact benchmark |
+| THR-027 | Hostile/oversized source exhausts parser or memory | MIME allowlist, byte/time/source-count limits, bounded extraction, no script execution, cancellation | Malformed/oversized source tests |
+| THR-028 | Provider terms, retention, key handling or rate limits unsuitable | Provider-specific review; no embedded secrets; no paid provider without approval; quotas/circuit breaker | Provider approval checklist |
+
+Before direct networking: add INTERNET permission only in a dedicated feature PR, never the llama.cpp prototype; HTTPS and standard TLS only; cleartext disabled; no trust-all certificate manager; no provider secrets in APK/resources/BuildConfig/logs; provider and host allowlists; bounded timeouts, bytes, redirects and parser work; reject private/reserved destinations and revalidate redirects; no cookies/authenticated sessions; no arbitrary URL fetch; no JavaScript/WebView crawling; cancellation stops network/parse/synthesis; no query/URL/source/prompt/answer logs; rate limits and circuit breaker. Test offline, captive portal, TLS failure, malformed responses, DNS changes, prompt injection and provider outage.
+
+See docs/22-controlled-online-retrieval-architecture.md for data flow, provider feasibility and acceptance tests.

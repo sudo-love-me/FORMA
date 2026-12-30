@@ -107,3 +107,10 @@ The inspected repository uses Android Gradle Plugin 9.5.3 and Gradle 9.6.0. Goog
 ## Explicitly excluded network capabilities
 
 This ADR does not authorize general web search, Research Online, browser-mediated source ingestion, generic web retrieval, cloud AI, remote inference, or transmission of prompts/document content. The existing YouTube feature remains a separate user-initiated source/player capability under the restrictions above. Any change to this boundary requires a new founder decision and a separate security/data-flow review.
+
+
+## Subsequent founder direction — controlled online retrieval (30 December 2026)
+
+The founder has subsequently directed an offline-first, online-second assistant. This changes the earlier blanket exclusion of general research only for controlled, user-consented retrieval of public information. It does not authorize cloud inference, remote LLM providers, unrestricted browsing, silent fallback or private-document uploads.
+
+The proposed architecture and threat controls are recorded in [ADR-0012 — Controlled online retrieval with local synthesis](ADR-0012-controlled-online-retrieval-local-synthesis.md) and [docs/22-controlled-online-retrieval-architecture.md](../22-controlled-online-retrieval-architecture.md). ADR-0010 continues to govern bundled local model delivery, local inference and the separate YouTube provider boundary. All other privacy, no-cloud-inference and YouTube restrictions remain.
