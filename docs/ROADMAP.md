@@ -157,13 +157,15 @@ Next work:
 The zero-spending constraint and absence of production distribution approval remain unchanged. Play for On-device AI is currently documented as beta; do not create a paid developer account or publish without a separate founder decision.
 
 
-## Network scope clarification — YouTube only
+## Network scope clarification — separate YouTube and controlled retrieval boundaries
 
-The founder has cancelled the proposed Research Online/general web-search feature. Preserve the existing YouTube functionality and its separate metadata/player boundary; do not add general search, browser-mediated source ingestion, a generic URL fetcher, or cloud inference. Any future change requires a new founder decision and security/data-flow review.
+The earlier cancellation of Research Online/general web research is superseded only for the founder-directed controlled public-source retrieval architecture and the isolated synthetic-data You.com MCP POC approved on 30 December 2026. Do not add unrestricted browsing, automatic research, private-context transfer or cloud inference. Preserve the existing YouTube functionality as a separate metadata/player boundary. Android app integration still requires provider, privacy, retention, terms, cost and security gates.
 
 
 ## Founder direction update — offline-first, online-second (30 December 2026)
 
-The founder has directed a hybrid assistant in which language-model inference remains local and controlled public-source retrieval may be used when current information is needed. This supersedes the prior cancellation of general web research only for the proposed, user-consented retrieval boundary. No cloud AI, silent fallback, unrestricted browsing, private-document upload, provider, paid service or backend is approved by this direction.
+The founder has directed a hybrid assistant in which language-model inference remains local and controlled public-source retrieval may be used when current information is needed. This supersedes the prior cancellation of general web research only for the bounded, user-consented retrieval boundary. No cloud AI, silent fallback, unrestricted browsing, private-document upload, production provider, paid service or backend is approved.
 
-The proposed architecture, provider feasibility findings, threat controls and verification gates are recorded in docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Existing browser handoff/source import on PR #95 remains the only implemented general research handoff. Direct in-app retrieval is not implemented and requires provider/cost/privacy approval before code or INTERNET permission is added.
+Prince approved an isolated synthetic-data You.com MCP POC on 30 December 2026. It is developer tooling only: fixed synthetic public query, keyless MCP endpoint, bounded search and one official-source extraction. It does not add Android app code, INTERNET permission, local model inference, real user data or persistent search-content storage. The public AUP and free-tier retention uncertainty remain blockers to end-user use.
+
+The architecture, POC safeguards, provider feasibility findings and verification gates are recorded in docs/22-controlled-online-retrieval-architecture.md, proposed ADR-0012 and tools/youcom-mcp-poc/README.md. Existing browser handoff/source import on PR #95 remains the only implemented general research workflow in the Android app. Direct in-app retrieval is not implemented and still requires provider/cost/privacy/legal approval before app code or INTERNET permission is added.

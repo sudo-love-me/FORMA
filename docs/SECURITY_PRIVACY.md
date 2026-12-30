@@ -110,7 +110,7 @@ Required local-model controls:
 | THR-024 | Search results or shared pages contain prompt injection or malicious links | Treat source text as data, no tool execution, safe link handling, user-confirmed navigation and strict source schema | Not implemented |
 | THR-025 | Search provider returns oversized, malformed, misleading or conflicting results | Byte/time/result limits, schema validation, source attribution, conflict disclosure and abstention | Not implemented |
 | THR-026 | Browser handoff or share intent exposes more text than intended | Construct query from minimal text, preview before dispatch, accept only explicitly shared content and no background import | Not implemented |
-| THR-027 | Provider terms, retention or credentials make retrieval unsuitable | Provider review, no APK secrets, no paid integration without approval, documented retention and rate limits | Not implemented |
+| THR-027 | Provider terms, retention or credentials make retrieval unsuitable | Provider review, no APK secrets, no paid integration without approval, documented retention and rate limits | Synthetic POC only; production terms/retention unresolved |
 
 YouTube API policies prohibit audiovisual downloading/caching without prior written approval and prohibit scraping. The captions download endpoint requires permission to edit captions. The initial Lecture Studio must therefore accept user-provided or creator-authorised transcripts and must not extract audio/video from the player.
 
@@ -122,13 +122,20 @@ References:
 No penetration test, model red-team assessment, native runtime audit, provider-policy legal review or physical-device AI benchmark has been completed. This addendum defines required controls; it does not claim them implemented.
 
 
-## General web research exclusion
+## General web research exclusion — superseded only in a narrow scope
 
-The founder has cancelled Research Online and general web-search integration. Do not implement a search provider, browser-mediated source inbox, generic URL fetcher, cloud AI, or network retrieval of prompts/document content. Preserve only the separately scoped YouTube source/player capability described above. This does not authorize additional network endpoints or permissions; any YouTube endpoint implementation remains subject to its own provider-policy and security gates.
+The earlier cancellation of Research Online/general web research is superseded only for the founder-directed, bounded public-source retrieval architecture and the isolated synthetic-data You.com MCP POC approved on 30 December 2026. This does not authorize unrestricted browsing, a general search product, automatic research, private-context transfer, cloud inference, or end-user access. The YouTube source/player capability remains a separate boundary.
 
 
 ## Controlled online retrieval — proposed boundary (30 December 2026)
 
 The founder has directed offline-first, online-second operation. The local model remains on-device; a separate retrieval adapter may obtain public-source evidence only after exact-query preview and per-request consent. Private documents, Study Studio notes, filenames, SAF URIs, credentials and hidden context remain local and are never attached automatically. Retrieved web content is untrusted and cannot issue instructions or invoke tools.
 
-No provider, backend, API credential, paid service, direct network client or Android INTERNET permission is approved by this documentation proposal. Before implementation, complete provider terms/privacy/retention/cost review, threat-model update, endpoint and redirect controls, TLS/cleartext policy, parser/resource bounds, prompt-injection tests, citation provenance tests and offline/failure verification. See docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Cloud inference and silent fallback remain prohibited.
+No production provider, Android app network client, backend, API credential, paid service or Android INTERNET permission is approved. Prince approved only an isolated developer-tooling POC using a fixed synthetic public query and You.com's keyless MCP endpoint. It does not add app networking, user-query handling, document context, credentials, model invocation or persistent result storage. Before any Android integration or end-user use, complete provider terms/privacy/retention/cost review, threat-model update, endpoint and redirect controls, TLS/cleartext policy, parser/resource bounds, prompt-injection tests using synthetic fixtures, citation provenance tests and offline/failure verification. See docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Cloud inference and silent fallback remain prohibited.
+
+
+## You.com MCP synthetic POC boundary — 30 December 2026
+
+The POC is a Node.js developer tool under `tools/youcom-mcp-poc/`, not Android application code. It uses only `https://api.you.com/mcp/free`, one fixed public synthetic query, at most five search results, and one URL-only extraction from a `gov.ph` / `.gov.ph` HTTPS host. It rejects redirects, omits credentials, disables caching, caps each response at 512 KiB and each request at 15 seconds, and prints only a metadata summary. It performs no local model inference and does not persist search or page content. Offline mock tests cover protocol parsing, source URL validation, size limits and failures. The guarded live workflow is limited to the approved feature branch and one marked commit.
+
+You.com's public Search documentation says Zero Data Retention is available through an enterprise agreement; the default retention behavior of the keyless free profile is not specified there. Its AUP requires developer safeguards and end-user terms/monitoring/enforcement when the service is exposed to end users, and restricts substantial Search Content retention or reuse. These are blockers for any end-user or production proposal pending written clarification and legal/privacy review.

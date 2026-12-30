@@ -1,7 +1,7 @@
 # FORMA AI — Controlled Online Retrieval with Local Synthesis
 
 **Document ID:** FORMA-AI-007  
-**Status:** Founder-directed architecture proposal; provider and network implementation are not approved  
+**Status:** Founder-directed architecture; isolated synthetic-data You.com MCP POC approved; Android integration remains unapproved  
 **Prepared:** 30 December 2026  
 **Scope:** Android-first, offline-first / online-second; public-source retrieval only; on-device inference only  
 **Related:** FORMA Sources 1–5; FORMA-AI-001/002; ADR-0010; proposed ADR-0012; PRs #91, #93, #95
@@ -17,7 +17,7 @@ FORMA should use a hybrid retrieval, local-inference architecture:
 
 This is not cloud AI. Search and public-page retrieval are network operations; model inference remains local. Retrieval does not guarantee correctness.
 
-The founder's direction supersedes the earlier cancellation of general web research only for this bounded public-source retrieval proposal. It does not approve unrestricted browsing, cloud inference, remote model providers, private-document upload, paid services, a backend, a provider, or production integration.
+The founder's direction supersedes the earlier cancellation of general web research only for this bounded public-source retrieval proposal. On 30 December 2026, Prince approved an isolated developer-tooling POC using one fixed synthetic public query against You.com's keyless MCP profile. This approval does not authorize unrestricted browsing, cloud inference, remote model providers, private-document upload, paid services, a backend, end-user access, an Android network client, or production integration.
 
 ## 2. Product behavior
 
@@ -170,7 +170,7 @@ The repository retains a zero-spending constraint. Desk research on 30 December 
 
 No production provider is selected. Do not embed a shared API key in the APK. Keystore storage of a user-held key does not remove provider terms, account, billing, retention or support obligations. The You.com keyless free profile is only a POC candidate and still sends the query to You.com.
 
-**Recommendation:** You.com keyless MCP free profile is the leading candidate for an isolated, synthetic-data technical POC because official documentation currently describes 100 queries/day without API key, account or credit card. It is not approved for production: the AUP imposes obligations on developers embedding the service in end-user applications, restricts Search Content retention/reuse, and free-tier ZDR/retention details are not established. Obtain written provider clarification and legal review before any real user data is sent. LangSearch is a secondary key-required candidate. Keep browser handoff/share import as the immediate fallback. Do not ship a public SearXNG instance as a default or claim privacy from its operator. If no provider meets zero-spend, privacy and terms constraints, defer integrated retrieval rather than silently relaxing them.
+**Recommendation:** You.com keyless MCP free profile is the leading candidate for an isolated, synthetic-data technical POC because official documentation currently describes 100 queries/day without API key, account or credit card. It is not approved for production: the AUP imposes obligations on developers embedding the service in end-user applications, restricts Search Content retention/reuse, and ZDR is enterprise-agreement-only and default free-profile retention remains unspecified. Obtain written provider clarification and legal review before any real user data is sent. LangSearch is a secondary key-required candidate. Keep browser handoff/share import as the immediate fallback. Do not ship a public SearXNG instance as a default or claim privacy from its operator. If no provider meets zero-spend, privacy and terms constraints, defer integrated retrieval rather than silently relaxing them.
 
 ## 7. Security and privacy controls
 
@@ -216,7 +216,7 @@ No production provider is selected. Do not embed a shared API key in the APK. Ke
 ## 10. Delivery phases
 
 - **Phase 0 — Architecture preparation:** data flow, source contracts, provider feasibility, threat model and test plan. No app code or permission change.
-- **Phase 1 — Provider-neutral contract proof:** fake-provider/fetcher tests with synthetic fixtures. No real network or credentials.
+- **Phase 1 — Isolated You.com MCP POC (approved):** developer-tooling only; fixed synthetic query; keyless `/mcp/free`; `tools/list`, bounded `you-search`, and URL-only `you-extract`; no Android app module, INTERNET permission, user data, model invocation, backend, or persistence. Offline contract tests plus one guarded live call; no source content in CI logs.
 - **Phase 2 — Provider decision:** choose a candidate only if terms, privacy/retention, zero-spend, reliability and attribution pass. Otherwise retain browser handoff.
 - **Phase 3 — Isolated network prototype:** only after provider and founder approval, add a dedicated retrieval module and INTERNET permission on a feature branch. Do not change the llama.cpp prototype's no-network boundary.
 - **Phase 4 — Local synthesis:** only after a production local inference adapter is separately approved.
@@ -232,4 +232,11 @@ No production provider is selected. Do not embed a shared API key in the APK. Ke
 - Whether any online setting can be remembered; per-request consent remains mandatory.
 - Production local model/runtime, device support and factuality thresholds.
 
-No app code, INTERNET permission, provider credential, backend, paid service, cloud inference or production AI integration is approved by this document.
+The approved POC is developer tooling only. No Android app integration, INTERNET permission, provider credential, backend, paid service, cloud inference or production AI integration is approved by this document.
+
+
+## POC implementation boundary
+
+The approved POC is implemented only under `tools/youcom-mcp-poc/`. It uses a fixed synthetic query, calls `tools/list`, `you-search` with a maximum of five results, then `you-extract` with only one validated HTTPS `gov.ph` URL. Requests reject redirects, omit credentials, disable caching, cap responses at 512 KiB and time out after 15 seconds. Result/page content is transient and never written to logs or files. The Android app, manifest, dependencies, network permission and llama.cpp prototype remain unchanged. This is retrieval verification only, not a local-model answer or a production provider decision.
+
+Provider references: https://you.com/docs/agents/mcp-server ; https://you.com/docs/guides/search ; https://you.com/pricing/web-search-apis ; https://you.com/aup ; https://modelcontextprotocol.org/specification/2026-07-28/basic/transports/streamable-http
