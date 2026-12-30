@@ -127,7 +127,7 @@ internal fun isFormaAiSupportedLocalTextProvider(authority: String?): Boolean =
         authority == "com.android.providers.media.documents"
 
 internal fun readFormaAiSelectedTextNote(context: Context, uri: Uri): String {
-    require(uri.scheme.equals("content", ignoreCase = true)) {
+    require(RecentDocumentStore.isValidDocumentUri(uri.toString())) {
         "Selected document reference is not supported."
     }
     require(isFormaAiSupportedLocalTextProvider(uri.authority)) {
