@@ -9,6 +9,7 @@ const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_SEARCH_RESULTS = 5;
 const EXPECTED_OFFICEHOLDER_TERMS = ['president', 'ferdinand', 'marcos'];
+const EXTRACTED_CONTENT_KEYS = new Set(['contents', 'full_page', 'markdown', 'html', 'text', 'content', 'body', 'raw', 'page_content', 'data']);
 
 export class McpPocError extends Error {
   constructor(code) {
@@ -220,7 +221,9 @@ function collectTextValues(value, output, depth = 0) {
     return;
   }
   if (value && typeof value === 'object') {
-    for (const child of Object.values(value)) collectTextValues(child, output, depth + 1);
+    for (const [key, child] of Object.entries(value)) {
+      if (EXTRACTED_CONTENT_KEYS.has(key.toLowerCase())) collectTextValues(child, output, depth + 1);
+    }
   }
 }
 
