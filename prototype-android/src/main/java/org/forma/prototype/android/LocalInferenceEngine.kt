@@ -69,11 +69,14 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         mutableState.value = State.LOADING
         try {
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
+            if (result == RESULT_CANCELLED) throw ModelLoadCancelledException()
             if (result != RESULT_OK) throw NativeInferenceException(result)
             qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
             mutableState.value = State.READY
         } catch (failure: Throwable) {
-            mutableState.value = if (failure is CancellationException) State.INITIALIZED else State.ERROR
+            val safelyCancelled = failure is CancellationException ||
+                failure is ModelLoadCancelledException
+            mutableState.value = if (safelyCancelled) State.INITIALIZED else State.ERROR
             throw failure
         }
     }
@@ -291,6 +294,8 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     private external fun nativeDestroy(handle: Long)
 
     class GenerationCancelledException : IllegalStateException("Generation was cancelled.")
+
+    class ModelLoadCancelledException : IllegalStateException("Model loading was cancelled.")
 
     class NativeInferenceException(val resultCode: Int) :
         IllegalStateException("Local inference failed safely (code $resultCode).")
