@@ -29,6 +29,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZonedDateTime
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -650,17 +651,20 @@ class PrototypeActivity : Activity() {
             status.text = "Enter a prompt before generating."
             return
         }
-        val promptWithClock = buildPromptWithDeviceTime(prompt)
-        if (promptWithClock.toByteArray(Charsets.UTF_8).size > LocalInferenceEngine.MAX_PROMPT_BYTES) {
-            status.text = "The prompt is too long after adding the device clock context. Shorten it and try again."
+        val clockAnswer = org.forma.prototype.DeviceClockContext.answerCurrentDateTimeIfRequested(
+            prompt, ZonedDateTime.now(), Locale.getDefault()
+        )
+        if (clockAnswer != null) {
+            output.text = clockAnswer
+            status.text = "Answered using the Android device clock. No model inference was needed."
             return
         }
         output.text = ""
         setBusy(true)
-        status.text = "Generating locally on the CPU… Device-local date/time context is included."
+        status.text = "Generating locally on the CPU…"
         activityScope.launch {
             try {
-                inference.generate(promptWithClock).collect { token ->
+                inference.generate(prompt).collect { token ->
                     output.append(token)
                 }
                 status.text = "Generation finished."
@@ -727,10 +731,6 @@ class PrototypeActivity : Activity() {
             }
         }
     }
-
-    /** Adds the Android device's local clock as explicit context; no network time is used. */
-    private fun buildPromptWithDeviceTime(userPrompt: String): String =
-        org.forma.prototype.DeviceClockContext.addCurrentDeviceTime(userPrompt, ZonedDateTime.now())
 
     private fun safeDisplay(value: String?): String {
         if (value.isNullOrBlank()) return "Not declared"
