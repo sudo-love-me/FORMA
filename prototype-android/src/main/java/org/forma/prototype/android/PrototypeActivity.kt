@@ -247,7 +247,7 @@ class PrototypeActivity : Activity() {
                 }
 
                 // A second valid load and completed generation proves recovery after cancellation.
-                inference.loadModel(canonicalModel)
+                inference.loadModel(canonicalModel, metadata.architecture())
                 output.text = ""
                 var recoveryChunks = 0
                 inference.generate(prompt, maximumTokens = SMOKE_OUTPUT_TOKENS).collect { piece ->
