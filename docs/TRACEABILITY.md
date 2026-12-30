@@ -85,7 +85,7 @@ The following identifiers are implementation traceability labels, **not new FRM 
 
 ## Hybrid online research architecture traceability
 
-The following identifier is an implementation traceability label, not a new FRM requirement. The founder-selected hybrid research direction is documented, but browser handoff, source intake and provider retrieval are not implemented by PR #91.
+The following identifier is an implementation traceability label, not a new FRM requirement. PR #91 records the architecture and governance boundaries. Initial browser/search handoff and source intake are implemented separately in draft PR #94; provider retrieval and local-model synthesis remain unimplemented.
 
 | Implementation ID | Authorized behavior | Design evidence | Verification evidence | Status |
 |---|---|---|---|---|
