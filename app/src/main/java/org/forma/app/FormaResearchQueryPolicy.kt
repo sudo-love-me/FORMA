@@ -7,6 +7,15 @@ package org.forma.app
 internal object FormaResearchQueryPolicy {
     const val MAX_QUERY_CHARS = 256
 
+    fun limitInput(value: String): String {
+        val bounded = value.take(MAX_QUERY_CHARS)
+        return if (bounded.isNotEmpty() && Character.isHighSurrogate(bounded.last())) {
+            bounded.dropLast(1)
+        } else {
+            bounded
+        }
+    }
+
     fun validate(value: String): String? {
         val query = value.trim()
         if (query.isEmpty() || query.length > MAX_QUERY_CHARS) return null
