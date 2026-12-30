@@ -103,6 +103,14 @@ Required local-model controls:
 | THR-017 | Native inference parser/runtime memory-safety defect | Pinned reviewed runtime, supported ABI matrix, hostile model tests, regression tests | Not implemented |
 | THR-018 | Interrupted model staging or low storage leaves partial model | App-private temp file, bounded copy, digest, atomic rename, recovery tests | Not implemented |
 | THR-019 | A module transmits prompts/document content | No cloud adapter in initial scope, network allowlist, offline tests and per-task packet capture | Not implemented |
+| THR-020 | Model output is treated as trusted application instruction | Inert typed output, no shell/URL/file execution, deterministic validation and user confirmation | Not implemented |
+| THR-021 | Model variant is incompatible with device RAM/ABI/backend | Compatibility manifest, resource preflight and non-AI fallback | Not implemented |
+| THR-022 | Model licence or tokenizer terms differ from upstream model card | Exact artefact, tokenizer, template, notices and redistribution review | Not implemented |
+| THR-023 | Automatic research sends private prompt/document context without user awareness | Off-by-default setting, query minimisation, visible provider/query/status, no document context by default and cancellation | Not implemented |
+| THR-024 | Search results or shared pages contain prompt injection or malicious links | Treat source text as data, no tool execution, safe link handling, user-confirmed navigation and strict source schema | Not implemented |
+| THR-025 | Search provider returns oversized, malformed, misleading or conflicting results | Byte/time/result limits, schema validation, source attribution, conflict disclosure and abstention | Not implemented |
+| THR-026 | Browser handoff or share intent exposes more text than intended | Construct query from minimal text, preview before dispatch, accept only explicitly shared content and no background import | Not implemented |
+| THR-027 | Provider terms, retention or credentials make retrieval unsuitable | Provider review, no APK secrets, no paid integration without approval, documented retention and rate limits | Not implemented |
 
 YouTube API policies prohibit audiovisual downloading/caching without prior written approval and prohibit scraping. The captions download endpoint requires permission to edit captions. The initial Lecture Studio must therefore accept user-provided or creator-authorised transcripts and must not extract audio/video from the player.
 
