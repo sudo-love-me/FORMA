@@ -163,4 +163,12 @@ class FormaResearchQueryPolicyTest {
         val query = "漢".repeat(FormaResearchQueryPolicy.MAX_QUERY_CHARS)
         assertEquals(query, FormaResearchQueryPolicy.validate(query))
     }
+
+    @Test
+    fun inputLimitDoesNotLeaveAnUnpairedHighSurrogate() {
+        val input = "x".repeat(FormaResearchQueryPolicy.MAX_QUERY_CHARS - 1) + "😀"
+        val limited = FormaResearchQueryPolicy.limitInput(input)
+        assertEquals(FormaResearchQueryPolicy.MAX_QUERY_CHARS - 1, limited.length)
+        assertEquals(limited, FormaResearchQueryPolicy.validate(limited))
+    }
 }
