@@ -84,7 +84,7 @@ internal object ResearchSourceValidator {
             uri.isAbsolute &&
                 uri.scheme.equals("https", ignoreCase = true) &&
                 uri.rawUserInfo == null &&
-                uri.port in -1..443 &&
+                (uri.port == -1 || uri.port == 443) &&
                 asciiHost.isNotBlank() &&
                 !asciiHost.startsWith(".") &&
                 !asciiHost.endsWith(".")

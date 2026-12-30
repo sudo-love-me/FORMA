@@ -85,6 +85,7 @@ class ResearchContractsTest {
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("javascript:alert(1)"))
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https://user:password@example.com/path"))
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https://example.com:8443/path"))
+        assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https://example.com:80/path"))
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https:///missing-host"))
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https://example.com/path with spaces"))
         assertFalse(ResearchSourceValidator.isValidHttpsSourceUrl("https://example.com\n/path"))
