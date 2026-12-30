@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets
  */
 internal object FormaResearchImportPolicy {
     const val MAX_TEXT_BYTES = 40 * 1024
-    const val MAX_TEXT_CHARS = 10_000
+    const val MAX_TEXT_CHARS = 16_000
     const val MAX_TITLE_CHARS = 160
     const val MAX_URL_CHARS = 2_048
 
