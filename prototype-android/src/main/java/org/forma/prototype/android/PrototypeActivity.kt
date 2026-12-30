@@ -29,8 +29,6 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -725,17 +723,8 @@ class PrototypeActivity : Activity() {
     }
 
     /** Adds the Android device's local clock as explicit context; no network time is used. */
-    private fun buildPromptWithDeviceTime(userPrompt: String): String {
-        val now = ZonedDateTime.now()
-        val timestamp = DateTimeFormatter.ofPattern(
-            "uuuu-MM-dd HH:mm:ss XXX '['VV']'",
-            Locale.ROOT
-        ).format(now)
-        return "User request:\n$userPrompt\n\n" +
-            "Trusted runtime context — current device-local date and time: $timestamp. " +
-            "When asked for the current date or time, use this exact device-clock value. " +
-            "Do not substitute a remembered or training-data date."
-    }
+    private fun buildPromptWithDeviceTime(userPrompt: String): String =
+        org.forma.prototype.DeviceClockContext.addCurrentDeviceTime(userPrompt, ZonedDateTime.now())
 
     private fun safeDisplay(value: String?): String {
         if (value.isNullOrBlank()) return "Not declared"
