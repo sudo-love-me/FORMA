@@ -225,3 +225,20 @@ The shortlist is research-only. No candidate may be bundled, automatically downl
 The prototype UI now displays an indeterminate horizontal progress indicator while llama.cpp loads a model and a monotonic elapsed-time counter updated every 250 ms. The counter is finalized with the measured duration on success, failure, or cancellation. It uses Android's elapsed-realtime clock rather than wall-clock time, so user clock changes do not distort the measurement. The progress indicator is hidden after the operation terminates.
 
 The bar intentionally does not display a percentage. The pinned native load callback currently exposes a progress fraction only to its cancellation predicate; it is not bridged into the Kotlin/UI layer. Until that bridge is implemented and verified, an indeterminate indicator is more accurate than a fabricated percentage. Timer updates are owned by the Activity coroutine scope and are cancelled in the load operation's `finally` block; Activity destruction cancels the scope.
+
+
+## 11. Follow-up cancellation and publication hardening — 30 December 2026
+
+A focused review of the prototype's load/cancel path identified a recoverability defect: cancelling a model load could leave the Kotlin state in `ERROR`, even though the native loader had released its partial resources. The UI also reset the native cancellation flag inside the queued worker, allowing a very early user cancellation to be cleared before JNI began. A final cancellation window existed after native resources were allocated but before the native load returned.
+
+The prototype branch now addresses these cases:
+
+- Reset the native cancellation flag before dispatching the load task, so a user cancellation after the UI enters `LOADING` is not overwritten by the worker.
+- Return a distinct `ModelLoadCancelledException` and restore `INITIALIZED` when native loading reports cancellation; the UI reports cancellation and allows a retry rather than trapping the session in `ERROR`.
+- Queue native unload on the same serialized executor when the coroutine is cancelled after a successful native load, preventing a successfully loaded session from being stranded after the caller observes cancellation.
+- Check the cancellation flag after sampler allocation and release all native resources before returning a cancelled result.
+- Require `StandardCopyOption.ATOMIC_MOVE` for staged GGUF publication. If the private filesystem does not support atomic same-directory publication, staging fails closed and removes the partial file rather than silently falling back to a non-atomic move.
+- Extend the emulator inference smoke flow to cancel during model loading, verify the runtime returns to a reloadable state, and then continue through actual inference, invalid-model recovery, generation cancellation, reload and unload.
+- Extend ATP-024 to include physical-device model-load cancellation and retry.
+
+These are prototype reliability controls only. They do not approve production runtime integration, model distribution, or a user-facing AI feature. Exact-head CI for the follow-up commit and physical-device validation remain required.
