@@ -515,19 +515,22 @@ Record the Android provider/package, device model, Android build, app commit, ex
 
 **Preconditions:** Use a Galaxy A07 with adequate free storage for the ~397 MB model and app-private staging. Close other heavy applications. Record the device's Android version/build, available storage and available memory. Do not use private documents or sensitive prompts.
 
-1. Download the `forma-debug-apk` artifact from run #1531, extract the APK and install it. If Android reports an update/signature conflict, do not bypass it; report the exact message. This is a debug test build and may require uninstalling a differently signed prototype build, which removes that prototype's app data.
+1. Download the `forma-debug-apk` artifact from the exact successful CI run recorded in the PR, extract the APK and install it. If Android reports an update/signature conflict, do not bypass it; report the exact message. This is a debug test build and may require uninstalling a differently signed prototype build, which removes that prototype's app data.
 2. Download the pinned GGUF from the URL above. Verify its SHA-256 locally using a trusted checksum utility before importing. Do not proceed if the checksum differs.
 3. Open the prototype app and explicitly import the downloaded GGUF through the system file picker. Confirm metadata review shows the expected Qwen3 0.6B model identity and the app completes bounded staging.
 4. Load the model. Confirm the loading indicator and elapsed-time display remain responsive. Record cold load duration and any memory-preflight rejection. Do not force bypass memory checks.
 5. Enter the synthetic prompt: `Reply with READY.` Generate once. Confirm a visible user-facing answer appears and no internal `<think>` reasoning text is displayed. Record time to first visible output and total generation duration.
-6. Generate a second short synthetic prompt. Confirm the model remains responsive and no previous answer is accidentally presented as the new answer.
-7. Start a longer synthetic generation and press Cancel. Confirm cancellation returns control promptly, no stale output appears, and the app does not reuse an uncertain native context.
-8. Reload the model and generate `Reply with READY.` again. Confirm successful recovery after cancellation.
-9. Unload the model and navigate away/exit. Confirm no crash, freeze or persistent loading state.
-10. If the app rejects the model, generation produces no visible answer, only internal reasoning appears, the device becomes unstable, or the app crashes/restarts, stop testing and report the exact screen/message. Do not repeatedly retry a failure that causes memory pressure or overheating.
+6. Ask: `What is today's date and local time?` Confirm the answer uses the device-local clock context shown by the app's runtime request, not a remembered historical date. Record the device date/time and the model's answer. If they differ, mark Fail; do not correct the device clock during the test.
+7. Generate a second short synthetic prompt. Confirm the model remains responsive and no previous answer is accidentally presented as the new answer.
+8. Start a longer synthetic generation and press Cancel. Confirm cancellation returns control promptly, no stale output appears, the prompt field becomes unavailable while the model is unloaded, and the Load model button becomes available.
+9. Press Load model into memory again. If preflight rejects the load, record the displayed available/required memory values, close other heavy apps or wait for Android to reclaim memory, and retry once. Do not bypass memory checks or repeatedly retry if the device becomes unstable.
+10. After a successful reload, generate `Reply with READY.` again. Confirm recovery after cancellation.
+11. Press **Unload model from memory**. Confirm the prompt and output are cleared, generation is disabled, and the model can be loaded again without re-importing.
+12. Press **Switch model**, select a second valid single-file GGUF fixture if one is available and approved for this evaluation, and confirm the old model is unloaded before the newly selected model can be loaded. If no second fixture is available, record this step as Blocked — no approved second fixture; do not download an unreviewed model.
+13. If the app rejects the model, generation produces no visible answer, only internal reasoning appears, the device becomes unstable, or the app crashes/restarts, stop testing and report the exact screen/message. Do not repeatedly retry a failure that causes memory pressure or overheating.
 
-**Record:** Device model/variant, Android build/API level, app commit, model SHA-256, available storage/memory before load, cold load time, time to first visible output, total generation time, cancellation latency, reload result, thermal behaviour, and exact outcome. Screenshots must not contain private content. Never include raw logs containing prompts or paths.
+**Record:** Device model/variant, Android build/API level, app commit, model SHA-256, available storage/memory before load, cold load time, time to first visible output, total generation time, cancellation latency, available/required memory after cancellation, reload result, unload result, switch-model result, device-clock accuracy, thermal behaviour, and exact outcome. Screenshots must not contain private content. Never include raw logs containing prompts or paths.
 
-**Expected:** The pinned test model loads only after live memory preflight; synthetic prompts produce visible user-facing output without internal reasoning; cancellation and reload are safe; unload/exit do not crash. A successful emulator run does not substitute for this physical-device test.
+**Expected:** The pinned test model loads only after live memory preflight; date/time requests use the device-local clock context; synthetic prompts produce visible user-facing output without internal reasoning; cancellation, reload, unload and supported model switching are safe. A successful emulator run does not substitute for this physical-device test.
 
 **Status:** Not Run — founder physical-device acceptance required.
