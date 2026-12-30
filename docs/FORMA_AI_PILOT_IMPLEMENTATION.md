@@ -46,3 +46,33 @@
 - No result editing/copying because no result exists.
 - No conversation history, prompt persistence, background processing, workspace scan or recent-file enumeration.
 - No production model/device compatibility claim.
+
+
+## Controlled research source-import prototype — Batch B
+
+**Status:** Implemented on this draft PR; exact-head CI and physical-device share compatibility remain pending.
+
+- Added `FormaResearchImportActivity` as a dedicated, exported Android Sharesheet target restricted to `ACTION_SEND` and `text/plain`.
+- The receive boundary accepts only the expected plain-text extra and rejects streams, data URIs and ClipData payloads. It revalidates action and MIME type at runtime.
+- Added `FormaResearchImportPolicy` with a 10,000 UTF-16-code-unit cap, 40 KiB byte cap, bounded title/URL metadata, blank/control-character rejection, well-formed UTF-16 validation and strict HTTPS URL metadata parsing.
+- A URL-only share is displayed as a link-only item. FORMA does not open or fetch it; the user is told to share selected page text or paste an excerpt.
+- Imported text is previewed and requires explicit confirmation. It remains in Activity/Compose memory only and is discarded when the screen closes. No persistence, logging, network call, cloud transfer or inference call is performed.
+- Added a Research section to Unified Home explaining the browser → Share → FORMA workflow and the current absence of local AI synthesis.
+- No `INTERNET` permission, HTTP client, WebView, search SDK or new dependency was added.
+- Added JVM policy tests for valid text, HTTPS metadata, URL-only shares, wrong action/MIME, stream/URI/ClipData rejection, blank/control content, size boundaries, Unicode and URL credential/port validation.
+
+### Known compatibility limitation
+
+The prototype deliberately rejects incoming ClipData and file/stream shares. Some browser/share implementations may attach ClipData even when sharing plain text. This is a fail-closed compatibility restriction that must be checked on Galaxy A07 and A33; do not broaden it without inspecting actual intent payloads and adding regression tests.
+
+### Not implemented
+
+- Direct browser search UI or search-provider selection inside FORMA.
+- Automatic URL fetching, HTML parsing, web crawling, public SearXNG integration or hosted retrieval.
+- Persistent research library/history.
+- Local-model synthesis. The llama.cpp/Qwen3 prototype remains evaluation-only; FORMA AI generation remains honestly not configured.
+- Production release or general availability.
+
+### Verification
+
+The exact PR head and CI results are recorded in the PR description and `docs/VERIFICATION_LOG.md` after the current workflow completes. Emulator/CI results do not replace physical-device share-target testing.
