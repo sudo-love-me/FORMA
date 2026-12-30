@@ -193,3 +193,15 @@ Measures must be defined and baselined before release. Candidate measures includ
 - Commercial, nonprofit/legal, funding and distribution decisions beyond current governance/zero-spend constraints.
 
 No dates are promised until capacity and release criteria are established.
+
+
+## 10. FORMA AI product direction
+
+The founder-directed AI product emphasis is students, studying, learning, revision and examination preparation, alongside document work, office productivity, reporting and business tasks. The intended experience is one integrated FORMA AI assistant with task-specific Study and Work workflows, not two separate AI applications.
+
+AI should help users understand information, learn, create and improve work inside FORMA. It remains optional: core supported workflows must continue to work when AI is disabled or unavailable. User-selected content is supplied to AI only within an explicit task scope; generated content is reviewable and must not silently overwrite originals.
+
+The detailed direction, proposed capabilities and scope exclusions are maintained in [FORMA AI Product Direction and Capabilities](FORMA_AI_PRODUCT_DIRECTION_AND_CAPABILITIES.md). The proposed architecture, UX flows, security boundaries and evaluation plan are maintained in [FORMA AI Architecture, Interaction and Evaluation Plan](FORMA_AI_ARCHITECTURE_AND_UX_PLAN.md).
+
+**Model status:** No production model or runtime is approved. The isolated llama.cpp/Qwen3 work is an evaluation prototype only. Model choice requires comparative task-quality, licence/provenance, privacy/security and physical-device resource evidence. This section does not approve production integration, cloud AI, network research or changes to the existing YouTube boundary.
+

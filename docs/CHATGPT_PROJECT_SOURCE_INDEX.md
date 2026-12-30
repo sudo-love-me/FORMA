@@ -47,6 +47,8 @@ Supporting repository documents remain useful for implementation detail:
 - [Team Governance](TEAM_GOVERNANCE.md) — adopted policy, including batch-based delivery and pull-request discipline.
 - [AI Development Rules](AI_DEVELOPMENT_RULES.md) — operational agent safeguards.
 - [Contributing Guide](../CONTRIBUTING.md) — public contribution process.
+- [FORMA AI Product Direction and Capabilities](FORMA_AI_PRODUCT_DIRECTION_AND_CAPABILITIES.md) — founder-directed audience and AI purpose, proposed capability requirements and explicit non-decisions.
+- [FORMA AI Architecture, Interaction and Evaluation Plan](FORMA_AI_ARCHITECTURE_AND_UX_PLAN.md) — proposed logical architecture, UX flows, model evaluation, security boundaries and phased plan; not a production ADR.
 - [Architecture Decision Records](adr/) — check each ADR's status; proposed ADRs are not accepted decisions.
 - [README](../README.md) — user-facing project overview; check current branch and revision.
 
@@ -70,7 +72,7 @@ The current product direction is an Android-first, local-first productivity and 
 
 The application should preserve user control of files, support offline core workflows, avoid silent uploads, use reviewed specialist-engine boundaries and make compatibility claims only where evidence supports them. No production office engine, full office-format compatibility guarantee, production cloud document-processing path or production AI runtime/model is established by these sources.
 
-The founder's latest explicit direction is to abandon the proposed in-app Research Online feature and keep the existing YouTube functionality unchanged. Open PRs that implement the cancelled Research Online scope remain proposals and must not be treated as approved product scope. This statement does not authorize closing those PRs.
+The founder's latest explicit direction is to abandon the proposed in-app Research Online feature and keep the existing YouTube functionality unchanged. The founder has also directed that FORMA AI primarily serve students' studying, learning, revision and examination preparation, while also supporting document work, office productivity, reporting and business tasks. The controlled AI direction and planning documents are linked above. Open PRs that implement the cancelled Research Online scope remain proposals and must not be treated as approved product scope. This statement does not authorize closing those PRs.
 
 ## 6. Documentation maintenance and limitations
 
