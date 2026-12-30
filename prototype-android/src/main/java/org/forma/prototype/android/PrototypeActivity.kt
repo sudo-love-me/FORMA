@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,6 +168,17 @@ class PrototypeActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         setContentView(root)
+
+        // The runtime state is updated from the native-operation coroutine. Observe it
+        // on the main thread so controls reflect LOADING/GENERATING immediately.
+        engine?.state?.let { runtimeState ->
+            activityScope.launch {
+                runtimeState.collect {
+                    refreshControls()
+                }
+            }
+        }
+
         refreshControls()
         runCiInferenceSmokeIfRequested()
     }
@@ -741,7 +753,15 @@ class PrototypeActivity : Activity() {
         loadButton.isEnabled = !busy && selectedModel != null && engine != null && currentState == LocalInferenceEngine.State.INITIALIZED
         promptInput.isEnabled = !busy && ready
         generateButton.isEnabled = !busy && ready
-        cancelButton.isEnabled = !importingModel && nativeBusy
+        cancelButton.text = when (currentState) {
+            LocalInferenceEngine.State.LOADING -> "Cancel model loading"
+            LocalInferenceEngine.State.GENERATING -> "Cancel generation"
+            LocalInferenceEngine.State.CANCELLING -> "Cancellation in progress"
+            else -> "Cancel current operation"
+        }
+        cancelButton.isEnabled = !importingModel &&
+            (currentState == LocalInferenceEngine.State.LOADING ||
+                currentState == LocalInferenceEngine.State.GENERATING)
     }
 
     private fun unloadSelectedModel() {
