@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   MCP_ENDPOINT,
   MCP_PROTOCOL_VERSION,
-  McpPocError,
   buildRequest,
   parseRpcResponse,
   postMcpRequest,
@@ -15,6 +14,21 @@ function jsonResponse(payload, status = 200) {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+function searchTool() {
+  return {
+    name: 'you-search',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    _meta: { 'com.you.com/search': { schema: { properties: { include_domains: { type: 'array' } } } } },
+  };
+}
+
+function extractTool() {
+  return {
+    name: 'you-extract',
+    inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] },
+  };
 }
 
 test('request metadata and input validation', () => {
@@ -75,7 +89,7 @@ test('request pins host, protocol headers, no credentials, no cache and no redir
   );
 });
 
-test('live-call contract performs discovery, fixed search and URL-only extraction', async () => {
+test('live-call contract uses provider metadata for exact-domain filtering and URL-only extraction', async () => {
   const calls = [];
   const fetchImpl = async (_url, options) => {
     const request = JSON.parse(options.body);
@@ -88,10 +102,7 @@ test('live-call contract performs discovery, fixed search and URL-only extractio
       return jsonResponse({
         jsonrpc: '2.0',
         id: request.id,
-        result: { tools: [
-          { name: 'you-search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-          { name: 'you-extract', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-        ] },
+        result: { tools: [searchTool(), extractTool()] },
       });
     }
     if (request.params.name === 'you-search') {
@@ -106,56 +117,84 @@ test('live-call contract performs discovery, fixed search and URL-only extractio
     return jsonResponse({
       jsonrpc: '2.0',
       id: request.id,
-      result: { structuredContent: { contents: { full_page: { markdown: '# Synthetic fixture extraction' } } } },
+      result: { structuredContent: { contents: { full_page: { markdown: 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.' } } } },
     });
   };
 
   const summary = await runSyntheticPoc(fetchImpl);
   assert.equal(summary.extractionSucceeded, true);
+  assert.equal(summary.officeholderEvidenceMatched, true);
   assert.equal(summary.officialSourceDomain, 'pco.gov.ph');
-  assert.equal(summary.extractedCharacters, '# Synthetic fixture extraction'.length);
+  assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
   assert.equal(calls.length, 3);
-  assert.equal(calls[1].params.arguments.count, 5);
-  assert.equal(
-    calls[1].params.arguments.query,
-    'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
-  );
-  assert.deepEqual(Object.keys(calls[1].params.arguments).sort(), ['count', 'country', 'language', 'query', 'safesearch']);
+  assert.deepEqual(calls[1].params.arguments, {
+    query: 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
+  });
+  assert.deepEqual(calls[1].params._meta['com.you.com/search'], {
+    count: 5,
+    country: 'PH',
+    language: 'EN',
+    safesearch: 'strict',
+    include_domains: ['pco.gov.ph'],
+  });
 });
 
-test('non-government, insecure and lookalike URLs are rejected', async () => {
+test('non-PCO, insecure and lookalike URLs are rejected', async () => {
   const fetchImpl = async (_url, options) => {
     const request = JSON.parse(options.body);
     if (request.method === 'tools/list') {
-      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [
-        { name: 'you-search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-        { name: 'you-extract', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-      ] } });
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
     }
     return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [
       { url: 'http://127.0.0.1/private' },
       { url: 'https://gov.ph.attacker.example/path' },
+      { url: 'https://tokyope.dfa.gov.ph/news/' },
       { url: 'https://example.com/not-official' },
     ] } } } });
   };
-  await assert.rejects(runSyntheticPoc(fetchImpl), /official_gov_ph_source_not_found/);
+  await assert.rejects(runSyntheticPoc(fetchImpl), /official_pco_source_not_found/);
 });
 
 test('empty extraction is rejected', async () => {
   const fetchImpl = async (_url, options) => {
     const request = JSON.parse(options.body);
     if (request.method === 'tools/list') {
-      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [
-        { name: 'you-search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-        { name: 'you-extract', inputSchema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
-      ] } });
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
     }
     if (request.params.name === 'you-search') {
-      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://gov.ph/' }] } } } });
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/' }] } } } });
     }
     return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { contents: { full_page: { markdown: '' } } } } });
   };
   await assert.rejects(runSyntheticPoc(fetchImpl), /extraction_content_missing_or_oversized/);
+});
+
+test('search domain filtering is mandatory and fails closed when unavailable', async () => {
+  const fetchImpl = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === 'tools/list') {
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [
+        { name: 'you-search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+        extractTool(),
+      ] } });
+    }
+    throw new Error('Search must not run without provider domain filtering.');
+  };
+  await assert.rejects(runSyntheticPoc(fetchImpl), /search_domain_override_unavailable/);
+});
+
+test('extracted page without the expected current officeholder evidence is rejected', async () => {
+  const fetchImpl = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    if (request.method === 'tools/list') {
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
+    }
+    if (request.params.name === 'you-search') {
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/' }] } } } });
+    }
+    return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { contents: { full_page: { markdown: 'An unrelated government notice.' } } } } });
+  };
+  await assert.rejects(runSyntheticPoc(fetchImpl), /extracted_source_does_not_support_current_officeholder/);
 });
 
 test('oversized response is rejected before JSON parsing', async () => {

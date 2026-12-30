@@ -2,12 +2,13 @@ import { pathToFileURL } from 'node:url';
 
 export const MCP_ENDPOINT = 'https://api.you.com/mcp/free';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
-export const SYNTHETIC_QUERY = 'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
+export const SYNTHETIC_QUERY = 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.';
 
 const CLIENT_INFO = Object.freeze({ name: 'forma-synthetic-poc', version: '0.1.0' });
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_SEARCH_RESULTS = 5;
+const EXPECTED_OFFICEHOLDER_TERMS = ['ferdinand', 'marcos'];
 
 export class McpPocError extends Error {
   constructor(code) {
@@ -21,6 +22,9 @@ export function buildRequest(id, method, params = {}) {
   if (!Number.isSafeInteger(id) || id < 1) throw new McpPocError('invalid_request_id');
   if (!['tools/list', 'tools/call'].includes(method)) throw new McpPocError('unsupported_method');
   if (!params || typeof params !== 'object' || Array.isArray(params)) throw new McpPocError('invalid_request_params');
+  const suppliedMeta = params._meta && typeof params._meta === 'object' && !Array.isArray(params._meta)
+    ? params._meta
+    : {};
   return {
     jsonrpc: '2.0',
     id,
@@ -28,6 +32,7 @@ export function buildRequest(id, method, params = {}) {
     params: {
       ...params,
       _meta: {
+        ...suppliedMeta,
         'io.modelcontextprotocol/protocolVersion': MCP_PROTOCOL_VERSION,
         'io.modelcontextprotocol/clientInfo': CLIENT_INFO,
         'io.modelcontextprotocol/clientCapabilities': {},
@@ -175,7 +180,7 @@ function requireTool(tools, name) {
   return tool;
 }
 
-function getOfficialGovPhUrl(results) {
+function getOfficialPcoUrl(results) {
   for (const item of results) {
     if (typeof item?.url !== 'string') continue;
     let url;
@@ -185,17 +190,16 @@ function getOfficialGovPhUrl(results) {
       continue;
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) continue;
-    const host = url.hostname.toLowerCase();
-    if (host === 'gov.ph' || host.endsWith('.gov.ph')) return url.href;
+    if (url.hostname.toLowerCase() === 'pco.gov.ph') return url.href;
   }
-  throw new McpPocError('official_gov_ph_source_not_found');
+  throw new McpPocError('official_pco_source_not_found');
 }
 
-function getExtractedCharacterCount(result) {
+function getExtractedText(result) {
   const markdown = result?.structuredContent?.contents?.full_page?.markdown;
   const html = result?.structuredContent?.contents?.full_page?.html;
-  for (const value of [markdown, html]) {
-    if (typeof value === 'string' && value.trim().length > 0) return value.length;
+  for (const candidate of [markdown, html]) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate;
   }
   const blocks = Array.isArray(result?.content) ? result.content : [];
   for (const block of blocks) {
@@ -205,12 +209,12 @@ function getExtractedCharacterCount(result) {
     try {
       const parsed = JSON.parse(text);
       const extracted = parsed?.contents?.full_page?.markdown ?? parsed?.contents?.full_page?.html;
-      if (typeof extracted === 'string' && extracted.trim()) return extracted.length;
+      if (typeof extracted === 'string' && extracted.trim()) return extracted;
     } catch {
-      return text.length;
+      return text;
     }
   }
-  return 0;
+  return '';
 }
 
 export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
@@ -222,6 +226,10 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
       !Array.isArray(searchTool.inputSchema.required) || !searchTool.inputSchema.required.includes('query')) {
     throw new McpPocError('search_schema_unexpected');
   }
+  const providerSearchSchema = searchTool._meta?.['com.you.com/search']?.schema;
+  if (providerSearchSchema?.properties?.include_domains?.type !== 'array') {
+    throw new McpPocError('search_domain_override_unavailable');
+  }
 
   const search = await postMcpRequest({
     fetchImpl,
@@ -230,18 +238,21 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
     toolName: 'you-search',
     params: {
       name: 'you-search',
-      arguments: {
-        query: SYNTHETIC_QUERY,
-        count: MAX_SEARCH_RESULTS,
-        country: 'PH',
-        language: 'EN',
-        safesearch: 'strict',
+      arguments: { query: SYNTHETIC_QUERY },
+      _meta: {
+        'com.you.com/search': {
+          count: MAX_SEARCH_RESULTS,
+          country: 'PH',
+          language: 'EN',
+          safesearch: 'strict',
+          include_domains: ['pco.gov.ph'],
+        },
       },
     },
   });
   const results = search?.structuredContent?.results?.web;
   if (!Array.isArray(results) || results.length === 0) throw new McpPocError('search_returned_no_web_results');
-  const url = getOfficialGovPhUrl(results.slice(0, MAX_SEARCH_RESULTS));
+  const url = getOfficialPcoUrl(results.slice(0, MAX_SEARCH_RESULTS));
 
   if (extractTool.inputSchema.properties?.url?.type !== 'string' ||
       !Array.isArray(extractTool.inputSchema.required) || !extractTool.inputSchema.required.includes('url')) {
@@ -254,9 +265,14 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
     toolName: 'you-extract',
     params: { name: 'you-extract', arguments: { url } },
   });
-  const extractedCharacters = getExtractedCharacterCount(extracted);
+  const extractedText = getExtractedText(extracted);
+  const extractedCharacters = extractedText.length;
   if (extractedCharacters <= 0 || extractedCharacters > MAX_RESPONSE_BYTES) {
     throw new McpPocError('extraction_content_missing_or_oversized');
+  }
+  const normalizedText = extractedText.toLowerCase();
+  if (!EXPECTED_OFFICEHOLDER_TERMS.every((term) => normalizedText.includes(term))) {
+    throw new McpPocError('extracted_source_does_not_support_current_officeholder');
   }
 
   // Never log or persist search results or extracted page content.
@@ -265,6 +281,7 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
     searchResults: Math.min(results.length, MAX_SEARCH_RESULTS),
     officialSourceDomain: new URL(url).hostname,
     extractedCharacters,
+    officeholderEvidenceMatched: true,
     extractionSucceeded: true,
   });
 }

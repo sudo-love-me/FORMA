@@ -4,22 +4,26 @@
 
 ## Purpose
 
-Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a Philippine government source, and extract that page for a future on-device synthesis step.
+Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a primary Presidential Communications Office source, and extract that page for a future on-device synthesis step.
 
-The fixed synthetic query is limited to public information: who is the current President of the Philippines, with an official source publication or update date. This POC does not ask a model to answer the question. It verifies retrieval and extraction only. Local synthesis, citation-to-claim validation, consent UX, and factuality evaluation remain separate work.
+The fixed synthetic query is restricted to pco.gov.ph and asks who is the current President of the Philippines, with an official source publication or update date:
+
+> site:pco.gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
+
+This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
 ## Scope and safeguards
 
 - Fixed endpoint: https://api.you.com/mcp/free only.
 - No API key, account, OAuth, credit card, cookie, browser session, or backend.
 - Uses the documented Streamable HTTP MCP protocol version 2026-07-28.
-- Calls tools/list, you-search (maximum five results), and you-extract (URL argument only).
+- Calls tools/list, you-search (maximum five results with provider-side include_domains restricted to pco.gov.ph), and you-extract (URL argument only).
 - The query is hard-coded synthetic test data. There is no CLI option to pass a user query or document content.
-- The extracted URL must use HTTPS and a gov.ph / .gov.ph host; unsafe or non-government URLs are rejected.
+- The extracted URL must use HTTPS and the exact pco.gov.ph host; other government subdomains (including embassies) and non-government URLs are rejected.
 - Redirects are rejected. Requests have a 15-second deadline and response bodies are capped at 512 KiB.
 - Credentials are omitted; caching is disabled; no retries or background requests occur.
-- Search/extraction content is processed in memory only. The script prints only a compact status summary (counts, source domain, extracted character count), never the query, source text, titles, or full URLs. It writes no files and emits no telemetry.
-- Mocked contract tests run offline. The live test is isolated in a separate GitHub Actions workflow and is guarded by the exact branch and a one-time commit-message marker.
+- Search/extraction content is processed in memory only. The script prints only a compact status summary (counts, source domain, extracted character count, and a boolean evidence check), never the query, source text, titles, or full URLs. It writes no files and emits no telemetry.
+- Mocked contract tests run offline. The live test is isolated in a separate GitHub Actions workflow and is guarded by the exact branch and a commit-message marker.
 - Do not add this script to the Android application, add INTERNET permission, or modify the llama.cpp prototype's network boundary.
 
 ## Run
@@ -40,16 +44,16 @@ The live command requires outbound HTTPS access to api.you.com. A network failur
 
 ## Provider and legal limitations
 
-You.com's free MCP profile is documented as keyless and limited to 100 queries per day. Its Web Search documentation says Zero Data Retention is available through an enterprise agreement; default free-profile retention is not established by the public documentation. The Acceptable Use Policy places safeguards, end-user terms, monitoring and enforcement obligations on developers who make the service available to end users, and restricts substantial Search Content retention/reuse.
+You.com's free MCP profile is documented as keyless and limited to 100 queries per day. Its Web Search documentation says Zero Data Retention is available through an enterprise agreement; default free-profile retention is not established by the public documentation. The Acceptable Use Policy also places safeguards, end-user terms, monitoring and enforcement obligations on developers who make the service available to end users, and restricts substantial Search Content retention/reuse.
 
 Accordingly, this POC is limited to synthetic public queries and transient in-memory handling. It does not authorize real user queries, private or confidential information, production traffic, end-user access, significant Search Content storage/reuse, model training, cloud inference, paid usage, or a backend. Obtain written provider clarification and legal/privacy review before considering an end-user integration.
 
 ## Acceptance criteria
 
-- MCP tool discovery returns you-search and you-extract with expected input schemas.
-- Search returns at least one HTTPS Philippine government source.
+- MCP tool discovery returns you-search and you-extract with expected input schemas, including You.com's domain-override metadata.
+- Search returns an HTTPS pco.gov.ph source; extracted text must contain the dated current-officeholder test terms.
 - URL-only extraction returns non-empty Markdown or HTML within the response bound.
 - JSON and SSE responses are parsed by matching JSON-RPC request IDs.
-- Invalid URLs, non-government hosts, oversized bodies, malformed responses, unexpected content types, remote errors, and network failures fail closed.
+- Invalid URLs, non-PCO hosts, oversized bodies, malformed responses, unexpected content types, remote errors, and network failures fail closed.
 - No user data, secrets, cookies, source text, or result content is persisted or written to CI logs.
 - Android app manifest, dependencies, runtime, permissions, and production behavior remain unchanged.
