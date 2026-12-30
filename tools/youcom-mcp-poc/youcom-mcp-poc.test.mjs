@@ -83,11 +83,11 @@ test('synthetic POC discovers tools, searches, extracts and validates officehold
       return response({
         jsonrpc: '2.0',
         id: request.id,
-        result: { structuredContent: { results: { web: [{ url: 'https://tokyope.dfa.gov.ph/news/', title: 'Synthetic fixture' }] } } },
+        result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/news/', title: 'Synthetic fixture' }] } } },
       });
     }
     assert.equal(request.params.name, 'you-extract');
-    assert.deepEqual(request.params.arguments, { url: 'https://tokyope.dfa.gov.ph/news/' });
+    assert.deepEqual(request.params.arguments, { url: 'https://pco.gov.ph/news/' });
     return response({
       jsonrpc: '2.0',
       id: request.id,
@@ -101,24 +101,25 @@ test('synthetic POC discovers tools, searches, extracts and validates officehold
   assert.equal(summary.extractionSucceeded, true);
   assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
   assert.deepEqual(requests[1].params.arguments, {
-    query: 'site:gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
+    query: 'site:pco.gov.ph Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.',
   });
   assert.deepEqual(requests[1].params._meta['com.you.com/search'], {
     count: 5, country: 'PH', language: 'EN', safesearch: 'strict',
   });
 });
 
-test('non-government, insecure and lookalike URLs are rejected', async () => {
+test('non-PCO government, insecure and lookalike URLs are rejected', async () => {
   const fetchImpl = async (_url, options) => {
     const request = JSON.parse(options.body);
     if (request.method === 'tools/list') return response({ jsonrpc: '2.0', id: request.id, result: { tools: tools() } });
     return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [
       { url: 'http://127.0.0.1/private' },
       { url: 'https://gov.ph.attacker.example/path' },
+      { url: 'https://tokyope.dfa.gov.ph/news/' },
       { url: 'https://example.com/not-official' },
     ] } } } });
   };
-  await assert.rejects(runSyntheticPoc(fetchImpl), /official_gov_ph_source_not_found/);
+  await assert.rejects(runSyntheticPoc(fetchImpl), /authoritative_pco_source_not_found/);
 });
 
 test('empty extracted content is rejected', async () => {
@@ -126,7 +127,7 @@ test('empty extracted content is rejected', async () => {
     const request = JSON.parse(options.body);
     if (request.method === 'tools/list') return response({ jsonrpc: '2.0', id: request.id, result: { tools: tools() } });
     if (request.params.name === 'you-search') {
-      return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://tokyope.dfa.gov.ph/' }] } } } });
+      return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/' }] } } } });
     }
     return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { contents: [] } } });
   };
@@ -138,7 +139,7 @@ test('extracted page without expected current officeholder terms is rejected', a
     const request = JSON.parse(options.body);
     if (request.method === 'tools/list') return response({ jsonrpc: '2.0', id: request.id, result: { tools: tools() } });
     if (request.params.name === 'you-search') {
-      return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://tokyope.dfa.gov.ph/' }] } } } });
+      return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { results: { web: [{ url: 'https://pco.gov.ph/' }] } } } });
     }
     return response({ jsonrpc: '2.0', id: request.id, result: { structuredContent: { contents: [{ text: 'An unrelated government notice.' }] } } });
   };
