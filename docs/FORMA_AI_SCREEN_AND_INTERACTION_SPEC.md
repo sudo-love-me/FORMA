@@ -1,7 +1,7 @@
 # FORMA AI — Screen and Interaction Specification
 
 **Document ID:** FORMA-AI-003  
-**Status:** Proposed implementation specification; founder UX acceptance required  
+**Status:** Proposed implementation specification; Unified Home with Study and Work sections approved by founder on 30 December 2026; remaining screen details pending review  
 **Prepared:** 30 December 2026  
 **Related:** FORMA-AI-001, FORMA-AI-002, FORMA Sources 1–5  
 **Design workspace:** https://uxpilot.ai/a/ui-design?page=o3GjPOpJJZLvo2cbkmpp
@@ -52,7 +52,7 @@ Ten completed UX Pilot concepts currently exist on the design page:
 | FORMA AI - Spreadsheet Insights | f91b8f31-33ee-4538-95f4-5ba60a4296df | Read-only range analysis and review |
 | FORMA AI - Report Draft Review | 9d57a88e-71fc-4c53-a8f6-40a39e0093b6 | Review/edit draft and explicit insertion |
 
-**Navigation recommendation:** Use Unified Home as the single entry point, with clearly differentiated Study and Work task groups. Keep Home only as an alternative concept/reference unless the founder prefers it. Do not ship duplicate AI landing destinations.
+**Founder-approved navigation decision (30 December 2026):** Unified Home is the single FORMA AI landing screen. Study and Work appear as two clearly differentiated sections on that same screen, with Study first in visual hierarchy and Work available as the second major section. The separate Home concept is retained as a design reference only; it is not a second destination. This approval settles the landing-screen and section-versus-tabs decision, but does not approve every screen detail or production implementation.
 
 ## 4. Screen-level interaction contracts
 
@@ -151,7 +151,7 @@ Every workflow must define:
 
 ## 8. Implementation sequence and gates
 
-1. Founder reviews the ten UX Pilot concepts and accepts or requests revisions; specifically decide the single landing screen and final navigation.
+1. Founder reviews the ten UX Pilot concepts and accepts or requests revisions; the single Unified Home landing screen with Study and Work sections is already approved.
 2. Finalize semantic theme tokens and contrast evidence, including rust usage.
 3. Define stable task IDs, request/result types, limits and error taxonomy independent of a model runtime.
 4. Implement UI state machines against a fake inference adapter with unit and Compose UI tests.
