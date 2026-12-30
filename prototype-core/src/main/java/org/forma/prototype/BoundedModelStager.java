@@ -7,6 +7,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
@@ -107,11 +108,12 @@ public final class BoundedModelStager {
                     if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
                         verifyExisting(destination, total, sha256);
                     } else {
-                        // Both paths are in the same app-private directory. Android's
-                        // default NIO provider uses a same-filesystem rename here. The
-                        // process-wide lock serializes this app's publishers; omitting
-                        // REPLACE_EXISTING preserves the existing-artifact no-overwrite rule.
-                        Files.move(temporary, destination);
+                        // Both paths are in the same app-private directory. Require an
+                        // atomic same-filesystem rename; if the provider cannot guarantee it,
+                        // fail closed and let the outer cleanup remove the partial file.
+                        // The process-wide lock serializes this app's publishers, and the
+                        // app-private directory prevents external writers from racing publication.
+                        Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
                     }
                 } catch (FileAlreadyExistsException concurrentPublication) {
                     // Defensive handling for a destination created outside this process lock.
