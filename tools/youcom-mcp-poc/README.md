@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a primary Presidential Communications Office source, and extract that page for a future on-device synthesis step.
+Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a Philippine government source, and extract that page for a future on-device synthesis step.
 
 The fixed synthetic query is restricted to Philippine government domains and asks who is the current President of the Philippines, with an official source publication or update date:
 

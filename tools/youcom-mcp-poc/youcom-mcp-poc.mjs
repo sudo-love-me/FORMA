@@ -199,26 +199,44 @@ function getOfficialGovPhUrl(results) {
   throw new McpPocError('official_gov_ph_source_not_found');
 }
 
-function getExtractedText(result) {
-  const markdown = result?.structuredContent?.contents?.full_page?.markdown;
-  const html = result?.structuredContent?.contents?.full_page?.html;
-  for (const candidate of [markdown, html]) {
-    if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate;
+function collectTextValues(value, output, depth = 0) {
+  if (depth > 8 || output.length >= 64) return;
+  if (typeof value === 'string') {
+    const candidate = value.trim();
+    if (!candidate) return;
+    if (candidate.startsWith('{') || candidate.startsWith('[')) {
+      try {
+        collectTextValues(JSON.parse(candidate), output, depth + 1);
+        return;
+      } catch {
+        // Treat non-JSON text as extracted content.
+      }
+    }
+    output.push(candidate);
+    return;
   }
-  const blocks = Array.isArray(result?.content) ? result.content : [];
+  if (Array.isArray(value)) {
+    for (const item of value) collectTextValues(item, output, depth + 1);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) collectTextValues(child, output, depth + 1);
+  }
+}
+
+function getExtractedText(extractResult) {
+  const collected = [];
+  const structured = extractResult?.structuredContent;
+  if (structured && typeof structured === 'object') {
+    collectTextValues(structured.contents ?? structured, collected);
+  }
+  const blocks = Array.isArray(extractResult?.content) ? extractResult.content : [];
   for (const block of blocks) {
-    if (!block || block.type !== 'text' || typeof block.text !== 'string') continue;
-    const text = block.text.trim();
-    if (!text) continue;
-    try {
-      const parsed = JSON.parse(text);
-      const extracted = parsed?.contents?.full_page?.markdown ?? parsed?.contents?.full_page?.html;
-      if (typeof extracted === 'string' && extracted.trim()) return extracted;
-    } catch {
-      return text;
+    if (block?.type === 'text' && typeof block.text === 'string') {
+      collectTextValues(block.text, collected);
     }
   }
-  return '';
+  return collected.join('\\n').slice(0, MAX_RESPONSE_BYTES + 1);
 }
 
 export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
