@@ -71,7 +71,11 @@ internal fun ResearchOnlineScreen(
                 draft = draft,
                 receivedAtEpochMillis = System.currentTimeMillis()
             )
-            sources = (sources + source).takeLast(MAX_VISIBLE_RESEARCH_SOURCES)
+            if (sources.size >= MAX_VISIBLE_RESEARCH_SOURCES) {
+                statusMessage = "The session inbox is full. Remove or export a source before adding another."
+                return
+            }
+            sources = sources + source
             pendingPreview = null
             pastedText = ""
             statusMessage = "Source added to this session's inbox."

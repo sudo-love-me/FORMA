@@ -228,7 +228,8 @@ class MainActivity : ComponentActivity() {
     private fun readResearchShare(incoming: Intent?): ResearchShareDraft? {
         if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return null
         val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
-        val sharedTitle = incoming.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
+        val sharedTitle = incoming.getStringExtra(Intent.EXTRA_SUBJECT)
+            ?: incoming.getStringExtra(Intent.EXTRA_TITLE).orEmpty()
         return try {
             ResearchShareDraft(text = sharedText, title = sharedTitle)
         } catch (_: IllegalArgumentException) {
@@ -1026,7 +1027,10 @@ private fun FormaWorkspace(
     }
 
     LaunchedEffect(externalResearchShare) {
-        if (externalResearchShare != null) isResearchOnlineOpen = true
+        if (externalResearchShare != null) {
+            isStudyStudioOpen = false
+            isResearchOnlineOpen = true
+        }
     }
 
     LaunchedEffect(context) {
