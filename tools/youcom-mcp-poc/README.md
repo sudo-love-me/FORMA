@@ -6,9 +6,9 @@
 
 Verify that FORMA's proposed retrieval boundary can discover and call the keyless You.com MCP tools, search for a current public fact, select a Philippine government source, and extract that page for a future on-device synthesis step.
 
-The fixed synthetic query is restricted to the Philippine Presidential Communications Office domain and asks who is the current President of the Philippines, with an official source publication or update date:
+The fixed synthetic query searches Philippine government domains but only accepts the exact Presidential Communications Office host for extraction and asks who is the current President of the Philippines, with an official source publication or update date:
 
-> site:pco.gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
+> site:gov.ph — Who is the current President of the Philippines? Prioritize the official Presidential Communications Office source and identify the current office holder.
 
 This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. It does not parse or validate publication/update dates, create user-facing citations, or call the local model. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
