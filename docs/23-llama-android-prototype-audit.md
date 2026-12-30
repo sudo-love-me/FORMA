@@ -218,3 +218,10 @@ The current Qwen3 0.6B Q4_K_M artifact remains the **baseline test fixture**, no
 The shortlist is research-only. No candidate may be bundled, automatically downloaded, redistributed, or used in production until exact artifact provenance, immutable revision, checksum, licence and redistribution terms have been reviewed. Model quality and memory suitability must be measured with the same FORMA benchmark fixtures and on the same physical devices.
 
 **Next gate:** physical-device evaluation on the exact Galaxy A33 and A07 variants. For the A07, retain the current conservative preflight and record live available memory rather than assuming the reported 60% usage leaves sufficient headroom. Measure cold load, time-to-first-token, generation throughput, peak memory, cancellation latency, repeated load/unload, thermal/battery behaviour and low-storage/error recovery. Preserve the production minSdk 26 boundary; the prototype remains a separate API 33+ application.
+
+
+## 12. Model-load progress and elapsed-time feedback
+
+The prototype UI now displays an indeterminate horizontal progress indicator while llama.cpp loads a model and a monotonic elapsed-time counter updated every 250 ms. The counter is finalized with the measured duration on success, failure, or cancellation. It uses Android's elapsed-realtime clock rather than wall-clock time, so user clock changes do not distort the measurement. The progress indicator is hidden after the operation terminates.
+
+The bar intentionally does not display a percentage. The pinned native load callback currently exposes a progress fraction only to its cancellation predicate; it is not bridged into the Kotlin/UI layer. Until that bridge is implemented and verified, an indeterminate indicator is more accurate than a fabricated percentage. Timer updates are owned by the Activity coroutine scope and are cancelled in the load operation's `finally` block; Activity destruction cancels the scope.
