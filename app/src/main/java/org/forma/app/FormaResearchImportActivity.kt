@@ -1,0 +1,141 @@
+package org.forma.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/**
+ * Narrow Android Sharesheet target for user-selected research text.
+ *
+ * The imported content is held only in this Activity's memory. It is not saved, logged,
+ * fetched, forwarded, or sent to an inference runtime.
+ */
+class FormaResearchImportActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val validation = try {
+            FormaResearchImportPolicy.validate(
+                action = intent?.action,
+                mimeType = intent?.type,
+                text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
+                subject = intent?.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
+                hasStream = intent?.hasExtra(Intent.EXTRA_STREAM) == true,
+                hasDataUri = intent?.data != null,
+                hasClipData = intent?.clipData != null
+            )
+        } catch (_: Exception) {
+            FormaResearchImportPolicy.Result.Rejected(
+                FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD
+            )
+        }
+
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    when (validation) {
+                        is FormaResearchImportPolicy.Result.Rejected -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("Cannot import this share", style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "FORMA accepts bounded plain text only. This item was not imported.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                OutlinedButton(onClick = { finish() }) { Text("Close") }
+                            }
+                        }
+                        is FormaResearchImportPolicy.Result.Accepted -> {
+                            val source = validation.source
+                            var confirmed by remember { mutableStateOf(false) }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("Review research source", style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "This content came from another app. Treat it as unverified source material.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                source.title?.let {
+                                    Text(it, style = MaterialTheme.typography.titleMedium)
+                                }
+                                source.httpsUrl?.let {
+                                    Text("Source URL: $it", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (source.isUrlOnly) {
+                                    Text(
+                                        "Only a link was shared. FORMA will not open or download it automatically. " +
+                                            "Return to your browser and share selected page text or paste an excerpt.",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                } else {
+                                    Text(
+                                        "Selected text · ${source.text.length} characters",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = MaterialTheme.shapes.medium
+                                    ) {
+                                        Text(
+                                            source.text,
+                                            modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                                if (confirmed) {
+                                    Text(
+                                        "Source confirmed for this temporary session. Local AI research generation is not configured yet. " +
+                                            "The source will be discarded when this screen closes.",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                } else if (!source.isUrlOnly) {
+                                    Button(
+                                        onClick = { confirmed = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Confirm source for this session")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { finish() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (confirmed) "Close and discard session" else "Discard source")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
