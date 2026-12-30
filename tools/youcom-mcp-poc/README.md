@@ -10,7 +10,7 @@ The fixed synthetic query is restricted to Philippine government domains and ask
 
 > site:gov.ph — Who is the current President of the Philippines? Identify the current office holder and provide the official source publication or update date.
 
-This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
+This POC also checks that extracted public text contains the dated test terms "Ferdinand" and "Marcos"; that assertion is a test oracle for this 30 December 2026 run, not a production assumption. It does not ask a model to answer the question. It verifies retrieval and extraction only. It does not parse or validate publication/update dates, create user-facing citations, or call the local model. Local synthesis, citation-to-claim validation, consent UX, and broader factuality evaluation remain separate work.
 
 ## Scope and safeguards
 
