@@ -91,7 +91,7 @@ class FormaResearchImportActivity : ComponentActivity() {
                                 if (source.isUrlOnly) {
                                     Text(
                                         "Only a link was shared. FORMA will not open or download it automatically. " +
-                                            "Return to your browser and share selected page text or paste an excerpt.",
+                                            "Return to your browser and share selected page text.",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                 } else {
