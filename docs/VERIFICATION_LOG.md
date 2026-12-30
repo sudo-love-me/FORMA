@@ -80,3 +80,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Debug APK artifact:** `forma-debug-apk`, artifact ID `18214619846`, from run #1559. Extracted APK SHA-256: `c2de8f0fe36011fcceb31797abb5d32cebe03d9af71bafcc91f859e988b2bfdd`. Debug build only; not production signed.
 - **Research handoff:** ATP-026 is included in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`; physical browser/search chooser behavior remains unverified on Galaxy A07.
 - **No physical-device result is inferred from CI.**
+
+
+## PR #95 — founder-reported Galaxy A07 research handoff acceptance (30 December 2026)
+
+- **Device:** Samsung Galaxy A07. Android version/build and Chrome version: Not recorded.
+- **Build:** commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; exact-head Android CI #1564 (run ID `52695672060`) passed. Debug APK artifact ID `18217393630`; SHA-256 `33dfb0b3b1d6acf4d6d6540a2cf5f4e359eefd35efe5b9d764fd442f4a4734ff`.
+- **ATP-025:** Founder reports selected paragraph text shared from Chrome to FORMA and import completed; Pass. Whole-page Chrome Share was rejected safely rather than treated as importable text; Pass.
+- **ATP-026:** Earlier founder report recorded disclosure/cancel and confirmed external search handoff as passed.
+- These are founder-reported physical-device results, not independently observed by CI. No screenshots/logs were supplied. They apply only to Galaxy A07 and the identified debug build. They do not establish external provider privacy or search-result correctness.
+- **Still outstanding:** Galaxy A33; broader PR #95 device acceptance (Study set loading/selection, Work local-provider selection and rejection paths, theme, font scaling, accessibility, rotation/background/lifecycle and low-memory behavior). Android/Chrome versions and device build details were not recorded.
