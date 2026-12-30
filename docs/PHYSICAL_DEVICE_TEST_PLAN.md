@@ -505,3 +505,41 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+
+
+## ATP-025 — Controlled research source import (Galaxy A07 / A33)
+
+**Purpose:** Verify browser-to-FORMA text sharing, explicit preview/confirmation, URL-only handling and transient retention. This test does not validate AI synthesis; the local inference integration is not configured.
+
+**Preconditions**
+- Install the debug APK built from the exact PR #95 application-code head recorded in the verification log.
+- Record device model/variant, Android version/build, browser name/version and available storage.
+- Use a non-sensitive public article. Do not share personal, financial, account or private document content.
+
+**Steps**
+1. Open the browser and search for a non-sensitive public topic.
+2. Open an article and use the browser's Share action.
+3. Check whether **FORMA** appears as a share target for the browser's shared content.
+4. Select FORMA. Confirm that the import screen shows the source title/URL when supplied and a bounded text preview.
+5. Confirm the source for the temporary session. Verify the screen states that local AI generation is not configured.
+6. Close the import screen. Launch FORMA again and verify that the imported text is not retained.
+7. Repeat with a URL-only share. Verify FORMA does not open/download the page and explains that selected page text must be shared.
+8. Repeat once with the device offline, using a previously copied synthetic text payload only if the browser supports sharing it offline. Confirm that import itself does not require network access.
+
+**Expected**
+- Browser/share integration exposes FORMA where the browser sends supported `ACTION_SEND` + `text/plain` without URI, stream or ClipData payloads.
+- Valid selected text is previewed and is not used before confirmation.
+- URL-only content is never fetched.
+- Unsupported payloads fail closed with a non-sensitive message.
+- Closing the activity discards the temporary content; no history or recovery copy appears.
+- No source text, title, URL or prompt appears in Android logs.
+- The app has no `INTERNET` permission for this feature.
+
+**Record**
+- Exact device/browser versions.
+- Whether FORMA appeared in the Sharesheet.
+- Whether the share included ClipData or URI/stream extras, if observable through approved diagnostics.
+- Whether preview, confirm, discard and URL-only flows behaved as expected.
+- Any crash, rejection, truncation or accessibility issue.
+
+**Pass condition:** all expected behavior is observed. If a browser attaches ClipData and the import is rejected, record it as a compatibility limitation; do not loosen the validator without reviewing the actual payload and adding a regression test.
