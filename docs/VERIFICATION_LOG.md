@@ -69,3 +69,14 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
+
+
+## Draft PR #95 — FORMA AI Unified Home and controlled research
+
+- **Branch:** `feature/forma-ai-pilot-shell`; PR #95 remains open, draft and unmerged.
+- **Exact verified application-code head:** `7ec27db4a8578b03e1410684efa3198a169c835f`.
+- **Workflow:** [Android CI #1559](https://github.com/sudo-love-me/FORMA/actions/runs/52691011310) — passed on the exact head.
+- **Checks:** locked dependency verification, Android build, JVM tests, lint, instrumentation tests, emulator boot/install/launch, dependency vulnerability review and OSV dependency scan passed. The optional Dependency Review prerequisite was skipped because the repository prerequisite is not enabled.
+- **Debug APK artifact:** `forma-debug-apk`, artifact ID `18214619846`, from run #1559. Extracted APK SHA-256: `c2de8f0fe36011fcceb31797abb5d32cebe03d9af71bafcc91f859e988b2bfdd`. Debug build only; not production signed.
+- **Research handoff:** ATP-026 is included in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`; physical browser/search chooser behavior remains unverified on Galaxy A07.
+- **No physical-device result is inferred from CI.**
