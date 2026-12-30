@@ -19,3 +19,11 @@ val verifyGgufMetadata by tasks.registering(JavaExec::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("org.forma.prototype.GgufMetadataReaderSelfTest")
 }
+
+val verifyDeviceClockContext by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Runs deterministic device-local date/time context regression checks."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("org.forma.prototype.DeviceClockContextSelfTest")
+}
