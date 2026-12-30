@@ -226,8 +226,9 @@ export async function runSyntheticPoc(fetchImpl = globalThis.fetch) {
       !Array.isArray(searchTool.inputSchema.required) || !searchTool.inputSchema.required.includes('query')) {
     throw new McpPocError('search_schema_unexpected');
   }
-  const providerSearchSchema = searchTool._meta?.['com.you.com/search']?.schema;
-  if (providerSearchSchema?.properties?.include_domains?.type !== 'array') {
+  const providerSearchMetadata = searchTool._meta?.['com.you.com/search'];
+  if (typeof providerSearchMetadata?.description !== 'string' ||
+      !providerSearchMetadata.description.includes('include_domains')) {
     throw new McpPocError('search_domain_override_unavailable');
   }
 

@@ -20,7 +20,12 @@ function searchTool() {
   return {
     name: 'you-search',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-    _meta: { 'com.you.com/search': { schema: { properties: { include_domains: { type: 'array' } } } } },
+    _meta: {
+      'com.you.com/search': {
+        description: 'Host-supplied search overrides include include_domains.',
+        schema: { properties: { count: { type: 'integer' }, country: { type: 'string' } } },
+      },
+    },
   };
 }
 
@@ -99,11 +104,7 @@ test('live-call contract uses provider metadata for exact-domain filtering and U
       assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
     }
     if (request.method === 'tools/list') {
-      return jsonResponse({
-        jsonrpc: '2.0',
-        id: request.id,
-        result: { tools: [searchTool(), extractTool()] },
-      });
+      return jsonResponse({ jsonrpc: '2.0', id: request.id, result: { tools: [searchTool(), extractTool()] } });
     }
     if (request.params.name === 'you-search') {
       return jsonResponse({
