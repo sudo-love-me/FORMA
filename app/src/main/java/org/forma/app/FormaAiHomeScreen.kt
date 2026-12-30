@@ -328,7 +328,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                     Text("Explain selected notes")
                 }
                 Text(
-                    "Local AI runtime is not configured. Generation is unavailable; no content is sent or processed.",
+                    "Local AI runtime is not configured. No AI generation is running; the selected notes remain on this device.",
                     color = muted,
                     style = MaterialTheme.typography.bodySmall
                 )
