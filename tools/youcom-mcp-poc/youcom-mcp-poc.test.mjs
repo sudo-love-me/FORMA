@@ -96,7 +96,7 @@ test('synthetic POC discovers tools, searches, extracts and validates officehold
   };
   const summary = await runSyntheticPoc(fetchImpl);
   assert.equal(requests.length, 3);
-  assert.equal(summary.officialSourceDomain, 'tokyope.dfa.gov.ph');
+  assert.equal(summary.officialSourceDomain, 'pco.gov.ph');
   assert.equal(summary.officeholderEvidenceMatched, true);
   assert.equal(summary.extractionSucceeded, true);
   assert.equal(summary.extractedCharacters, 'President Ferdinand R. Marcos Jr. is the current President of the Philippines.'.length);
