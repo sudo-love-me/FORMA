@@ -290,6 +290,12 @@ Java_org_forma_prototype_android_LocalInferenceEngine_nativeLoad(
             releaseResources(*session);
             return kNativeAllocationFailed;
         }
+        // Cancellation may arrive during sampler allocation, after context creation.
+        // Do not publish a loaded session when the caller has already cancelled.
+        if (session->cancelRequested.load(std::memory_order_relaxed)) {
+            releaseResources(*session);
+            return kCancelled;
+        }
         return kSuccess;
     } catch (...) {
         releaseResources(*session);
