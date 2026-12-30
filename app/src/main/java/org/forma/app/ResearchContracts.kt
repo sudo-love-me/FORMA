@@ -108,3 +108,37 @@ internal object ResearchSourceValidator {
     private fun containsUnsupportedControls(value: String): Boolean =
         value.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
 }
+
+/** User-provided text received through Android's explicit Sharesheet handoff. */
+data class ResearchShareDraft(val text: String, val title: String = "") {
+    init {
+        require(text.isNotBlank()) { "Shared research text is empty." }
+        require(text.length <= ResearchSourceValidator.MAX_EXCERPT_CHARS) { "Shared research text exceeds the supported limit." }
+        require(title.length <= ResearchSourceValidator.MAX_TITLE_CHARS) { "Shared research title exceeds the supported limit." }
+        require(!text.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }) {
+            "Shared research text contains unsupported control characters."
+        }
+        require(!title.any { Character.isISOControl(it) }) { "Shared research title contains unsupported control characters." }
+    }
+}
+
+internal object ResearchSourceFactory {
+    fun fromExplicitShare(draft: ResearchShareDraft, receivedAtEpochMillis: Long): ResearchSource {
+        require(receivedAtEpochMillis >= 0L) { "Research source timestamp is invalid." }
+        val content = draft.text.trim()
+        require(content.isNotEmpty()) { "Shared research text is empty." }
+        require(content.length <= ResearchSourceValidator.MAX_EXCERPT_CHARS) { "Shared research text exceeds the supported limit." }
+        val isUrl = ResearchSourceValidator.isValidHttpsSourceUrl(content)
+        return ResearchSource(
+            id = UUID.randomUUID().toString(),
+            origin = ResearchSourceOrigin.BROWSER_SHARE,
+            url = if (isUrl) content else null,
+            title = draft.title.trim(),
+            excerpt = if (isUrl) "" else content,
+            receivedAtEpochMillis = receivedAtEpochMillis
+        )
+    }
+
+    fun fromUserPaste(text: String, receivedAtEpochMillis: Long): ResearchSource =
+        fromExplicitShare(ResearchShareDraft(text), receivedAtEpochMillis).copy(origin = ResearchSourceOrigin.USER_PASTE)
+}
