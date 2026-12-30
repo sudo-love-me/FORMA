@@ -124,7 +124,7 @@ The user's Galaxy A07 has 4 GB physical RAM, and a prior user-reported snapshot 
 - Only pass the minimum user-selected content needed for the current task.
 - Never silently upload documents, filenames, metadata, prompts or responses.
 - No silent cloud fallback, telemetry or external retrieval.
-- The current product direction does not add general web research or replace the existing YouTube feature boundary.
+- Optional, user-controlled online research is approved under FORMA-AI-006: browser handoff and explicit user-selected public-source import only. Offline remains the default; private local context is never attached to search requests. Direct URL fetching, web crawling, hosted retrieval and cloud AI are not approved. Existing YouTube functionality remains unchanged.
 - Keep model inference local for the evaluated prototype; verify network permissions and runtime behavior.
 - Prevent document content from issuing tool commands or overriding system/developer policy. Treat embedded instructions as untrusted data.
 - Do not give the model unrestricted file-system, Android permission, shell, network, payment or account capabilities.
@@ -157,9 +157,9 @@ These are draft requirements for traceability and founder review. They are not a
 This direction does not approve:
 - A specific model family, parameter count, quantization or model distribution method.
 - llama.cpp as the production inference engine.
-- Cloud AI, paid providers, API keys, account-based AI or network retrieval.
+- Cloud AI, paid AI/search providers, API keys, account-based AI, automatic network retrieval or a hosted backend. Browser handoff and user-selected source import are governed separately by FORMA-AI-006.
 - Autonomous agents with unrestricted tools or background file access.
-- General web research, web scraping or a new internet-search feature.
+- Unrestricted autonomous browsing, web scraping, automatic URL retrieval, hosted search infrastructure or paid search APIs. The narrower browser-handoff and user-selected source-import workflow in FORMA-AI-006 is approved.
 - Automatic document editing, automatic spreadsheet execution or external business actions.
 - Claims of official exam alignment, professional certification or guaranteed correctness.
 - Production release or integration of the current prototype into the main FORMA application.
@@ -183,3 +183,12 @@ Existing YouTube functionality remains unchanged. Any future change to that boun
 **Assistant recommendation:** One integrated, modular, local-first FORMA AI experience, with student and professional task workflows.
 
 **Not yet approved:** Final UI, detailed feature priority, production architecture, model, runtime, distribution and release scope.
+
+
+## 12. Controlled online research amendment
+
+On 30 December 2026, the founder approved optional online research subject to free and privacy-first constraints. This amends the earlier general-research exclusion only for the narrow workflow documented in [FORMA-AI-006](FORMA_AI_CONTROLLED_ONLINE_RESEARCH.md).
+
+Approved direction: user-initiated browser search with no local context attached, followed by explicit import of user-selected public source text. Offline remains the default. The first phase does not add direct URL fetching, web crawling, a hosted proxy, paid search APIs, cloud AI or an INTERNET permission. The local model/runtime remains subject to separate production approval.
+
+See FORMA-AI-006 for the threat model, Android integration boundary, source provenance, retention, acceptance tests and phased delivery plan.
