@@ -1,0 +1,110 @@
+package org.forma.app
+
+import java.net.URI
+import java.net.IDN
+import java.util.UUID
+
+/**
+ * A user-authored search query. The exact text is retained for a future
+ * user-visible preview; this type never dispatches a network request.
+ */
+data class ResearchQuery(val text: String) {
+    init {
+        require(text == text.trim()) { "Research query must not contain leading or trailing whitespace." }
+        require(text.isNotEmpty() && text.length <= MAX_QUERY_CHARS) {
+            "Research query must contain 1 to $MAX_QUERY_CHARS characters."
+        }
+        require(text.none { Character.isISOControl(it) }) {
+            "Research query contains unsupported control characters."
+        }
+    }
+
+    companion object {
+        const val MAX_QUERY_CHARS = 512
+    }
+}
+
+enum class ResearchSourceOrigin {
+    BROWSER_SHARE,
+    USER_PASTE
+}
+
+/**
+ * Untrusted source material explicitly shared or pasted by the user.
+ *
+ * No field is executable instructions. The URL is metadata only and must not
+ * be fetched automatically. The caller must present the content for review
+ * before persisting or using it as model context.
+ */
+data class ResearchSource(
+    val id: String,
+    val origin: ResearchSourceOrigin,
+    val url: String? = null,
+    val title: String = "",
+    val publisher: String = "",
+    val excerpt: String = "",
+    val receivedAtEpochMillis: Long
+) {
+    init {
+        ResearchSourceValidator.validate(this)
+    }
+}
+
+internal object ResearchSourceValidator {
+    const val MAX_URL_CHARS = 2_048
+    const val MAX_TITLE_CHARS = 200
+    const val MAX_PUBLISHER_CHARS = 120
+    const val MAX_EXCERPT_CHARS = 20_000
+
+    fun validate(source: ResearchSource) {
+        require(isCanonicalId(source.id)) { "Research source identifier is invalid." }
+        require(source.receivedAtEpochMillis >= 0L) { "Research source timestamp is invalid." }
+        require(source.url == null || isValidHttpsSourceUrl(source.url)) {
+            "Research source URL must be a valid HTTPS URL without embedded credentials or a non-standard port."
+        }
+        require(isValidLabel(source.title, MAX_TITLE_CHARS)) { "Research source title is invalid." }
+        require(isValidLabel(source.publisher, MAX_PUBLISHER_CHARS)) { "Research source publisher is invalid." }
+        require(source.excerpt.length <= MAX_EXCERPT_CHARS && !containsUnsupportedControls(source.excerpt)) {
+            "Research source excerpt exceeds the supported limit or contains unsupported characters."
+        }
+        require(source.url != null || source.excerpt.isNotBlank()) {
+            "Research source must contain a URL or shared text."
+        }
+    }
+
+    internal fun isValidHttpsSourceUrl(value: String): Boolean {
+        if (value.isBlank() || value.length > MAX_URL_CHARS || value != value.trim() ||
+            value.any { Character.isISOControl(it) || it.isWhitespace() }
+        ) return false
+
+        return try {
+            val uri = URI(value)
+            val host = uri.host ?: return false
+            val asciiHost = IDN.toASCII(host)
+            uri.isAbsolute &&
+                uri.scheme.equals("https", ignoreCase = true) &&
+                uri.rawUserInfo == null &&
+                uri.port in -1..443 &&
+                asciiHost.isNotBlank() &&
+                !asciiHost.startsWith(".") &&
+                !asciiHost.endsWith(".")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isCanonicalId(value: String): Boolean =
+        try {
+            UUID.fromString(value).toString() == value
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+
+    private fun isValidLabel(value: String, maximumChars: Int): Boolean =
+        value.length <= maximumChars &&
+            value == value.trim() &&
+            !containsUnsupportedControls(value)
+
+    private fun containsUnsupportedControls(value: String): Boolean =
+        value.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
+}
