@@ -1,5 +1,6 @@
 package org.forma.app
 
+import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,14 +36,38 @@ class FormaResearchImportActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val validation = try {
+            val incomingIntent = intent
+            val clipData = incomingIntent?.clipData
+            var clipDataHasUri = false
+            var clipDataHasIntent = false
+            var clipDataInvalid = false
+            val clipDataText: List<CharSequence?>? = if (clipData == null) {
+                null
+            } else if (clipData.itemCount !in 1..FormaResearchImportPolicy.MAX_CLIP_ITEMS) {
+                clipDataInvalid = true
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until clipData.itemCount) {
+                        val item = clipData.getItemAt(index)
+                        if (item.uri != null) clipDataHasUri = true
+                        if (item.intent != null) clipDataHasIntent = true
+                        add(item.text)
+                    }
+                }
+            }
+
             FormaResearchImportPolicy.validate(
-                action = intent?.action,
-                mimeType = intent?.type,
-                text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
-                subject = intent?.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
-                hasStream = intent?.hasExtra(Intent.EXTRA_STREAM) == true,
-                hasDataUri = intent?.data != null,
-                hasClipData = intent?.clipData != null
+                action = incomingIntent?.action,
+                mimeType = incomingIntent?.type,
+                text = incomingIntent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
+                subject = incomingIntent?.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
+                hasStream = incomingIntent?.hasExtra(Intent.EXTRA_STREAM) == true,
+                hasDataUri = incomingIntent?.data != null,
+                clipDataText = clipDataText,
+                clipDataHasUri = clipDataHasUri,
+                clipDataHasIntent = clipDataHasIntent,
+                clipDataInvalid = clipDataInvalid
             )
         } catch (_: Exception) {
             FormaResearchImportPolicy.Result.Rejected(

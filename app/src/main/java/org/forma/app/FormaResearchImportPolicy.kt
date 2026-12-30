@@ -13,6 +13,7 @@ internal object FormaResearchImportPolicy {
     const val MAX_TEXT_CHARS = 16_000
     const val MAX_TITLE_CHARS = 160
     const val MAX_URL_CHARS = 2_048
+    const val MAX_CLIP_ITEMS = 4
 
     data class ImportedSource(
         val title: String?,
@@ -43,7 +44,10 @@ internal object FormaResearchImportPolicy {
         subject: CharSequence?,
         hasStream: Boolean,
         hasDataUri: Boolean,
-        hasClipData: Boolean
+        clipDataText: List<CharSequence?>? = null,
+        clipDataHasUri: Boolean = false,
+        clipDataHasIntent: Boolean = false,
+        clipDataInvalid: Boolean = false
     ): Result {
         if (action != "android.intent.action.SEND") {
             return Result.Rejected(Rejection.UNSUPPORTED_ACTION)
@@ -51,17 +55,37 @@ internal object FormaResearchImportPolicy {
         if (mimeType != "text/plain") {
             return Result.Rejected(Rejection.UNSUPPORTED_MIME_TYPE)
         }
-        if (hasStream || hasDataUri || hasClipData) {
+        if (hasStream || hasDataUri || clipDataHasUri || clipDataHasIntent || clipDataInvalid) {
             return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
         }
-        if (text == null) {
-            return Result.Rejected(Rejection.MISSING_TEXT)
+
+        val rawText = if (clipDataText != null) {
+            if (clipDataText.isEmpty() || clipDataText.size > MAX_CLIP_ITEMS) {
+                return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+            }
+            val combined = StringBuilder()
+            for (itemText in clipDataText) {
+                if (itemText == null) {
+                    return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+                }
+                val separatorLength = if (combined.isEmpty()) 0 else 1
+                if (itemText.length > MAX_TEXT_CHARS - combined.length - separatorLength) {
+                    return Result.Rejected(Rejection.OVERSIZED_TEXT)
+                }
+                if (separatorLength == 1) combined.append('\\n')
+                combined.append(itemText)
+            }
+            val clipText = combined.toString()
+            if (text != null && text.toString() != clipText) {
+                return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+            }
+            clipText
+        } else {
+            text?.toString() ?: return Result.Rejected(Rejection.MISSING_TEXT)
         }
-        if (text.length > MAX_TEXT_CHARS) {
+        if (rawText.length > MAX_TEXT_CHARS) {
             return Result.Rejected(Rejection.OVERSIZED_TEXT)
         }
-
-        val rawText = text.toString()
         if (rawText.isBlank()) {
             return Result.Rejected(Rejection.MISSING_TEXT)
         }

@@ -527,10 +527,10 @@ Record the Android provider/package, device model, Android build, app commit, ex
 8. Repeat once with the device offline, using a previously copied synthetic text payload only if the browser supports sharing it offline. Confirm that import itself does not require network access.
 
 **Expected**
-- Browser/share integration exposes FORMA where the browser sends supported `ACTION_SEND` + `text/plain` without URI, stream or ClipData payloads.
+- Browser/share integration exposes FORMA for `ACTION_SEND` + `text/plain` with bounded text in `EXTRA_TEXT` and/or text-only ClipData. ClipData is accepted only when it has 1–4 text items, no URI or nested Intent, and any duplicate `EXTRA_TEXT` exactly matches the combined ClipData text.
 - Valid selected text is previewed and is not used before confirmation.
 - URL-only content is never fetched.
-- Unsupported payloads fail closed with a non-sensitive message.
+- ClipData containing URI, nested Intent, null/non-text items, more than four items, conflicting duplicate text, or oversized text fails closed with a non-sensitive message.
 - Closing the activity discards the temporary content; no history or recovery copy appears.
 - No source text, title, URL or prompt appears in Android logs.
 - The app has no `INTERNET` permission for this feature.
@@ -542,7 +542,7 @@ Record the Android provider/package, device model, Android build, app commit, ex
 - Whether preview, confirm, discard and URL-only flows behaved as expected.
 - Any crash, rejection, truncation or accessibility issue.
 
-**Pass condition:** all expected behavior is observed. If a browser attaches ClipData and the import is rejected, record it as a compatibility limitation; do not loosen the validator without reviewing the actual payload and adding a regression test.
+**Pass condition:** all expected behavior is observed. Plain-text-only ClipData may be accepted under the strict item-count and size limits above. Any URI, stream, nested Intent, mixed payload, conflicting text or invalid item remains rejected. No URI is opened or fetched.
 
 
 ## ATP-026 — Privacy-disclosed external search handoff (Galaxy A07 / A33)

@@ -14,9 +14,13 @@ class FormaResearchImportPolicyTest {
         subject: CharSequence? = "Article title",
         hasStream: Boolean = false,
         hasDataUri: Boolean = false,
-        hasClipData: Boolean = false
+        clipDataText: List<CharSequence?>? = null,
+        clipDataHasUri: Boolean = false,
+        clipDataHasIntent: Boolean = false,
+        clipDataInvalid: Boolean = false
     ) = FormaResearchImportPolicy.validate(
-        action, mimeType, text, subject, hasStream, hasDataUri, hasClipData
+        action, mimeType, text, subject, hasStream, hasDataUri,
+        clipDataText, clipDataHasUri, clipDataHasIntent, clipDataInvalid
     )
 
     @Test
@@ -58,7 +62,7 @@ class FormaResearchImportPolicyTest {
     }
 
     @Test
-    fun rejectsStreamsUrisAndClipData() {
+    fun rejectsStreamsAndDataUris() {
         assertEquals(
             FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD,
             (validate(hasStream = true) as FormaResearchImportPolicy.Result.Rejected).reason
@@ -67,9 +71,59 @@ class FormaResearchImportPolicyTest {
             FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD,
             (validate(hasDataUri = true) as FormaResearchImportPolicy.Result.Rejected).reason
         )
+    }
+
+    @Test
+    fun acceptsPlainTextClipDataWithoutUriOrIntent() {
+        val result = validate(text = null, clipDataText = listOf("Selected paragraph"))
+        assertTrue(result is FormaResearchImportPolicy.Result.Accepted)
         assertEquals(
-            FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD,
-            (validate(hasClipData = true) as FormaResearchImportPolicy.Result.Rejected).reason
+            "Selected paragraph",
+            (result as FormaResearchImportPolicy.Result.Accepted).source.text
+        )
+    }
+
+    @Test
+    fun acceptsMatchingExtraTextAndClipDataWithoutDuplicatingContent() {
+        val result = validate(
+            text = "Selected paragraph",
+            clipDataText = listOf("Selected paragraph")
+        )
+        assertTrue(result is FormaResearchImportPolicy.Result.Accepted)
+        assertEquals(
+            "Selected paragraph",
+            (result as FormaResearchImportPolicy.Result.Accepted).source.text
+        )
+    }
+
+    @Test
+    fun rejectsConflictingOrMixedClipDataPayloads() {
+        val cases = listOf(
+            validate(text = "different", clipDataText = listOf("selected")),
+            validate(text = null, clipDataText = listOf("selected"), clipDataHasUri = true),
+            validate(text = null, clipDataText = listOf("selected"), clipDataHasIntent = true),
+            validate(text = null, clipDataText = listOf(null)),
+            validate(text = null, clipDataText = emptyList()),
+            validate(text = null, clipDataText = listOf("one", "two", "three", "four", "five")),
+            validate(text = null, clipDataInvalid = true)
+        )
+        cases.forEach { result ->
+            assertEquals(
+                FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD,
+                (result as FormaResearchImportPolicy.Result.Rejected).reason
+            )
+        }
+    }
+
+    @Test
+    fun rejectsClipDataTextAboveCharacterBoundary() {
+        val result = validate(
+            text = null,
+            clipDataText = listOf("x".repeat(FormaResearchImportPolicy.MAX_TEXT_CHARS + 1))
+        )
+        assertEquals(
+            FormaResearchImportPolicy.Rejection.OVERSIZED_TEXT,
+            (result as FormaResearchImportPolicy.Result.Rejected).reason
         )
     }
 
