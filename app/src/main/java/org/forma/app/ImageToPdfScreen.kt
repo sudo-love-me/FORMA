@@ -678,7 +678,11 @@ internal fun ImageToPdfScreen(
                 }
             }
 
-            Text(status, style = MaterialTheme.typography.bodySmall, color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            FormaMotionStatusText(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (pendingPdf != null && !busy) {
                 OutlinedButton(onClick = { saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf") }, modifier = Modifier.fillMaxWidth()) {
                     FormaSvgIcon("save", null, Modifier.size(18.dp))

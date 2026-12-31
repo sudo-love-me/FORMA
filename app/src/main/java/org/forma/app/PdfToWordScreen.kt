@@ -251,9 +251,9 @@ internal fun PdfToWordScreen(
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
                         else FormaSvgIcon("description", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text(
-                            status ?: "Working…",
-                            Modifier.weight(1f),
+                        FormaMotionStatusText(
+                            text = status ?: "Working…",
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )

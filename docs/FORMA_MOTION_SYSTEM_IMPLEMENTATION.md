@@ -217,7 +217,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
 | M16 | Selected-page thumbnail border feedback, restrained reveal of the newly rendered PDF page, and shared animated status feedback for actual PDF export success/cancellation/failure states; PDF rendering and export remain independent of animation completion | Implemented for existing export/status states; File Toolkit remains the existing platform AlertDialog |
 | M17 | PDF Signature Studio busy/status feedback | Implemented; drawing remains immediate |
-| M18 | Conversion processing and result status feedback | Implemented; operation success remains state-driven |
+| M18 | Conversion processing and result status feedback, including shared animated status transitions for Image-to-PDF generation/save/verification and PDF-to-Word analysis/generation/save/verification | Implemented for the existing conversion flows; operation success remains state-driven and independent of animation completion |
 | M19 | Page thumbnail selection feedback, animated reveal of successfully rendered preview, note-preview overlay and state-driven busy/status feedback; source-preservation behaviour remains unchanged | Partial; full tool-panel transition and device validation remain |
 | M20 | Backup/restore processing feedback | Implemented; completion remains state-driven |
 | M22 | Decoded image enters with restrained fade/scale after the real load completes | Implemented; device validation pending |
