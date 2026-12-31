@@ -182,7 +182,6 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 @Composable
 private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val motionEnabled = rememberFormaMotionEnabled()
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
         value = withContext(Dispatchers.IO) {
             try {
@@ -241,6 +240,7 @@ internal fun FormaGalleryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var media by remember { mutableStateOf<List<FormaMediaItem>>(emptyList()) }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
