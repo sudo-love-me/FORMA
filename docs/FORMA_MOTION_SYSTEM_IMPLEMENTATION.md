@@ -186,5 +186,54 @@ Record exact device model, Android version, build/commit, steps, observed result
 
 ## 8. Current implementation status
 
-At the time this specification was added, the selected placement matrix and technical design were documented. Application implementation and test results must be reported only after the corresponding code is committed and verified. This document is not evidence that any placement is implemented.
+**Implementation is in progress.** The following work is committed to the feature branch; this is an implementation inventory, not a claim of completed acceptance.
+
+### Shared foundation
+- Shared timing tokens and motion-enabled policy are implemented.
+- The policy observes Android animator-duration, transition-animation and window-animation scales, and unregisters its content observer when the composition is disposed.
+- Destination entry transitions, operation-status transitions and a reusable finite 3D carousel are implemented.
+- Motion never triggers or gates business operations.
+- No third-party motion dependency, Android permission or network capability was added.
+
+### Placement coverage
+| ID | Current implementation evidence | Status |
+|---|---|---|
+| M01 | Discover finite user-controlled 3D template carousel | Implemented; device validation pending |
+| M02 | Sheets finite user-controlled 3D workbook-template carousel | Implemented; device validation pending |
+| M03 | Study-set detail-title transition | Partial; full selection/detail transition needs visual validation |
+| M04 | Existing Home card/quick-tool press and content transitions use shared motion policy where routed | Partial |
+| M05 | Files collection-title and storage-content transitions | Partial |
+| M06 | Files list/grid content visibility transition and animated toggle label | Implemented; scroll/large-list behaviour needs device validation |
+| M07 | Scan Studio Toolkit/Library transition | Implemented through existing transition with shared policy |
+| M08 | Camera status feedback transition | Partial; capture remains immediate |
+| M09 | Study-learning method transitions | Implemented through existing transition with shared policy |
+| M10 | Flashcard answer reveal transition | Implemented; accessibility/device validation pending |
+| M11 | Settings destination entry transition | Partial; category/detail-specific transition not yet implemented |
+| M12 | Gallery selection colour and semantic selected state | Implemented; TalkBack/device validation pending |
+| M13 | Text/DOCX editor destination entry transition | Partial; contextual save feedback needs screen-level validation |
+| M14 | Slides editor destination entry transition | Partial; slide-selection transition not yet implemented |
+| M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
+| M16 | PDF Reader destination entry transition | Partial; page/tool-specific transition not yet implemented |
+| M17 | PDF Signature Studio busy/status feedback | Implemented; drawing remains immediate |
+| M18 | Conversion processing and result status feedback | Implemented; operation success remains state-driven |
+| M19 | Page Editing preview/tool-panel transition | Partial; device validation pending |
+| M20 | Backup/restore processing feedback | Implemented; completion remains state-driven |
+| M22 | Image viewer destination entry transition | Partial; viewer-specific controls not animated |
+| M23 | CSV viewer/editor destination entry transition | Partial; editor-specific transition not implemented |
+| M24 | DOCX preview destination entry transition | Partial; preview/edit-specific transition not implemented |
+| M25 | Docs tutorial destination entry transition | Partial; tutorial-step transition not implemented |
+| M26 | FORMA-owned navigation to SAF picker | Partial; the Android system picker UI itself is outside FORMA's animation control |
+| M27 | Shared destination entry transition for existing document tools | Partial; tool-specific transitions vary by screen |
+
+### Automated verification status
+- Unit tests added for shared motion policy timing/scale handling and finite carousel selection bounds.
+- CI must pass against the exact latest PR head SHA before this implementation batch can be considered build-verified.
+- Emulator and physical-device acceptance are still pending.
+
+### Known limitations and next implementation work
+- Add the remaining screen-specific transitions for the partial placements where the existing screen structure supports them without disrupting editing, rendering, navigation or accessibility.
+- Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
+- Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
+- The Android SAF picker is system-owned and cannot be animated internally by FORMA.
+- Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
 
