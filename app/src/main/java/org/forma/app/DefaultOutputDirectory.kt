@@ -17,6 +17,9 @@ private val createDocumentMimeTypePattern =
 internal fun isValidCreateDocumentMimeType(value: String): Boolean =
     value.length in 1..128 && createDocumentMimeTypePattern.matches(value)
 
+internal fun missingPersistableGrantFlags(existingFlags: Int, requiredFlags: Int): Int =
+    requiredFlags and existingFlags.inv()
+
 internal data class FormaCreateDocumentRequest(
     val mimeType: String,
     val fileName: String,
@@ -168,11 +171,11 @@ internal object DefaultOutputDirectoryStore {
         val existingFlags =
             (if (existing?.isReadPermission == true) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
                 (if (existing?.isWritePermission == true) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
-        val newlyAcquiredFlags = requiredGrantFlags and existingFlags.inv()
+        val newlyAcquiredFlags = missingPersistableGrantFlags(existingFlags, requiredGrantFlags)
 
         if (newlyAcquiredFlags != 0) {
             try {
-                resolver.takePersistableUriPermission(uri, requiredGrantFlags)
+                resolver.takePersistableUriPermission(uri, newlyAcquiredFlags)
             } catch (_: SecurityException) {
                 releaseAddedFlags(context, uri, newlyAcquiredFlags)
                 return false
