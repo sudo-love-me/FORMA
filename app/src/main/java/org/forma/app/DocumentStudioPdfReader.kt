@@ -18,6 +18,9 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.ParcelFileDescriptor
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -391,6 +394,17 @@ private fun DocumentStudioPageThumbnail(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "pdf-page-selection-border-width"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "pdf-page-selection-border-color"
+    )
     var thumbnail by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(uri, pageIndex) { mutableStateOf(false) }
 
@@ -421,8 +435,8 @@ private fun DocumentStudioPageThumbnail(
         modifier = Modifier
             .width(76.dp)
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                width = borderWidth,
+                color = borderColor,
                 shape = RoundedCornerShape(10.dp)
             )
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
