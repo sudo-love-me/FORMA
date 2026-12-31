@@ -2244,7 +2244,22 @@ private fun FormaWorkspace(
                 }
             )
         } else if (docxText != null) {
-            if (docxEditing) {
+            val docxMotionEnabled = rememberFormaMotionEnabled()
+            AnimatedContent(
+                targetState = docxEditing,
+                transitionSpec = {
+                    if (docxMotionEnabled) {
+                        fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                            slideInHorizontally(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { it / 12 } togetherWith
+                            fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                label = "docx-preview-editor-transition"
+            ) { editing ->
+            if (editing) {
                 DocxEditorScreen(
                     title = docxTitle ?: "Word document",
                     modifier = Modifier.padding(top = padding.calculateTopPadding()),
@@ -2299,6 +2314,7 @@ private fun FormaWorkspace(
                         )
                     }
                 }
+            }
             }
         } else if (showDocsTutorial) {
             DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
