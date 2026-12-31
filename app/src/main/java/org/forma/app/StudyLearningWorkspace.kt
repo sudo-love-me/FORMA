@@ -779,24 +779,32 @@ internal fun StudyLearningWorkspace(
                                 title = if (breakMode) "Take a deliberate break" else "Protect your focus",
                                 description = "Choose a block, start when ready, and pause whenever you need."
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
                                     Triple("25 min", 25 * 60, false),
                                     Triple("45 min", 45 * 60, false),
                                     Triple("5 min break", 5 * 60, true),
                                     Triple("15 min break", 15 * 60, true)
-                                ).forEach { option ->
-                                    FilterChip(
-                                        selected = focusLength == option.second && breakMode == option.third,
-                                        onClick = {
-                                            timerDeadlineElapsedRealtime = 0L
-                                            breakMode = option.third
-                                            focusLength = option.second
-                                            secondsLeft = option.second
-                                        },
-                                        enabled = !timerRunning && !isBusy,
-                                        label = { Text(option.first) }
-                                    )
+                                ).chunked(2).forEach { optionRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                modifier = Modifier.weight(1f),
+                                                selected = focusLength == option.second && breakMode == option.third,
+                                                onClick = {
+                                                    timerDeadlineElapsedRealtime = 0L
+                                                    breakMode = option.third
+                                                    focusLength = option.second
+                                                    secondsLeft = option.second
+                                                },
+                                                enabled = !timerRunning && !isBusy,
+                                                label = { Text(option.first) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             Card(colors = CardDefaults.cardColors(
