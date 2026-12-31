@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- The silver FORMA monogram remains the icon's structural backdrop. -->
+    <path
+        android:fillColor="#DDE2E8"
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="0.8"
+        android:strokeLineJoin="bevel"
+        android:pathData="M17,16 L91,16 L84,29 L44,29 L40,42 L77,42 L70,55 L36,55 L25,87 L12,87 L30,28 Z" />
+
+    <!-- Canonical scorpion silhouette, proportioned for adaptive-icon safe space. -->
+    <group
+        android:scaleX="0.29"
+        android:scaleY="0.29"
+        android:translateX="54"
+        android:translateY="70">
+
+        <!-- Rear legs: upper pair and lower pair. -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#5A1A0C"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M-22,-34 L-42,-58 L-60,-13 L-64,0 M-6,-34 L-20,-60 L-31,-13 L-34,0 M10,-34 L18,-58 L10,-13 L8,0 M24,-34 L42,-56 L45,-13 L46,0" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#160706"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M-22,-34 L-42,-58 L-60,-13 L-64,0 M-6,-34 L-20,-60 L-31,-13 L-34,0 M10,-34 L18,-58 L10,-13 L8,0 M24,-34 L42,-56 L45,-13 L46,0" />
+
+        <!-- Segmented arched tail and stinger. -->
+        <path
+            android:fillColor="#180807"
+            android:strokeColor="#B8261F"
+            android:strokeWidth="2.5"
+            android:pathData="M-42,-43 C-65,-54 -82,-72 -80,-91 C-78,-111 -59,-125 -39,-126 C-23,-127 -13,-119 -10,-108 L-21,-105 C-27,-116 -39,-117 -49,-110 C-63,-101 -67,-87 -59,-74 C-53,-63 -41,-56 -29,-49 Z" />
+        <path
+            android:fillColor="#9E1515"
+            android:strokeColor="#E8604C"
+            android:strokeWidth="1.8"
+            android:pathData="M-72,-91 C-69,-105 -59,-116 -45,-121 L-38,-111 C-49,-105 -56,-96 -58,-84 Z M-53,-67 C-62,-77 -64,-88 -59,-99 L-47,-94 C-49,-84 -45,-76 -39,-70 Z M-35,-48 C-44,-54 -50,-60 -54,-69 L-42,-75 C-38,-66 -31,-60 -23,-56 Z" />
+        <path
+            android:fillColor="#8D1720"
+            android:strokeColor="#E85A48"
+            android:strokeWidth="2.2"
+            android:pathData="M-43,-121 C-37,-137 -21,-145 -8,-137 C2,-131 1,-117 -10,-110 C-18,-105 -28,-108 -31,-116 C-33,-122 -28,-128 -22,-128 C-17,-128 -15,-124 -17,-120 C-19,-117 -22,-118 -23,-121" />
+
+        <!-- Armoured abdomen and thorax. -->
+        <path
+            android:fillColor="#180807"
+            android:strokeColor="#B8261F"
+            android:strokeWidth="2.5"
+            android:pathData="M-42,-42 C-30,-55 -11,-57 7,-51 C25,-46 38,-35 39,-21 C38,-7 24,2 5,2 C-14,2 -34,-9 -43,-24 C-48,-31 -48,-37 -42,-42 Z" />
+        <path
+            android:fillColor="#9E1515"
+            android:strokeColor="#D2362A"
+            android:strokeWidth="1.5"
+            android:pathData="M-35,-43 C-23,-51 -12,-52 -1,-48 L-6,-34 C-17,-36 -25,-34 -33,-28 Z M-17,-48 C-5,-53 7,-49 15,-44 L8,-30 C-1,-35 -9,-35 -18,-33 Z M4,-46 C17,-43 27,-35 32,-27 L19,-18 C13,-27 6,-31 -3,-33 Z M-39,-26 C-30,-31 -21,-31 -12,-28 L-16,-12 C-26,-13 -33,-9 -37,-3 Z M-14,-27 C-3,-30 8,-27 15,-20 L6,-7 C-2,-13 -9,-14 -18,-11 Z M13,-20 C23,-18 29,-12 31,-4 C22,1 13,3 4,0 L7,-13 Z" />
+        <path
+            android:fillColor="#050303"
+            android:strokeColor="#E8604C"
+            android:strokeWidth="1.4"
+            android:pathData="M-28,-43 C-17,-50 -4,-50 7,-45 M-20,-27 C-8,-32 5,-28 14,-21 M-11,-10 C1,-15 15,-12 23,-5" />
+
+        <!-- Eight articulated-looking leg segments, with dark metallic edges. -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#A83216"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M-28,-28 L-52,-42 L-66,-13 L-70,0 M-12,-24 L-26,-40 L-36,-13 L-38,0 M7,-22 L12,-38 L6,-13 L4,0 M24,-23 L40,-34 L37,-13 L36,0" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#160706"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M-28,-28 L-52,-42 L-66,-13 L-70,0 M-12,-24 L-26,-40 L-36,-13 L-38,0 M7,-22 L12,-38 L6,-13 L4,0 M24,-23 L40,-34 L37,-13 L36,0" />
+
+        <!-- Paired pincers, matching the banner's forward-facing silhouette. -->
+        <path
+            android:fillColor="#33100B"
+            android:strokeColor="#B8261F"
+            android:strokeWidth="2.2"
+            android:pathData="M24,-31 L46,-24 L53,-11 L43,-9 L22,-21 Z M42,-20 C53,-38 71,-37 79,-29 L74,-18 C60,-19 51,-11 46,-5 Z M68,-35 C82,-49 99,-42 103,-30 C105,-20 95,-12 82,-16 C72,-20 67,-27 68,-35 Z M95,-24 C108,-18 119,-5 121,3 C106,-1 94,-10 85,-17 Z" />
+        <path
+            android:fillColor="#8D1720"
+            android:strokeColor="#E8604C"
+            android:strokeWidth="1.6"
+            android:pathData="M26,-29 L45,-22 L49,-13 L42,-15 Z M70,-34 C82,-43 94,-39 98,-31 C100,-25 94,-20 85,-21 C77,-22 72,-27 70,-34 Z M98,-26 C108,-19 115,-10 117,-4" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB8A8"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:pathData="M-3,-47 C10,-50 24,-43 32,-34 M73,-37 C82,-43 92,-41 97,-34" />
+        <path
+            android:fillColor="#FF3A2A"
+            android:pathData="M39,-43 A2.5,2.5 0 1,0 44,-43 A2.5,2.5 0 1,0 39,-43 M46,-37 A2,2 0 1,0 50,-37 A2,2 0 1,0 46,-37" />
+    </group>
+</vector>

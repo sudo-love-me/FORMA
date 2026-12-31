@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">FORMA F monogram</title>
+<desc id="desc">A single premium geometric silver F monogram with subtle black-chrome depth and a restrained crimson edge accent.</desc>
+<defs>
+ <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFFFFF"/>
+  <stop offset=".18" stop-color="#9CA6B2"/>
+  <stop offset=".36" stop-color="#F7F8FA"/>
+  <stop offset=".57" stop-color="#697481"/>
+  <stop offset=".76" stop-color="#E8EBEF"/>
+  <stop offset="1" stop-color="#929DA9"/>
+ </linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#F04458"/><stop offset=".55" stop-color="#8D1024"/><stop offset="1" stop-color="#3B080F"/>
+ </linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="blur"/>
+  <feOffset dy="8" result="offset"/>
+  <feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer>
+  <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+ </filter>
+</defs>
+<g filter="url(#shadow)">
+ <path d="M105 82H414L382 145H191L174 207H350L319 269H143L91 430H20L111 160Z"
+       fill="#11161D" stroke="url(#edge)" stroke-width="7" stroke-linejoin="bevel"/>
+ <path d="M105 72H414L382 135H191L174 197H350L319 259H143L91 420H20L111 150Z"
+       fill="url(#chrome)" stroke="#F8FAFC" stroke-opacity=".72" stroke-width="3" stroke-linejoin="bevel"/>
+ <path d="M119 86H389L371 120H177L155 211H327L309 245H129L81 394"
+       fill="none" stroke="#FFFFFF" stroke-opacity=".52" stroke-width="5"/>
+</g>
+</svg>

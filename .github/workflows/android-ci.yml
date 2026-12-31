@@ -1,0 +1,332 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forma-android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test, and emulator smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4 (Node 24)
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
+        with:
+          # Validates the checked-in Gradle Wrapper JAR and provisions its pinned distribution.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Verify locked dependencies, build, tests, and Android lint
+        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: forma-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install Android emulator components
+        run: |
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "no" | avdmanager create avd --force -n forma-ci -k "system-images;android-35;google_apis;x86_64" --device "pixel_2" --path "$ANDROID_AVD_HOME/forma-ci.avd"
+          avdmanager list avd
+
+      - name: Boot emulator
+        run: |
+          # GitHub-hosted Linux runners expose KVM but may not grant the runner
+          # account access by default. Enable it for the emulator process.
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -avd forma-ci -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 3072 -cores 2 -gpu swiftshader_indirect -accel auto > /tmp/forma-emulator.log 2>&1 &
+          if ! timeout 120 adb wait-for-device; then
+            echo "Android emulator did not connect to ADB within 120 seconds."
+            cat /tmp/forma-emulator.log
+            exit 1
+          fi
+          for attempt in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then
+              echo "Android emulator booted."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Android emulator did not finish booting within 180 seconds."
+          cat /tmp/forma-emulator.log
+          adb devices -l
+          exit 1
+
+      - name: Run Android instrumentation tests
+        run: ./gradlew --no-daemon --dependency-verification strict connectedDebugAndroidTest
+
+      - name: Install and launch FORMA on emulator
+        run: |
+          set -euo pipefail
+          # The hosted x86_64 emulator uses a software-backed display renderer.
+          # Run this lifecycle smoke test with Android's reduced-motion setting so
+          # it validates install, Activity startup, launch-screen handoff, and
+          # workspace foreground without making CI success depend on emulator
+          # frame-rendering throughput. The full animation remains enabled on
+          # normal devices and is covered by the user's physical-device check.
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          # Capture every Android log buffer from before launch; the previous
+          # 2,500-line tail could discard the app's actual startup/crash evidence.
+          adb logcat -b all -v threadtime > /tmp/forma-logcat.txt &
+          LOGCAT_PID=$!
+          trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
+
+          if ! adb install app/build/outputs/apk/debug/app-debug.apk; then
+            echo "Streamed APK installation failed; retrying once without streaming."
+            adb devices -l || true
+            adb install --no-streaming app/build/outputs/apk/debug/app-debug.apk
+          fi
+          adb shell am start -W -n org.forma.app/.MainActivity
+
+          # Verify the Activity reaches the foreground before the intro completes.
+          wait_for_forma() {
+            for attempt in $(seq 1 30); do
+              if adb shell dumpsys activity activities \
+                  | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                  | grep -F "org.forma.app" >/dev/null; then
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+
+          if ! wait_for_forma; then
+            echo "FORMA never became the resumed activity."
+            timeout 10s adb shell dumpsys activity activities || true
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+
+          # Native Compose drawing starts after the Activity becomes foreground. Wait
+          # for its explicit start signal before capturing a launch frame.
+          wait_for_log() {
+            local expected="$1"
+            local attempts="$2"
+            for attempt in $(seq 1 "$attempts"); do
+              if grep -F "$expected" /tmp/forma-logcat.txt >/dev/null; then
+                grep -F "$expected" /tmp/forma-logcat.txt
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+
+          # Reduced-motion CI should skip the animation and complete immediately;
+          # normal-motion runs should emit the started signal. Accept either explicit
+          # path, then require the shared completion signal below.
+          REDUCED_MOTION_SKIPPED=false
+          wait_for_launch_path() {
+            for attempt in $(seq 1 15); do
+              if grep -F "Native launch animation started" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation started."
+                return 0
+              fi
+              if grep -F "Native launch animation skipped for reduced motion" /tmp/forma-logcat.txt >/dev/null; then
+                echo "FORMA launch animation correctly skipped for reduced motion."
+                REDUCED_MOTION_SKIPPED=true
+                return 0
+              fi
+              sleep 1
+            done
+            echo "FORMA did not report either launch-animation path within 15 seconds."
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            return 1
+          }
+
+          if ! wait_for_launch_path; then
+            exit 1
+          fi
+
+          if [ "$REDUCED_MOTION_SKIPPED" = true ]; then
+            echo "FORMA launch handoff completed through the reduced-motion path."
+          elif ! wait_for_log "Native launch animation completed" 12; then
+            echo "FORMA native launch animation did not complete within 12 seconds."
+            # Capture the app's thread stacks before failing. SIGQUIT is Android's
+            # supported diagnostic trigger for a Java thread dump; it does not
+            # terminate the process. This distinguishes a blocked main thread
+            # from a Compose animation/frame-clock stall.
+            APP_PID="$(timeout 5s adb shell pidof org.forma.app 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)"
+            if [ -n "$APP_PID" ]; then
+              timeout 5s adb shell kill -3 "$APP_PID" || true
+              sleep 2
+            else
+              echo "FORMA process was no longer running when the timeout fired."
+            fi
+            echo "---- FORMA launch trace and main-thread diagnostics ----"
+            grep -E -A 45 -B 8 "FORMA_LAUNCH_TRACE|DALVIK THREADS|"main"|ANR in org.forma.app|AndroidRuntime|FATAL|Fatal signal" /tmp/forma-logcat.txt || true
+            echo "---- Emulator process state ----"
+            timeout 5s adb shell pidof org.forma.app || true
+            timeout 10s adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:|org.forma.app" || true
+            exit 1
+          fi
+
+          # The first-launch animation is 5.6 seconds; verify the workspace
+          # remains foreground after the native launch transition has completed.
+          # Bound every ADB operation: an unresponsive host ADB server must not
+          # consume the job timeout or masquerade as a successful foreground check.
+          sleep 1
+          ACTIVITY_DUMP=""
+          ADB_QUERY_OK=false
+          FORMA_FOREGROUND=false
+          for attempt in $(seq 1 3); do
+            if timeout 10s adb shell dumpsys activity activities \
+                > /tmp/forma-final-activity-dump.txt 2>/tmp/forma-adb-final-check.err; then
+              ADB_QUERY_OK=true
+              ACTIVITY_DUMP="$(cat /tmp/forma-final-activity-dump.txt)"
+              if printf '%s\n' "$ACTIVITY_DUMP" \
+                  | grep -E "mResumedActivity|topResumedActivity|ResumedActivity:" \
+                  | grep -F "org.forma.app" >/dev/null; then
+                FORMA_FOREGROUND=true
+                break
+              fi
+              echo "ADB responded, but FORMA was not yet confirmed as resumed (attempt $attempt)."
+            else
+              echo "ADB foreground query failed or timed out (attempt $attempt); restarting host ADB transport."
+              # Restart only the host ADB server. The emulator and app are not
+              # reset, so a genuine app/process failure remains observable.
+              timeout 5s adb kill-server || true
+              timeout 10s adb start-server || true
+              timeout 20s adb wait-for-device || true
+            fi
+            sleep 2
+          done
+
+          if [ "$ADB_QUERY_OK" != true ]; then
+            echo "Emulator ADB transport remained unavailable during final foreground verification."
+            timeout 5s adb devices -l || true
+            cat /tmp/forma-adb-final-check.err 2>/dev/null || true
+            cat /tmp/forma-emulator.log || true
+            exit 1
+          fi
+
+          if [ "$FORMA_FOREGROUND" != true ]; then
+            echo "ADB responded, but FORMA was not the resumed activity after the launch transition."
+            printf '%s\n' "$ACTIVITY_DUMP"
+            timeout 5s adb shell pidof org.forma.app || true
+            grep -E "org.forma.app|MainActivity|AndroidRuntime|FATAL|Fatal signal|Killing|am_crash|am_anr|FORMA_LAUNCH_TRACE" /tmp/forma-logcat.txt || true
+            exit 1
+          fi
+
+          if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL|Fatal signal" /tmp/forma-logcat.txt; then
+            echo "A fatal application or native crash occurred during emulator launch."
+            exit 1
+          fi
+
+          # Capture diagnostics only after all functional ADB assertions have passed.
+          # A screencap transport stall must never invalidate a successful launch check.
+          sleep 1
+          mkdir -p app/build/reports
+          if timeout 15s adb exec-out screencap -p > app/build/reports/forma-launch-smoke.png; then
+            if [ -s app/build/reports/forma-launch-smoke.png ]; then
+              file app/build/reports/forma-launch-smoke.png
+            else
+              echo "Emulator returned an empty launch screenshot."
+              rm -f app/build/reports/forma-launch-smoke.png
+            fi
+          else
+            echo "Launch screenshot capture failed; continuing functional checks."
+            # Use the continuously captured logcat file; do not retry ADB after a screencap timeout.
+            grep -E "FORMA_LAUNCH_TRACE|AndroidRuntime|FATAL|Fatal signal|SurfaceFlinger|gralloc" /tmp/forma-logcat.txt | tail -n 120 || true
+            rm -f app/build/reports/forma-launch-smoke.png
+          fi
+
+
+      - name: Upload launch animation diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: forma-launch-diagnostics
+          path: |
+            app/build/reports/forma-launch-smoke.png
+            /tmp/forma-logcat.txt
+            /tmp/forma-emulator.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  dependency-review-prerequisite:
+    if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')
+    name: Dependency review prerequisite
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Explain dependency graph prerequisite
+        run: |
+          echo "::notice title=Dependency review skipped::Enable and verify the repository Dependency graph, then set both FORMA_DEPENDENCY_GRAPH_ENABLED=true and FORMA_DEPENDENCY_REVIEW_ENABLED=true to activate vulnerability review."
+          echo "The dependency review action is intentionally skipped until the repository feature is available and the maintainer explicitly opts in."
+
+  dependency-review:
+    if: github.event_name == 'pull_request' && vars.FORMA_DEPENDENCY_GRAPH_ENABLED == 'true' && vars.FORMA_DEPENDENCY_REVIEW_ENABLED == 'true'
+    name: Dependency vulnerability review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1 (Node 24)
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
+
+  osv-vulnerability-scan:
+    if: github.event_name == 'pull_request'
+    name: OSV dependency vulnerability scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Scan Gradle dependency lockfile
+        uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
+        with:
+          scan-args: |-
+            --lockfile=./app/gradle.lockfile
+            --format=table
