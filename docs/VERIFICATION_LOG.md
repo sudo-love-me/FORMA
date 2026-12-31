@@ -71,15 +71,73 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **No physical-device result is inferred from CI.**
 
 
-## Draft PR — optional default output directory
+## Historical PR #91 — hybrid online research architecture (superseded)
 
-- **PR:** [#97 — Add optional default output directory using Android SAF](https://github.com/sudo-love-me/FORMA/pull/97), isolated feature/default-output-directory branch, based on main commit 9961cf91cc9985afbb8c887c367714696ccc7340.
-- **Implementation:** optional post-file-access onboarding prompt (skipped when a default folder is already configured); encrypted SAF tree URI store with verified folder-scoped read/write grants; Settings change/clear controls; custom create-document and tree-picker contracts that supply Android's EXTRA_INITIAL_URI only when the persisted grant is present.
-- **Integrated output workflows:** text/DOCX/CSV/XLSX/Slides, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing, Signature Studio, generic document tools, PDF Reader exports and backup export; backup restore's destination picker also starts at the configured folder when supported.
-- **Security boundary:** no broad storage permission; existing-file edits continue using their selected document URI; user confirms each file name/save; stale grants fall back to the normal Android picker; shared SAF grants are not released while referenced, write access is downgraded when only read references remain, and Backup Restore reconciles its temporary destination grant in a cancellation-safe finally block.
-- **Automated tests added:** JVM filename sanitization tests and Android instrumentation tests for create-document/tree-picker intents, missing-grant fallback, URI boundaries, cancellation/result parsing and MIME validation.
-- **Verification:** CI run #1700 initially failed compilation due to a duplicate declaration introduced while constructing the MIME validator; the source was replaced and reviewed. Subsequent runs were superseded by the final grant-lifecycle and URI-validation refinements. **Android CI #1716 passed against exact application-code SHA `0b65e1f66cca23329576e12f110af4d90429d9ba`** (run ID `52956919519`): locked dependency verification, Android debug build, JVM tests, Android lint, emulator instrumentation tests, emulator boot and app install/launch all passed. OSV dependency scan and dependency vulnerability review passed. The repository dependency-review prerequisite was skipped because the GitHub dependency graph prerequisite is not enabled. The later documentation-only update does not change application code. Physical-device acceptance on Galaxy A07 and A33 remains pending.
-- **Physical-device acceptance:** Galaxy A07 and A33 tests ATP-024–ATP-029 are pending.
+- **Workflow:** [Android CI run #1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271)
+- **Exact PR head tested:** `8e29310c4f21453a6625afd2fd86dd3364b85da8` — documentation-only commit on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — strict dependency-lock verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, and emulator install/launch smoke test. OSV dependency vulnerability scan and dependency vulnerability review passed.
+- **Skipped:** optional GitHub Dependency Review prerequisite; repository Dependency Graph / workflow opt-in is unavailable. This is not counted as a pass. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** ADR-0011, hybrid research interaction and provider boundaries, threat scenarios THR-023–THR-027, and architecture/security/roadmap reconciliation. No application code, INTERNET permission, provider, credential, network client or runtime dependency was added.
+- **Physical-device status:** no physical-device test was required for this documentation-only PR. Existing AI/runtime physical-device evaluation remains outstanding.
+- **PR state:** open, draft and unmerged; `main` unchanged.
+
+
+## Draft PR #91 — latest exact-head verification
+
+- **Workflow:** [Android CI run #1490](https://github.com/sudo-love-me/FORMA/actions/runs/52648766749)
+- **Exact PR head tested:** `7544a66d655fd14091dfcb99ee2b5f348343c011` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — locked dependency verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, emulator install/launch smoke test, OSV scan and dependency vulnerability review.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** security threat register, research source traceability and exact-head verification reconciliation. Documentation only; no runtime or network behavior changed.
+- **PR state:** open, draft and unmerged; `main` unchanged.
+
+## Draft PR #91 — provider feasibility assessment exact-head verification
+
+- **Workflow:** [Android CI run #1506](https://github.com/sudo-love-me/FORMA/actions/runs/52653638542)
+- **Exact PR head tested:** `c92ff346a7c309b60cff639f45f1af15fe052938` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — Android build, unit tests, lint, emulator boot, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV dependency vulnerability scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** provider feasibility assessment; documentation only. No application code, permission, runtime dependency or network behavior changed.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
+- **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
+
+
+## Historical provider assessment — keyless search options (superseded; no integration)
+
+- **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
+- **Recommendation:** You.com keyless MCP is the leading candidate for a founder-approved limited POC, not a production provider. Its AUP/end-user terms and free-tier retention posture require explicit review.
+- **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
+- **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.
+
+
+## PR #91 — founder scope reconciliation
+
+The founder cancelled Research Online and general web-search integration while directing that the existing YouTube functionality be retained. The PR is being re-scoped to preserve the local-AI architecture, bundled-model decision, runtime evaluation, and the separate YouTube security boundary. The hybrid-research ADR and provider-feasibility document are removed; architecture, roadmap, security and traceability references are reconciled. Historical CI runs above apply only to their recorded earlier commits. The revised head requires a new exact-head Android CI run; no prior run is carried forward as verification of this change.
+
+
+## PR #91 — isolated You.com MCP synthetic-data POC (2026-12-30)
+
+- **Exact tested commit:** `5f75a292b52afdba1ce04f602893bfa2d39b7044` on `docs/bundled-local-ai-network-architecture`.
+- **Live provider verification:** guarded You.com MCP workflow #9, run `52712802854`, passed on the exact code commit. Three tools were discovered; five search results were returned; an HTTPS `tokyope.dfa.gov.ph` source was extracted; 15,402 characters were processed in memory; the dated officeholder terms matched. Search/page content was not written to logs or files.
+- **Offline contract verification:** 11 Node.js built-in tests passed in Android CI #1590 on the exact commit. Coverage includes MCP JSON/SSE parsing, request-ID matching, endpoint allowlisting, request safety flags, provider metadata handling, government-domain validation, extracted-text filtering, oversized responses and safe network failures.
+- **Android CI:** run #1590, ID `52712809994`, passed on the exact commit. Locked dependency verification, Android build, unit tests, lint, emulator setup/boot, instrumentation tests, install/launch smoke test and diagnostic artifact upload all succeeded.
+- **Security checks:** OSV dependency scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped because the repository configuration does not provide it; this is not counted as a pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or local-model change.
+- **Known POC limitation:** publication/update-date parsing, source-date freshness evaluation, user-facing citation records, per-request consent UI and local-model synthesis are not implemented by this POC.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
+
+
+## Draft PR #91 — source-authority hardening and exact-head verification (30 December 2026)
+
+- **Current PR head:** `81bc859f41aee13520d3fce789a7cd82a58ae0d5` on `docs/bundled-local-ai-network-architecture`.
+- **Source-selection correction:** retrieval discovery remains scoped to the fixed synthetic Philippine-government query; extraction now accepts only HTTPS URLs whose hostname is exactly `pco.gov.ph`. Other government subdomains, including the previously selected Philippine Embassy in Tokyo, are rejected.
+- **POC documentation:** root README now links and describes the isolated synthetic-only developer POC. The POC README clarifies the exact source host and that keyword presence is not date parsing or factual verification.
+- **Live provider verification:** guarded You.com MCP workflow #21, run `52726501621`, passed on code commit `13ec431610ab88be2d37d258c2cc4dd35867a5db`: three tools discovered, five results, exact PCO source host, 15,982 extracted characters and synthetic keyword match. Content was not logged or persisted. Two earlier attempts returned no usable results; the query was broadened without relaxing the extraction allowlist.
+- **Exact-head Android CI:** run #1597, ID `52726509310`, is in progress at the time of this entry. Offline MCP contract tests and dependency review/OSV jobs passed; Android build, unit tests, lint and emulator jobs have not yet completed. This is not recorded as a full CI pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or model change.
+- **POC limitations:** no publication-date parsing, source freshness scoring, user-facing citation validation, per-request consent UX, local-model synthesis or factuality evaluation.
+- **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
+- **PR state:** open, draft and unmerged; `main` unchanged.
 
 ## Draft PR #97 — bounded create-document result URI validation
 
@@ -91,6 +149,7 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Physical-device acceptance:** Galaxy A07/A33 SAF provider and grant-lifecycle tests ATP-024–ATP-029 remain pending. CI does not establish provider-specific physical-device behaviour.
 - **Governance:** PR #97 remains open and draft. This evidence does not authorize merge or alter `main`.
 
+
 ## PR #97 — current exact-head verification and combined-branch limitation
 
 - **Verified head:** `cbac18f14922058035d5728648c12f03b943a3d6`.
@@ -99,6 +158,7 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration limitation:** PR #97 and PR #96 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
 - **Physical-device status:** SAF provider behaviour, first-run prompt, folder persistence, all export types, grant revocation, shared tree grant lifecycle and restore cleanup require Galaxy A07/A33 acceptance (ATP-024–ATP-029).
 - **Governance:** PR remains open/draft/unmerged.
+
 
 ## PR #97 — bounded Unicode-safe create-document filename handling and exact-head verification
 
@@ -111,6 +171,7 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Physical-device acceptance:** Galaxy A07/A33 SAF provider behaviour, persisted-grant lifecycle, default-folder onboarding, export workflows and restore cleanup remain pending (ATP-024–ATP-029). CI does not establish physical-device acceptance.
 - **Governance:** PR #97 remains open and draft. This verification does not authorize merge or alter `main`.
 
+
 ## PR #97 — strict 1,024-code-unit Unicode scan boundary correction
 
 - **Code-review finding:** the filename sanitizer bounded its loop to the first 1,024 UTF-16 code units but allowed a high surrogate at index 1,023 to consume a low surrogate at index 1,024. This exceeded the documented scan boundary by one code unit.
@@ -118,11 +179,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Regression test:** added a boundary case with a high surrogate at the final permitted code unit and its low surrogate immediately beyond the limit.
 - **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. The previous successful run #1756 verifies the parent commit only, not this correction.
 
+
 ## PR #97 — correction to Unicode scan-boundary regression fixture after CI #1759
 
 - **CI failure:** [Android CI run #1759](https://github.com/sudo-love-me/FORMA/actions/runs/52979207292) failed one JVM test, `createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit`. Compilation and dependency vulnerability checks passed; the test expected 1,023 output characters despite the independent 255 UTF-16 code-unit output cap. Because the test input filled that output cap before reaching the scan boundary, it did not exercise the intended condition.
 - **Correction:** replaced the fixture prefix with 1,023 unpaired high surrogates, followed by a valid surrogate pair crossing the scan boundary. The expected result is the documented `FORMA-document` fallback. This reaches the scan boundary without filling the output buffer and fails against the old out-of-bound pair handling.
 - **Verification:** the corrected regression test is committed; exact-head Android CI is required before claiming the correction passes.
+
 
 ## PR #97 — latest documentation-inclusive exact-head verification
 
