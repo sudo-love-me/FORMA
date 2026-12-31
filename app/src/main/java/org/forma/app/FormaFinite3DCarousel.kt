@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
@@ -28,6 +30,14 @@ import androidx.compose.ui.unit.dp
  * the centred card activates it. A horizontal swipe moves exactly one item.
  * No timer, autoplay, wraparound or asynchronous work is used.
  */
+@Composable
+internal fun moveFormaCarouselSelection(currentIndex: Int, delta: Int, itemCount: Int): Int? {
+    if (itemCount <= 0) return null
+    val safeCurrentIndex = currentIndex.coerceIn(0, itemCount - 1)
+    val safeDelta = delta.coerceIn(-1, 1)
+    return (safeCurrentIndex + safeDelta).coerceIn(0, itemCount - 1)
+}
+
 @Composable
 internal fun <T : Any> FormaFinite3DCarousel(
     items: List<T>,
@@ -55,10 +65,13 @@ internal fun <T : Any> FormaFinite3DCarousel(
                     },
                     onDragEnd = {
                         val threshold = 48.dp.toPx()
-                        if (dragDistance <= -threshold) {
-                            selectedIndex = (selectedIndex + 1).coerceAtMost(items.lastIndex)
-                        } else if (dragDistance >= threshold) {
-                            selectedIndex = (selectedIndex - 1).coerceAtLeast(0)
+                        val delta = when {
+                            dragDistance <= -threshold -> 1
+                            dragDistance >= threshold -> -1
+                            else -> 0
+                        }
+                        moveFormaCarouselSelection(selectedIndex, delta, items.size)?.let {
+                            selectedIndex = it
                         }
                         dragDistance = 0f
                     },
@@ -107,6 +120,7 @@ internal fun <T : Any> FormaFinite3DCarousel(
                     modifier = Modifier
                         .width(maxWidth * 0.72f)
                         .height(258.dp)
+                        .semantics { this.selected = selected }
                         .graphicsLayer {
                             translationX = translation
                             rotationY = rotation
