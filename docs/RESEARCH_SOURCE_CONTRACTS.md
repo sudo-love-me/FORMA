@@ -38,3 +38,9 @@ No `INTERNET` permission, provider, credential, WebView, arbitrary URL fetcher, 
 ## Verification
 
 `ResearchContractsTest` covers query and source bounds, explicit HTTPS shares, non-HTTPS text treatment, paste origin, invalid timestamps and malformed fields. `ResearchShareIntentResolutionTest` verifies that FORMA is an Android Sharesheet target for `text/plain` and does not accept PDF attachments through the research share filter. Chooser and cross-app behavior still require physical-device acceptance.
+
+## Canonical Android Sharesheet payload boundary
+
+The sole exported research receiver is `MainActivity`, restricted to `ACTION_SEND` with MIME type `text/plain`. It accepts either bounded `EXTRA_TEXT` or text-only `ClipData` (one to four items). When both are present, their text must match exactly. URI-bearing items, nested intents, `EXTRA_STREAM`, top-level data URIs, malformed Unicode, unsupported control characters, blank text, and payloads above 16,000 UTF-16 code units or 40 KiB UTF-8 are rejected before the source preview is shown. Title metadata is bounded to 160 characters.
+
+A valid HTTPS URL line may be retained as source metadata. A URL-only share remains metadata-only; FORMA does not open or fetch it. All accepted text is shown in the existing Research Online preview and enters the session inbox only after the user explicitly confirms. No source content is persisted or sent to an inference runtime.
