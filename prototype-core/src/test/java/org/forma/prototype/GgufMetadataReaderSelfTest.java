@@ -23,6 +23,7 @@ public final class GgufMetadataReaderSelfTest {
             oversizedArrayIsRejected(root);
             malformedUtf8IsRejected(root);
             invalidContextLengthIsRejected(root);
+            floatingPointContextLengthIsRejected(root);
             splitCountIsRejected(root);
             splitIndexIsRejected(root);
             System.out.println("GgufMetadataReaderSelfTest passed; assertions=" + assertions);
@@ -118,6 +119,28 @@ public final class GgufMetadataReaderSelfTest {
         Path file = root.resolve("context.gguf");
         Files.write(file, fixture(false, false, false, 2, 0));
         expectIo(() -> new GgufMetadataReader().read(file));
+    }
+
+    private static void floatingPointContextLengthIsRejected(Path root) throws Exception {
+        Path floatFile = root.resolve("float-context.gguf");
+        Path doubleFile = root.resolve("double-context.gguf");
+        Files.write(floatFile, contextFixture(6, Float.floatToRawIntBits(1.5f) & 0xffffffffL));
+        Files.write(doubleFile, contextFixture(12, Double.doubleToRawLongBits(2048.0)));
+        expectIoMessage(() -> new GgufMetadataReader().read(floatFile),
+                "GGUF context length must use an integer metadata type.");
+        expectIoMessage(() -> new GgufMetadataReader().read(doubleFile),
+                "GGUF context length must use an integer metadata type.");
+    }
+
+    private static byte[] contextFixture(int type, long rawValue) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        writeInt(out, 0x46554747); writeInt(out, 3); writeLong(out, 12); writeLong(out, 2);
+        writeString(out, "general.architecture"); writeInt(out, 8); writeString(out, "llama");
+        writeString(out, "llama.context_length"); writeInt(out, type);
+        if (type == 6) writeInt(out, (int) rawValue); else writeLong(out, rawValue);
+        out.flush();
+        return bytes.toByteArray();
     }
 
     private static void splitCountIsRejected(Path root) throws Exception {
