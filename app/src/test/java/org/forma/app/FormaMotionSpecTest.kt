@@ -22,6 +22,53 @@ class FormaMotionSpecTest {
     }
 
     @Test
+    fun everyPlatformScaleRejectsZeroNegativeAndNonFiniteValues() {
+        val invalidScales = listOf(
+            0f,
+            -0.1f,
+            -1f,
+            Float.NaN,
+            Float.POSITIVE_INFINITY,
+            Float.NEGATIVE_INFINITY
+        )
+
+        invalidScales.forEach { invalidScale ->
+            assertFalse(
+                "Animator duration scale must reject $invalidScale",
+                FormaMotionPolicy.isAnimationEnabled(true, invalidScale, 1f, 1f)
+            )
+            assertFalse(
+                "Transition animation scale must reject $invalidScale",
+                FormaMotionPolicy.isAnimationEnabled(true, 1f, invalidScale, 1f)
+            )
+            assertFalse(
+                "Window animation scale must reject $invalidScale",
+                FormaMotionPolicy.isAnimationEnabled(true, 1f, 1f, invalidScale)
+            )
+        }
+    }
+
+    @Test
+    fun everyPlatformScaleAcceptsPositiveFiniteValues() {
+        val validScales = listOf(0.01f, 0.5f, 1f, 2f)
+
+        validScales.forEach { scale ->
+            assertTrue(
+                "Animator duration scale should accept $scale",
+                FormaMotionPolicy.isAnimationEnabled(true, scale, 1f, 1f)
+            )
+            assertTrue(
+                "Transition animation scale should accept $scale",
+                FormaMotionPolicy.isAnimationEnabled(true, 1f, scale, 1f)
+            )
+            assertTrue(
+                "Window animation scale should accept $scale",
+                FormaMotionPolicy.isAnimationEnabled(true, 1f, 1f, scale)
+            )
+        }
+    }
+
+    @Test
     fun motionDurationsStayWithinDocumentedRanges() {
         assertEquals(120, FormaMotionPolicy.MICRO_DURATION_MS)
         assertEquals(180, FormaMotionPolicy.SHORT_DURATION_MS)

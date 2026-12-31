@@ -256,3 +256,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - When platform motion is disabled, these navigation elements settle immediately with no slide, fade or scale. Keyboard-driven bottom-bar visibility remains immediate as before.
 - Standard and short transition timings now use the shared policy tokens rather than local numeric timings.
 - Navigation destinations and selected state are unchanged; no tab routing or workspace behaviour was altered.
+
+
+### Motion-policy regression hardening batch
+
+- Expanded policy tests to exercise zero, negative, NaN, positive infinity and negative infinity independently against each of the three Android animation-scale inputs.
+- Added positive finite scale coverage for each input, including fractional and greater-than-one values.
+- These are deterministic JVM unit tests for the pure policy function; they do not replace physical-device reduced-motion, TalkBack, focus, gesture or visual validation.
+- Carousel selection remains covered by finite-boundary, stable-identity and removed-item tests. The custom swipe interaction and card semantics still require TalkBack/focus and nested-scroll validation on physical devices; no unverified accessibility claim is made.

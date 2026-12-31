@@ -111,3 +111,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Baseline verified:** Android CI #1676 passed against `112cb89b8a74c59187a9e9f6d8e1da72678e154d`.
 - **Next batch:** the primary workspace bottom bar visibility, search-clear icon and primary-to-Scan Studio bottom-bar content transitions are gated by the shared motion policy. This commit requires exact-head CI before verification can be claimed.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+
+
+## Draft PR #96 — corrected duplicate declaration and exact-head verification
+
+- **Workflow:** [Android CI run #1678](https://github.com/sudo-love-me/FORMA/actions/runs/52905761797)
+- **Verified commit:** `91f822c524b43e7ffec97539a49f33abab94edda` on `feature/forma-motion-system`.
+- **Result:** passed. This run verifies the correction removing the duplicate local motion-policy declaration that caused CI #1677 to fail compilation.
+- **Coverage:** dependency vulnerability review, OSV scan, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test passed. The optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
+- **Next batch:** expanded policy scale boundary tests are committed separately and require their own exact-head CI run.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
