@@ -126,7 +126,14 @@ internal object SafTreeStore {
             // Ordinary single-document URIs have no tree grant to release.
             return
         }
-        if (decryptStoredTreeUri(context) == treeUri) return
+        if (decryptStoredTreeUri(context) == treeUri) {
+            // The browser needs read access only. If the same tree is no longer the
+            // default output folder, downgrade its grant without removing browser access.
+            if (!DefaultOutputDirectoryStore.referencesTree(context, treeUri)) {
+                releaseWriteGrant(context, treeUri)
+            }
+            return
+        }
         if (DefaultOutputDirectoryStore.referencesTree(context, treeUri)) return
         if (RecentDocumentStore.hasReferencesToTree(context, treeUri) != false) return
         if (FormaCollectionStore.hasReferencesToTree(context, treeUri) != false) return
@@ -141,6 +148,25 @@ internal object SafTreeStore {
         return uri.scheme.equals("content", ignoreCase = true) &&
             !uri.authority.isNullOrBlank() &&
             DocumentsContract.isTreeUri(uri)
+    }
+
+    private fun releaseWriteGrant(context: Context, uri: Uri) {
+        val permission = try {
+            context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+        } catch (_: Exception) {
+            return
+        } ?: return
+        if (!permission.isWritePermission) return
+        try {
+            context.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // Android may already have revoked the write grant.
+        } catch (_: IllegalArgumentException) {
+            // The provider may no longer recognize the URI.
+        }
     }
 
     private fun releaseGrant(context: Context, uri: Uri) {
