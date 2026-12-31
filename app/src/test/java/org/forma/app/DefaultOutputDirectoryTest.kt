@@ -19,6 +19,27 @@ class DefaultOutputDirectoryTest {
     }
 
     @Test
+    fun createDocumentTitleDoesNotSplitSurrogatePairsAtLimit() {
+        val supplementaryCharacter = "\uD83D\uDE00"
+        assertEquals(
+            "a".repeat(254),
+            sanitizeCreateDocumentTitle("a".repeat(254) + supplementaryCharacter)
+        )
+        assertEquals(
+            "a".repeat(253) + supplementaryCharacter,
+            sanitizeCreateDocumentTitle("a".repeat(253) + supplementaryCharacter + "z")
+        )
+    }
+
+    @Test
+    fun createDocumentTitleRemovesUnpairedSurrogates() {
+        assertEquals(
+            "ab",
+            sanitizeCreateDocumentTitle("a\uD83Db\uDE00")
+        )
+    }
+
+    @Test
     fun createDocumentTitleIsBounded() {
         assertEquals(255, sanitizeCreateDocumentTitle("a".repeat(300)).length)
     }
