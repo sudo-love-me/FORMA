@@ -30,7 +30,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -111,6 +113,8 @@ internal fun BackupRestorePanel(
                         "${if (pendingBackupEncrypted) "Encrypted" else "Unencrypted"} backup created: ${result.backedUp} files and ${collections.size} collections, ${result.bytes / 1_048_576} MB.",
                         Toast.LENGTH_LONG
                     ).show()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     secret?.fill('\u0000')
                     Toast.makeText(
@@ -157,6 +161,8 @@ internal fun BackupRestorePanel(
                         "Restored ${result.restored} files and ${result.restoredCollections.size} collections; failed ${result.failedNames.size} files. Check the destination for completed files."
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     secret?.fill('\u0000')
                     Toast.makeText(
@@ -166,6 +172,16 @@ internal fun BackupRestorePanel(
                     ).show()
                 } finally {
                     secret?.fill('\u0000')
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        try {
+                            SafTreeStore.releaseTreeGrantIfUnused(
+                                context.applicationContext,
+                                destination
+                            )
+                        } catch (_: Exception) {
+                            // Retain any grant whose remaining references cannot be verified.
+                        }
+                    }
                     busy = false
                 }
             }
@@ -191,6 +207,8 @@ internal fun BackupRestorePanel(
                     confirmationVisible = false
                     unencryptedAcknowledged = false
                     dialogAction = if (mode == BackupEncryptionMode.ENCRYPTED) "restore" else "restore_unencrypted"
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     Toast.makeText(context, failure.message ?: "FORMA could not identify this backup.", Toast.LENGTH_LONG).show()
                 } finally {
