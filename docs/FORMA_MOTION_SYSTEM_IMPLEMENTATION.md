@@ -299,3 +299,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - **Observed defect — Study Studio:** the learning-method overview and selector used two-column layouts that compress labels/descriptions on a compact screen. The overview cards and method selector now use full-width rows, and the header text receives explicit flexible width and bounded overflow handling. This correction is committed but requires a fresh CI run and A07 retest.
 - **Outstanding device acceptance:** rerun the two corrected layouts on A07, complete Study Studio method/reveal tests, complete M20/M22–M27, and test landscape. Galaxy A33 has not yet been tested.
 - **Storage preference request:** a first-run default-directory prompt is a separate product change and is not included in this motion PR. It requires a defined SAF grant/revocation, default-output behaviour, and fallback policy before implementation.
+
+
+### Galaxy A07 compact-layout correction refinement
+
+- The Study Learning Workspace focus-duration choices were also arranged as four unweighted chips in one horizontal row. They now render as two bounded rows of two equally weighted choices, preventing the final options from being pushed beyond a narrow viewport.
+- This supplements the full-width learning-method selector and six full-width learning-method overview cards, plus the flexible Study Studio header.
+- The Files grid-specific overflow menu preserves Open, Share, Star/Unstar, Organize (when collections are available), and Remove actions while giving the filename a wider horizontal text region.
+- These changes are code corrections based on the A07 observation; they are not yet physically revalidated.
