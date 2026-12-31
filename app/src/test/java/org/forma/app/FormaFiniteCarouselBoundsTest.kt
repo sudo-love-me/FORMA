@@ -1,24 +1,32 @@
 package org.forma.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormaFiniteCarouselBoundsTest {
     @Test
-    fun firstAndLastSelectionNeverWrap() {
-        assertEquals(0, (0 - 1).coerceAtLeast(0))
-        assertEquals(2, (2 + 1).coerceAtMost(2))
+    fun selectionAdvancesOneItemWithoutWrappingAtLastBoundary() {
+        assertEquals(1, moveFormaCarouselSelection(currentIndex = 0, delta = 1, itemCount = 3))
+        assertEquals(2, moveFormaCarouselSelection(currentIndex = 2, delta = 1, itemCount = 3))
     }
 
     @Test
-    fun swipeAdvancesExactlyOneItemWithinBounds() {
-        val lastIndex = 4
-        assertEquals(1, (0 + 1).coerceAtMost(lastIndex))
-        assertEquals(3, (4 - 1).coerceAtLeast(0))
+    fun selectionMovesBackOneItemWithoutWrappingAtFirstBoundary() {
+        assertEquals(1, moveFormaCarouselSelection(currentIndex = 2, delta = -1, itemCount = 3))
+        assertEquals(0, moveFormaCarouselSelection(currentIndex = 0, delta = -1, itemCount = 3))
     }
 
     @Test
-    fun emptyAndSingleItemRangesRemainValid() {
-        assertEquals(0, 0.coerceIn(0, 0))
+    fun invalidCurrentIndexAndDeltaAreClamped() {
+        assertEquals(0, moveFormaCarouselSelection(currentIndex = -10, delta = -1, itemCount = 3))
+        assertEquals(2, moveFormaCarouselSelection(currentIndex = 20, delta = 1, itemCount = 3))
+        assertEquals(1, moveFormaCarouselSelection(currentIndex = 1, delta = 99, itemCount = 3))
+    }
+
+    @Test
+    fun emptyItemListReturnsNoSelection() {
+        assertNull(moveFormaCarouselSelection(currentIndex = 0, delta = 1, itemCount = 0))
+        assertNull(moveFormaCarouselSelection(currentIndex = 0, delta = -1, itemCount = -1))
     }
 }
