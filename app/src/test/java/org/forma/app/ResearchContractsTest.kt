@@ -259,6 +259,38 @@ class ResearchContractsTest {
     }
 
     @Test
+    fun rejectsUntrustedTextWhenLengthAccessorThrows() {
+        val hostileText = object : CharSequence {
+            override val length: Int
+                get() = throw IllegalStateException("unavailable")
+            override fun get(index: Int): Char = throw AssertionError("Text must not be copied.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called.")
+            override fun toString(): String = throw AssertionError("toString must not be called.")
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedCharSequences(hostileText)
+        }
+    }
+
+    @Test
+    fun rejectsUntrustedTitleWhenLengthAccessorThrows() {
+        val hostileTitle = object : CharSequence {
+            override val length: Int
+                get() = throw IllegalStateException("unavailable")
+            override fun get(index: Int): Char = throw AssertionError("Title must not be copied.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called.")
+            override fun toString(): String = throw AssertionError("toString must not be called.")
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedCharSequences("bounded text", hostileTitle)
+        }
+    }
+
+    @Test
     fun acceptsBoundedUntrustedCharSequencesAndPreservesSupplementaryUnicode() {
         val draft = ResearchShareDraft.fromUntrustedCharSequences(
             text = StringBuilder("Selected passage 📚"),
