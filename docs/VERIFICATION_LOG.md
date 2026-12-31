@@ -152,3 +152,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Android CI:** [run #1752](https://github.com/sudo-love-me/FORMA/actions/runs/52973533832) passed on this exact head.
 - **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #95's dedicated ACTION_SEND text/plain import activity overlaps PR #94's MainActivity share registration; canonical share-target consolidation remains pending. Production AI, cloud processing and authentication are not approved by this pilot. Physical-device acceptance remains pending beyond previously recorded founder-reported A07 cases.
 - **Governance:** PR #95 remains open and draft. This evidence does not authorize merge or modify `main`.
+
+## PR #95 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `27f824dab8d7452a63849cacfc185d49a450fcb4` on `feature/forma-ai-pilot-shell`.
+- **Android CI:** [run #1762](https://github.com/sudo-love-me/FORMA/actions/runs/52979409242) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan. 
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** canonical ACTION_SEND share-target consolidation with PR #94 and remaining physical-device acceptance remain pending.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
