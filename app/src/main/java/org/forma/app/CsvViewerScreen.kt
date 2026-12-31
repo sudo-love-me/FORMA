@@ -70,7 +70,6 @@ internal suspend fun loadCsv(context: Context, uri: Uri): List<List<String>> = w
 @Composable
 fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
     val context = LocalContext.current
-    val motionEnabled = rememberFormaMotionEnabled()
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -136,6 +135,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 @Composable
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: suspend () -> Boolean) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val draftScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
