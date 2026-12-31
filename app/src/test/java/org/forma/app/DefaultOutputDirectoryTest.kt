@@ -18,15 +18,9 @@ class DefaultOutputDirectoryTest {
 
     @Test
     fun safTreeReplacementFailsClosedWhenStoredUriCannotBeDecrypted() {
-        assertEquals(false, canReplaceStoredSafTreeReference(true, null))
-        assertEquals(true, canReplaceStoredSafTreeReference(false, null))
-        assertEquals(
-            true,
-            canReplaceStoredSafTreeReference(
-                true,
-                android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments")
-            )
-        )
+        assertEquals(false, canReplaceStoredSafTreeReference(true, false))
+        assertEquals(true, canReplaceStoredSafTreeReference(false, false))
+        assertEquals(true, canReplaceStoredSafTreeReference(true, true))
     }
 
     @Test
