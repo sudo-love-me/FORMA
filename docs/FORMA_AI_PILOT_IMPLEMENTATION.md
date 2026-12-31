@@ -122,3 +122,12 @@ Founder-reported Galaxy A07 results for the exact CI #1564 debug APK (commit `fb
 - The combined PR #95 tree is a descendant of PR #94's head. GitHub reports the PR #95 merge base as clean after integration; the PR remains draft and unmerged.
 - Android CI has not yet run on the combined integration commit. A documentation-inclusive follow-up commit is being used to trigger exact-head verification; no earlier run is counted as evidence for the combined tree.
 - No change to `main` has been made.
+
+
+## Final Sharesheet test and acceptance-plan reconciliation — 1 January 2027
+
+- Integrated PR #94's latest regression-test commit `08e4ff999d7ebc3fdaf891983b9f5f0d38e7dc75` into the combined branch through merge commit `687e59bb483a336bd9e5e5562396664e5ac293cf`.
+- Added explicit tests for empty ClipData, more than four items, null text items and invalid ClipData metadata.
+- Updated ATP-025 to exercise the canonical MainActivity → Research Online preview → discard/add-to-inbox flow, including session-only discard after closing the workspace.
+- Updated ATP-031 to cover the Research Online preview dialog's theme, font scaling, long title/URL and compact-layout behavior; it no longer describes the removed standalone import Activity.
+- The exact combined head after this documentation reconciliation requires its own Android CI run. Previous runs are not evidence for this head.
