@@ -16,12 +16,6 @@ private val createDocumentMimeTypePattern =
 
 internal fun isValidCreateDocumentMimeType(value: String): Boolean =
     value.length in 1..128 && createDocumentMimeTypePattern.matches(value)
-internal data class FormaCreateDocumentRequest^_.+-]+/[A-Za-z0-9!#internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
-
-internal data class FormaCreateDocumentRequest^_.+-]+$")
-
-internal fun isValidCreateDocumentMimeType(value: String): Boolean =
-    value.length in 1..128 && createDocumentMimeTypePattern.matches(value)
 
 internal data class FormaCreateDocumentRequest(
     val mimeType: String,
@@ -30,9 +24,8 @@ internal data class FormaCreateDocumentRequest(
 )
 
 /**
- * Uses Android's create-document picker while asking it to start in FORMA's optional
- * user-selected output folder. The user still confirms the filename and destination.
- * If the saved SAF grant is no longer valid, the picker opens without an initial URI.
+ * Opens Android's directory picker at the remembered folder when the persisted grant is valid.
+ * The picker still requires the user to select and confirm the destination directory.
  */
 internal class FormaOpenDocumentTreeContract :
     ActivityResultContract<Uri?, Uri?>() {
@@ -53,6 +46,11 @@ internal class FormaOpenDocumentTreeContract :
         if (resultCode == Activity.RESULT_OK) intent?.data else null
 }
 
+/**
+ * Uses Android's create-document picker while asking it to start in FORMA's optional
+ * user-selected output folder. The user still confirms the filename and destination.
+ * If the saved SAF grant is no longer valid, the picker opens without an initial URI.
+ */
 internal class FormaCreateDocumentContract :
     ActivityResultContract<FormaCreateDocumentRequest, Uri?>() {
 
@@ -69,7 +67,8 @@ internal class FormaCreateDocumentContract :
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
             val directory = input.initialDirectory
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 directory != null &&
                 DefaultOutputDirectoryStore.hasReadWriteGrant(context, directory)
             ) {
@@ -86,7 +85,7 @@ internal fun sanitizeCreateDocumentTitle(value: String): String {
     val sanitized = value
         .filterNot { Character.isISOControl(it) }
         .replace('/', '_')
-        .replace('\\', '_')
+        .replace('\\\\', '_')
         .trim()
         .take(255)
     return sanitized.ifBlank { "FORMA-document" }
@@ -121,6 +120,7 @@ internal object DefaultOutputDirectoryStore {
             // Do not overwrite an encrypted reference that cannot be safely identified.
             return false
         }
+
         val existing = try {
             resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
@@ -154,6 +154,10 @@ internal object DefaultOutputDirectoryStore {
             releaseAddedFlags(context, uri, newlyAcquiredFlags)
             return false
         }
+        if (encrypted.isBlank() || encrypted.length > 16_384) {
+            releaseAddedFlags(context, uri, newlyAcquiredFlags)
+            return false
+        }
 
         val stored = try {
             preferences(context).edit().putString(encryptedUriKey, encrypted).commit()
@@ -166,7 +170,11 @@ internal object DefaultOutputDirectoryStore {
         }
 
         if (previousUri != null && previousUri != uri) {
-            SafTreeStore.releaseTreeGrantIfUnused(context, previousUri)
+            try {
+                SafTreeStore.releaseTreeGrantIfUnused(context, previousUri)
+            } catch (_: Exception) {
+                // Keep the old grant if reference cleanup cannot be verified.
+            }
         }
         return true
     }
@@ -182,7 +190,11 @@ internal object DefaultOutputDirectoryStore {
         }
         if (!removed) return false
 
-        SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        try {
+            SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        } catch (_: Exception) {
+            // The setting is cleared; retain any grant whose remaining references are uncertain.
+        }
         return true
     }
 
