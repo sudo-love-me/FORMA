@@ -1,10 +1,5 @@
 package org.forma.app
 
-import android.animation.ValueAnimator
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -44,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -57,8 +51,8 @@ private enum class StudyMode(val title: String, val description: String) {
     FOCUS("Focus timer", "Protect time for uninterrupted study")
 }
 
-private const val STUDY_SCREEN_TRANSITION_MS = 220
-private const val STUDY_REVEAL_TRANSITION_MS = 180
+private const val STUDY_SCREEN_TRANSITION_MS = FormaMotionPolicy.STANDARD_DURATION_MS
+private const val STUDY_REVEAL_TRANSITION_MS = FormaMotionPolicy.SHORT_DURATION_MS
 
 @Composable
 internal fun StudyLearningWorkspace(
@@ -94,7 +88,7 @@ internal fun StudyLearningWorkspace(
     var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
-    val motionEnabled = rememberStudyMotionEnabled()
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -884,37 +878,6 @@ internal fun StudyLearningWorkspace(
             }
         }
     }
-}
-
-@Composable
-private fun rememberStudyMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    var motionEnabled by remember(context) {
-        mutableStateOf(ValueAnimator.areAnimatorsEnabled())
-    }
-
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                motionEnabled = ValueAnimator.areAnimatorsEnabled()
-            }
-        }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        motionEnabled = ValueAnimator.areAnimatorsEnabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-
-    return motionEnabled
 }
 
 private fun selectStudyMode(
