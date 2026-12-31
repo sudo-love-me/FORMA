@@ -422,11 +422,31 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text("Edit slide", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${selectedIndex + 1} / ${slides.size}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedIndex to slides.size,
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) + androidx.compose.animation.slideInVertically(
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) { it / 6 } togetherWith
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        }
+                    },
+                    label = "slides-selection-counter"
+                ) { (index, count) ->
+                    Text(
+                        "${index + 1} / $count",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             OutlinedTextField(
                 value = current.title,
