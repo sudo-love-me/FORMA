@@ -141,3 +141,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Verification:** this new commit requires exact-head CI. No build, unit-test, lint or emulator result is claimed until the workflow completes.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Visual transition, TalkBack/focus and large-font validation remain pending.
 - **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
+
+
+## Draft PR #96 — exact-head verification, presentation preview consistency
+
+- **Workflow:** [Android CI run #1681](https://github.com/sudo-love-me/FORMA/actions/runs/52947205835)
+- **Verified commit:** `6a04a99fef6a63f1b623371c696201b911c88128` on `feature/forma-motion-system`.
+- **Result:** passed — Android build, JVM unit tests, Android lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV dependency vulnerability scan.
+- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. OSV scans `app/gradle.lockfile`; broader plugin/buildscript dependency coverage remains outstanding.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Emulator verification does not establish physical-device acceptance.
