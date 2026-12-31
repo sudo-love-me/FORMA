@@ -38,6 +38,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
@@ -849,6 +851,7 @@ internal fun FormaFilesScreen(
                                     FormaFilesDocumentCard(
                                         document = document,
                                         modifier = Modifier.weight(1f),
+                                        isGrid = true,
                                         isStarred = document.uri in starredDocuments,
                                         onOpen = { onOpenRecent(document) },
                                         onShare = { onShareDocument(document) },
@@ -1077,6 +1080,7 @@ private fun QuickAccessCard(
 private fun FormaFilesDocumentCard(
     document: RecentDocument,
     modifier: Modifier = Modifier,
+    isGrid: Boolean = false,
     isStarred: Boolean,
     onOpen: () -> Unit,
     onShare: () -> Unit,
@@ -1097,13 +1101,84 @@ private fun FormaFilesDocumentCard(
         "CSV", "XLS", "XLSX" -> "SPREADSHEET"
         else -> if (extension.isBlank()) "FILE" else "$extension FILE"
     }
+    var gridActionsExpanded by remember(document.uri) { mutableStateOf(false) }
+    var gridCollectionChoicesExpanded by remember(document.uri) { mutableStateOf(false) }
     Card(
         modifier = modifier.fillMaxWidth().clickable(onClick = onOpen),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        if (isGrid) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        Modifier.size(38.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            FormaSvgIcon("description", typeLabel, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text(
+                        document.displayName,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box {
+                        IconButton(onClick = { gridActionsExpanded = true }) {
+                            FormaSvgIcon("more_vert", "File actions", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(
+                            expanded = gridActionsExpanded,
+                            onDismissRequest = { gridActionsExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Open") },
+                                onClick = { gridActionsExpanded = false; onOpen() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share") },
+                                onClick = { gridActionsExpanded = false; onShare() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (isStarred) "Remove star" else "Star file") },
+                                onClick = { gridActionsExpanded = false; onToggleStar() }
+                            )
+                            if (onAddToCollection != null && collections.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Organize") },
+                                    onClick = {
+                                        gridActionsExpanded = false
+                                        gridCollectionChoicesExpanded = true
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(removeLabel) },
+                                onClick = { gridActionsExpanded = false; onRemove() }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    typeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Box(contentAlignment = Alignment.Center) {
                         FormaSvgIcon("description", typeLabel, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1151,7 +1226,30 @@ private fun FormaFilesDocumentCard(
                 }
                 TextButton(onClick = onRemove) { Text(removeLabel, color = MaterialTheme.colorScheme.error) }
             }
+            }
         }
+    }
+    if (isGrid && gridCollectionChoicesExpanded && onAddToCollection != null) {
+        AlertDialog(
+            onDismissRequest = { gridCollectionChoicesExpanded = false },
+            title = { Text("Add to collection") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    collections.forEach { collection ->
+                        TextButton(
+                            onClick = {
+                                onAddToCollection(collection.id)
+                                gridCollectionChoicesExpanded = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(collection.name) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { gridCollectionChoicesExpanded = false }) { Text("Close") }
+            }
+        )
     }
 }
 
