@@ -402,8 +402,11 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                     )
                 }
             }
-            if (busy) Text("Working…", color = MaterialTheme.colorScheme.primary)
-            status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            FormaMotionStatusText(
+                text = if (busy) "Working…" else null,
+                color = MaterialTheme.colorScheme.primary
+            )
+            FormaMotionStatusText(status)
         }
     }
 }
