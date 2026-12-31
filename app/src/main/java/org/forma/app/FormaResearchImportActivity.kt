@@ -74,8 +74,15 @@ class FormaResearchImportActivity : ComponentActivity() {
             )
         }
 
+        val preferences = getSharedPreferences("forma_preferences", MODE_PRIVATE)
+        val darkTheme = when (preferences.getString("theme_mode", "dark")) {
+            "light" -> false
+            else -> true
+        }
+        val fontScale = preferences.getFloat("font_scale", 1f).coerceIn(0.8f, 1.6f)
+
         setContent {
-            MaterialTheme {
+            FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     when (validation) {
                         is FormaResearchImportPolicy.Result.Rejected -> {
