@@ -127,7 +127,7 @@ internal fun BackupRestorePanel(
     }
 
     val chooseDestination = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        FormaOpenDocumentTreeContract()
     ) { destination ->
         val source = restoreSource
         val secret = pendingPassword
@@ -395,7 +395,7 @@ internal fun BackupRestorePanel(
                             pendingBackupEncrypted = encryptedBackup
                             createBackup.launch(FormaCreateDocumentRequest("application/vnd.forma.backup", "FORMA-backup.forma", defaultOutputDirectory))
                         } else {
-                            chooseDestination.launch(null)
+                            chooseDestination.launch(defaultOutputDirectory)
                         }
                         password = ""
                         confirmation = ""
