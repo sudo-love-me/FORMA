@@ -158,16 +158,39 @@ data class ResearchShareDraft(
          * The constructor still performs Unicode and control-character validation.
          */
         fun fromUntrustedCharSequences(text: CharSequence, title: CharSequence? = null): ResearchShareDraft {
-            require(text.length in 1..ResearchSourceValidator.MAX_EXCERPT_CHARS) {
+            val textLength = text.length
+            require(textLength in 1..ResearchSourceValidator.MAX_EXCERPT_CHARS) {
                 "Shared research text is empty or exceeds the supported limit."
             }
-            require((title?.length ?: 0) <= ResearchSourceValidator.MAX_TITLE_CHARS) {
+            val titleLength = title?.length ?: 0
+            require(titleLength in 0..ResearchSourceValidator.MAX_TITLE_CHARS) {
                 "Shared research title exceeds the supported limit."
             }
             return ResearchShareDraft(
-                text = text.toString(),
-                title = title?.toString().orEmpty()
+                text = copyBoundedCharacters(text, textLength),
+                title = title?.let { copyBoundedCharacters(it, titleLength) }.orEmpty()
             )
+        }
+
+        /**
+         * Copies exactly the already-validated number of UTF-16 code units.
+         * Never call an untrusted CharSequence.toString(), which can allocate
+         * beyond its reported length or execute arbitrary implementation code.
+         */
+        private fun copyBoundedCharacters(value: CharSequence, length: Int): String {
+            require(length >= 0)
+            val result = StringBuilder(length)
+            try {
+                for (index in 0 until length) {
+                    result.append(value[index])
+                }
+            } catch (failure: RuntimeException) {
+                throw IllegalArgumentException(
+                    "Shared research content could not be safely copied.",
+                    failure
+                )
+            }
+            return result.toString()
         }
     }
 }

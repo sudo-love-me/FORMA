@@ -102,3 +102,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Android CI:** [run #1744](https://github.com/sudo-love-me/FORMA/actions/runs/52969148299) passed on this exact head.
 - **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. The ACTION_SEND text/plain registration overlaps PR #95's dedicated import activity; duplicate chooser/routing remains a product/integration blocker pending canonical target selection. Physical-device acceptance remains pending.
 - **Governance:** PR #94 remains open and draft. This evidence does not authorize merge or modify `main`.
+
+## PR #94 — bounded copy of untrusted Android Sharesheet CharSequence values
+
+- **Code-review finding:** `ResearchShareDraft.fromUntrustedCharSequences` checked the reported CharSequence lengths but then called untrusted `toString()` methods. A custom or hostile CharSequence could report a small length and return an oversized String or throw during conversion, bypassing the intended pre-allocation bound.
+- **Correction:** capture and validate text/title lengths once, then copy exactly those bounded UTF-16 code units by indexed access. Runtime failures during copying are converted to a safe validation failure. No untrusted `toString()` or `subSequence()` call is made.
+- **Regression coverage:** added a synthetic CharSequence whose reported length is four but whose `toString()` would return a value beyond the supported text/title limits. The test verifies only the four bounded characters are copied.
+- **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. Earlier successful runs verify parent commits only.

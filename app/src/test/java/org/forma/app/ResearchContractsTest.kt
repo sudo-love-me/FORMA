@@ -233,6 +233,32 @@ class ResearchContractsTest {
     }
 
     @Test
+    fun copiesUntrustedCharSequencesByBoundedCharactersWithoutCallingToString() {
+        val oversizedTextConversion = object : CharSequence {
+            override val length: Int = 4
+            override fun get(index: Int): Char = "safe"[index]
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called.")
+            override fun toString(): String = "x".repeat(ResearchSourceValidator.MAX_EXCERPT_CHARS + 1)
+        }
+        val oversizedTitleConversion = object : CharSequence {
+            override val length: Int = 4
+            override fun get(index: Int): Char = "name"[index]
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called.")
+            override fun toString(): String = "x".repeat(ResearchSourceValidator.MAX_TITLE_CHARS + 1)
+        }
+
+        val draft = ResearchShareDraft.fromUntrustedCharSequences(
+            text = oversizedTextConversion,
+            title = oversizedTitleConversion
+        )
+
+        assertEquals("safe", draft.text)
+        assertEquals("name", draft.title)
+    }
+
+    @Test
     fun acceptsBoundedUntrustedCharSequencesAndPreservesSupplementaryUnicode() {
         val draft = ResearchShareDraft.fromUntrustedCharSequences(
             text = StringBuilder("Selected passage 📚"),
