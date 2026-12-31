@@ -131,3 +131,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Verification:** this batch requires exact-head CI. No build or test result is claimed until that run completes.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. TalkBack, keyboard/focus, nested-scroll and visual validation remain in the consolidated device batch.
 - **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
+
+
+## Draft PR #96 — presentation preview reduced-motion consistency batch
+
+- **Baseline:** Android CI run #1680 passed against exact head `06f7aa45f17214bef9fe7350fbc2aa41694c34ae`.
+- **Batch:** M14 Slides selected-slide preview content and size transitions now use the shared motion policy and shared timing tokens. The static PDF export preview's entrance and size transitions are also gated by the shared policy.
+- **Reduced-motion behaviour:** preview content and layout updates become immediate when platform motion is disabled; editing, selection and export operations are unchanged.
+- **Verification:** this new commit requires exact-head CI. No build, unit-test, lint or emulator result is claimed until the workflow completes.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Visual transition, TalkBack/focus and large-font validation remain pending.
+- **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.

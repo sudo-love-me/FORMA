@@ -272,3 +272,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - TalkBack-compatible custom actions provide bounded Previous item / Next item navigation. Actions are omitted at the finite boundaries; no wraparound is introduced. Card activation remains unchanged.
 - Accessibility navigation uses the same bounded selected index as touch navigation. Tests cover first/last/single-item boundaries, invalid indices and empty collections.
 - This adds semantic metadata and explicit accessibility actions; it does not claim physical TalkBack, keyboard/focus, nested-scroll or visual acceptance. Those remain in the consolidated Galaxy A07/A33 device batch.
+
+
+### Presentation preview reduced-motion consistency follow-up
+
+- The M14 Slides preview's selected-slide content transition and preview-card size transition now use the shared root motion policy and shared timing tokens.
+- The static PDF export preview's entrance and size transition also use the shared policy. When motion is disabled, these previews render and update immediately without fade, scale or size animation.
+- Slide text, selection, editing, export behaviour and operation state are unchanged. Animation completion is not used to trigger or confirm any business operation.
+- This source and documentation batch requires exact-head CI; no build/test result is claimed until that run completes.
