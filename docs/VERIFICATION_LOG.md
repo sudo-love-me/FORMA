@@ -77,3 +77,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Regression tests:** Added cases for unpaired high/low surrogates across query, draft and source fields, plus a valid supplementary Unicode case.
 - **Implementation commit:** `5db9eaa05802be4ee06fe045d05b0a0e78e8b43c`.
 - **Verification:** Exact-head Android CI is pending for the documentation follow-up commit; no test result is claimed yet.
+
+## PR #94 — pre-copy bounds for Android Sharesheet text
+
+- **Finding:** MainActivity converted untrusted cross-app CharSequence extras to String before checking the research text/title limits. The later domain validation rejected oversized values, but only after the additional allocation.
+- **Correction:** ResearchShareDraft.fromUntrustedCharSequences checks text and title lengths before conversion. The existing constructor then performs the complete malformed-UTF-16 and control-character validation. MainActivity now uses this bounded parser for incoming Sharesheet extras.
+- **Regression tests:** Added custom oversized CharSequence fixtures whose toString() throws, proving that over-limit text and titles are rejected before conversion; valid supplementary Unicode remains accepted.
+- **Commits:** 574a89c2bf16ea3d862a2cf6fcbcf7bdd37c475c, 4a98e742e421389661dea0f4e3be352350f34206, 27a66b1152dced80b91ff9291ab320b4560d01dc, and 79ad19237eea5e516bae05af9763ddf61de34234.
+- **Verification:** Exact-head CI has not yet been returned for the latest implementation/documentation head. Earlier run #1603 passed on the preceding head and does not verify these changes. No new test result is claimed.
+- **Scope:** No network permission, provider, URL fetch, persistent inbox, or local-model integration was added. Physical-device acceptance remains outstanding.
