@@ -200,12 +200,12 @@ Record exact device model, Android version, build/commit, steps, observed result
 |---|---|---|
 | M01 | Discover finite user-controlled 3D template carousel | Implemented; device validation pending |
 | M02 | Sheets finite user-controlled 3D workbook-template carousel | Implemented; device validation pending |
-| M03 | Study-set detail-title transition | Partial; full selection/detail transition needs visual validation |
+| M03 | Stable-ID keyed study-set library/detail content transition; detail content resolves from the animated target ID | Implemented; visual and state-retention validation pending |
 | M04 | Featured content transitions and restrained card/quick-tool press feedback | Implemented; device validation pending |
-| M05 | Files collection-title and storage-content transitions | Partial |
+| M05 | Stable collection-ID keyed detail title transition and animated referenced-item count; document-card list entrance/exit remains unchanged | Partial; large-list and scroll validation pending |
 | M06 | Files list/grid content visibility transition and animated toggle label | Implemented; scroll/large-list behaviour needs device validation |
 | M07 | Scan Studio Toolkit/Library transition | Implemented through existing transition with shared policy |
-| M08 | Camera status feedback transition | Partial; capture remains immediate |
+| M08 | Camera capture/save status transitions plus an animated indeterminate busy indicator driven by the actual capture/save busy state; shutter initiation remains immediate | Implemented; device validation pending |
 | M09 | Study-learning method transitions | Implemented through existing transition with shared policy |
 | M10 | Flashcard answer reveal transition | Implemented; accessibility/device validation pending |
 | M11 | Settings category/detail content transition keyed to the selected category | Implemented; back/focus validation pending |
@@ -213,10 +213,10 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M13 | Text/DOCX editor destination entry transition | Partial; contextual save feedback needs screen-level validation |
 | M14 | Editor entry and animated selected-slide counter; editing canvas remains immediate | Partial; full slide-content transition intentionally not added to avoid animating active editing fields |
 | M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
-| M16 | Selected-page thumbnail border width and colour feedback; page rendering remains independent | Partial; page/tool-panel transition remains outstanding |
+| M16 | Selected-page thumbnail border feedback and restrained reveal of the newly rendered PDF page; PDF rendering and page navigation remain independent of animation completion | Partial; tool-panel transition and device validation remain |
 | M17 | PDF Signature Studio busy/status feedback | Implemented; drawing remains immediate |
 | M18 | Conversion processing and result status feedback | Implemented; operation success remains state-driven |
-| M19 | Page thumbnail selection border/background and operation status transitions | Partial; full preview/tool-panel transition and device validation remain |
+| M19 | Page thumbnail selection feedback, animated reveal of successfully rendered preview, note-preview overlay and state-driven busy/status feedback; source-preservation behaviour remains unchanged | Partial; full tool-panel transition and device validation remain |
 | M20 | Backup/restore processing feedback | Implemented; completion remains state-driven |
 | M22 | Decoded image enters with restrained fade/scale after the real load completes | Implemented; device validation pending |
 | M23 | Selected-cell/axis colour transition with selected semantics; editor input remains immediate | Implemented; large-table/device validation pending |
@@ -227,8 +227,9 @@ Record exact device model, Android version, build/commit, steps, observed result
 
 ### Automated verification status
 - Unit tests added for shared motion policy timing/scale handling and finite carousel selection bounds.
-- CI must pass against the exact latest PR head SHA before this implementation batch can be considered build-verified.
-- Emulator and physical-device acceptance are still pending.
+- CI #1659 passed against `7ad496ba0b7023ab371239f195a5218594ef5194`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
+- The subsequent implementation batch must be verified against its own exact commit SHA.
+- Physical-device acceptance remains pending.
 
 ### Known limitations and next implementation work
 - Add the remaining screen-specific transitions for partial placements where the existing screen structure supports them without disrupting editing, rendering, navigation or accessibility, particularly M03, M05, M08, M13, M14, M16, M19, M25 and M27.

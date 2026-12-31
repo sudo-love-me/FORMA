@@ -301,12 +301,33 @@ internal fun DocumentStudioPdfReader(
                             Button(onClick = onReselect) { Text("Choose this file again") }
                         }
                     }
-                    pageBitmap != null -> Image(
-                        bitmap = pageBitmap!!.asImageBitmap(),
-                        contentDescription = "PDF page ${pageIndex + 1}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
+                    pageBitmap != null -> androidx.compose.animation.AnimatedVisibility(
+                        visible = pageBitmap != null,
+                        enter = if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) + androidx.compose.animation.scaleIn(
+                                initialScale = 0.99f,
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                        },
+                        exit = if (motionEnabled) {
+                            androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.ExitTransition.None
+                        }
+                    ) {
+                        Image(
+                            bitmap = pageBitmap!!.asImageBitmap(),
+                            contentDescription = "PDF page ${pageIndex + 1}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             }
         }

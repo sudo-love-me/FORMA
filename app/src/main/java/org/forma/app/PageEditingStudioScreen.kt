@@ -368,25 +368,39 @@ internal fun PageEditingStudioScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (currentPreview != null) {
-                            BoxWithConstraints(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(max = 560.dp)
-                                    .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = true,
+                                enter = if (motionEnabled) {
+                                    androidx.compose.animation.fadeIn(
+                                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    ) + androidx.compose.animation.scaleIn(
+                                        initialScale = 0.99f,
+                                        animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    )
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None
+                                }
                             ) {
-                                Image(
-                                    bitmap = currentPreview.asImageBitmap(),
-                                    contentDescription = "Preview of PDF page " + (selectedPage + 1),
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                PageEditingNotePreviewOverlay(
-                                    visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
-                                    text = annotation,
-                                    modifier = Modifier.align(Alignment.BottomStart)
-                                        .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
-                                )
+                                BoxWithConstraints(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(max = 560.dp)
+                                        .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                ) {
+                                    Image(
+                                        bitmap = currentPreview.asImageBitmap(),
+                                        contentDescription = "Preview of PDF page " + (selectedPage + 1),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    PageEditingNotePreviewOverlay(
+                                        visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
+                                        text = annotation,
+                                        modifier = Modifier.align(Alignment.BottomStart)
+                                            .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
+                                    )
+                                }
                             }
                         } else {
                             Box(Modifier.fillMaxWidth().heightIn(min = 220.dp), contentAlignment = Alignment.Center) {
@@ -569,7 +583,23 @@ internal fun PageEditingStudioScreen(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator()
                     Text("Working locally…", color = MaterialTheme.colorScheme.primary)
