@@ -751,7 +751,9 @@ fun FormaSheetsScreen(
             text = status,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         }
     }
