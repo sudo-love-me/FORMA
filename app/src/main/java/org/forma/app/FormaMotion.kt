@@ -85,7 +85,12 @@ internal fun rememberFormaMotionEnabled(): Boolean {
             false,
             observer
         )
-        motionEnabled = FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
+            false,
+            observer
+        )
+        motionEnabled = isFormaMotionEnabled(context)
 
         onDispose {
             resolver.unregisterContentObserver(observer)
