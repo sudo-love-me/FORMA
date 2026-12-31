@@ -3521,7 +3521,7 @@ private fun SettingsContent(
                                     defaultOutputDirectoryConfigured ->
                                         "A default folder is selected. Supported Android save dialogs will open there when possible."
                                     defaultOutputDirectoryStored ->
-                                        "A saved folder reference exists, but Android no longer provides the required access. Choose another folder or clear the saved reference."
+                                        "A folder reference is saved, but FORMA cannot verify its access. Choose another folder or clear the saved reference."
                                     else ->
                                         "No default save folder is selected. FORMA will use Android's normal save-location picker."
                                 },
