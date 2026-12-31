@@ -188,3 +188,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration limitation:** PR #96 and PR #97 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
 - **Physical-device status:** previously observed A07 Files Grid and Study Studio layout issues require retest; remaining A07 and A33 motion, accessibility, orientation and interaction cases remain outstanding.
 - **Governance:** PR remains open/draft/unmerged.
+
+## PR #96 — selected FORMA motion system exact-head verification
+
+- **Verified head:** `05752e1dc84cbf7716b6cc354c7d8b8b1911426d` on `feature/forma-motion-system`.
+- **Android CI:** [run #1746](https://github.com/sudo-love-me/FORMA/actions/runs/52969162257) passed on this exact head.
+- **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #96 overlaps PR #97 in save/export call sites, MainActivity and verification documents; a combined integration build/test remains required. Previously observed A07 Files Grid and Study Studio layout issues still require retest; remaining A07/A33 motion, accessibility, orientation and interaction acceptance remains pending.
+- **Governance:** PR #96 remains open and draft. This evidence does not authorize merge or modify `main`.
