@@ -113,3 +113,12 @@ Founder-reported Galaxy A07 results for the exact CI #1564 debug APK (commit `fb
 - URL metadata is accepted only for valid HTTPS URLs without embedded credentials or non-standard ports. URL-only shares remain metadata-only; FORMA does not fetch or open them.
 - This PR depends on PR #94 for the canonical receiver and must be reviewed against the combined PR #94 + PR #95 tree before merge. No branch retargeting or merge has been performed. The source remains session-only in Research Online and is discarded when the workspace session ends.
 - No production AI inference, network client, cloud processing, or persistent research history is introduced.
+
+
+## Combined PR integration evidence — 1 January 2027
+
+- PR #95 is now based on PR #94's `feature/research-source-contracts` branch. The integration commit `7c0f016eef1c9838036d23a21b7fb8200739844b` has both PR #95's prior head and PR #94's exact head `85a25de8b32ce80b80761800c26a4144feb3d9c0` as parents.
+- The combined tree contains one `MainActivity` Sharesheet receiver, the Research Online preview/session inbox, and the FORMA AI Unified Home. The AI pilot's separate import Activity and policy remain removed.
+- The combined PR #95 tree is a descendant of PR #94's head. GitHub reports the PR #95 merge base as clean after integration; the PR remains draft and unmerged.
+- Android CI has not yet run on the combined integration commit. A documentation-inclusive follow-up commit is being used to trigger exact-head verification; no earlier run is counted as evidence for the combined tree.
+- No change to `main` has been made.
