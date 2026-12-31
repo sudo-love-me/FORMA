@@ -96,3 +96,8 @@ Production integration of a third-party engine requires:
 ## FORMA Sheets status (27 December 2026)
 
 PR #52 proposes a Kotlin/Compose workbook UI, bounded XLSX import/export, a formula evaluator, workbook-wide resource budgets, and Keystore-backed recovery. This is not yet part of the approved main-branch architecture. Rust/GridCraft remains an isolated evaluation candidate in PRs #55 and #56; no production dependency is approved.
+
+
+## Optional default output directory
+
+The document output path uses Android SAF rather than raw filesystem paths. A user may select one directory with a persisted, folder-scoped read/write grant; FORMA encrypts the selected tree URI with the existing Android Keystore metadata key. Supported create-document flows pass that URI to Android as an initial location hint, while the user still confirms the filename and save in the system picker. Existing-document edits continue to use their original document URI. See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md) for implementation and verification boundaries.
