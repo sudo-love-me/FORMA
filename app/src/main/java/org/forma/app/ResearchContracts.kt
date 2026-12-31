@@ -158,11 +158,15 @@ data class ResearchShareDraft(
          * The constructor still performs Unicode and control-character validation.
          */
         fun fromUntrustedCharSequences(text: CharSequence, title: CharSequence? = null): ResearchShareDraft {
-            val textLength = text.length
+            val textLength = safeLength(text)
+                ?: throw IllegalArgumentException("Shared research text length could not be safely read.")
             require(textLength in 1..ResearchSourceValidator.MAX_EXCERPT_CHARS) {
                 "Shared research text is empty or exceeds the supported limit."
             }
-            val titleLength = title?.length ?: 0
+            val titleLength = title?.let { safeLength(it) }
+                ?: if (title == null) 0 else throw IllegalArgumentException(
+                    "Shared research title length could not be safely read."
+                )
             require(titleLength in 0..ResearchSourceValidator.MAX_TITLE_CHARS) {
                 "Shared research title exceeds the supported limit."
             }
@@ -170,6 +174,12 @@ data class ResearchShareDraft(
                 text = copyBoundedCharacters(text, textLength),
                 title = title?.let { copyBoundedCharacters(it, titleLength) }.orEmpty()
             )
+        }
+
+        private fun safeLength(value: CharSequence): Int? = try {
+            value.length.takeIf { it >= 0 }
+        } catch (_: RuntimeException) {
+            null
         }
 
         /**
