@@ -94,3 +94,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Implementation commit:** `26464bed9ae3194dfd46bb88f83ee0e39caa84e5`.
 - **Verification:** Exact-head Android CI and OSV results are pending for this documentation follow-up commit. Earlier green runs do not verify this expanded scan scope.
 - **Remaining limitation:** Gradle plugin/buildscript dependency graphs and non-lockfile build inputs are not thereby proven covered.
+
+## PR #93 — current exact-head verification
+
+- **Verified head:** `fe3c44f86bdd83b424d877c1bf6a824b8434d130`.
+- **Android CI:** [run #1603](https://github.com/sudo-love-me/FORMA/actions/runs/52870743044) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, offline inference smoke, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Physical-device status:** Galaxy A07/A33 local model import, inference, cancellation, memory, thermal and stability evaluation remain not run. Emulator inference is not target-device acceptance.
+- **Governance:** PR remains open/draft/unmerged; production runtime/model selection and integration remain unapproved.
