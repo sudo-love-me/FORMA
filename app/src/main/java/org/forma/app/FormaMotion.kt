@@ -75,26 +75,44 @@ internal fun rememberFormaMotionEnabled(): Boolean {
                 motionEnabled = isFormaMotionEnabled(context)
             }
         }
+        var observerRegistered = false
 
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        motionEnabled = isFormaMotionEnabled(context)
+        try {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
+                false,
+                observer
+            )
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
+                false,
+                observer
+            )
+            observerRegistered = true
+            motionEnabled = isFormaMotionEnabled(context)
+        } catch (_: RuntimeException) {
+            // If platform settings cannot be observed, fail closed: render without motion.
+            motionEnabled = false
+            try {
+                resolver.unregisterContentObserver(observer)
+            } catch (_: RuntimeException) {
+                // Cleanup is best-effort; no animation state is allowed to depend on it.
+            }
+        }
 
         onDispose {
-            resolver.unregisterContentObserver(observer)
+            if (observerRegistered) {
+                try {
+                    resolver.unregisterContentObserver(observer)
+                } catch (_: RuntimeException) {
+                    // Disposal must not crash the screen if the provider is unavailable.
+                }
+            }
         }
     }
 
@@ -102,28 +120,33 @@ internal fun rememberFormaMotionEnabled(): Boolean {
 }
 
 private fun isFormaMotionEnabled(context: Context): Boolean {
-    val resolver = context.contentResolver
-    val animatorScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.ANIMATOR_DURATION_SCALE,
-        1f
-    )
-    val transitionScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.TRANSITION_ANIMATION_SCALE,
-        1f
-    )
-    val windowScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.WINDOW_ANIMATION_SCALE,
-        1f
-    )
-    return FormaMotionPolicy.isAnimationEnabled(
-        platformAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
-        animatorDurationScale = animatorScale,
-        transitionAnimationScale = transitionScale,
-        windowAnimationScale = windowScale
-    )
+    return try {
+        val resolver = context.contentResolver
+        val animatorScale = Settings.Global.getFloat(
+            resolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        val transitionScale = Settings.Global.getFloat(
+            resolver,
+            Settings.Global.TRANSITION_ANIMATION_SCALE,
+            1f
+        )
+        val windowScale = Settings.Global.getFloat(
+            resolver,
+            Settings.Global.WINDOW_ANIMATION_SCALE,
+            1f
+        )
+        FormaMotionPolicy.isAnimationEnabled(
+            platformAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
+            animatorDurationScale = animatorScale,
+            transitionAnimationScale = transitionScale,
+            windowAnimationScale = windowScale
+        )
+    } catch (_: RuntimeException) {
+        // Settings access is not required for functionality; unavailable settings disable motion.
+        false
+    }
 }
 
 /**

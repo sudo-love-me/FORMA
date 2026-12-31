@@ -190,7 +190,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 
 ### Shared foundation
 - Shared timing tokens and motion-enabled policy are implemented.
-- The policy observes Android animator-duration, transition-animation and window-animation scales, and unregisters its content observer when the composition is disposed.
+- The policy observes Android animator-duration, transition-animation and window-animation scales, and unregisters its content observer when the composition is disposed. Settings-read or observer-registration failures fail closed to non-animated UI; observer cleanup is guarded so provider failures do not crash composition disposal.
 - Destination entry transitions, operation-status transitions and a reusable finite 3D carousel are implemented.
 - Motion never triggers or gates business operations.
 - No third-party motion dependency, Android permission or network capability was added.
@@ -229,13 +229,16 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Unit tests added for shared motion policy timing/scale handling and finite carousel selection bounds.
 - CI #1659 passed against `7ad496ba0b7023ab371239f195a5218594ef5194`.
 - CI #1660 passed against `5a899dc37c7207c2f0ce7e289e39387cc5210f36`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
-- The current M13 save-feedback batch must be verified against its own exact commit SHA.
+- CI #1661 passed against `7106ca2813af858ad2498bf55e4a3aaa7c341399`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
+- The next policy-hardening batch is recorded separately and must be verified against its own exact commit SHA.
 - Physical-device acceptance remains pending.
 
 ### Known limitations and next implementation work
 - M13 save-state feedback is now implemented; remaining screen-specific work includes M05 large-list behaviour, M14 where a safe slide-content state transition exists, M16 tool-panel transition, M19 tool-panel transition, M25 only if the existing tutorial exposes real step state, and M27 contextual transitions where real state changes exist.
 - Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
 - Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
+- M16's current File Toolkit is an Android Compose `AlertDialog` controlled by `fileToolkitOpen`, not an in-layout panel; retain the existing dialog interaction rather than replacing its structure solely to add a custom transition. M19 currently has a preview and annotation section but no independently toggled tool-panel state; its existing note-preview overlay is already animated. Do not invent new panel state to claim these placements complete.
+- Motion-policy platform settings reads and observer registration now fail closed to static UI if Android settings access is unavailable; this batch is pending CI verification.
 - The Android SAF picker is system-owned and cannot be animated internally by FORMA.
 - Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
 
