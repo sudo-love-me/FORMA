@@ -3,6 +3,7 @@ package org.forma.app
 import java.net.URI
 import java.net.IDN
 import java.util.UUID
+import java.nio.charset.StandardCharsets
 
 /**
  * A user-authored search query. The exact text is retained for a future
@@ -138,7 +139,8 @@ internal object ResearchSourceValidator {
 data class ResearchShareDraft(
     val text: String,
     val title: String = "",
-    val origin: ResearchSourceOrigin = ResearchSourceOrigin.ANDROID_SHARESHEET
+    val origin: ResearchSourceOrigin = ResearchSourceOrigin.ANDROID_SHARESHEET,
+    val url: String? = null
 ) {
     init {
         require(text.isNotBlank()) { "Shared research text is empty." }
@@ -150,9 +152,111 @@ data class ResearchShareDraft(
             "Shared research text contains unsupported control characters."
         }
         require(!title.any { Character.isISOControl(it) }) { "Shared research title contains unsupported control characters." }
+        require(url == null || ResearchSourceValidator.isValidHttpsSourceUrl(url)) {
+            "Shared research URL must be a valid HTTPS URL."
+        }
     }
 
     companion object {
+        const val MAX_SHARE_TEXT_CHARS = 16_000
+        const val MAX_SHARE_TEXT_BYTES = 40 * 1024
+        const val MAX_SHARE_TITLE_CHARS = 160
+        const val MAX_CLIP_ITEMS = 4
+
+        /**
+         * Validates the complete Android Sharesheet payload before any untrusted
+         * CharSequence is copied into a String. URI, stream and nested-intent
+         * payloads are rejected; only bounded text extras or text-only ClipData
+         * are accepted. If both text representations are supplied they must match.
+         */
+        fun fromUntrustedPayload(
+            text: CharSequence?,
+            title: CharSequence?,
+            hasStream: Boolean,
+            hasDataUri: Boolean,
+            clipDataText: List<CharSequence?>? = null,
+            clipDataHasUri: Boolean = false,
+            clipDataHasIntent: Boolean = false,
+            clipDataInvalid: Boolean = false
+        ): ResearchShareDraft {
+            require(!hasStream && !hasDataUri && !clipDataHasUri && !clipDataHasIntent && !clipDataInvalid) {
+                "Shared payload contains an unsupported attachment."
+            }
+
+            val rawText = if (clipDataText != null) {
+                require(clipDataText.isNotEmpty() && clipDataText.size <= MAX_CLIP_ITEMS) {
+                    "Shared text payload has an unsupported number of items."
+                }
+                val combined = StringBuilder()
+                for (item in clipDataText) {
+                    require(item != null) { "Shared text payload contains a non-text item." }
+                    val itemLength = safeLength(item)
+                        ?: throw IllegalArgumentException("Shared text length could not be safely read.")
+                    val separatorLength = if (combined.isEmpty()) 0 else 1
+                    require(itemLength <= MAX_SHARE_TEXT_CHARS - combined.length - separatorLength) {
+                        "Shared text exceeds the supported character limit."
+                    }
+                    if (separatorLength == 1) combined.append('\\n')
+                    combined.append(copyBoundedCharacters(item, itemLength))
+                }
+                val clipText = combined.toString()
+                if (text != null) {
+                    val extraLength = safeLength(text)
+                        ?: throw IllegalArgumentException("Shared text length could not be safely read.")
+                    require(extraLength <= MAX_SHARE_TEXT_CHARS) {
+                        "Shared text exceeds the supported character limit."
+                    }
+                    require(copyBoundedCharacters(text, extraLength) == clipText) {
+                        "Shared text representations do not match."
+                    }
+                }
+                clipText
+            } else {
+                val incomingText = text
+                    ?: throw IllegalArgumentException("No supported shared text was supplied.")
+                val incomingLength = safeLength(incomingText)
+                    ?: throw IllegalArgumentException("Shared text length could not be safely read.")
+                require(incomingLength in 1..MAX_SHARE_TEXT_CHARS) {
+                    "Shared text is empty or exceeds the supported character limit."
+                }
+                copyBoundedCharacters(incomingText, incomingLength)
+            }
+
+            require(rawText.isNotBlank()) { "Shared text is empty." }
+            require(ResearchSourceValidator.hasWellFormedUtf16(rawText)) {
+                "Shared text contains malformed Unicode."
+            }
+            require(!rawText.any {
+                it == '\\u0000' || (Character.isISOControl(it) && it != '\\n' && it != '\\r' && it != '\\t')
+            }) { "Shared text contains unsupported control characters." }
+            require(rawText.toByteArray(StandardCharsets.UTF_8).size <= MAX_SHARE_TEXT_BYTES) {
+                "Shared text exceeds the supported byte limit."
+            }
+
+            val safeTitle = title?.let { untrusted ->
+                val length = safeLength(untrusted)
+                    ?: throw IllegalArgumentException("Shared title length could not be safely read.")
+                copyBoundedCharacters(untrusted, minOf(length, MAX_SHARE_TITLE_CHARS))
+                    .filterNot { Character.isISOControl(it) }
+                    .trim()
+            }.orEmpty()
+
+            val lines = rawText.lines()
+            val urlLineIndex = lines.indexOfFirst { it.trim().startsWith("https://", ignoreCase = true) }
+            val candidateUrl = if (urlLineIndex >= 0) lines[urlLineIndex].trim() else null
+            val validUrl = candidateUrl?.takeIf(ResearchSourceValidator::isValidHttpsSourceUrl)
+            val body = if (validUrl != null) {
+                lines.filterIndexed { index, _ -> index != urlLineIndex }.joinToString("\\n").trim()
+            } else {
+                rawText
+            }
+
+            return ResearchShareDraft(
+                text = body.ifBlank { validUrl ?: rawText },
+                title = safeTitle,
+                url = validUrl
+            )
+        }
         /**
          * Checks cross-app CharSequence bounds before allocating String copies.
          * The constructor still performs Unicode and control-character validation.
@@ -211,13 +315,20 @@ internal object ResearchSourceFactory {
         val content = draft.text.trim()
         require(content.isNotEmpty()) { "Shared research text is empty." }
         require(content.length <= ResearchSourceValidator.MAX_EXCERPT_CHARS) { "Shared research text exceeds the supported limit." }
-        val isUrl = ResearchSourceValidator.isValidHttpsSourceUrl(content)
+        val contentIsUrl = ResearchSourceValidator.isValidHttpsSourceUrl(content)
+        val sourceUrl = draft.url ?: content.takeIf { contentIsUrl }
         return ResearchSource(
             id = UUID.randomUUID().toString(),
             origin = draft.origin,
-            url = if (isUrl) content else null,
+            url = sourceUrl,
             title = draft.title.trim(),
-            excerpt = if (isUrl) "" else draft.text,
+            excerpt = if (draft.url != null) {
+                if (content == draft.url) "" else draft.text
+            } else if (contentIsUrl) {
+                ""
+            } else {
+                draft.text
+            },
             receivedAtEpochMillis = receivedAtEpochMillis
         )
     }
