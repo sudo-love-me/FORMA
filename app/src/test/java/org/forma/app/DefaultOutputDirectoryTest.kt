@@ -33,8 +33,8 @@ class DefaultOutputDirectoryTest {
 
     @Test
     fun createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit() {
-        val value = "a".repeat(1_023) + "\uD83D\uDE00" + "ignored"
-        assertEquals("a".repeat(1_023), sanitizeCreateDocumentTitle(value))
+        val value = "\uD83D".repeat(1_023) + "\uD83D\uDE00" + "ignored"
+        assertEquals("FORMA-document", sanitizeCreateDocumentTitle(value))
     }
 
     @Test
