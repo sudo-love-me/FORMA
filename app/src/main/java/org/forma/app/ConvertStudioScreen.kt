@@ -71,6 +71,7 @@ internal fun ConvertStudioScreen(
     initialFormat: ConvertStudioFormat = ConvertStudioFormat.WORD
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
     var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
@@ -110,10 +111,10 @@ internal fun ConvertStudioScreen(
         }
     }
 
-    val saveWord = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DOCX_MIME)) { destination ->
+    val saveWord = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
     }
-    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination ->
+    val saveText = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
     }
 
@@ -230,8 +231,8 @@ internal fun ConvertStudioScreen(
                     Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
                     Text("\${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
-                        if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(readyOutput.fileName)
-                        else saveText.launch(readyOutput.fileName)
+                        if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory))
+                        else saveText.launch(FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory))
                     }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Save separate copy") }
                 }
             }
