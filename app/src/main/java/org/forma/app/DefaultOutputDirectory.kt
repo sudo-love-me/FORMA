@@ -96,8 +96,9 @@ internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {
     val sanitized = StringBuilder(minOf(value.length, 255))
+    val scanLimit = minOf(value.length, 1_024)
     var index = 0
-    while (index < value.length && sanitized.length < 255) {
+    while (index < scanLimit && sanitized.length < 255) {
         val character = value[index]
         when {
             Character.isHighSurrogate(character) -> {
