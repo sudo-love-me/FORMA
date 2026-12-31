@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 
+internal fun canReplaceStoredSafTreeReference(hasStoredReference: Boolean, previousUri: Uri?): Boolean =
+    !hasStoredReference || previousUri != null
+
 /**
  * Persists the user-selected SAF tree URI using the app's hardware-backed encrypted metadata key.
  * The actual document permission remains managed by Android's Storage Access Framework.
@@ -42,8 +45,18 @@ internal object SafTreeStore {
 
     fun save(context: Context, uri: Uri): Boolean {
         if (!isValidTreeUri(uri)) return false
-        val resolver = context.contentResolver
+        val hasPreviousReference = try {
+            preferences(context).contains(encryptedTreeUriKey)
+        } catch (_: Exception) {
+            return false
+        }
         val previousUri = decryptStoredTreeUri(context)
+        if (!canReplaceStoredSafTreeReference(hasPreviousReference, previousUri)) {
+            // Preserve an encrypted reference and its SAF grant when the URI cannot be identified.
+            return false
+        }
+
+        val resolver = context.contentResolver
         val existingPermission = try {
             resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
