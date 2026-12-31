@@ -25,8 +25,21 @@ class FormaFiniteCarouselBoundsTest {
     }
 
     @Test
+    fun selectedItemIdentitySurvivesReordering() {
+        val itemKeys = listOf("schedule", "budget", "invoice")
+
+        assertEquals(1, resolveFormaCarouselSelectionIndex("budget", itemKeys))
+    }
+
+    @Test
+    fun removedSelectionCanBeDetectedAndResetByCaller() {
+        assertNull(resolveFormaCarouselSelectionIndex("removed", listOf("budget", "invoice")))
+    }
+
+    @Test
     fun emptyItemListReturnsNoSelection() {
         assertNull(moveFormaCarouselSelection(currentIndex = 0, delta = 1, itemCount = 0))
         assertNull(moveFormaCarouselSelection(currentIndex = 0, delta = -1, itemCount = -1))
+        assertNull(resolveFormaCarouselSelectionIndex("budget", emptyList()))
     }
 }

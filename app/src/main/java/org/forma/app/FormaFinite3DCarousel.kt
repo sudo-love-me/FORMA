@@ -38,6 +38,19 @@ internal fun moveFormaCarouselSelection(currentIndex: Int, delta: Int, itemCount
     return (safeCurrentIndex + safeDelta).coerceIn(0, itemCount - 1)
 }
 
+/**
+ * Resolves the selected item by stable identity rather than by its previous
+ * position. A null result means the item was removed and the caller should
+ * safely select the first remaining item.
+ */
+internal fun resolveFormaCarouselSelectionIndex(
+    selectedItemKey: String,
+    itemKeys: List<String>
+): Int? {
+    val index = itemKeys.indexOf(selectedItemKey)
+    return index.takeIf { it >= 0 }
+}
+
 @Composable
 internal fun <T : Any> FormaFinite3DCarousel(
     items: List<T>,
@@ -49,14 +62,19 @@ internal fun <T : Any> FormaFinite3DCarousel(
 ) {
     if (items.isEmpty()) return
 
-    var selectedIndex by rememberSaveable(items.size) { mutableStateOf(0) }
-    LaunchedEffect(items.size) {
-        selectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
+    val itemKeys = remember(items, itemKey) { items.map(itemKey) }
+    var selectedItemKey by rememberSaveable { mutableStateOf(itemKeys.first()) }
+    val selectedIndex = resolveFormaCarouselSelectionIndex(selectedItemKey, itemKeys) ?: 0
+
+    LaunchedEffect(itemKeys, selectedItemKey) {
+        if (selectedItemKey !in itemKeys) {
+            selectedItemKey = itemKeys.first()
+        }
     }
 
     BoxWithConstraints(
         modifier = modifier
-            .pointerInput(items.size, selectedIndex, motionEnabled) {
+            .pointerInput(itemKeys, selectedIndex, motionEnabled) {
                 var dragDistance = 0f
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { change, amount ->
@@ -70,8 +88,8 @@ internal fun <T : Any> FormaFinite3DCarousel(
                             dragDistance >= threshold -> -1
                             else -> 0
                         }
-                        moveFormaCarouselSelection(selectedIndex, delta, items.size)?.let {
-                            selectedIndex = it
+                        moveFormaCarouselSelection(selectedIndex, delta, itemKeys.size)?.let {
+                            selectedItemKey = itemKeys[it]
                         }
                         dragDistance = 0f
                     },
@@ -91,7 +109,7 @@ internal fun <T : Any> FormaFinite3DCarousel(
             val distance = index - selectedIndex
             val selected = distance == 0
             val item = items[index]
-            key(itemKey(item)) {
+            key(itemKeys[index]) {
                 val direction = distance.toFloat()
                 val targetTranslation = sideOffsetPx * direction
                 val targetRotation = if (motionEnabled) -direction * 28f else 0f
@@ -137,7 +155,7 @@ internal fun <T : Any> FormaFinite3DCarousel(
                         Modifier,
                         selected
                     ) {
-                        selectedIndex = index
+                        selectedItemKey = itemKeys[index]
                         onItemActivated(item)
                     }
                 }
