@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +29,6 @@ import androidx.compose.ui.unit.dp
  * the centred card activates it. A horizontal swipe moves exactly one item.
  * No timer, autoplay, wraparound or asynchronous work is used.
  */
-@Composable
 internal fun moveFormaCarouselSelection(currentIndex: Int, delta: Int, itemCount: Int): Int? {
     if (itemCount <= 0) return null
     val safeCurrentIndex = currentIndex.coerceIn(0, itemCount - 1)
