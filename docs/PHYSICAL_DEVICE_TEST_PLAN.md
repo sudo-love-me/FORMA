@@ -598,14 +598,14 @@ Record the Android provider/package, device model, Android build, app commit, ex
 
 The tester reported the requested checks as passed. No screenshots or logs were supplied; no sensitive content is requested. Android/Chrome versions, available storage, network state and precise test time are not recorded. This is limited device evidence, not full PR #95 acceptance. Study-set selection, Work document-provider behavior, accessibility/font scaling, theme, rotation, lifecycle and broader core workflows remain outstanding. Galaxy A33 remains Not Run.
 
-### ATP-031 — Research import theme and compact layout
+### ATP-031 — Research Online preview theme and compact layout
 
 1. Set FORMA to dark theme in Settings, then share bounded plain text from a browser to FORMA.
-2. Confirm the import screen uses the same dark palette as the main workspace and that title, source URL, preview text and actions remain legible.
+2. Confirm the canonical Research Online preview dialog follows the same dark palette as the main workspace and that title, source URL, preview text and actions remain legible.
 3. Repeat in light theme.
 4. Increase Android font/display size and repeat with a long source title and a long HTTPS URL.
-5. Confirm the preview remains scrollable, the confirmation/discard actions remain reachable, and no content or controls overlap or clip.
+5. Confirm the preview content remains scrollable, **Add to inbox** and **Discard** remain reachable, and no content or controls overlap or clip.
 
-**Expected:** The import screen follows FORMA's selected theme and configured font scale. The source preview is readable and scrollable; all actions remain visible/reachable.
+**Expected:** The Research Online preview follows FORMA's selected theme and configured font scale. Source text is readable and scrollable; confirmation and discard actions remain visible/reachable.
 
 **Record:** Device, Android version, selected theme, system font/display scale, and redacted screenshots of any visual defect.
