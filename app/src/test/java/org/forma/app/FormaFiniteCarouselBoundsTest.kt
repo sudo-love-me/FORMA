@@ -25,6 +25,21 @@ class FormaFiniteCarouselBoundsTest {
     }
 
     @Test
+    fun accessibilityNavigationTargetsAreBoundedAtBothEnds() {
+        assertEquals(FormaCarouselNavigationTargets(null, 1), formaCarouselNavigationTargets(0, 2))
+        assertEquals(FormaCarouselNavigationTargets(0, null), formaCarouselNavigationTargets(1, 2))
+        assertEquals(FormaCarouselNavigationTargets(null, null), formaCarouselNavigationTargets(0, 1))
+    }
+
+    @Test
+    fun accessibilityNavigationClampsInvalidSelectionAndHandlesEmptyCollections() {
+        assertEquals(FormaCarouselNavigationTargets(null, 1), formaCarouselNavigationTargets(-10, 2))
+        assertEquals(FormaCarouselNavigationTargets(0, null), formaCarouselNavigationTargets(20, 2))
+        assertEquals(FormaCarouselNavigationTargets(null, null), formaCarouselNavigationTargets(0, 0))
+        assertEquals(FormaCarouselNavigationTargets(null, null), formaCarouselNavigationTargets(0, -1))
+    }
+
+    @Test
     fun selectedItemIdentitySurvivesReordering() {
         val itemKeys = listOf("schedule", "budget", "invoice")
 

@@ -264,3 +264,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Added positive finite scale coverage for each input, including fractional and greater-than-one values.
 - These are deterministic JVM unit tests for the pure policy function; they do not replace physical-device reduced-motion, TalkBack, focus, gesture or visual validation.
 - Carousel selection remains covered by finite-boundary, stable-identity and removed-item tests. The custom swipe interaction and card semantics still require TalkBack/focus and nested-scroll validation on physical devices; no unverified accessibility claim is made.
+
+
+### Carousel accessibility and finite navigation follow-up
+
+- M01/M02 carousels now expose collection position metadata for the visible cards and a selected-item position description on the carousel container.
+- TalkBack-compatible custom actions provide bounded Previous item / Next item navigation. Actions are omitted at the finite boundaries; no wraparound is introduced. Card activation remains unchanged.
+- Accessibility navigation uses the same bounded selected index as touch navigation. Tests cover first/last/single-item boundaries, invalid indices and empty collections.
+- This adds semantic metadata and explicit accessibility actions; it does not claim physical TalkBack, keyboard/focus, nested-scroll or visual acceptance. Those remain in the consolidated Galaxy A07/A33 device batch.

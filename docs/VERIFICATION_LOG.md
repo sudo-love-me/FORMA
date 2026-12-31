@@ -121,3 +121,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Coverage:** dependency vulnerability review, OSV scan, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test passed. The optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
 - **Next batch:** expanded policy scale boundary tests are committed separately and require their own exact-head CI run.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+
+
+## Draft PR #96 — carousel accessibility semantics batch
+
+- **Baseline:** CI #1679 passed against exact head `c6fb9dfc385bb8a87429ed4fad4f921f43717fd3` before this batch.
+- **Batch:** M01/M02 finite 3D carousel now exposes collection/item position semantics, a selected-item position description and bounded Previous item / Next item accessibility actions. No autoplay, infinite wraparound, template activation or navigation behaviour was added.
+- **Automated tests added:** finite accessibility navigation targets at first/last/single-item boundaries, invalid indices and empty collections.
+- **Verification:** this batch requires exact-head CI. No build or test result is claimed until that run completes.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. TalkBack, keyboard/focus, nested-scroll and visual validation remain in the consolidated device batch.
+- **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.

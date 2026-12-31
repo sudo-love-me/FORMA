@@ -20,8 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
@@ -49,6 +56,21 @@ internal fun resolveFormaCarouselSelectionIndex(
 ): Int? {
     val index = itemKeys.indexOf(selectedItemKey)
     return index.takeIf { it >= 0 }
+}
+
+internal data class FormaCarouselNavigationTargets(
+    val previousIndex: Int?,
+    val nextIndex: Int?
+)
+
+/** Returns bounded accessibility navigation targets for the current finite selection. */
+internal fun formaCarouselNavigationTargets(currentIndex: Int, itemCount: Int): FormaCarouselNavigationTargets {
+    if (itemCount <= 0) return FormaCarouselNavigationTargets(previousIndex = null, nextIndex = null)
+    val safeIndex = currentIndex.coerceIn(0, itemCount - 1)
+    return FormaCarouselNavigationTargets(
+        previousIndex = (safeIndex - 1).takeIf { it >= 0 },
+        nextIndex = (safeIndex + 1).takeIf { it < itemCount }
+    )
 }
 
 @Composable
@@ -96,6 +118,25 @@ internal fun <T : Any> FormaFinite3DCarousel(
                     onDragCancel = { dragDistance = 0f }
                 )
             }
+            .semantics {
+                collectionInfo = CollectionInfo(rowCount = 1, columnCount = itemKeys.size)
+                stateDescription = "Item ${selectedIndex + 1} of ${itemKeys.size}"
+                val targets = formaCarouselNavigationTargets(selectedIndex, itemKeys.size)
+                customActions = buildList {
+                    targets.previousIndex?.let { targetIndex ->
+                        add(CustomAccessibilityAction("Previous item") {
+                            selectedItemKey = itemKeys[targetIndex]
+                            true
+                        })
+                    }
+                    targets.nextIndex?.let { targetIndex ->
+                        add(CustomAccessibilityAction("Next item") {
+                            selectedItemKey = itemKeys[targetIndex]
+                            true
+                        })
+                    }
+                }
+            }
             .clipToBounds(),
         contentAlignment = Alignment.Center
     ) {
@@ -139,7 +180,15 @@ internal fun <T : Any> FormaFinite3DCarousel(
                     modifier = Modifier
                         .width(maxWidth * 0.72f)
                         .height(258.dp)
-                        .semantics { this.selected = selected }
+                        .semantics {
+                            this.selected = selected
+                            collectionItemInfo = CollectionItemInfo(
+                                rowIndex = 0,
+                                rowSpan = 1,
+                                columnIndex = index,
+                                columnSpan = 1
+                            )
+                        }
                         .graphicsLayer {
                             translationX = translation
                             rotationY = rotation
