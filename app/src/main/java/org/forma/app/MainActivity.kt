@@ -241,6 +241,7 @@ private fun FormaSheetsHomeScreen(
     onOpenRecent: (RecentDocument) -> Unit,
     onCreateTemplate: (String) -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -347,13 +348,22 @@ private fun FormaSheetsHomeScreen(
             Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Budget", "Invoice", "Schedule").forEach { template ->
-                SheetsTemplateCard(template, Modifier.weight(1f)) {
-                    onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
-                }
+        FormaFinite3DCarousel(
+            items = listOf("Budget", "Invoice", "Schedule"),
+            itemKey = { it },
+            modifier = Modifier.fillMaxWidth().height(258.dp),
+            motionEnabled = motionEnabled,
+            onItemActivated = { template ->
+                onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
+            },
+            content = { template, cardModifier, _, onClick ->
+                SheetsTemplateCard(
+                    name = template,
+                    modifier = cardModifier.fillMaxSize(),
+                    onClick = onClick
+                )
             }
-        }
+        )
         Spacer(Modifier.height(12.dp))
     }
 }
@@ -2736,6 +2746,7 @@ private fun CreateContent(
     onShareDocument: () -> Unit,
     onCreateSheets: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
@@ -2817,20 +2828,22 @@ private fun CreateContent(
                 Triple("Project Plan", "PLANNING", Color(0xFFDCD8E9)),
                 Triple("Presentation", "SLIDES", Color(0xFFE8D7D5))
             )
-            templateCards.chunked(2).forEach { rowCards ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowCards.forEach { (title, category, accent) ->
-                        FormaTemplatePreviewCard(
-                            title = title,
-                            category = category,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onCreateTemplate(title) }
-                        )
-                    }
-                    if (rowCards.size == 1) Spacer(Modifier.weight(1f))
+            FormaFinite3DCarousel(
+                items = templateCards,
+                itemKey = { it.first },
+                modifier = Modifier.fillMaxWidth().height(258.dp),
+                motionEnabled = motionEnabled,
+                onItemActivated = { template -> onCreateTemplate(template.first) },
+                content = { template, cardModifier, _, onClick ->
+                    FormaTemplatePreviewCard(
+                        title = template.first,
+                        category = template.second,
+                        accent = template.third,
+                        modifier = cardModifier.fillMaxSize(),
+                        onClick = onClick
+                    )
                 }
-            }
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormaToolActionCard("Document starter", "Start a new text document") { onCreateNote() }
                 FormaToolActionCard("Presentation outline", "Start a slide-by-slide outline") { onCreatePresentation() }
