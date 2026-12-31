@@ -304,13 +304,13 @@ class ResearchContractsTest {
     @Test
     fun acceptsBoundedTextOnlyClipDataAndMatchingExtraText() {
         val draft = ResearchShareDraft.fromUntrustedPayload(
-            text = "Selected paragraph\\nSecond paragraph",
+            text = "Selected paragraph\nSecond paragraph",
             title = " Article title ",
             hasStream = false,
             hasDataUri = false,
             clipDataText = listOf("Selected paragraph", "Second paragraph")
         )
-        assertEquals("Selected paragraph\\nSecond paragraph", draft.text)
+        assertEquals("Selected paragraph\nSecond paragraph", draft.text)
         assertEquals("Article title", draft.title)
     }
 
@@ -385,7 +385,7 @@ class ResearchContractsTest {
     @Test
     fun extractsHttpsUrlMetadataWithoutFetchingAndKeepsSelectedExcerpt() {
         val draft = ResearchShareDraft.fromUntrustedPayload(
-            text = "Selected article excerpt\\nhttps://example.org/article",
+            text = "Selected article excerpt\nhttps://example.org/article",
             title = "Article",
             hasStream = false,
             hasDataUri = false
