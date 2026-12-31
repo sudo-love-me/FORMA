@@ -120,3 +120,6 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Finding:** The standalone Sharesheet import Activity used the default Material 3 theme rather than FORMA's configured palette and user theme/font-scale preferences. It could appear visually inconsistent with the main app and ignore the selected light/dark appearance.
 - **Correction:** `FormaTheme` is now package-internal and reused by the import Activity. The Activity reads the same `forma_preferences` theme mode and font scale as the main workspace, with the font scale bounded to the supported setting range.
 - **Verification:** Source-level theme wiring reviewed. Exact-head Android CI is pending. Physical-device visual checks remain required for both light and dark themes and larger font settings.
+
+- Follow-up: the import Activity now rejects non-finite stored font-scale values and clamps finite values to the same 0.85–1.20 range exposed by Settings. Commit: `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`.
+- The latest head is `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`; exact-head CI is pending and earlier green runs do not verify this follow-up.
