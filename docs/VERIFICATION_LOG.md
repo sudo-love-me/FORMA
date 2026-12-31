@@ -179,3 +179,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Correction:** The grid card now places the icon and overflow action on a dedicated top row and gives the filename the full card width below it, retaining a two-line ellipsis limit.
 - **Verification:** Source-level layout review completed. Automated exact-head CI is pending for the new code and documentation commits. Physical acceptance remains required on Galaxy A07 and A33, including long filenames, 320 dp compact width, larger font scale, and both grid/list modes.
 - **Implementation commit:** 81f7162b295d7d59f43fb5abbd551ba80877f6ee.
+
+## PR #96 — current exact-head verification and combined-branch limitation
+
+- **Verified head:** `187666277753dcb1d5b90ed42f67c2db3d392962`.
+- **Android CI:** [run #1742](https://github.com/sudo-love-me/FORMA/actions/runs/52967794702) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Integration limitation:** PR #96 and PR #97 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
+- **Physical-device status:** previously observed A07 Files Grid and Study Studio layout issues require retest; remaining A07 and A33 motion, accessibility, orientation and interaction cases remain outstanding.
+- **Governance:** PR remains open/draft/unmerged.
