@@ -90,3 +90,8 @@ Samsung Galaxy A33 and Samsung Galaxy A07 acceptance tests remain **Not Run**. C
 ## Legal and distribution boundaries
 
 FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. Nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising, paid service, production signing setup or production release has been initiated or authorized.
+
+
+## Draft default output directory feature
+
+The isolated feature/default-output-directory branch implements the founder-approved optional SAF default output folder. Supported create-document dialogs use Android's initial-folder hint while retaining the user's filename/destination confirmation. The selected tree URI is encrypted with the existing Keystore-backed metadata helper and uses a scoped read/write grant. Settings can replace or clear it; missing grants fall back to the normal Android picker. This feature is separate from motion PR #96. Exact-head CI and Galaxy A07/A33 physical-device validation are pending; no provider-wide compatibility claim is made.
