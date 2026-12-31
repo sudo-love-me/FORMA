@@ -12,8 +12,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
 
 private val createDocumentMimeTypePattern =
-    Regex("^[A-Za-z0-9!#internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
+    Regex("[A-Za-z0-9!#&^_.+-]+/[A-Za-z0-9!#&^_.+-]+")
 
+internal fun isValidCreateDocumentMimeType(value: String): Boolean =
+    value.length in 1..128 && createDocumentMimeTypePattern.matches(value)
 internal data class FormaCreateDocumentRequest^_.+-]+/[A-Za-z0-9!#internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
 
 internal data class FormaCreateDocumentRequest^_.+-]+$")
