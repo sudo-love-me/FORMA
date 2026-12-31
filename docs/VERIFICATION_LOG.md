@@ -99,3 +99,14 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration limitation:** PR #97 and PR #96 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
 - **Physical-device status:** SAF provider behaviour, first-run prompt, folder persistence, all export types, grant revocation, shared tree grant lifecycle and restore cleanup require Galaxy A07/A33 acceptance (ATP-024–ATP-029).
 - **Governance:** PR remains open/draft/unmerged.
+
+## PR #97 — bounded Unicode-safe create-document filename handling and exact-head verification
+
+- **Current application-code head:** `91a417022c1691caa6d6816a370855d66bbf565f` on `feature/default-output-directory`.
+- **Android CI:** [run #1756](https://github.com/sudo-love-me/FORMA/actions/runs/52973776244) passed on this exact head. Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV dependency scan passed.
+- **Filename boundary correction:** create-document title sanitization now preserves valid UTF-16 surrogate pairs, removes unpaired high/low surrogates, avoids splitting supplementary characters at the 255 UTF-16 code-unit limit, and bounds scanning to 1,024 code units.
+- **Regression coverage:** tests cover supplementary characters at the filename length boundary, trailing characters after a supplementary pair, unpaired surrogate removal and bounded processing of oversized malformed input.
+- **Dependency Review limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled; this is not counted as a pass. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Integration limitation:** PR #97 overlaps PR #96 in application source and verification documentation, including save/export call sites and `MainActivity.kt`. Separate exact-head CI runs do not verify the combined branch result; a combined integration build/test remains required.
+- **Physical-device acceptance:** Galaxy A07/A33 SAF provider behaviour, persisted-grant lifecycle, default-folder onboarding, export workflows and restore cleanup remain pending (ATP-024–ATP-029). CI does not establish physical-device acceptance.
+- **Governance:** PR #97 remains open and draft. This verification does not authorize merge or alter `main`.
