@@ -81,6 +81,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.ViewCompat
@@ -989,6 +990,9 @@ private fun FormaWorkspace(
     var openPdfToolkitOnLaunch by rememberSaveable { mutableStateOf(false) }
     var selectedSafTreeUri by remember { mutableStateOf<Uri?>(null) }
     var safTreeLoaded by remember { mutableStateOf(false) }
+    var defaultOutputDirectoryUri by remember { mutableStateOf<Uri?>(null) }
+    var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
+    var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1017,11 +1021,29 @@ private fun FormaWorkspace(
         } finally {
             safTreeLoaded = true
         }
+        try {
+            defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                DefaultOutputDirectoryStore.load(context)
+            }
+        } catch (failure: Exception) {
+            defaultOutputDirectoryUri = null
+            Log.w("FORMA_SAF", "Could not restore the default output folder grant.", failure)
+        } finally {
+            defaultOutputDirectoryLoaded = true
+        }
     }
 
-    LaunchedEffect(selectedTab, fileAccessChoice) {
+    LaunchedEffect(selectedTab, fileAccessChoice, defaultOutputDirectoryLoaded) {
         if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
             showFileAccessDialog = true
+        } else if (
+            selectedTab == WorkspaceTab.FILES &&
+            defaultOutputDirectoryLoaded &&
+            fileAccessChoice != "not_asked" &&
+            fileAccessChoice != "all_files_pending" &&
+            !workspacePreferences.getBoolean("default_output_directory_prompted", false)
+        ) {
+            showDefaultOutputDirectoryPrompt = true
         }
     }
 
@@ -1046,6 +1068,7 @@ private fun FormaWorkspace(
         }
     }
 
+    val latestFileAccessChoice by rememberUpdatedState(fileAccessChoice)
     DisposableEffect(context) {
         val lifecycle = (context as? ComponentActivity)?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
@@ -1054,6 +1077,14 @@ private fun FormaWorkspace(
                 if (formaHasAllFilesAccess(context)) {
                     fileAccessChoice = "all_files"
                     workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
+                } else if (latestFileAccessChoice == "all_files_pending") {
+                    fileAccessChoice = "denied"
+                    workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                }
+                workspaceScope.launch {
+                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.load(context)
+                    }
                 }
             }
         }
@@ -1128,7 +1159,7 @@ private fun FormaWorkspace(
     }
 
     val saveDocx = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        contract = FormaCreateDocumentContract()
     ) { uri: Uri? ->
         val bytes = pendingDocxBytes
         if (uri == null) {
@@ -1169,7 +1200,7 @@ private fun FormaWorkspace(
     }
 
     val saveCsv = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
+        contract = FormaCreateDocumentContract()
     ) { uri: Uri? ->
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your CSV edits are still here.", Toast.LENGTH_LONG).show()
@@ -1199,7 +1230,7 @@ private fun FormaWorkspace(
     }
 
     val saveXlsx = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        contract = FormaCreateDocumentContract()
     ) { uri: Uri? ->
         val bytes = pendingXlsxBytes
         if (uri == null) {
@@ -1251,7 +1282,7 @@ private fun FormaWorkspace(
     }
 
     val savePresentation = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/markdown")
+        contract = FormaCreateDocumentContract()
     ) { uri: Uri? ->
         if (uri == null) {
             Toast.makeText(context, "Export cancelled. Your slides are still here.", Toast.LENGTH_LONG).show()
@@ -1281,7 +1312,7 @@ private fun FormaWorkspace(
     }
 
     val saveNoteAs = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain")
+        contract = FormaCreateDocumentContract()
     ) { uri: Uri? ->
         if (uri == null) {
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
@@ -1438,6 +1469,35 @@ private fun FormaWorkspace(
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
                 Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val chooseDefaultOutputDirectory = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        workspaceScope.launch {
+            if (uri == null) {
+                Toast.makeText(context, "No default save folder was selected.", Toast.LENGTH_SHORT).show()
+            } else {
+                val saved = withContext(Dispatchers.IO) {
+                    DefaultOutputDirectoryStore.save(context, uri)
+                }
+                if (saved) {
+                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.load(context)
+                    }
+                    Toast.makeText(context, "Default save folder remembered.", Toast.LENGTH_SHORT).show()
+                } else {
+                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.load(context)
+                    }
+                    Toast.makeText(
+                        context,
+                        "FORMA could not securely remember that folder with read and write access. Choose another folder or continue using the normal save picker.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -1754,6 +1814,44 @@ private fun FormaWorkspace(
         )
     }
 
+    if (showDefaultOutputDirectoryPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                showDefaultOutputDirectoryPrompt = false
+                workspacePreferences.edit()
+                    .putBoolean("default_output_directory_prompted", true)
+                    .apply()
+            },
+            title = { Text("Choose a default save folder?") },
+            text = {
+                Text(
+                    "FORMA can remember a folder for new documents and exports. Supported Android save dialogs will open there when possible. You will still confirm each file name and save. Existing files will not be moved."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDefaultOutputDirectoryPrompt = false
+                        workspacePreferences.edit()
+                            .putBoolean("default_output_directory_prompted", true)
+                            .apply()
+                        chooseDefaultOutputDirectory.launch(null)
+                    }
+                ) { Text("Choose folder") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDefaultOutputDirectoryPrompt = false
+                        workspacePreferences.edit()
+                            .putBoolean("default_output_directory_prompted", true)
+                            .apply()
+                    }
+                ) { Text("Not now") }
+            }
+        )
+    }
+
     val openSheets: () -> Unit = {
         showSheetsHome = true
     }
@@ -1856,6 +1954,7 @@ private fun FormaWorkspace(
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
     val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
+    CompositionLocalProvider(LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri) {
     Scaffold(
         topBar = {
             if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
@@ -2143,7 +2242,7 @@ private fun FormaWorkspace(
                             val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
                             pendingXlsxBytes = bytes
                             pendingWorkbookId = workbook.id
-                            saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
+                            saveXlsx.launch(FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri))
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
                                 (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
@@ -2185,7 +2284,7 @@ private fun FormaWorkspace(
                     } else {
                         "FORMA-table.csv"
                     }
-                    saveCsv.launch(defaultName)
+                    saveCsv.launch(FormaCreateDocumentRequest("text/csv", defaultName, defaultOutputDirectoryUri))
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
@@ -2197,7 +2296,7 @@ private fun FormaWorkspace(
                 onClose = { isCreatingPresentation = false },
                 onSave = { content ->
                     pendingPresentationContent = content
-                    savePresentation.launch("FORMA-presentation.md")
+                    savePresentation.launch(FormaCreateDocumentRequest("text/markdown", "FORMA-presentation.md", defaultOutputDirectoryUri))
                 }
             )
         } else if (docxText != null) {
@@ -2212,7 +2311,7 @@ private fun FormaWorkspace(
                             pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
                             val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
                                 .take(120).ifBlank { "Document" }
-                            saveDocx.launch("$baseName-edited.docx")
+                            saveDocx.launch(FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri))
                         } catch (failure: Exception) {
                             Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
                         }
@@ -2273,7 +2372,7 @@ private fun FormaWorkspace(
                     if (existingUri == null) {
                         val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                        saveNoteAs.launch(fileName)
+                        saveNoteAs.launch(FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri))
                     } else {
                         try {
                             val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
@@ -2291,7 +2390,7 @@ private fun FormaWorkspace(
                 onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                    saveNoteAs.launch(fileName)
+                    saveNoteAs.launch(FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri))
                 },
                 onDiscard = {
                     TextDraftStore.clear(context)
@@ -2582,6 +2681,21 @@ private fun FormaWorkspace(
                     }
                 },
                 onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
+                defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
+                onChooseDefaultOutputDirectory = { chooseDefaultOutputDirectory.launch(null) },
+                onClearDefaultOutputDirectory = {
+                    workspaceScope.launch {
+                        val cleared = withContext(Dispatchers.IO) {
+                            DefaultOutputDirectoryStore.clear(context)
+                        }
+                        if (cleared) {
+                            defaultOutputDirectoryUri = null
+                            Toast.makeText(context, "Default save folder cleared.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "FORMA could not safely clear the saved folder reference.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 recentDocuments = recentDocuments,
                 starredDocumentUris = starredDocumentUris,
                 collections = formaCollections,
@@ -2633,6 +2747,7 @@ private fun FormaWorkspace(
             }
 
         }
+    }
     }
 }
 
@@ -3106,6 +3221,9 @@ private fun SettingsContent(
     fileAccessRefresh: Int,
     onRequestAllFilesAccess: () -> Unit,
     onSelectFiles: () -> Unit,
+    defaultOutputDirectoryConfigured: Boolean,
+    onChooseDefaultOutputDirectory: () -> Unit,
+    onClearDefaultOutputDirectory: () -> Unit,
     recentDocuments: List<RecentDocument>,
     starredDocumentUris: Set<String>,
     collections: List<FormaCollection>,
@@ -3374,6 +3492,31 @@ private fun SettingsContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    item {
+                        SettingsDetailCard(title = "Default save folder") {
+                            Text(
+                                if (defaultOutputDirectoryConfigured) {
+                                    "A default folder is selected. Supported Android save dialogs will open there when possible."
+                                } else {
+                                    "No default save folder is selected. FORMA will use Android's normal save-location picker."
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "You confirm each file name and save. FORMA does not move existing files. Android controls the folder grant, which you can replace or clear here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onChooseDefaultOutputDirectory, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (defaultOutputDirectoryConfigured) "Change default folder" else "Choose default folder")
+                            }
+                            if (defaultOutputDirectoryConfigured) {
+                                TextButton(onClick = onClearDefaultOutputDirectory, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Clear default folder")
+                                }
+                            }
                         }
                     }
                     item {
