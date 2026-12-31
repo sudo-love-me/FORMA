@@ -79,3 +79,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Pinned model fixture:** Qwen3 0.6B Q4_K_M from Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`; expected SHA-256 `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. CI downloads and verifies the fixture; it is not committed or packaged in the APK.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. ATP-024 requires physical-device evaluation; emulator success is not physical-device acceptance.
 - **Scope:** isolated local runtime evaluation only. No production runtime/model selection, distribution approval, production integration, or change to `main`.
+
+## PR #93 — include isolated prototype dependencies in OSV coverage
+
+- **Finding:** The OSV job previously scanned only `app/gradle.lockfile`, while PR #93 also introduces the isolated `prototype-android/gradle.lockfile`. The prototype's locked Android dependencies were therefore outside the reported OSV scan.
+- **Correction:** The workflow now passes both lockfiles explicitly to OSV-Scanner. Its documented CLI supports repeated `--lockfile` arguments.
+- **Verification:** This correction is committed on the existing PR #93 branch. Exact-head Android CI and OSV scan are pending for the new commit; prior green runs do not verify this correction.
+- **Scope:** No dependency versions, production application dependencies, model/runtime integration, or Android permissions were changed.

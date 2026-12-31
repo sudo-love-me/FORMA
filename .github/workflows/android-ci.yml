@@ -373,4 +373,5 @@ jobs:
         with:
           scan-args: |-
             --lockfile=./app/gradle.lockfile
+            --lockfile=./prototype-android/gradle.lockfile
             --format=table
