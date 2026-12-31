@@ -775,38 +775,82 @@ internal fun FormaFilesScreen(
                 }
             } else if (recentFilesExpanded) {
                 if (recentFilesGrid) {
-                    items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { document ->
-                                FormaFilesDocumentCard(
-                                    document = document,
-                                    modifier = Modifier.weight(1f),
-                                    isStarred = document.uri in starredDocuments,
-                                    onOpen = { onOpenRecent(document) },
-                                    onShare = { onShareDocument(document) },
-                                    onToggleStar = { onToggleStar(document) },
-                                    onRemove = { onRemoveRecent(document) },
-                                    onAddToCollection = { id ->
-                                        onAddDocumentToCollection(id, document.uri, document.displayName)
-                                    },
-                                    collections = collections
+                    items(filteredDocuments.chunked(2), key = { row -> "grid-" + row.first().uri }) { row ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = recentFilesGrid,
+                            enter = if (motionEnabled) {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                ) + androidx.compose.animation.expandVertically(
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)
                                 )
+                            } else {
+                                androidx.compose.animation.EnterTransition.None
+                            },
+                            exit = if (motionEnabled) {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) + androidx.compose.animation.shrinkVertically(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.ExitTransition.None
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { document ->
+                                    FormaFilesDocumentCard(
+                                        document = document,
+                                        modifier = Modifier.weight(1f),
+                                        isStarred = document.uri in starredDocuments,
+                                        onOpen = { onOpenRecent(document) },
+                                        onShare = { onShareDocument(document) },
+                                        onToggleStar = { onToggleStar(document) },
+                                        onRemove = { onRemoveRecent(document) },
+                                        onAddToCollection = { id ->
+                                            onAddDocumentToCollection(id, document.uri, document.displayName)
+                                        },
+                                        collections = collections
+                                    )
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 } else {
-                    items(filteredDocuments, key = { it.uri }) { document ->
-                        FormaFilesDocumentCard(
-                            document = document,
-                            isStarred = document.uri in starredDocuments,
-                            onOpen = { onOpenRecent(document) },
-                            onShare = { onShareDocument(document) },
-                            onToggleStar = { onToggleStar(document) },
-                            onRemove = { onRemoveRecent(document) },
-                            onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri, document.displayName) },
-                            collections = collections
-                        )
+                    items(filteredDocuments, key = { "list-" + it.uri }) { document ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !recentFilesGrid,
+                            enter = if (motionEnabled) {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                ) + androidx.compose.animation.expandVertically(
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.EnterTransition.None
+                            },
+                            exit = if (motionEnabled) {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) + androidx.compose.animation.shrinkVertically(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.ExitTransition.None
+                            }
+                        ) {
+                            FormaFilesDocumentCard(
+                                document = document,
+                                isStarred = document.uri in starredDocuments,
+                                onOpen = { onOpenRecent(document) },
+                                onShare = { onShareDocument(document) },
+                                onToggleStar = { onToggleStar(document) },
+                                onRemove = { onRemoveRecent(document) },
+                                onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri, document.displayName) },
+                                collections = collections
+                            )
+                        }
                     }
                 }
             } else {
