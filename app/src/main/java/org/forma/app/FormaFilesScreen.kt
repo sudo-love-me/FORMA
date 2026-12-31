@@ -360,7 +360,21 @@ internal fun FormaFilesScreen(
                         }) { Text("Rename") }
                         TextButton(onClick = { deleteCollectionId = activeCollection.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
-                    Text(activeCollection.name, style = MaterialTheme.typography.headlineSmall)
+                    AnimatedContent(
+                        targetState = activeCollection.name,
+                        transitionSpec = {
+                            if (motionEnabled) {
+                                fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) togetherWith
+                                    fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                            } else {
+                                androidx.compose.animation.EnterTransition.None togetherWith
+                                    androidx.compose.animation.ExitTransition.None
+                            }
+                        },
+                        label = "files-collection-detail-title"
+                    ) { collectionName ->
+                        Text(collectionName, style = MaterialTheme.typography.headlineSmall)
+                    }
                     Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = {
                         pendingCollectionDocuments = activeCollection.documentNames
@@ -725,7 +739,23 @@ internal fun FormaFilesScreen(
                         Text("${filteredDocuments.size} matching files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { sortByName = !sortByName }) { Text(if (sortByName) "Name ↑" else "Recent ↓") }
-                    TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) { Text(if (recentFilesGrid) "List" else "Grid") }
+                    TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) {
+                        AnimatedContent(
+                            targetState = recentFilesGrid,
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    fadeIn(tween(FormaMotionPolicy.MICRO_DURATION_MS)) togetherWith
+                                        fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None togetherWith
+                                        androidx.compose.animation.ExitTransition.None
+                                }
+                            },
+                            label = "files-view-toggle-label"
+                        ) { gridView ->
+                            Text(if (gridView) "List" else "Grid")
+                        }
+                    }
                     if (recentFilesExpanded) {
                         TextButton(onClick = { onRecentFilesExpandedChange(false) }) { Text("Hide") }
                     }
