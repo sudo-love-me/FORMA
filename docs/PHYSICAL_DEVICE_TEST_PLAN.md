@@ -505,3 +505,17 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+
+
+## Default output directory — Galaxy A07 and A33
+
+| ID | Test | Steps | Expected result |
+|---|---|---|---|
+| ATP-024 | First-run optional prompt | Enter Files, complete the existing file-access choice, and observe the follow-up prompt. Choose Not now, leave Files and return. | Prompt appears once, can be skipped, and does not block Files. |
+| ATP-025 | Select and persist folder | From the prompt or Settings → Permissions & Privacy, choose a test folder through Android's SAF picker. Close/reopen FORMA. | Folder selection persists with a scoped read/write grant; no broad storage permission is requested. |
+| ATP-026 | Default location for output | Save a text note, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, converted document, edited PDF, signed PDF, signature PNG, PDF Reader export and backup. | Supported Android save dialogs open at the chosen folder when the provider honours EXTRA_INITIAL_URI. Filename remains editable; user confirms each save. Cancellation preserves source/editor state. |
+| ATP-027 | Change and clear | Change the folder in Settings, save a test copy, then clear the default folder and start another export. | New folder is used after change. After clear, normal Android save picker is used. Existing files are not moved. |
+| ATP-028 | Revoked or unavailable grant | Revoke the folder grant in Android/provider settings, return to FORMA and export a test copy. | FORMA does not pass a stale initial URI; normal save picker remains usable; no crash or loss of source/editor state. |
+| ATP-029 | Shared SAF tree grant | Select the same tree for the default output folder and the in-app read-only SAF browser. Change/remove the browser selection, then repeat in reverse order. | Browser remains read-only. Write access is retained while the default output setting references the tree; the grant is released only after no remaining references require it. |
+
+Record device model, Android build, provider/package, app commit, exact output type and result. Use synthetic files only; do not include folder URI, filenames or document contents in logs/screenshots.
