@@ -201,4 +201,45 @@ class ResearchContractsTest {
             ResearchSourceFactory.fromReviewedDraft(ResearchShareDraft("text"), -1L)
         }
     }
+
+    @Test
+    fun rejectsOversizedUntrustedShareBeforeStringConversion() {
+        val oversizedText = object : CharSequence {
+            override val length: Int = ResearchSourceValidator.MAX_EXCERPT_CHARS + 1
+            override fun get(index: Int): Char = throw AssertionError("Oversized text must not be copied.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("Oversized text must not be copied.")
+            override fun toString(): String = throw AssertionError("Oversized text must not be copied.")
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedCharSequences(oversizedText)
+        }
+    }
+
+    @Test
+    fun rejectsOversizedUntrustedShareTitleBeforeStringConversion() {
+        val oversizedTitle = object : CharSequence {
+            override val length: Int = ResearchSourceValidator.MAX_TITLE_CHARS + 1
+            override fun get(index: Int): Char = throw AssertionError("Oversized title must not be copied.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("Oversized title must not be copied.")
+            override fun toString(): String = throw AssertionError("Oversized title must not be copied.")
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedCharSequences("bounded text", oversizedTitle)
+        }
+    }
+
+    @Test
+    fun acceptsBoundedUntrustedCharSequencesAndPreservesSupplementaryUnicode() {
+        val draft = ResearchShareDraft.fromUntrustedCharSequences(
+            text = StringBuilder("Selected passage 📚"),
+            title = StringBuilder("Research title")
+        )
+
+        assertEquals("Selected passage 📚", draft.text)
+        assertEquals("Research title", draft.title)
+    }
 }
