@@ -99,3 +99,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Checks:** locked dependency verification, Android build, JVM tests, Android lint, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped and is not counted as a pass.
 - **Artifact:** `forma-debug-apk`, artifact ID `18219392969`, produced from this exact head. This is a debug build, not production-signed. The prior Galaxy A07 acceptance was performed on the same application-code commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; the intervening `c8ec...` changes were documentation-only.
 - **Physical-device report:** Founder-reported Galaxy A07 ATP-025 selected-text import and whole-page rejection passed; ATP-026 disclosure/cancel and external search handoff passed. Android/Chrome versions were not recorded. Galaxy A33 and broader Study/Work/accessibility/lifecycle acceptance remain outstanding.
+
+## PR #95 — pre-copy bounds for Android research Sharesheet text
+
+- **Finding:** FormaResearchImportPolicy converted untrusted CharSequence extras to String before enforcing the 16,000-character bound in direct-text and duplicate-EXTRA_TEXT paths.
+- **Correction:** Check CharSequence.length before conversion. Existing UTF-16, UTF-8 byte, control-character, and payload validation remains in force after the bounded conversion.
+- **Regression tests:** Oversized CharSequence fixtures throw from toString(); direct and duplicate-extra paths must return OVERSIZED_TEXT without converting the input.
+- **Commits:** 1972db7ec1062196c39ece63be8413ccc196eeaf, 325886e1ade861050ba5b575f201c9bd424a94bf, ae6d2f7cd8b9387ac6d78bacfd4cbefbf992fc58.
+- **Verification:** No exact-head workflow run has been returned for the latest implementation/documentation head. Android CI #1576 passed on the preceding head and does not verify these changes. No new test result is claimed.
+- **Physical-device status:** Study/Work selection, broader accessibility/lifecycle/theme checks and Galaxy A33 acceptance remain outstanding.
