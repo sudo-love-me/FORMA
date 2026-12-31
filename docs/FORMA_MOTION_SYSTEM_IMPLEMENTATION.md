@@ -239,7 +239,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
 - M16's current File Toolkit is an Android Compose `AlertDialog` controlled by `fileToolkitOpen`, not an in-layout panel; retain the existing dialog interaction rather than replacing its structure solely to add a custom transition. M19 currently has a preview and annotation section but no independently toggled tool-panel state; its existing note-preview overlay is already animated. Do not invent new panel state to claim these placements complete.
 - Motion-policy platform settings reads and observer registration fail closed to static UI if Android settings access is unavailable; CI #1662 passed against `14c23f51efa92d9d06da1485ed3f8d03909fa558`.
-- M14's selected-slide preview transition is implemented in the next batch and must be verified against its own exact commit SHA.
+- M14's selected-slide preview transition is committed as `7b8eb78f38c1b6c6db90a6f59850bda24e9ada7a`; CI #1663 is pending against this exact SHA.
 - The Android SAF picker is system-owned and cannot be animated internally by FORMA.
 - Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
 
