@@ -507,39 +507,40 @@ Record the Android provider/package, device model, Android build, app commit, ex
 
 
 
-## ATP-025 — Controlled research source import (Galaxy A07 / A33)
+## ATP-025 — Canonical Research Online Sharesheet import (Galaxy A07 / A33)
 
-**Purpose:** Verify browser-to-FORMA text sharing, explicit preview/confirmation, URL-only handling and transient retention. This test does not validate AI synthesis; the local inference integration is not configured.
+**Purpose:** Verify browser-to-FORMA sharing through the single MainActivity receiver, explicit source preview/confirmation, session inbox delivery, URL-only handling and transient retention. This test does not validate AI synthesis; local inference remains unconfigured.
 
 **Preconditions**
-- Install the debug APK built from the exact PR #95 application-code head recorded in the verification log.
+- Install the debug APK built from the exact combined PR #95 head recorded in the verification log.
 - Record device model/variant, Android version/build, browser name/version and available storage.
 - Use a non-sensitive public article. Do not share personal, financial, account or private document content.
 
 **Steps**
 1. Open the browser and search for a non-sensitive public topic.
 2. Open an article and use the browser's Share action.
-3. Check whether **FORMA** appears as a share target for the browser's shared content.
-4. Select FORMA. Confirm that the import screen shows the source title/URL when supplied and a bounded text preview.
-5. Confirm the source for the temporary session. Verify the screen states that local AI generation is not configured.
-6. Close the import screen. Launch FORMA again and verify that the imported text is not retained.
-7. Repeat with a URL-only share. Verify FORMA does not open/download the page and explains that selected page text must be shared.
-8. Repeat once with the device offline, using a previously copied synthetic text payload only if the browser supports sharing it offline. Confirm that import itself does not require network access.
+3. Confirm FORMA appears exactly once as a share target.
+4. Select FORMA. Verify MainActivity opens Research Online and displays the incoming title/HTTPS URL metadata when supplied and a bounded text preview.
+5. Tap **Discard**. Verify the source is not added to the session inbox.
+6. Repeat the share, review the preview, and tap **Add to inbox**. Verify the source appears in the Research Online session inbox.
+7. Close Research Online, reopen it, and verify the session-only source is no longer present after the workspace session has ended.
+8. Repeat with a URL-only share. Verify FORMA treats the HTTPS link as metadata only and does not open/download it.
+9. Repeat once with the device offline, using a previously copied synthetic text payload only if the browser supports sharing it offline. Confirm import itself does not require network access.
 
 **Expected**
-- Browser/share integration exposes FORMA for `ACTION_SEND` + `text/plain` with bounded text in `EXTRA_TEXT` and/or text-only ClipData. ClipData is accepted only when it has 1–4 text items, no URI or nested Intent, and any duplicate `EXTRA_TEXT` exactly matches the combined ClipData text.
-- Valid selected text is previewed and is not used before confirmation.
-- URL-only content is never fetched.
-- ClipData containing URI, nested Intent, null/non-text items, more than four items, conflicting duplicate text, or oversized text fails closed with a non-sensitive message.
-- Closing the activity discards the temporary content; no history or recovery copy appears.
-- No source text, title, URL or prompt appears in Android logs.
-- The app has no `INTERNET` permission for this feature.
+- Exactly one FORMA target is exposed for `ACTION_SEND` + `text/plain`; it is MainActivity.
+- The receiver accepts bounded `EXTRA_TEXT` or text-only ClipData (1–4 items). If both are supplied, their text must match exactly.
+- ClipData with URI, nested Intent, null/non-text items, more than four items, conflicting duplicate text, or oversized content fails closed.
+- Text is limited to 16,000 UTF-16 code units and 40 KiB UTF-8; malformed Unicode and unsupported control characters are rejected.
+- Valid text is previewed before use. Discard leaves the inbox unchanged; explicit confirmation adds the source to the session inbox.
+- URL-only content is never fetched. Closing the workspace session discards its transient sources.
+- No source text, title, URL or prompt appears in Android logs. The app has no `INTERNET` permission for this feature.
 
 **Record**
 - Exact device/browser versions.
-- Whether FORMA appeared in the Sharesheet.
+- Whether FORMA appeared exactly once in the Sharesheet.
 - Whether the share included ClipData or URI/stream extras, if observable through approved diagnostics.
-- Whether preview, confirm, discard and URL-only flows behaved as expected.
+- Whether preview, discard, add-to-inbox, session discard and URL-only flows behaved as expected.
 - Any crash, rejection, truncation or accessibility issue.
 
 **Pass condition:** all expected behavior is observed. Plain-text-only ClipData may be accepted under the strict item-count and size limits above. Any URI, stream, nested Intent, mixed payload, conflicting text or invalid item remains rejected. No URI is opened or fetched.
