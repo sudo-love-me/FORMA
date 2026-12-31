@@ -123,3 +123,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **CI failure:** [Android CI run #1759](https://github.com/sudo-love-me/FORMA/actions/runs/52979207292) failed one JVM test, `createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit`. Compilation and dependency vulnerability checks passed; the test expected 1,023 output characters despite the independent 255 UTF-16 code-unit output cap. Because the test input filled that output cap before reaching the scan boundary, it did not exercise the intended condition.
 - **Correction:** replaced the fixture prefix with 1,023 unpaired high surrogates, followed by a valid surrogate pair crossing the scan boundary. The expected result is the documented `FORMA-document` fallback. This reaches the scan boundary without filling the output buffer and fails against the old out-of-bound pair handling.
 - **Verification:** the corrected regression test is committed; exact-head Android CI is required before claiming the correction passes.
+
+## PR #97 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `a7604bcd5c307aa2130df8ced23a0445cf24f8b1` on `feature/default-output-directory`.
+- **Android CI:** [run #1765](https://github.com/sudo-love-me/FORMA/actions/runs/52979988684) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** combined integration with PR #96 and Galaxy A07/A33 SAF provider, persisted-grant, onboarding, export and restore acceptance remain pending. The corrected Unicode scan-boundary regression fixture passed on this exact head.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
