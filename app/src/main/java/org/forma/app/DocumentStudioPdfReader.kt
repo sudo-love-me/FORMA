@@ -87,6 +87,7 @@ internal fun DocumentStudioPdfReader(
     openToolkitOnLaunch: Boolean = false
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -378,6 +379,7 @@ internal fun DocumentStudioPdfReader(
                         uri = uri,
                         pageIndex = index,
                         selected = index == pageIndex,
+                        motionEnabled = motionEnabled,
                         onClick = { pageIndex = index }
                     )
                 }
@@ -391,10 +393,10 @@ private fun DocumentStudioPageThumbnail(
     uri: Uri,
     pageIndex: Int,
     selected: Boolean,
+    motionEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val motionEnabled = rememberFormaMotionEnabled()
     val borderWidth by animateDpAsState(
         targetValue = if (selected) 2.dp else 1.dp,
         animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
