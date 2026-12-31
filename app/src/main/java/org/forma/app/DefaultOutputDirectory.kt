@@ -172,8 +172,26 @@ internal object DefaultOutputDirectoryStore {
         }
     }
 
-    internal fun referencesTree(context: Context, uri: Uri): Boolean =
-        decryptStoredUri(context) == uri
+    fun hasStoredReference(context: Context): Boolean = try {
+        preferences(context).contains(encryptedUriKey)
+    } catch (_: Exception) {
+        true
+    }
+
+    internal fun referencesTree(context: Context, uri: Uri): Boolean {
+        val encrypted = try {
+            preferences(context).getString(encryptedUriKey, null)
+        } catch (_: Exception) {
+            return true
+        } ?: return false
+        val storedUri = try {
+            Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
+        } catch (_: Exception) {
+            // Preserve SAF grants while an encrypted reference exists but cannot be decrypted.
+            return true
+        }
+        return storedUri == uri
+    }
 
     private fun decryptStoredUri(context: Context): Uri? {
         val encrypted = try {
