@@ -69,3 +69,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
+
+## Draft PR #96 — FORMA motion system, exact current-head verification
+
+- **Workflow:** [Android CI run #1664](https://github.com/sudo-love-me/FORMA/actions/runs/52891097395)
+- **Verified commit:** `1a64ce3a1a49af392d800ad1db582997e5533971` on `feature/forma-motion-system`.
+- **Result:** passed — locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan. The optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled.
+- **Scope:** this run verifies the M14 implementation and documentation-only follow-up at the stated SHA. It does not verify later commits.
+- **Physical-device status:** Galaxy A07 and Galaxy A33 — Not Run. Emulator results are not physical-device acceptance.

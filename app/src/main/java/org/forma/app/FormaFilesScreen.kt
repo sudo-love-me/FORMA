@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.animateItem
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -417,15 +418,35 @@ internal fun FormaFilesScreen(
                 }
             }
             items(collectionDocuments, key = { it.uri }) { document ->
-                FormaFilesDocumentCard(
-                    document = document,
-                    isStarred = document.uri in starredDocuments,
-                    onOpen = { onOpenRecent(document) },
-                    onShare = { onShareDocument(document) },
-                    onToggleStar = { onToggleStar(document) },
-                    onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
-                    removeLabel = "Remove from collection"
-                )
+                Box(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.SHORT_DURATION_MS)
+                        } else {
+                            null
+                        },
+                        placementSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.SHORT_DURATION_MS)
+                        } else {
+                            null
+                        },
+                        fadeOutSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.MICRO_DURATION_MS)
+                        } else {
+                            null
+                        }
+                    )
+                ) {
+                    FormaFilesDocumentCard(
+                        document = document,
+                        isStarred = document.uri in starredDocuments,
+                        onOpen = { onOpenRecent(document) },
+                        onShare = { onShareDocument(document) },
+                        onToggleStar = { onToggleStar(document) },
+                        onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
+                        removeLabel = "Remove from collection"
+                    )
+                }
             }
         }
 

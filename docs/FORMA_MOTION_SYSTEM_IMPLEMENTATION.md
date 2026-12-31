@@ -95,6 +95,8 @@ Centralise the motion policy and make it available to all selected placements.
 
 ### M03–M06: navigation and browsing
 
+M05 collection document cards use LazyColumn's item animation support with the existing stable document-URI keys. Enter, exit and placement motion is bounded to visible lazy items and is disabled when the shared platform motion policy is off. This does not change collection membership, file access, removal semantics or source-file persistence.
+
 - M03: transition between study-set selection and detail without losing library state or the selected set.
 - M04: restrained featured-card/quick-tool entrance and press feedback; no staggered sequence that delays access.
 - M05: contextual collection browsing transitions; preserve current collection and scroll state where the existing screen supports it.
@@ -202,7 +204,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M02 | Sheets finite user-controlled 3D workbook-template carousel | Implemented; device validation pending |
 | M03 | Stable-ID keyed study-set library/detail content transition; detail content resolves from the animated target ID | Implemented; visual and state-retention validation pending |
 | M04 | Featured content transitions and restrained card/quick-tool press feedback | Implemented; device validation pending |
-| M05 | Stable collection-ID keyed detail title transition and animated referenced-item count; document-card list entrance/exit remains unchanged | Partial; large-list and scroll validation pending |
+| M05 | Stable collection-ID keyed detail title transition, animated referenced-item count, and stable-URI keyed LazyColumn document-card entrance/exit/placement transitions; animations are disabled under the shared reduced-motion policy | Implemented; large-list, scroll and device validation pending |
 | M06 | Files list/grid content visibility transition and animated toggle label | Implemented; scroll/large-list behaviour needs device validation |
 | M07 | Scan Studio Toolkit/Library transition | Implemented through existing transition with shared policy |
 | M08 | Camera capture/save status transitions plus an animated indeterminate busy indicator driven by the actual capture/save busy state; shutter initiation remains immediate | Implemented; device validation pending |
