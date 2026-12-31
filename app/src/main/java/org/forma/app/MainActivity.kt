@@ -5,6 +5,7 @@ import org.forma.app.sheets.Workbook
 import org.forma.app.sheets.XlsxCodec
 import org.forma.app.sheets.XlsxExportVerifier
 
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.view.ViewTreeObserver
@@ -466,7 +467,7 @@ private fun rememberFormaImeVisibility(): Boolean {
 private fun rememberFormaPressState(): FormaPressState {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val motionEnabled = rememberFormaMotionEnabled()
+    val motionEnabled = ValueAnimator.areAnimatorsEnabled()
     val scale by animateFloatAsState(
         targetValue = if (motionEnabled && isPressed) FormaMotion.PRESSED_SCALE else 1f,
         animationSpec = if (motionEnabled) {
