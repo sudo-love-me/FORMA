@@ -72,6 +72,14 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 
 ## Draft PR #96 — FORMA motion system, exact current-head verification
 
+- **Workflow:** [Android CI run #1673](https://github.com/sudo-love-me/FORMA/actions/runs/52899384167)
+- **Verified commit:** `ed0b71917369aa988b36b42247f82130f95636d7` on `feature/forma-motion-system`.
+- **Result:** passed — dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test.
+- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. The separate dependency vulnerability review and OSV scan passed.
+- **Current physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Emulator testing is not physical-device acceptance.
+- **Scope note:** the next shared-motion-provider and navigation-consistency batch is not included in this run and requires its own exact-head CI verification.
+
+
 - **Workflow:** [Android CI run #1664](https://github.com/sudo-love-me/FORMA/actions/runs/52891097395)
 - **Verified commit:** `1a64ce3a1a49af392d800ad1db582997e5533971` on `feature/forma-motion-system`.
 - **Result:** passed — locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan. The optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled.

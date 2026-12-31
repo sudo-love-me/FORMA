@@ -5,7 +5,6 @@ import org.forma.app.sheets.Workbook
 import org.forma.app.sheets.XlsxCodec
 import org.forma.app.sheets.XlsxExportVerifier
 
-import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.view.ViewTreeObserver
@@ -468,7 +467,7 @@ private fun rememberFormaImeVisibility(): Boolean {
 private fun rememberFormaPressState(): FormaPressState {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val motionEnabled = ValueAnimator.areAnimatorsEnabled()
+    val motionEnabled = rememberFormaMotionEnabled()
     val scale by animateFloatAsState(
         targetValue = if (motionEnabled && isPressed) FormaMotion.PRESSED_SCALE else 1f,
         animationSpec = if (motionEnabled) {
@@ -576,13 +575,15 @@ private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Comp
         onPrimaryContainer = Color(0xFFFFDBCC)
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
-    ) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) darkColors else lightColors,
-            content = content
-        )
+    FormaMotionProvider {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
+        ) {
+            MaterialTheme(
+                colorScheme = if (darkTheme) darkColors else lightColors,
+                content = content
+            )
+        }
     }
 }
 
@@ -2069,12 +2070,17 @@ private fun FormaWorkspace(
                                 val slotWidth = maxWidth / tabCount
                                 val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
                                 val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
+                                val motionEnabled = rememberFormaMotionEnabled()
                                 val pillOffset by animateDpAsState(
                                     targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.78f,
-                                        stiffness = 420f
-                                    ),
+                                    animationSpec = if (motionEnabled) {
+                                        spring(
+                                            dampingRatio = 0.78f,
+                                            stiffness = 420f
+                                        )
+                                    } else {
+                                        tween(durationMillis = 0)
+                                    },
                                     label = "navigation-selection-glide"
                                 )
                                 Box(
@@ -2093,16 +2099,22 @@ private fun FormaWorkspace(
                                         val pressState = rememberFormaPressState()
                                         val selectionScale by animateFloatAsState(
                                             targetValue = if (isSelected) 1f else 0.96f,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.76f,
-                                                stiffness = 520f
-                                            ),
+                                            animationSpec = if (motionEnabled) {
+                                                spring(
+                                                    dampingRatio = 0.76f,
+                                                    stiffness = 520f
+                                                )
+                                            } else {
+                                                tween(durationMillis = 0)
+                                            },
                                             label = "navigation-item-scale"
                                         )
                                         val iconTint by animateColorAsState(
                                             targetValue = if (isSelected) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            animationSpec = tween(durationMillis = 180),
+                                            animationSpec = tween(
+                                                durationMillis = if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0
+                                            ),
                                             label = "navigation-icon-tint"
                                         )
                                         Column(

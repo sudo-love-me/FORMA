@@ -13,8 +13,12 @@ class FormaMotionSpecTest {
         assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 0f, 1f, 1f))
         assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, 0f, 1f))
         assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, 1f, 0f))
+        assertFalse(FormaMotionPolicy.isAnimationEnabled(true, -1f, 1f, 1f))
+        assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, -1f, 1f))
+        assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, 1f, -1f))
         assertFalse(FormaMotionPolicy.isAnimationEnabled(true, Float.NaN, 1f, 1f))
         assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, Float.POSITIVE_INFINITY, 1f))
+        assertFalse(FormaMotionPolicy.isAnimationEnabled(true, 1f, 1f, Float.NEGATIVE_INFINITY))
     }
 
     @Test

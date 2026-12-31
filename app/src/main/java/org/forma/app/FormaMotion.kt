@@ -22,11 +22,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -61,8 +63,24 @@ internal object FormaMotionPolicy {
  * reduced-motion accessibility preference; this policy remains intentionally
  * extensible.
  */
+private val LocalFormaMotionEnabled = staticCompositionLocalOf { false }
+
+/**
+ * Installs one screen-tree motion policy observer for the whole FORMA UI.
+ * Descendants read the same state, avoiding one ContentObserver per card or
+ * status label while keeping policy updates live and disposal deterministic.
+ */
 @Composable
-internal fun rememberFormaMotionEnabled(): Boolean {
+internal fun FormaMotionProvider(content: @Composable () -> Unit) {
+    val motionEnabled = rememberPlatformFormaMotionEnabled()
+    CompositionLocalProvider(LocalFormaMotionEnabled provides motionEnabled, content = content)
+}
+
+@Composable
+internal fun rememberFormaMotionEnabled(): Boolean = LocalFormaMotionEnabled.current
+
+@Composable
+private fun rememberPlatformFormaMotionEnabled(): Boolean {
     val context = LocalContext.current
     var motionEnabled by remember(context) {
         mutableStateOf(isFormaMotionEnabled(context))

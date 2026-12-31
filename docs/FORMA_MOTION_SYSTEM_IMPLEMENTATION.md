@@ -192,7 +192,8 @@ Record exact device model, Android version, build/commit, steps, observed result
 
 ### Shared foundation
 - Shared timing tokens and motion-enabled policy are implemented.
-- The policy observes Android animator-duration, transition-animation and window-animation scales, and unregisters its content observer when the composition is disposed. Settings-read or observer-registration failures fail closed to non-animated UI; observer cleanup is guarded so provider failures do not crash composition disposal.
+- A single root-level `FormaMotionProvider` observes Android animator-duration, transition-animation and window-animation scales for the FORMA UI tree. Descendant screens, status labels and press-feedback controls read the same composition-local policy rather than registering duplicate observers. The observer is unregistered when the root provider leaves composition. Settings-read or observer-registration failures fail closed to non-animated UI; observer cleanup is guarded so provider failures do not crash disposal.
+- Bottom-navigation pill position, item scale, icon tint and press feedback all use the shared policy; when motion is disabled they settle immediately.
 - Destination entry transitions, operation-status transitions and a reusable finite 3D carousel are implemented.
 - Motion never triggers or gates business operations.
 - No third-party motion dependency, Android permission or network capability was added.
@@ -228,7 +229,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M27 | Existing document-tool operation status now uses the shared animated status component for actual busy and result-state changes; processing and save operations remain independent of animation completion | Implemented for the generic export tool; other tools retain their existing screen-specific transitions |
 
 ### Automated verification status
-- Unit tests cover shared motion-policy timing/scale handling and finite carousel selection bounds.
+- Unit tests cover shared motion-policy timing/scale handling (including negative, non-finite and zero scale values) and finite carousel selection bounds.
 - CI #1672 passed against the exact current feature-branch head before this documentation-only update: `55403d49ad113fcb010b9ee052bddf3167160b5a`.
 - CI #1672 completed successfully for dependency vulnerability review, OSV dependency vulnerability scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, and emulator install/launch.
 - The dependency-review prerequisite job was skipped because the repository dependency-graph prerequisite is not enabled; the separate dependency vulnerability review and OSV scan both passed.
