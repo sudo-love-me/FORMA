@@ -9,7 +9,7 @@ The founder approved an optional, user-selected default output directory for FOR
 - The user selects a folder through Android's Storage Access Framework (SAF) directory picker.
 - Supported Android create-document dialogs request that Android open at the selected folder. The user still confirms the filename and destination in the system picker.
 - If the folder grant is missing or revoked, the create-document contract omits the initial URI and Android's normal save picker is used.
-- Existing files opened for editing continue to save through their existing selected document URI. The default folder is for new files and separate generated/exported copies.
+- Existing files opened for editing continue to save through their existing selected document URI. The default folder is for new files and separate generated/exported copies. The backup restore destination picker also starts at this folder when the provider supports the initial-location hint.
 - FORMA does not move existing files or write an export silently in the background.
 
 Android providers may ignore an initial-location hint. The UI therefore describes the behaviour as applying to supported save dialogs, not as a guarantee that every provider opens the folder.
@@ -21,8 +21,8 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 - FormaCreateDocumentContract creates the normal ACTION_CREATE_DOCUMENT intent, supplies a bounded/sanitized title, and adds DocumentsContract.EXTRA_INITIAL_URI only on API 26+ when the persisted read/write grant is present.
 - LocalFormaDefaultOutputDirectory supplies the active folder to document-producing screens without duplicating preference or permission logic.
 - The default folder is applied to the main text/DOCX/CSV/XLSX/Slides save flows, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing Studio, PDF Signature Studio, generic document tools, PDF Reader exports, and backup export.
-- Settings lets the user replace or clear the folder. A stale encrypted reference is visible as unavailable and can be cleared without guessing or releasing an unknown grant.
-- SafTreeStore and DefaultOutputDirectoryStore share SAF tree grants safely: the read-only in-app browser must not revoke write access when the same tree is also the explicit default output folder, and grant cleanup must respect both stores.
+- Settings lets the user replace or clear the folder. A stale reference is visible as unavailable. If the URI can be decrypted, the setting can be cleared and the grant safely reconciled; if the Keystore cannot identify it, clearing fails closed rather than releasing an unknown grant.
+- SafTreeStore and DefaultOutputDirectoryStore share SAF tree grants safely: the read-only in-app browser must not revoke write access when the same tree is also the explicit default output folder. When the default-output reference is removed but the browser/recent-document/collection still needs the tree, cleanup downgrades the grant to read-only; when no references remain, the grant is released.
 
 ## Security and failure handling
 
@@ -40,7 +40,7 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 
 Automated coverage:
 - JVM tests verify filename sanitization, control-character removal, fallback names and maximum title length.
-- Android instrumentation tests verify the create-document intent action/type/title, no initial URI when none is configured, cancellation parsing, success URI parsing and rejection of malformed MIME input.
+- Android instrumentation tests verify create-document and directory-picker intent actions/flags, no initial URI when none is configured or a grant is not persisted, cancellation/result parsing, content/tree URI boundaries and strict MIME validation.
 - Exact-head Android CI must pass build, JVM tests, lint, instrumentation and emulator install/launch checks.
 
 Physical-device acceptance is still required on Galaxy A07 and A33:
