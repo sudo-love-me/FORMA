@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import android.animation.ValueAnimator
+import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -25,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -39,11 +39,18 @@ internal object FormaMotionPolicy {
     const val STANDARD_DURATION_MS = 240
     const val EMPHASIS_DURATION_MS = 320
 
-    fun isAnimationEnabled(platformAnimatorsEnabled: Boolean): Boolean =
-        platformAnimatorsEnabled
+    fun isAnimationEnabled(
+        platformAnimatorsEnabled: Boolean,
+        animatorDurationScale: Float,
+        transitionAnimationScale: Float,
+        windowAnimationScale: Float
+    ): Boolean {
+        return platformAnimatorsEnabled &&
+            animatorDurationScale.isFinite() && animatorDurationScale > 0f &&
+            transitionAnimationScale.isFinite() && transitionAnimationScale > 0f &&
+            windowAnimationScale.isFinite() && windowAnimationScale > 0f
+    }
 }
-
-internal val LocalFormaMotionEnabled = staticCompositionLocalOf { true }
 
 /**
  * Observes Android's animator and transition animation settings for the lifetime
@@ -57,14 +64,14 @@ internal val LocalFormaMotionEnabled = staticCompositionLocalOf { true }
 internal fun rememberFormaMotionEnabled(): Boolean {
     val context = LocalContext.current
     var motionEnabled by remember(context) {
-        mutableStateOf(FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled()))
+        mutableStateOf(isFormaMotionEnabled(context))
     }
 
     DisposableEffect(context) {
         val resolver = context.contentResolver
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                motionEnabled = FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
+                motionEnabled = isFormaMotionEnabled(context)
             }
         }
 
@@ -86,6 +93,31 @@ internal fun rememberFormaMotionEnabled(): Boolean {
     }
 
     return motionEnabled
+}
+
+private fun isFormaMotionEnabled(context: Context): Boolean {
+    val resolver = context.contentResolver
+    val animatorScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    )
+    val transitionScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.TRANSITION_ANIMATION_SCALE,
+        1f
+    )
+    val windowScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.WINDOW_ANIMATION_SCALE,
+        1f
+    )
+    return FormaMotionPolicy.isAnimationEnabled(
+        platformAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
+        animatorDurationScale = animatorScale,
+        transitionAnimationScale = transitionScale,
+        windowAnimationScale = windowScale
+    )
 }
 
 /**
