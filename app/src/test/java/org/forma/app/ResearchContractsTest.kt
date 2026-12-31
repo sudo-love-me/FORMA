@@ -31,6 +31,43 @@ class ResearchContractsTest {
     }
 
     @Test
+    fun acceptsValidSupplementaryUnicodeInQueriesAndSourceText() {
+        val query = ResearchQuery("Explain this topic 📚")
+        assertTrue(query.text.endsWith("📚"))
+        val draft = ResearchShareDraft("A selected passage with an emoji 📚")
+        assertTrue(draft.text.endsWith("📚"))
+    }
+
+    @Test
+    fun rejectsMalformedUtf16InQueriesAndSharedText() {
+        assertThrows(IllegalArgumentException::class.java) { ResearchQuery("bad\uD800") }
+        assertThrows(IllegalArgumentException::class.java) { ResearchQuery("bad\uDC00") }
+        assertThrows(IllegalArgumentException::class.java) { ResearchShareDraft("bad\uD800") }
+        assertThrows(IllegalArgumentException::class.java) { ResearchShareDraft("text", "bad\uDC00") }
+    }
+
+    @Test
+    fun rejectsMalformedUtf16InSourceFields() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchSource(
+                UUID.randomUUID().toString(),
+                ResearchSourceOrigin.USER_PASTE,
+                title = "bad\uD800",
+                excerpt = "text",
+                receivedAtEpochMillis = 1L
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchSource(
+                UUID.randomUUID().toString(),
+                ResearchSourceOrigin.USER_PASTE,
+                excerpt = "bad\uDC00",
+                receivedAtEpochMillis = 1L
+            )
+        }
+    }
+
+    @Test
     fun acceptsHttpsSourceAndUserSharedText() {
         val source = ResearchSource(
             id = UUID.randomUUID().toString(),

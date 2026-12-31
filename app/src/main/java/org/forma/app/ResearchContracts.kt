@@ -14,6 +14,9 @@ data class ResearchQuery(val text: String) {
         require(text.isNotEmpty() && text.length <= MAX_QUERY_CHARS) {
             "Research query must contain 1 to $MAX_QUERY_CHARS characters."
         }
+        require(ResearchSourceValidator.hasWellFormedUtf16(text)) {
+            "Research query contains malformed Unicode text."
+        }
         require(text.none { Character.isISOControl(it) }) {
             "Research query contains unsupported control characters."
         }
@@ -64,7 +67,11 @@ internal object ResearchSourceValidator {
         }
         require(isValidLabel(source.title, MAX_TITLE_CHARS)) { "Research source title is invalid." }
         require(isValidLabel(source.publisher, MAX_PUBLISHER_CHARS)) { "Research source publisher is invalid." }
-        require(source.excerpt.length <= MAX_EXCERPT_CHARS && !containsUnsupportedControls(source.excerpt)) {
+        require(
+            source.excerpt.length <= MAX_EXCERPT_CHARS &&
+                hasWellFormedUtf16(source.excerpt) &&
+                !containsUnsupportedControls(source.excerpt)
+        ) {
             "Research source excerpt exceeds the supported limit or contains unsupported characters."
         }
         require(source.url != null || source.excerpt.isNotBlank()) {
@@ -103,7 +110,25 @@ internal object ResearchSourceValidator {
     private fun isValidLabel(value: String, maximumChars: Int): Boolean =
         value.length <= maximumChars &&
             value == value.trim() &&
+            hasWellFormedUtf16(value) &&
             !containsUnsupportedControls(value)
+
+    internal fun hasWellFormedUtf16(value: String): Boolean {
+        var index = 0
+        while (index < value.length) {
+            when {
+                Character.isHighSurrogate(value[index]) -> {
+                    if (index + 1 >= value.length || !Character.isLowSurrogate(value[index + 1])) {
+                        return false
+                    }
+                    index += 2
+                }
+                Character.isLowSurrogate(value[index]) -> return false
+                else -> index++
+            }
+        }
+        return true
+    }
 
     private fun containsUnsupportedControls(value: String): Boolean =
         value.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }
@@ -119,7 +144,9 @@ data class ResearchShareDraft(
         require(text.isNotBlank()) { "Shared research text is empty." }
         require(text.length <= ResearchSourceValidator.MAX_EXCERPT_CHARS) { "Shared research text exceeds the supported limit." }
         require(title.length <= ResearchSourceValidator.MAX_TITLE_CHARS) { "Shared research title exceeds the supported limit." }
-        require(!text.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }) {
+        require(ResearchSourceValidator.hasWellFormedUtf16(text)) { "Shared research text contains malformed Unicode." }
+        require(ResearchSourceValidator.hasWellFormedUtf16(title)) { "Shared research title contains malformed Unicode." }
+        require(!text.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' })
             "Shared research text contains unsupported control characters."
         }
         require(!title.any { Character.isISOControl(it) }) { "Shared research title contains unsupported control characters." }
