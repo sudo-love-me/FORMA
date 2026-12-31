@@ -575,7 +575,7 @@ internal fun FormaCameraCaptureScreen(
                     ) { Text("Create PDF · ${pages.size} pages") }
                 }
             }
-            Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            FormaMotionStatusText(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
