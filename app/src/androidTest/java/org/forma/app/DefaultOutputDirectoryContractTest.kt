@@ -76,6 +76,14 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun mimeTypeMustHaveAValidTypeAndSubtype() {
+        assertTrue(isValidCreateDocumentMimeType("application/vnd.forma.backup"))
+        assertFalse(isValidCreateDocumentMimeType("application/pdf; charset=utf-8"))
+        assertFalse(isValidCreateDocumentMimeType("application"))
+        assertFalse(isValidCreateDocumentMimeType("text /plain"))
+    }
+
+    @Test
     fun mimeTypeWithWhitespaceIsRejected() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val contract = FormaCreateDocumentContract()
