@@ -193,6 +193,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 ### Shared foundation
 - Shared timing tokens and motion-enabled policy are implemented.
 - A single root-level `FormaMotionProvider` observes Android animator-duration, transition-animation and window-animation scales for the FORMA UI tree. Descendant screens, status labels and press-feedback controls read the same composition-local policy rather than registering duplicate observers. The observer is unregistered when the root provider leaves composition. Settings-read or observer-registration failures fail closed to non-animated UI; observer cleanup is guarded so provider failures do not crash disposal.
+- Search placeholder shimmer and search-clear text fade now also read the shared policy; when platform motion is disabled, the shimmer is replaced with a static placeholder and the clear transition settles immediately. The infinite shimmer is not allowed to continue independently of the reduced-motion policy.
 - Bottom-navigation pill position, item scale, icon tint and press feedback all use the shared policy; when motion is disabled they settle immediately.
 - Destination entry transitions, operation-status transitions and a reusable finite 3D carousel are implemented.
 - Motion never triggers or gates business operations.

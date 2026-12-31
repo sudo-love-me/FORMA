@@ -592,7 +592,8 @@ private fun FormaSearchPlaceholder(
     text: String,
     animate: Boolean
 ) {
-    if (!animate) {
+    val motionEnabled = rememberFormaMotionEnabled()
+    if (!animate || !motionEnabled) {
         Text(
             text,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1000,9 +1001,12 @@ private fun FormaWorkspace(
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     var isSearchClearing by remember { mutableStateOf(false) }
+    val motionEnabled = rememberFormaMotionEnabled()
     val searchTextAlpha by animateFloatAsState(
         targetValue = if (isSearchClearing) 0f else 1f,
-        animationSpec = tween(durationMillis = FormaMotion.SEARCH_TEXT_FADE_MS),
+        animationSpec = tween(
+            durationMillis = if (motionEnabled) FormaMotion.SEARCH_TEXT_FADE_MS else 0
+        ),
         label = "search-clear-dissolve"
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }

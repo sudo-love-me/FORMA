@@ -85,3 +85,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Result:** passed — locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan. The optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled.
 - **Scope:** this run verifies the M14 implementation and documentation-only follow-up at the stated SHA. It does not verify later commits.
 - **Physical-device status:** Galaxy A07 and Galaxy A33 — Not Run. Emulator results are not physical-device acceptance.
+
+
+## Draft PR #96 — exact-head verification and reduced-motion consistency follow-up
+
+- **Workflow:** [Android CI run #1674](https://github.com/sudo-love-me/FORMA/actions/runs/52902246442)
+- **Verified commit:** `bfd03d84e1a503a4d3a39858abdf1926872f5802` on `feature/forma-motion-system`.
+- **Result:** passed — dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test.
+- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+- **Follow-up batch:** search placeholder shimmer and search-clear fade are now gated by the shared motion policy in the next commit. That new head requires its own CI run; no result is claimed here.
