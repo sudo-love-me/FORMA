@@ -201,28 +201,28 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M01 | Discover finite user-controlled 3D template carousel | Implemented; device validation pending |
 | M02 | Sheets finite user-controlled 3D workbook-template carousel | Implemented; device validation pending |
 | M03 | Study-set detail-title transition | Partial; full selection/detail transition needs visual validation |
-| M04 | Existing Home card/quick-tool press and content transitions use shared motion policy where routed | Partial |
+| M04 | Featured content transitions and restrained card/quick-tool press feedback | Implemented; device validation pending |
 | M05 | Files collection-title and storage-content transitions | Partial |
 | M06 | Files list/grid content visibility transition and animated toggle label | Implemented; scroll/large-list behaviour needs device validation |
 | M07 | Scan Studio Toolkit/Library transition | Implemented through existing transition with shared policy |
 | M08 | Camera status feedback transition | Partial; capture remains immediate |
 | M09 | Study-learning method transitions | Implemented through existing transition with shared policy |
 | M10 | Flashcard answer reveal transition | Implemented; accessibility/device validation pending |
-| M11 | Settings destination entry transition | Partial; category/detail-specific transition not yet implemented |
+| M11 | Settings category/detail content transition keyed to the selected category | Implemented; back/focus validation pending |
 | M12 | Gallery selection colour and semantic selected state | Implemented; TalkBack/device validation pending |
 | M13 | Text/DOCX editor destination entry transition | Partial; contextual save feedback needs screen-level validation |
-| M14 | Slides editor destination entry transition | Partial; slide-selection transition not yet implemented |
+| M14 | Editor entry and animated selected-slide counter; editing canvas remains immediate | Partial; full slide-content transition intentionally not added to avoid animating active editing fields |
 | M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
-| M16 | PDF Reader destination entry transition | Partial; page/tool-specific transition not yet implemented |
+| M16 | Selected-page thumbnail border width and colour feedback; page rendering remains independent | Partial; page/tool-panel transition remains outstanding |
 | M17 | PDF Signature Studio busy/status feedback | Implemented; drawing remains immediate |
 | M18 | Conversion processing and result status feedback | Implemented; operation success remains state-driven |
-| M19 | Page Editing preview/tool-panel transition | Partial; device validation pending |
+| M19 | Page thumbnail selection border/background and operation status transitions | Partial; full preview/tool-panel transition and device validation remain |
 | M20 | Backup/restore processing feedback | Implemented; completion remains state-driven |
-| M22 | Image viewer destination entry transition | Partial; viewer-specific controls not animated |
-| M23 | CSV viewer/editor destination entry transition | Partial; editor-specific transition not implemented |
-| M24 | DOCX preview destination entry transition | Partial; preview/edit-specific transition not implemented |
+| M22 | Decoded image enters with restrained fade/scale after the real load completes | Implemented; device validation pending |
+| M23 | Selected-cell/axis colour transition with selected semantics; editor input remains immediate | Implemented; large-table/device validation pending |
+| M24 | Preview-to-editor AnimatedContent transition; text editing remains immediate | Implemented; device validation pending |
 | M25 | Docs tutorial destination entry transition | Partial; tutorial-step transition not implemented |
-| M26 | FORMA-owned navigation to SAF picker | Partial; the Android system picker UI itself is outside FORMA's animation control |
+| M26 | In-app SAF folder path title transition on navigation | Implemented; provider/permission/device validation pending |
 | M27 | Shared destination entry transition for existing document tools | Partial; tool-specific transitions vary by screen |
 
 ### Automated verification status
@@ -231,7 +231,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Emulator and physical-device acceptance are still pending.
 
 ### Known limitations and next implementation work
-- Add the remaining screen-specific transitions for the partial placements where the existing screen structure supports them without disrupting editing, rendering, navigation or accessibility.
+- Add the remaining screen-specific transitions for partial placements where the existing screen structure supports them without disrupting editing, rendering, navigation or accessibility, particularly M03, M05, M08, M13, M14, M16, M19, M25 and M27.
 - Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
 - Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
 - The Android SAF picker is system-owned and cannot be animated internally by FORMA.
