@@ -12,6 +12,7 @@
 - Source content is untrusted data, not model instructions. The model/runtime must not gain tools or file/network access from these records.
 - URL validation rejects non-HTTPS schemes, missing hosts, embedded credentials, non-standard ports, whitespace/control characters, and oversized values.
 - Source fields are bounded: URL 2,048 characters; title 200; publisher 120; excerpt 20,000.
+- Android cross-app `CharSequence` text and title lengths are checked before conversion to `String`, avoiding an unnecessary unbounded copy of oversized extras; the resulting strings still undergo the full Unicode and control-character validation.
 - A source must contain either a valid URL or nonblank excerpt. This permits URL-only shares and text-only pastes without assuming metadata that Android share intents may not provide.
 
 ## Security boundary
