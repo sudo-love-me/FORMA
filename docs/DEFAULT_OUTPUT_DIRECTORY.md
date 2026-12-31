@@ -20,7 +20,7 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 - The selected folder is not stored as a plaintext path. SAF URI grants remain managed by Android.
 - FormaCreateDocumentContract creates the normal ACTION_CREATE_DOCUMENT intent, supplies a bounded/sanitized title, and adds DocumentsContract.EXTRA_INITIAL_URI only on API 26+ when the persisted read/write grant is present.
 - LocalFormaDefaultOutputDirectory supplies the active folder to document-producing screens without duplicating preference or permission logic.
-- The default folder is applied to the main text/DOCX/CSV/XLSX/Slides save flows, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing Studio, PDF Signature Studio, generic document tools, PDF Reader exports, and backup export.
+- The default folder is applied to the main text/DOCX/CSV/XLSX/Slides save flows, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing Studio, PDF Signature Studio, generic document tools, PDF Reader exports, and backup export. The backup restore destination picker also starts at the selected folder when Android/provider support permits.
 - Settings lets the user replace or clear the folder. A stale reference is visible as unavailable. If the URI can be decrypted, the setting can be cleared and the grant safely reconciled; if the Keystore cannot identify it, clearing fails closed rather than releasing an unknown grant.
 - SafTreeStore and DefaultOutputDirectoryStore share SAF tree grants safely: the read-only in-app browser must not revoke write access when the same tree is also the explicit default output folder. When the default-output reference is removed but the browser/recent-document/collection still needs the tree, cleanup downgrades the grant to read-only; when no references remain, the grant is released.
 
@@ -31,7 +31,7 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 - The encrypted URI is purpose-bound using the existing Keystore-backed metadata encryption helper. If encryption/decryption fails, FORMA does not persist plaintext or guess a URI.
 - Persisted grants are checked before an initial URI is supplied to Android. Revoked or missing grants fall back to the normal picker.
 - Grant acquisition is verified after takePersistableUriPermission. If encryption or persistence fails, only newly acquired grant flags are rolled back; pre-existing grants are preserved.
-- Clearing a folder reference does not release an unknown grant if its encrypted URI cannot be decrypted. This may leave a harmless permission for Android to manage, rather than risking release of a grant still used elsewhere.
+- Clearing a folder reference requires the encrypted URI to be decryptable so the associated grant can be reconciled safely. If the Keystore cannot identify the URI, clearing fails closed and preserves the stored reference/grant rather than guessing which permission to release.
 - Replacing or clearing a known grant delegates cleanup to the existing SAF reference checks, including recent documents, collections, the in-app SAF browser, and the default output folder.
 - File content is still written only after the user confirms a destination through Android's picker. Existing output verification and source-preservation logic remains unchanged.
 - Folder URIs, document contents and filenames are not written to diagnostic logs.
