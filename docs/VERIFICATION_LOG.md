@@ -80,3 +80,13 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Automated tests added:** JVM filename sanitization tests and Android instrumentation tests for create-document/tree-picker intents, missing-grant fallback, URI boundaries, cancellation/result parsing and MIME validation.
 - **Verification:** CI run #1700 initially failed compilation due to a duplicate declaration introduced while constructing the MIME validator; the source was replaced and reviewed. Subsequent runs were superseded by the final grant-lifecycle and URI-validation refinements. **Android CI #1716 passed against exact application-code SHA `0b65e1f66cca23329576e12f110af4d90429d9ba`** (run ID `52956919519`): locked dependency verification, Android debug build, JVM tests, Android lint, emulator instrumentation tests, emulator boot and app install/launch all passed. OSV dependency scan and dependency vulnerability review passed. The repository dependency-review prerequisite was skipped because the GitHub dependency graph prerequisite is not enabled. The later documentation-only update does not change application code. Physical-device acceptance on Galaxy A07 and A33 remains pending.
 - **Physical-device acceptance:** Galaxy A07 and A33 tests ATP-024–ATP-029 are pending.
+
+## Draft PR #97 — bounded create-document result URI validation
+
+- **PR:** [#97 — Add optional default output directory using Android SAF](https://github.com/sudo-love-me/FORMA/pull/97).
+- **Implementation commit:** `0d0d290e40756b24fb6c0adb89c9464ddb73eeb0` adds a shared validator for Android create-document result URIs. It requires a nonblank `content` URI with a nonblank authority, rejects values longer than 8,192 characters, and rejects ISO control characters.
+- **Regression-test commit:** `a3b45aa87e8d14d3711c4abb514df8df0b404bbb` adds Android instrumentation coverage for oversized and control-character-containing provider result URIs.
+- **Exact-head Android CI:** [run #1739](https://github.com/sudo-love-me/FORMA/actions/runs/52966567222) passed against `a3b45aa87e8d14d3711c4abb514df8df0b404bbb`. Android build, JVM tests, lint, emulator instrumentation, emulator install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. It is not counted as a pass.
+- **Physical-device acceptance:** Galaxy A07/A33 SAF provider and grant-lifecycle tests ATP-024–ATP-029 remain pending. CI does not establish provider-specific physical-device behaviour.
+- **Governance:** PR #97 remains open and draft. This evidence does not authorize merge or alter `main`.
