@@ -228,9 +228,9 @@ class MainActivity : ComponentActivity() {
     private fun readResearchShare(incoming: Intent?): ResearchShareDraft? {
         if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return null
         return try {
-            val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
-            val sharedTitle = incoming.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString().orEmpty()
-            ResearchShareDraft(text = sharedText, title = sharedTitle)
+            val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: return null
+            val sharedTitle = incoming.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
+            ResearchShareDraft.fromUntrustedCharSequences(sharedText, sharedTitle)
         } catch (_: Exception) {
             // Cross-app extras are untrusted and may have unexpected parcelable types.
             Toast.makeText(this, "The shared text is invalid or exceeds FORMA's research source limit.", Toast.LENGTH_LONG).show()
