@@ -1127,13 +1127,7 @@ private fun FormaFilesDocumentCard(
                             FormaSvgIcon("description", typeLabel, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
-                    Text(
-                        document.displayName,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Spacer(Modifier.weight(1f))
                     Box {
                         IconButton(onClick = { gridActionsExpanded = true }) {
                             FormaSvgIcon("more_vert", "File actions", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1170,6 +1164,13 @@ private fun FormaFilesDocumentCard(
                         }
                     }
                 }
+                Text(
+                    document.displayName,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     typeLabel,
                     style = MaterialTheme.typography.labelSmall,
