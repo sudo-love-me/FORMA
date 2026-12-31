@@ -1,0 +1,190 @@
+# FORMA Motion System — Implementation Specification
+
+**Status:** Founder-selected scope; implementation in progress  
+**Target platform:** Android (Jetpack Compose)  
+**Branch:** `feature/forma-motion-system`  
+**Scope:** 26 explicitly selected motion placements; M21 is intentionally excluded.
+
+## 1. Decision record and scope
+
+The founder selected the exact placements below and approved the interaction profile:
+
+- Carousel control: **user-controlled** (swipe and tap; no autoplay).
+- Integration scope: **selected placements plus consistency corrections**.
+- Quality direction: **smooth**, restrained, predictable, accessible motion.
+- M21: excluded. Do not add placements without a new founder decision.
+
+| ID | Screen | Approved placement |
+|---|---|---|
+| M01 | Discover | 3D template carousel |
+| M02 | Sheets | 3D workbook-template carousel |
+| M03 | Study Studio | Study-set selection/detail transition |
+| M04 | Home | Featured cards and quick tools |
+| M05 | Files | Collection browsing |
+| M06 | Files | List/grid switching |
+| M07 | Scan Studio | Toolkit/Library |
+| M08 | Camera | Capture and scan processing |
+| M09 | Study Studio | Learning-method transitions |
+| M10 | Study Studio | Flashcard answer reveal |
+| M11 | Settings | Category/detail |
+| M12 | Gallery | Media selection |
+| M13 | Text note and DOCX editors | Editor entry and contextual save feedback |
+| M14 | Slides Studio | Setup/editor and slide selection |
+| M15 | Sheets workbook editor | Toolbar/panel transitions |
+| M16 | PDF Reader | Page/tool transitions |
+| M17 | PDF Signature Studio | Signature workflow stages |
+| M18 | Conversion tools | Configuration/processing/result states |
+| M19 | Page Editing Studio | Preview/tool-panel transitions |
+| M20 | Backup and Restore | Operation state transitions |
+| M22 | Image viewer | Viewer entry and contextual controls |
+| M23 | CSV viewer/editor | Viewer/editor transitions |
+| M24 | DOCX preview | Preview/edit transition |
+| M25 | Docs tutorial | Tutorial step transitions |
+| M26 | SAF folder browser | Folder navigation |
+| M27 | Other document tools | Contextual transitions for real state changes only |
+
+This specification records selected UI motion and technical implementation boundaries. It does not approve new document engines, new persistence formats, cloud services, new permissions, or changes to existing data/security contracts.
+
+## 2. Shared motion system
+
+Implement a small, reusable motion layer using existing Compose dependencies and project conventions. Do not add a third-party animation dependency unless a concrete requirement cannot be met by the existing stack and the dependency is separately reviewed.
+
+### 2.1 Timing tokens
+
+Initial target ranges (tune only with measured interaction and accessibility evidence):
+
+- Micro feedback: 100–140 ms.
+- Short transitions: 160–200 ms.
+- Standard transitions: 220–280 ms.
+- Emphasis transitions: 300–380 ms.
+- Progress: driven by actual operation state/progress; never fabricated or time-based.
+
+Use decelerating easing for entering content, accelerating easing for exits, and smooth in/out easing for spatial changes. Press feedback may use a restrained spring but must settle promptly and must not alter hit targets.
+
+### 2.2 Reduced motion
+
+Centralise the motion policy and make it available to all selected placements.
+
+- Respect Android animator duration scaling and the Compose/platform animation scaling APIs supported by the project's pinned Compose version.
+- When motion is disabled or reduced, remove perspective and significant translation/scale; use immediate state changes or a brief opacity-only fallback.
+- Preserve all functionality, focus, semantics, selection and operation feedback without animation.
+- Do not claim Android animator duration scale is a complete user reduced-motion accessibility preference. Keep the policy extensible for a dedicated in-app preference if separately approved.
+- Never make save, capture, conversion, backup, restore, navigation or other business operations depend on animation completion.
+
+### 2.3 Consistency and lifecycle
+
+- Use semantic design-system tokens; preserve the existing FORMA palette, including rust. Do not create a separate motion colour palette.
+- Support light/dark themes and existing contrast requirements.
+- Keep animation state bounded and screen-scoped. Avoid retaining Activity, Context, SAF provider or document references in long-lived animation objects.
+- Cancel or settle animations safely when a screen leaves composition, lifecycle changes, or a gesture is interrupted.
+- Avoid animating high-frequency editor content, text input, canvas strokes, signature paths, spreadsheet cells or PDF rendering.
+- Keep accessibility semantics stable; expose selection and state changes independently of visual motion.
+
+## 3. Placement behaviour
+
+### M01–M02: finite 3D template carousels
+
+- Use the existing template card composables and established template selection/navigation callbacks.
+- Show one primary centre card with restrained perspective/rotation/scale on adjacent cards.
+- Support tap and horizontal swipe. User controls movement; **no autoplay**.
+- Finite list only; first/last boundaries are explicit. No infinite wraparound.
+- Preserve selected item identity with stable keys. Selection changes only through valid user actions.
+- Provide a flat, non-perspective fallback under reduced motion and when layout constraints make the 3D treatment unsuitable.
+- Preserve vertical parent scrolling and accessible alternatives (TalkBack, keyboard/focus where supported).
+- Avoid repeated image decoding, excessive shadows, off-screen recomposition and unbounded gesture queues.
+
+### M03–M06: navigation and browsing
+
+- M03: transition between study-set selection and detail without losing library state or the selected set.
+- M04: restrained featured-card/quick-tool entrance and press feedback; no staggered sequence that delays access.
+- M05: contextual collection browsing transitions; preserve current collection and scroll state where the existing screen supports it.
+- M06: list/grid transition preserves item identity, scroll position as far as the existing layout permits, and current selection.
+
+### M07–M12: scan, learning, settings and gallery
+
+- M07: refine Toolkit/Library state transition without changing tab semantics.
+- M08: capture feedback and processing-stage transitions; never delay shutter/capture initiation.
+- M09: learning-method transitions preserve the active study set and relevant method state.
+- M10: flashcard answer reveal is explicit, repeat-safe and accessible without animation.
+- M11: Settings category/detail navigation; preserve back behaviour and focus.
+- M12: gallery selection state must be communicated semantically, not by colour alone.
+
+### M13–M19: editors and document workflows
+
+- M13: gentle editor entry and contextual save feedback; typing and cursor movement remain immediate.
+- M14: Slides setup-to-editor and slide selection transitions; do not animate the editing canvas during direct manipulation.
+- M15: toolbar/panel transitions only; do not animate cell-by-cell workbook updates.
+- M16: PDF page/tool transitions; rendering and page navigation remain independent of transition completion.
+- M17: signature workflow stage transitions; drawing, dragging and signature capture remain immediate.
+- M18: configuration, review, processing, completion and failure states reflect actual operation state. Success appears only after output is fully written and verified by the existing workflow.
+- M19: page preview/tool-panel transitions; preserve the original source on operation failure.
+
+### M20, M22–M27: operations and remaining tools
+
+- M20: backup/restore transitions are state-driven and reflect real progress. Do not invent percentages or imply completion before verification.
+- M22: image viewer entry and contextual controls; preserve pinch/zoom/pan responsiveness.
+- M23: CSV viewer/editor state changes; keep cell/text editing responsive.
+- M24: DOCX preview-to-edit transition; do not imply unsupported format compatibility.
+- M25: tutorial step transitions; controls and navigation remain immediately usable.
+- M26: SAF folder navigation; provider latency, permission outcomes and errors are represented as real states. Never infer raw filesystem paths from SAF URIs.
+- M27: apply only contextual transitions to actual state changes in the existing document tools. No blanket animation of every control or content update.
+
+## 4. Engineering approach
+
+1. Reinspect the current branch and exact source files before each implementation batch.
+2. Introduce the shared motion tokens/policy and reusable transition helpers first.
+3. Integrate M01–M06, then M07–M12, then M13–M19, then M20 and M22–M27.
+4. Keep each batch coherent and add tests alongside implementation.
+5. Finish with consistency, accessibility, lifecycle and regression review.
+6. Update traceability, project status, verification log and physical-device test plan with evidence.
+
+Use native Compose facilities (including `graphicsLayer` for perspective/rotation/scale where appropriate) where compatible with the project's pinned APIs. Avoid custom gesture handling that breaks nested scrolling or accessibility. Do not use animation callbacks to trigger business operations.
+
+## 5. Verification requirements
+
+Automated tests must cover, where applicable:
+
+- Motion token and policy behaviour, including disabled/reduced animation.
+- Carousel first/last bounds, swipe/tap selection, stable identity, repeated input and cancellation.
+- Reduced-motion flat fallback and semantic selection.
+- Navigation state retention and lifecycle cancellation.
+- Flashcard reveal repeat safety and accessible state.
+- Capture, editor, conversion, backup/restore and document-operation state transitions.
+- No animation-dependent success, persistence or destructive action.
+- Light/dark theme and large-font layouts.
+- Regression of existing screen navigation, editing, rendering and operation behaviour.
+
+CI results must be tied to the exact latest PR head SHA. A successful emulator/build run does not establish physical-device acceptance.
+
+## 6. Physical-device acceptance
+
+The physical-device batch must include Galaxy A07 and Galaxy A33 when available:
+
+- Portrait and landscape.
+- Large font/display scaling.
+- Android animation scale disabled and enabled.
+- TalkBack/focus navigation.
+- Rapid repeated carousel swipes and boundary behaviour.
+- Background/resume during transitions and active operations.
+- Editors, signature drawing, PDF viewing and large document workflows.
+- Reduced-motion fallback, visual stability and responsiveness.
+
+Record exact device model, Android version, build/commit, steps, observed result and any evidence. Do not claim a 60 Hz performance guarantee; treat frame pacing as a measured objective.
+
+## 7. Explicit exclusions and safety constraints
+
+- M21 is excluded.
+- No autoplay or infinite carousel.
+- No global navigation redesign or unselected motion placements.
+- No palette replacement; preserve rust and all existing semantic colours.
+- No new document engine, cloud service, permission, backend, network access or unrelated product feature.
+- No animation-dependent persistence, success state, transaction or destructive action.
+- No raw filesystem assumptions; retain SAF boundaries.
+- No sensitive data in diagnostics.
+- No unnecessary dependency.
+- No changes to `main`, merge, PR closure or ready-for-review action without founder authorisation.
+
+## 8. Current implementation status
+
+At the time this specification was added, the selected placement matrix and technical design were documented. Application implementation and test results must be reported only after the corresponding code is committed and verified. This document is not evidence that any placement is implemented.
+
