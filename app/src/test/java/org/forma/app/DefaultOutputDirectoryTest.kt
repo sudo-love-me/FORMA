@@ -5,6 +5,18 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
+    fun persistedGrantAcquisitionRequestsOnlyMissingFlags() {
+        val required = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val readOnly = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val writeOnly = android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+        assertEquals(writeOnly, missingPersistableGrantFlags(readOnly, required))
+        assertEquals(required, missingPersistableGrantFlags(0, required))
+        assertEquals(0, missingPersistableGrantFlags(required, required))
+    }
+
+    @Test
     fun createDocumentTitleRemovesPathSeparatorsAndControlCharacters() {
         assertEquals(
             "Quarterly_Report_final.docx",
