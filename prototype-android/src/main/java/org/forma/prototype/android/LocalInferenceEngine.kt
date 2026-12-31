@@ -211,10 +211,10 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 // cancellation can set the flag while the task is queued, only for the
                 // worker to clear it immediately before entering JNI.
                 val future: Future<*> = org.forma.prototype.EngineOperationQueue.submitBeforeClose(
-                    lifecycleLock = nativeHandleLock,
-                    isClosed = { closed },
-                    executor = executor,
-                    beforeSubmit = { nativeResetCancellation(handle) }
+                    nativeHandleLock,
+                    { closed },
+                    executor,
+                    { nativeResetCancellation(handle) }
                 ) {
                     try {
                         val result = operation()
