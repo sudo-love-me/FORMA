@@ -64,3 +64,13 @@ These controls are present on `main` through PR #69; its exact-head run #1148 pa
 - A revealed password is automatically remasked when the app receives the lifecycle `ON_STOP` event.
 - Password values are not stored in signing drafts or diagnostic logs; they remain transient in-memory values required by the active PDF operation.
 - Exported signed PDFs retain the supported encryption and permission state; real-device verification remains pending.
+
+
+## Optional default output folder
+
+- The default output folder is selected explicitly through Android SAF and is limited to that tree URI; no unrestricted storage permission is added.
+- FORMA requires and verifies the persisted read/write grant returned by Android before passing the folder as an initial location to supported create-document dialogs.
+- The tree URI is encrypted with the existing purpose-bound Android Keystore AES-GCM metadata key. It is not stored as a plaintext path and is not logged.
+- The user still confirms each filename and destination. Existing source documents are not moved, and edits to an existing document continue to use that document's selected URI.
+- Missing/revoked grants are not used as initial locations; the normal Android save picker remains available. Shared SAF grants are retained while either the read-only browser or default-output setting still references them.
+- See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md). Provider-specific behaviour and permission revocation require physical-device validation.
