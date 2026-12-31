@@ -264,6 +264,7 @@ internal object StudySetStore {
 
 @Composable
 internal fun StudyStudioScreen(onClose: () -> Unit) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sets by remember { mutableStateOf(emptyList<StudySet>()) }
@@ -510,7 +511,27 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) { answerVisible = !answerVisible }) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("CARD ${safeIndex + 1} OF ${selectedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
-                            Text(if (answerVisible) card.answer else card.prompt, style = MaterialTheme.typography.titleLarge)
+                            androidx.compose.animation.AnimatedContent(
+                                targetState = answerVisible,
+                                transitionSpec = {
+                                    if (motionEnabled) {
+                                        androidx.compose.animation.fadeIn(
+                                            androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                        ) togetherWith androidx.compose.animation.fadeOut(
+                                            androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                        )
+                                    } else {
+                                        androidx.compose.animation.EnterTransition.None togetherWith
+                                            androidx.compose.animation.ExitTransition.None
+                                    }
+                                },
+                                label = "flashcard-answer-reveal"
+                            ) { revealed ->
+                                Text(
+                                    if (revealed) card.answer else card.prompt,
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
                             Text(
                                 if (answerVisible) "Answer — tap to show the question" else "Question — tap to reveal the answer",
                                 style = MaterialTheme.typography.bodySmall,
