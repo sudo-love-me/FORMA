@@ -162,39 +162,47 @@ The roadmap is directional and contains no promised dates. A task checked off in
 
 ## 11. Documentation baseline and live PR status
 
-**Snapshot date:** 31 December 2026. **Main head at inspection:** `9961cf91cc9985afbb8c887c367714696ccc7340`.
+**Snapshot date:** 31 December 2026. **Current main:** `d19c4406949bb4bf0e54528e6487ad6d2f6166d5`.
 
-Nine PRs (#89–#97) were open and draft at the inspection point. Each branch was zero commits behind this main head; all reported mergeable without a Git conflict. These facts do not establish combined integration, product acceptance or physical-device acceptance.
+Nine PRs (#89–#97) were inspected and reconciled. PR #89 and PR #92 have been squash-merged after their applicable verification. The seven remaining open branches have been synchronized with current main using non-force merge commits and verified zero commits behind at the time of synchronization. The sync commits require new exact-head CI evidence before any merge.
 
-| PR | Scope | Exact head | Latest exact-head Android CI | Outstanding |
+### Completed merges
+
+| PR | Scope | Squash merge commit | Verification and boundary |
+|---|---|---|---|
+| #89 | Five-source project baseline and task reconciliation | `8c92b2d2e3901354b3daccaf69758505ed6e2b3b` | Documentation-only; no application code or dependency changes. |
+| #92 | Offline synthetic local-AI benchmark harness | `d19c4406949bb4bf0e54528e6487ad6d2f6166d5` | Exact-head CI #1775 passed. Test-only fixtures and aggregation; no production inference or runtime selection. |
+
+### Remaining open PRs
+
+| PR | Scope | Latest branch head after sync | Latest sync CI | Outstanding |
 |---|---|---|---|---|
-| #89 | Five-source governance and AI documentation baseline | `736b04c3bf69961815a22e26ee483264246bb0f3` | #1562 passed before the current reconciliation documentation changes; new exact-head run required | Source-index and live-status reconciliation; no application changes. |
-| #90 | Guided Study Path | `098b0853c828cc7335f8fdc11e49c1bc3408efab` | #1430 passed | Overlaps PR #96 Study screens and PR #97 verification documents. Founder-reported A07 checks do not establish A33 acceptance. |
-| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `35116f472de8f57e5532a9f4e73156b2797ac663` | #1598 passed | POC is developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. No production retrieval provider approved. |
-| #92 | Offline local-AI benchmark harness | `9111090f3fb200d29120702c396c584411912b09` | #1434 passed | Test-only synthetic fixtures/aggregation; no runtime inference or physical benchmark claim. No changed-file overlap with the other open PRs. |
-| #93 | Isolated llama.cpp Android prototype | `9e4a44c5aec456503bd1d21ec149a889936199fb` | #1766 passed | Emulator inference passed. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. Overlaps PR #91 Android CI. |
-| #94 | Research Online search handoff/source inbox | `cae51f978085512272c5a5679a93fe46a3fe0c15` | #1767 passed | Product-scope approval is unresolved against earlier cancellation wording and PR #91's narrower POC approval. Sharesheet receiver overlaps PR #95. |
-| #95 | FORMA AI Unified Home pilot shell | `ccccead016d73ae3821318d67757b94865f7d2c9` | #1768 passed | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Canonical receiver and product scope remain unresolved. |
-| #96 | Selected FORMA motion system | `25d25bdedd8fd789aa7d03d3c07e81c412ba68ba` | #1769 passed | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
-| #97 | Optional SAF default output directory | `92e125b355df954e7d9b0856f69f6e3064a5b4c9` | #1770 passed | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
+| #90 | Guided Study Path | `5280f21e283f9765360c72566affa0534153d2c2` | #1780 running | Overlaps PR #96 Study screens and PR #97 verification docs. Galaxy A07 acceptance reported; Galaxy A33 not established. |
+| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | Current branch includes follow-up docs-only reconciliation after run #1781 | New exact-head run required | POC is developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. |
+| #93 | Isolated llama.cpp Android prototype | `bc579454af66c474a446cc37e8ec7013178d1651` | #1782 running | Close-vs-load lifecycle state race corrected with regression assertions. Emulator inference passed on prior head. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
+| #94 | Research Online search handoff/source inbox | `9d03c1169b89edc626d293efcae8754e22f92d11` | #1783 running | Bounded browser-search and explicit selected plain-text import align with the recorded user-controlled direction. Duplicate Sharesheet receiver with PR #95 must be consolidated. |
+| #95 | FORMA AI Unified Home pilot shell | `cbf903eb18e110f99b4ab564a544d768199dfea4` | #1784 running | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Accepted content remains temporary/in-memory and is not delivered to PR #94's session inbox. |
+| #96 | Selected FORMA motion system | `ba07d5b1b1a9afa8cc044771123929b63676de98` | #1785 running | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
+| #97 | Optional SAF default output directory | `e1cacde274f8e7f2363ebce9950f2d082d133a2c` | Pending lookup after branch sync | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
 
-All listed successful runs passed the Android build, JVM tests, lint and emulator instrumentation/install/launch checks; dependency vulnerability review and OSV scan passed where included. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. Skipped is not a pass. See the live workflow run for the exact job list and any workflow-specific exceptions.
+Successful exact-head CI runs include Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan where applicable. The optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled; skipped is not a pass.
 
 ### Cross-PR reconciliation
 
-- PR #90/#96 share `StudyLearningWorkspace.kt` and `StudyStudioScreen.kt`, plus physical-device and verification documentation.
+- PR #90/#96 share Study Studio source files and verification documentation.
 - PR #91/#93 both change `.github/workflows/android-ci.yml`; PR #91/#97 share architecture, security/privacy, traceability and verification documents.
-- PR #94/#95 share `AndroidManifest.xml`, `FormaHomeScreen.kt` and `MainActivity.kt`. Both register Android `ACTION_SEND` / `text/plain` handling through different entry points; one canonical Sharesheet receiver is required.
+- PR #94/#95 share `AndroidManifest.xml`, `FormaHomeScreen.kt` and `MainActivity.kt`. Both register ACTION_SEND/text/plain handling through different entry points. One canonical Sharesheet receiver is required.
+- PR #95's dedicated import Activity confirms and discards source content in its own Activity memory. It does not deliver accepted content to PR #94's Research Online session inbox. This is an end-to-end integration gap, not merely a duplicate chooser entry.
 - PR #96/#97 share 12 files, including 10 application source files and two verification documents. Separate green CI runs do not verify the combined tree.
-- PR #92 has no changed-file overlap with the other eight open PRs and does not change production app code.
+- PR #92 was merged as isolated test-only work; this does not approve production AI inference or a retrieval provider.
 
-### Product-decision conflict
+### Product and network boundary
 
-The source index and earlier Source 5 status text recorded a cancellation of the in-app Research Online feature. Later PR #94/#95 descriptions assert founder approval for a browser-search handoff and explicit selected plain-text import. PR #91 records approval only for an isolated synthetic-data You.com MCP POC and states that production retrieval is not approved. The current evidence does not resolve whether the later PR #94/#95 workflow received a distinct founder approval. Treat the product scope as unresolved until an authoritative founder decision is recorded; do not merge or silently consolidate the two receiver implementations.
+The founder-directed direction is offline-first, online-second: bounded, user-consented public-source research for current facts, with any synthesis performed locally. This supersedes the earlier cancellation only for bounded, user-consented public-source retrieval. The initial Android workflow is user-driven external browser/search handoff and explicit selected plain-text import. Direct in-app provider retrieval, an Android network client, production provider selection, and production AI runtime integration remain unapproved. The isolated You.com MCP POC is developer-only and synthetic-data-only. Existing YouTube behavior remains unchanged.
 
 ### Delivery sequencing
 
-The next unimplemented Sheets parity item in `TASKS.md` is data validation and validation UI. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Follow `CONTRIBUTING.md`: finish the relevant integration/acceptance sequence, then create a fresh branch from updated `main`. Do not use stacked PRs.
+The next unimplemented Sheets parity item in `TASKS.md` is data validation and validation UI. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Finish PR #90/#96/#97 integration and acceptance first, then create a fresh Sheets branch from updated `main`. Do not use stacked PRs.
 
 ### Repository governance gaps
 

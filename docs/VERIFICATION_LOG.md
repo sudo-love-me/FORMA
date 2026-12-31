@@ -70,136 +70,71 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
 
-## Draft PR #96 — FORMA motion system, exact current-head verification
 
-- **Workflow:** [Android CI run #1673](https://github.com/sudo-love-me/FORMA/actions/runs/52899384167)
-- **Verified commit:** `ed0b71917369aa988b36b42247f82130f95636d7` on `feature/forma-motion-system`.
-- **Result:** passed — dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test.
-- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. The separate dependency vulnerability review and OSV scan passed.
-- **Current physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Emulator testing is not physical-device acceptance.
-- **Scope note:** the next shared-motion-provider and navigation-consistency batch is not included in this run and requires its own exact-head CI verification.
+## Historical PR #91 — hybrid online research architecture (superseded)
 
-
-- **Workflow:** [Android CI run #1664](https://github.com/sudo-love-me/FORMA/actions/runs/52891097395)
-- **Verified commit:** `1a64ce3a1a49af392d800ad1db582997e5533971` on `feature/forma-motion-system`.
-- **Result:** passed — locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan. The optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled.
-- **Scope:** this run verifies the M14 implementation and documentation-only follow-up at the stated SHA. It does not verify later commits.
-- **Physical-device status:** Galaxy A07 and Galaxy A33 — Not Run. Emulator results are not physical-device acceptance.
+- **Workflow:** [Android CI run #1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271)
+- **Exact PR head tested:** `8e29310c4f21453a6625afd2fd86dd3364b85da8` — documentation-only commit on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — strict dependency-lock verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, and emulator install/launch smoke test. OSV dependency vulnerability scan and dependency vulnerability review passed.
+- **Skipped:** optional GitHub Dependency Review prerequisite; repository Dependency Graph / workflow opt-in is unavailable. This is not counted as a pass. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** ADR-0011, hybrid research interaction and provider boundaries, threat scenarios THR-023–THR-027, and architecture/security/roadmap reconciliation. No application code, INTERNET permission, provider, credential, network client or runtime dependency was added.
+- **Physical-device status:** no physical-device test was required for this documentation-only PR. Existing AI/runtime physical-device evaluation remains outstanding.
+- **PR state:** open, draft and unmerged; `main` unchanged.
 
 
-## Draft PR #96 — exact-head verification and reduced-motion consistency follow-up
+## Draft PR #91 — latest exact-head verification
 
-- **Workflow:** [Android CI run #1674](https://github.com/sudo-love-me/FORMA/actions/runs/52902246442)
-- **Verified commit:** `bfd03d84e1a503a4d3a39858abdf1926872f5802` on `feature/forma-motion-system`.
-- **Result:** passed — dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test.
-- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
-- **Follow-up batch:** search placeholder shimmer and search-clear fade are now gated by the shared motion policy in the next commit. That new head requires its own CI run; no result is claimed here.
+- **Workflow:** [Android CI run #1490](https://github.com/sudo-love-me/FORMA/actions/runs/52648766749)
+- **Exact PR head tested:** `7544a66d655fd14091dfcb99ee2b5f348343c011` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — locked dependency verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, emulator install/launch smoke test, OSV scan and dependency vulnerability review.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** security threat register, research source traceability and exact-head verification reconciliation. Documentation only; no runtime or network behavior changed.
+- **PR state:** open, draft and unmerged; `main` unchanged.
 
+## Draft PR #91 — provider feasibility assessment exact-head verification
 
-## Draft PR #96 — exact-head verification and motion consistency follow-up
-
-- **Verified prior commit:** `bfd03d84e1a503a4d3a39858abdf1926872f5802`.
-- **Workflow:** [Android CI run #1674](https://github.com/sudo-love-me/FORMA/actions/runs/52902246442) passed dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch.
-- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
-- **Follow-up batch:** search placeholder shimmer and search-clear fade; Scan Studio navigation feedback; Image-to-PDF and PDF-to-Word settings-dialog transitions now follow the shared motion policy. This new commit requires its own exact-head CI run.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
-
-
-## Draft PR #96 — global workspace navigation motion consistency
-
-- **Baseline verified:** Android CI #1676 passed against `112cb89b8a74c59187a9e9f6d8e1da72678e154d`.
-- **Next batch:** the primary workspace bottom bar visibility, search-clear icon and primary-to-Scan Studio bottom-bar content transitions are gated by the shared motion policy. This commit requires exact-head CI before verification can be claimed.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+- **Workflow:** [Android CI run #1506](https://github.com/sudo-love-me/FORMA/actions/runs/52653638542)
+- **Exact PR head tested:** `c92ff346a7c309b60cff639f45f1af15fe052938` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — Android build, unit tests, lint, emulator boot, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV dependency vulnerability scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** provider feasibility assessment; documentation only. No application code, permission, runtime dependency or network behavior changed.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
+- **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
 
 
-## Draft PR #96 — corrected duplicate declaration and exact-head verification
+## Historical provider assessment — keyless search options (superseded; no integration)
 
-- **Workflow:** [Android CI run #1678](https://github.com/sudo-love-me/FORMA/actions/runs/52905761797)
-- **Verified commit:** `91f822c524b43e7ffec97539a49f33abab94edda` on `feature/forma-motion-system`.
-- **Result:** passed. This run verifies the correction removing the duplicate local motion-policy declaration that caused CI #1677 to fail compilation.
-- **Coverage:** dependency vulnerability review, OSV scan, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch smoke test passed. The optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
-- **Next batch:** expanded policy scale boundary tests are committed separately and require their own exact-head CI run.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+- **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
+- **Recommendation:** You.com keyless MCP is the leading candidate for a founder-approved limited POC, not a production provider. Its AUP/end-user terms and free-tier retention posture require explicit review.
+- **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
+- **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.
 
 
-## Draft PR #96 — carousel accessibility semantics batch
+## PR #91 — founder scope reconciliation
 
-- **Baseline:** CI #1679 passed against exact head `c6fb9dfc385bb8a87429ed4fad4f921f43717fd3` before this batch.
-- **Batch:** M01/M02 finite 3D carousel now exposes collection/item position semantics, a selected-item position description and bounded Previous item / Next item accessibility actions. No autoplay, infinite wraparound, template activation or navigation behaviour was added.
-- **Automated tests added:** finite accessibility navigation targets at first/last/single-item boundaries, invalid indices and empty collections.
-- **Verification:** this batch requires exact-head CI. No build or test result is claimed until that run completes.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. TalkBack, keyboard/focus, nested-scroll and visual validation remain in the consolidated device batch.
-- **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
+The founder cancelled Research Online and general web-search integration while directing that the existing YouTube functionality be retained. The PR is being re-scoped to preserve the local-AI architecture, bundled-model decision, runtime evaluation, and the separate YouTube security boundary. The hybrid-research ADR and provider-feasibility document are removed; architecture, roadmap, security and traceability references are reconciled. Historical CI runs above apply only to their recorded earlier commits. The revised head requires a new exact-head Android CI run; no prior run is carried forward as verification of this change.
 
 
-## Draft PR #96 — presentation preview reduced-motion consistency batch
+## PR #91 — isolated You.com MCP synthetic-data POC (2026-12-30)
 
-- **Baseline:** Android CI run #1680 passed against exact head `06f7aa45f17214bef9fe7350fbc2aa41694c34ae`.
-- **Batch:** M14 Slides selected-slide preview content and size transitions now use the shared motion policy and shared timing tokens. The static PDF export preview's entrance and size transitions are also gated by the shared policy.
-- **Reduced-motion behaviour:** preview content and layout updates become immediate when platform motion is disabled; editing, selection and export operations are unchanged.
-- **Verification:** this new commit requires exact-head CI. No build, unit-test, lint or emulator result is claimed until the workflow completes.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Visual transition, TalkBack/focus and large-font validation remain pending.
-- **Dependency limitation:** the optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled.
-
-
-## Draft PR #96 — exact-head verification, presentation preview consistency
-
-- **Workflow:** [Android CI run #1681](https://github.com/sudo-love-me/FORMA/actions/runs/52947205835)
-- **Verified commit:** `6a04a99fef6a63f1b623371c696201b911c88128` on `feature/forma-motion-system`.
-- **Result:** passed — Android build, JVM unit tests, Android lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV dependency vulnerability scan.
-- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. OSV scans `app/gradle.lockfile`; broader plugin/buildscript dependency coverage remains outstanding.
-- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Emulator verification does not establish physical-device acceptance.
+- **Exact tested commit:** `5f75a292b52afdba1ce04f602893bfa2d39b7044` on `docs/bundled-local-ai-network-architecture`.
+- **Live provider verification:** guarded You.com MCP workflow #9, run `52712802854`, passed on the exact code commit. Three tools were discovered; five search results were returned; an HTTPS `tokyope.dfa.gov.ph` source was extracted; 15,402 characters were processed in memory; the dated officeholder terms matched. Search/page content was not written to logs or files.
+- **Offline contract verification:** 11 Node.js built-in tests passed in Android CI #1590 on the exact commit. Coverage includes MCP JSON/SSE parsing, request-ID matching, endpoint allowlisting, request safety flags, provider metadata handling, government-domain validation, extracted-text filtering, oversized responses and safe network failures.
+- **Android CI:** run #1590, ID `52712809994`, passed on the exact commit. Locked dependency verification, Android build, unit tests, lint, emulator setup/boot, instrumentation tests, install/launch smoke test and diagnostic artifact upload all succeeded.
+- **Security checks:** OSV dependency scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped because the repository configuration does not provide it; this is not counted as a pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or local-model change.
+- **Known POC limitation:** publication/update-date parsing, source-date freshness evaluation, user-facing citation records, per-request consent UI and local-model synthesis are not implemented by this POC.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
 
 
-## Draft PR #96 — Galaxy A07 partial physical-device findings and layout corrections
+## Draft PR #91 — source-authority hardening and exact-head verification (30 December 2026)
 
-- **Device:** Samsung Galaxy A07.
-- **User-reported completion:** 35/48 checklist checks.
-- **Passed:** launch/navigation/motion, M01/M02 carousel gestures and finite boundaries, Files collection browsing and list/grid switching, Scan Studio and camera capture/processing, M13–M19 document/editor interactions, TalkBack, large-font and disabled-animation-scale checks, portrait, background/resume and rapid navigation.
-- **Pending:** Study Studio set/method/flashcard interactions; M20/M22–M27 tool coverage; landscape.
-- **Observed defects:** Files Grid Mode filenames wrapped into a narrow vertical-looking column; Study Studio overview/selector content was cramped, overlapping-looking and clipped on the A07.
-- **Corrective changes:** grid-specific file cards now allocate horizontal space to filenames and place secondary actions in a menu; Study Studio overview cards and learning-method controls now use full-width rows, with a flexible header text column and explicit title overflow handling.
-- **Commits:** Files layout ba813f18259e424f33b26b875cc63523cbf8ae3d; Study Studio responsive overview ef7f47a543324ae9735cbc3f003b859752bb690b; learning selector 4826a32d955de146007c12051a4b33b1ce2272fa; explicit overflow import 5cd34b35b3642196156a1e023d48fc598f2731eb.
-- **Verification:** these application-code changes require a fresh exact-head Android CI run. No build or test result is claimed yet.
-- **Retest:** A07 must recheck Files Grid Mode and Study Studio; remaining A07 checklist items and the Galaxy A33 batch remain outstanding.
-- **Product decision pending:** whether FORMA should prompt for a default SAF directory during first-run onboarding, and which operations should use it. No directory permission or storage behaviour was changed in this PR.
-
-
-## Draft PR #96 — compact-screen follow-up after Galaxy A07 report
-
-- **Commit:** 41fa82612ce863098685c7e759024b09653e2af2 — Study focus-duration options changed from one four-chip horizontal row to two rows of two equally weighted chips.
-- **Combined layout fixes:** Files grid cards now use a grid-specific horizontal filename region with secondary actions in an overflow menu; Study Studio uses a flexible header, full-width learning-method overview cards, full-width method selector chips and a two-by-two focus-duration selector.
-- **Verification:** no CI result is claimed for commit 41fa82612ce863098685c7e759024b09653e2af2. Exact-head CI is required.
-- **Physical-device status:** A07 initial partial pass is 35/48; Files and Study Studio corrective changes remain to be retested. A07 remaining checks and A33 testing are outstanding.
-
-## PR #96 — narrow-width Files Grid layout correction
-
-- **Finding:** In two-column grid mode, the filename shared a single horizontal row with a fixed 38 dp file icon and a 48 dp overflow button. On compact phone widths, the remaining text width could collapse to only a few characters, causing filenames to wrap vertically or become visually clipped.
-- **Correction:** The grid card now places the icon and overflow action on a dedicated top row and gives the filename the full card width below it, retaining a two-line ellipsis limit.
-- **Verification:** Source-level layout review completed. Automated exact-head CI is pending for the new code and documentation commits. Physical acceptance remains required on Galaxy A07 and A33, including long filenames, 320 dp compact width, larger font scale, and both grid/list modes.
-- **Implementation commit:** 81f7162b295d7d59f43fb5abbd551ba80877f6ee.
-
-## PR #96 — current exact-head verification and combined-branch limitation
-
-- **Verified head:** `187666277753dcb1d5b90ed42f67c2db3d392962`.
-- **Android CI:** [run #1742](https://github.com/sudo-love-me/FORMA/actions/runs/52967794702) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, OSV scan and dependency vulnerability review passed.
-- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
-- **Integration limitation:** PR #96 and PR #97 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
-- **Physical-device status:** previously observed A07 Files Grid and Study Studio layout issues require retest; remaining A07 and A33 motion, accessibility, orientation and interaction cases remain outstanding.
-- **Governance:** PR remains open/draft/unmerged.
-
-## PR #96 — selected FORMA motion system exact-head verification
-
-- **Verified head:** `05752e1dc84cbf7716b6cc354c7d8b8b1911426d` on `feature/forma-motion-system`.
-- **Android CI:** [run #1746](https://github.com/sudo-love-me/FORMA/actions/runs/52969162257) passed on this exact head.
-- **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #96 overlaps PR #97 in save/export call sites, MainActivity and verification documents; a combined integration build/test remains required. Previously observed A07 Files Grid and Study Studio layout issues still require retest; remaining A07/A33 motion, accessibility, orientation and interaction acceptance remains pending.
-- **Governance:** PR #96 remains open and draft. This evidence does not authorize merge or modify `main`.
-
-## PR #96 — latest documentation-inclusive exact-head verification
-
-- **Verified head:** `a3bfc4eac045c6d4f6366cd2b261536d583650fc` on `feature/forma-motion-system`.
-- **Android CI:** [run #1763](https://github.com/sudo-love-me/FORMA/actions/runs/52979421398) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan.
-- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
-- **Outstanding:** combined integration with PR #97 and consolidated Galaxy A07/A33 motion, visual, accessibility and layout acceptance remain pending.
-- **Governance:** PR remains open and draft; no merge or change to `main`.
+- **Current PR head:** `81bc859f41aee13520d3fce789a7cd82a58ae0d5` on `docs/bundled-local-ai-network-architecture`.
+- **Source-selection correction:** retrieval discovery remains scoped to the fixed synthetic Philippine-government query; extraction now accepts only HTTPS URLs whose hostname is exactly `pco.gov.ph`. Other government subdomains, including the previously selected Philippine Embassy in Tokyo, are rejected.
+- **POC documentation:** root README now links and describes the isolated synthetic-only developer POC. The POC README clarifies the exact source host and that keyword presence is not date parsing or factual verification.
+- **Live provider verification:** guarded You.com MCP workflow #21, run `52726501621`, passed on code commit `13ec431610ab88be2d37d258c2cc4dd35867a5db`: three tools discovered, five results, exact PCO source host, 15,982 extracted characters and synthetic keyword match. Content was not logged or persisted. Two earlier attempts returned no usable results; the query was broadened without relaxing the extraction allowlist.
+- **Exact-head Android CI:** run #1597, ID `52726509310`, is in progress at the time of this entry. Offline MCP contract tests and dependency review/OSV jobs passed; Android build, unit tests, lint and emulator jobs have not yet completed. This is not recorded as a full CI pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or model change.
+- **POC limitations:** no publication-date parsing, source freshness scoring, user-facing citation validation, per-request consent UX, local-model synthesis or factuality evaluation.
+- **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
+- **PR state:** open, draft and unmerged; `main` unchanged.

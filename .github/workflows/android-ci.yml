@@ -26,6 +26,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Run isolated You.com MCP contract tests (offline only)
+        run: node --test tools/youcom-mcp-poc/youcom-mcp-poc.test.mjs
+
       - name: Set up JDK
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
