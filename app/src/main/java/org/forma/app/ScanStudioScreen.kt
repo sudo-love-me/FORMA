@@ -86,8 +86,8 @@ internal fun FormaScanScreen(
             targetState = selectedSection,
             modifier = Modifier.weight(1f),
             transitionSpec = {
-                fadeIn(tween(if (motionEnabled) FormaMotion.SHORT_DURATION_MS else 0)) togetherWith
-                    fadeOut(tween(if (motionEnabled) FormaMotion.MICRO_DURATION_MS else 0))
+                fadeIn(tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0)) togetherWith
+                    fadeOut(tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0))
             },
             label = "scan-studio-section"
         ) { section ->
