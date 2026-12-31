@@ -1,6 +1,6 @@
 # FORMA — Outstanding Work Register
 
-**Status date:** 31 December 2026  
+**Status date:** 1 January 2027  
 **Source of truth:** Current `main`, live PR heads and exact workflow runs.  
 **Maintainer model:** One founder and sole maintainer. No second human reviewer.  
 **Cost constraint:** Zero-spending project phase. No paid services or legal filings are authorized.
