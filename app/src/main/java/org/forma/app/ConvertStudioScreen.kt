@@ -71,6 +71,7 @@ internal fun ConvertStudioScreen(
     initialFormat: ConvertStudioFormat = ConvertStudioFormat.WORD
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val scope = rememberCoroutineScope()
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
     var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
@@ -236,13 +237,33 @@ internal fun ConvertStudioScreen(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp))
                     Text("Working locally…", color = MaterialTheme.colorScheme.primary)
                 }
             }
-            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            FormaMotionStatusText(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
