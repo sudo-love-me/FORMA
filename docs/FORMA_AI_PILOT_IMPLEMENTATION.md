@@ -131,3 +131,7 @@ Founder-reported Galaxy A07 results for the exact CI #1564 debug APK (commit `fb
 - Updated ATP-025 to exercise the canonical MainActivity → Research Online preview → discard/add-to-inbox flow, including session-only discard after closing the workspace.
 - Updated ATP-031 to cover the Research Online preview dialog's theme, font scaling, long title/URL and compact-layout behavior; it no longer describes the removed standalone import Activity.
 - The exact combined head after this documentation reconciliation requires its own Android CI run. Previous runs are not evidence for this head.
+
+
+- Follow-up compile-safety review made the invalid ClipData regression fixture's nested list type explicit as `List<List<CharSequence?>>`; this avoids relying on inferred common supertypes in the test.
+- Latest PR #94 test commit `3c2c38185ba18a8a220a34326be4a6a16dc55eeb` is included as the second parent of combined integration commit `7a6dbfd3e3761d4b32a09f19f6fd83b9aee30eee`.
