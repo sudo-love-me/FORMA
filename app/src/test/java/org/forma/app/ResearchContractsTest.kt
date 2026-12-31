@@ -431,4 +431,34 @@ class ResearchContractsTest {
         }
     }
 
+
+    @Test
+    fun rejectsClipDataWithInvalidItemCountOrMissingText() {
+        val invalidPayloads = listOf(
+            emptyList(),
+            listOf("one", "two", "three", "four", "five"),
+            listOf(null)
+        )
+        invalidPayloads.forEach { clipItems ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ResearchShareDraft.fromUntrustedPayload(
+                    text = null,
+                    title = null,
+                    hasStream = false,
+                    hasDataUri = false,
+                    clipDataText = clipItems
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = null,
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataInvalid = true
+            )
+        }
+    }
+
 }
