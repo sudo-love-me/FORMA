@@ -144,11 +144,13 @@ internal fun BackupRestorePanel(
             busy = true
             scope.launch {
                 try {
-                    context.contentResolver.takePersistableUriPermission(
-                        destination,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.takePersistableUriPermission(
+                            destination,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
                     val result = withContext(Dispatchers.IO) {
                         FormaBackupRestore.restoreBackup(context, source, destination, secret)
                     }
