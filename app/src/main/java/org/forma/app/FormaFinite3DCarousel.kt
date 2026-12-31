@@ -26,8 +26,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /**
- * Finite, user-controlled 3D carousel. Tapping a side card selects it; tapping
- * the centred card activates it. A horizontal swipe moves exactly one item.
+ * Finite, user-controlled 3D carousel. Tapping any visible card activates that
+ * item, preserving existing template-card behaviour. A horizontal swipe moves
+ * the centred selection by exactly one item.
  * No timer, autoplay, wraparound or asynchronous work is used.
  */
 internal fun moveFormaCarouselSelection(currentIndex: Int, delta: Int, itemCount: Int): Int? {
@@ -136,11 +137,8 @@ internal fun <T : Any> FormaFinite3DCarousel(
                         Modifier,
                         selected
                     ) {
-                        if (selected) {
-                            onItemActivated(item)
-                        } else {
-                            selectedIndex = index
-                        }
+                        selectedIndex = index
+                        onItemActivated(item)
                     }
                 }
             }
