@@ -1,6 +1,7 @@
 package org.forma.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
