@@ -1,0 +1,55 @@
+# Default output directory
+
+## Decision and user-visible behaviour
+
+The founder approved an optional, user-selected default output directory for FORMA-created files and exports.
+
+- After the existing file-access choice is completed on first entry to Files, FORMA asks whether the user wants to choose a default save folder.
+- The prompt is optional. **Not now** dismisses it; the user can configure or clear the folder later in Settings → Permissions & Privacy.
+- The user selects a folder through Android's Storage Access Framework (SAF) directory picker.
+- Supported Android create-document dialogs request that Android open at the selected folder. The user still confirms the filename and destination in the system picker.
+- If the folder grant is missing or revoked, the create-document contract omits the initial URI and Android's normal save picker is used.
+- Existing files opened for editing continue to save through their existing selected document URI. The default folder is for new files and separate generated/exported copies.
+- FORMA does not move existing files or write an export silently in the background.
+
+Android providers may ignore an initial-location hint. The UI therefore describes the behaviour as applying to supported save dialogs, not as a guarantee that every provider opens the folder.
+
+## Implementation
+
+- DefaultOutputDirectoryStore stores the selected SAF tree URI encrypted with the existing AES-GCM Android Keystore metadata key. It requires both persisted read and write grants from Android.
+- The selected folder is not stored as a plaintext path. SAF URI grants remain managed by Android.
+- FormaCreateDocumentContract creates the normal ACTION_CREATE_DOCUMENT intent, supplies a bounded/sanitized title, and adds DocumentsContract.EXTRA_INITIAL_URI only on API 26+ when the persisted read/write grant is present.
+- LocalFormaDefaultOutputDirectory supplies the active folder to document-producing screens without duplicating preference or permission logic.
+- The default folder is applied to the main text/DOCX/CSV/XLSX/Slides save flows, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing Studio, PDF Signature Studio, generic document tools, PDF Reader exports, and backup export.
+- Settings lets the user replace or clear the folder. A stale encrypted reference is visible as unavailable and can be cleared without guessing or releasing an unknown grant.
+- SafTreeStore and DefaultOutputDirectoryStore share SAF tree grants safely: the read-only in-app browser must not revoke write access when the same tree is also the explicit default output folder, and grant cleanup must respect both stores.
+
+## Security and failure handling
+
+- No MANAGE_EXTERNAL_STORAGE permission is added or required by this feature.
+- The app only retains the folder-scoped permissions returned by Android for the directory explicitly selected by the user.
+- The encrypted URI is purpose-bound using the existing Keystore-backed metadata encryption helper. If encryption/decryption fails, FORMA does not persist plaintext or guess a URI.
+- Persisted grants are checked before an initial URI is supplied to Android. Revoked or missing grants fall back to the normal picker.
+- Grant acquisition is verified after takePersistableUriPermission. If encryption or persistence fails, only newly acquired grant flags are rolled back; pre-existing grants are preserved.
+- Clearing a folder reference does not release an unknown grant if its encrypted URI cannot be decrypted. This may leave a harmless permission for Android to manage, rather than risking release of a grant still used elsewhere.
+- Replacing or clearing a known grant delegates cleanup to the existing SAF reference checks, including recent documents, collections, the in-app SAF browser, and the default output folder.
+- File content is still written only after the user confirms a destination through Android's picker. Existing output verification and source-preservation logic remains unchanged.
+- Folder URIs, document contents and filenames are not written to diagnostic logs.
+
+## Verification
+
+Automated coverage:
+- JVM tests verify filename sanitization, control-character removal, fallback names and maximum title length.
+- Android instrumentation tests verify the create-document intent action/type/title, no initial URI when none is configured, cancellation parsing, success URI parsing and rejection of malformed MIME input.
+- Exact-head Android CI must pass build, JVM tests, lint, instrumentation and emulator install/launch checks.
+
+Physical-device acceptance is still required on Galaxy A07 and A33:
+1. Complete file-access onboarding and verify the optional default-folder prompt appears once.
+2. Choose a folder and verify representative save dialogs open there when supported.
+3. Verify the user can still change the filename and cancel without losing editor/source state.
+4. Verify all major output types: text, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, PDF Reader export, Page Editing, Signature Studio, generic document tool and backup.
+5. Verify Settings can change and clear the folder.
+6. Revoke the folder permission in Android settings and verify FORMA falls back to the ordinary save picker without crashing or losing work.
+7. Verify the in-app SAF browser continues to browse read-only and does not revoke the output folder's write grant when both use the same tree.
+
+This document records implementation intent and test criteria. It does not claim physical-device acceptance or provider compatibility beyond the evidence recorded in the verification log.
