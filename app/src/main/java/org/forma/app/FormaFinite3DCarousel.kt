@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +76,8 @@ internal fun <T : Any> FormaFinite3DCarousel(
                     },
                     onDragCancel = { dragDistance = 0f }
                 )
-            },
+            }
+            .clipToBounds(),
         contentAlignment = Alignment.Center
     ) {
         val sideOffset = maxWidth * 0.54f
