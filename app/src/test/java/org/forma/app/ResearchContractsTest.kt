@@ -300,4 +300,135 @@ class ResearchContractsTest {
         assertEquals("Selected passage 📚", draft.text)
         assertEquals("Research title", draft.title)
     }
+
+    @Test
+    fun acceptsBoundedTextOnlyClipDataAndMatchingExtraText() {
+        val draft = ResearchShareDraft.fromUntrustedPayload(
+            text = "Selected paragraph\\nSecond paragraph",
+            title = " Article title ",
+            hasStream = false,
+            hasDataUri = false,
+            clipDataText = listOf("Selected paragraph", "Second paragraph")
+        )
+        assertEquals("Selected paragraph\\nSecond paragraph", draft.text)
+        assertEquals("Article title", draft.title)
+    }
+
+    @Test
+    fun rejectsConflictingAndMixedSharesheetPayloads() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = "different",
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataText = listOf("selected")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = "selected",
+                title = null,
+                hasStream = true,
+                hasDataUri = false
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = "selected",
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataHasUri = true
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = null,
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataText = listOf("selected"),
+                clipDataHasIntent = true
+            )
+        }
+    }
+
+    @Test
+    fun rejectsOversizedClipDataBeforeCopyAndRejectsOversizedUtf8() {
+        val hostile = object : CharSequence {
+            override val length: Int = ResearchShareDraft.MAX_SHARE_TEXT_CHARS + 1
+            override fun get(index: Int): Char = throw AssertionError("Oversized text must not be copied.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called.")
+            override fun toString(): String = throw AssertionError("toString must not be called.")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = null,
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataText = listOf(hostile)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = "漢".repeat(ResearchShareDraft.MAX_SHARE_TEXT_BYTES / 3 + 1),
+                title = null,
+                hasStream = false,
+                hasDataUri = false
+            )
+        }
+    }
+
+    @Test
+    fun extractsHttpsUrlMetadataWithoutFetchingAndKeepsSelectedExcerpt() {
+        val draft = ResearchShareDraft.fromUntrustedPayload(
+            text = "Selected article excerpt\\nhttps://example.org/article",
+            title = "Article",
+            hasStream = false,
+            hasDataUri = false
+        )
+        assertEquals("Selected article excerpt", draft.text)
+        assertEquals("https://example.org/article", draft.url)
+        val source = ResearchSourceFactory.fromReviewedDraft(draft, 100L)
+        assertEquals("https://example.org/article", source.url)
+        assertEquals("Selected article excerpt", source.excerpt)
+    }
+
+    @Test
+    fun acceptsUrlOnlyShareAsMetadataWithoutFetching() {
+        val draft = ResearchShareDraft.fromUntrustedPayload(
+            text = "https://example.org/article",
+            title = null,
+            hasStream = false,
+            hasDataUri = false
+        )
+        val source = ResearchSourceFactory.fromReviewedDraft(draft, 100L)
+        assertEquals("https://example.org/article", source.url)
+        assertEquals("", source.excerpt)
+    }
+
+    @Test
+    fun rejectsUntrustedClipDataWhenLengthAccessorThrows() {
+        val hostile = object : CharSequence {
+            override val length: Int
+                get() = throw IllegalStateException("unavailable")
+            override fun get(index: Int): Char = throw AssertionError("Must not copy.")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("Must not call subSequence.")
+            override fun toString(): String = throw AssertionError("Must not call toString.")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ResearchShareDraft.fromUntrustedPayload(
+                text = null,
+                title = null,
+                hasStream = false,
+                hasDataUri = false,
+                clipDataText = listOf(hostile)
+            )
+        }
+    }
+
 }
