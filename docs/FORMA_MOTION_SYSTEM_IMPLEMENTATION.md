@@ -211,7 +211,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M11 | Settings category/detail content transition keyed to the selected category | Implemented; back/focus validation pending |
 | M12 | Gallery selection colour and semantic selected state | Implemented; TalkBack/device validation pending |
 | M13 | Text and DOCX editor entry plus animated save-state feedback for preparation, location selection, active write/verification, cancellation, success and failure; status is derived from existing operation callbacks | Implemented; physical-device validation pending |
-| M14 | Editor entry and animated selected-slide counter; editing canvas remains immediate | Partial; full slide-content transition intentionally not added to avoid animating active editing fields |
+| M14 | Editor entry, animated selected-slide counter, and direction-aware transition of the read-only slide preview when selection changes; editable title/content fields remain immediate | Implemented; visual and accessibility validation pending |
 | M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
 | M16 | Selected-page thumbnail border feedback and restrained reveal of the newly rendered PDF page; PDF rendering and page navigation remain independent of animation completion | Partial; tool-panel transition and device validation remain |
 | M17 | PDF Signature Studio busy/status feedback | Implemented; drawing remains immediate |
@@ -234,11 +234,12 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Physical-device acceptance remains pending.
 
 ### Known limitations and next implementation work
-- M13 save-state feedback is now implemented; remaining screen-specific work includes M05 large-list behaviour, M14 where a safe slide-content state transition exists, M16 tool-panel transition, M19 tool-panel transition, M25 only if the existing tutorial exposes real step state, and M27 contextual transitions where real state changes exist.
+- M13 save-state feedback is implemented. M14 now transitions the read-only slide preview on selection changes while leaving active editing fields immediate. Remaining screen-specific work includes M05 large-list behaviour, M16 tool-panel transition, M19 tool-panel transition, M25 only if the existing tutorial exposes real step state, and M27 contextual transitions where real state changes exist.
 - Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
 - Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
 - M16's current File Toolkit is an Android Compose `AlertDialog` controlled by `fileToolkitOpen`, not an in-layout panel; retain the existing dialog interaction rather than replacing its structure solely to add a custom transition. M19 currently has a preview and annotation section but no independently toggled tool-panel state; its existing note-preview overlay is already animated. Do not invent new panel state to claim these placements complete.
-- Motion-policy platform settings reads and observer registration now fail closed to static UI if Android settings access is unavailable; this batch is pending CI verification.
+- Motion-policy platform settings reads and observer registration fail closed to static UI if Android settings access is unavailable; CI #1662 passed against `14c23f51efa92d9d06da1485ed3f8d03909fa558`.
+- M14's selected-slide preview transition is implemented in the next batch and must be verified against its own exact commit SHA.
 - The Android SAF picker is system-owned and cannot be animated internally by FORMA.
 - Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
 

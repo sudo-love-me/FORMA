@@ -403,12 +403,45 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            FormaSlidePreview(
-                title = current.title,
-                body = current.body,
-                index = selectedIndex,
-                count = slides.size
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedIndex,
+                transitionSpec = {
+                    if (motionEnabled) {
+                        val movingForward = targetState > initialState
+                        val enter = androidx.compose.animation.fadeIn(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.SHORT_DURATION_MS
+                            )
+                        ) + androidx.compose.animation.slideInHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.SHORT_DURATION_MS
+                            )
+                        ) { width -> if (movingForward) width / 8 else -width / 8 }
+                        val exit = androidx.compose.animation.fadeOut(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.MICRO_DURATION_MS
+                            )
+                        ) + androidx.compose.animation.slideOutHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.MICRO_DURATION_MS
+                            )
+                        ) { width -> if (movingForward) -width / 8 else width / 8 }
+                        enter togetherWith exit
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                label = "slides-selected-preview"
+            ) { previewIndex ->
+                val previewSlide = slides.getOrNull(previewIndex) ?: current
+                FormaSlidePreview(
+                    title = previewSlide.title,
+                    body = previewSlide.body,
+                    index = previewIndex.coerceIn(0, slides.lastIndex),
+                    count = slides.size
+                )
+            }
             draftActionError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error)
             }
