@@ -61,6 +61,28 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun createDocumentContractRejectsNonContentResultUris() {
+        val invalidResult = FormaCreateDocumentContract().parseResult(
+            android.app.Activity.RESULT_OK,
+            Intent().setData(android.net.Uri.parse("file:///tmp/export.pdf"))
+        )
+        assertNull(invalidResult)
+    }
+
+    @Test
+    fun directoryPickerRejectsNonTreeResultUris() {
+        val invalidResult = FormaOpenDocumentTreeContract().parseResult(
+            android.app.Activity.RESULT_OK,
+            Intent().setData(
+                android.net.Uri.parse(
+                    "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fnote.txt"
+                )
+            )
+        )
+        assertNull(invalidResult)
+    }
+
+    @Test
     fun onlyContentTreeUrisAreAcceptedAsDefaultFolders() {
         val validTree = android.net.Uri.parse(
             "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
