@@ -288,3 +288,14 @@ Record exact device model, Android version, build/commit, steps, observed result
 - The M14 selected-slide preview content and preview-card size transitions, plus the static PDF export preview entrance and size transitions, are gated by the shared motion policy and shared duration tokens.
 - Reduced-motion updates are immediate. Slide selection, editing and PDF export operations are unchanged and do not depend on animation completion.
 - This is automated verification only. Physical visual, accessibility and performance acceptance on Galaxy A07 and Galaxy A33 remains outstanding.
+
+
+### Galaxy A07 physical-device findings — first partial pass
+
+- **Device:** Samsung Galaxy A07.
+- **Checklist:** 35 of 48 checks completed. Study Studio checks 4.1–4.4 remain pending; Backup/Restore and the other M20/M22–M27 checks remain pending; landscape remains pending.
+- **Passed areas:** general navigation and motion, Discover and Sheets carousel interaction/boundaries, Files collection browsing and list/grid switching, Scan Studio and camera capture/processing, document/editor workflows M13–M19, TalkBack and large-font checks, disabled Android animation-scale behaviour, portrait, background/resume and rapid navigation.
+- **Observed defect — Files Grid Mode:** filenames/actions compete for width in the two-column cards, making file names appear narrow/vertically wrapped. A grid-specific compact card layout now gives the filename the available horizontal width and moves secondary actions into an overflow menu. This correction is committed but requires a fresh CI run and A07 retest.
+- **Observed defect — Study Studio:** the learning-method overview and selector used two-column layouts that compress labels/descriptions on a compact screen. The overview cards and method selector now use full-width rows, and the header text receives explicit flexible width and bounded overflow handling. This correction is committed but requires a fresh CI run and A07 retest.
+- **Outstanding device acceptance:** rerun the two corrected layouts on A07, complete Study Studio method/reveal tests, complete M20/M22–M27, and test landscape. Galaxy A33 has not yet been tested.
+- **Storage preference request:** a first-run default-directory prompt is a separate product change and is not included in this motion PR. It requires a defined SAF grant/revocation, default-output behaviour, and fallback policy before implementation.
