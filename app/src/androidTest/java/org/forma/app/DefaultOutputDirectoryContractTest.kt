@@ -84,6 +84,26 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun createDocumentContractRejectsOversizedAndControlCharacterResultUris() {
+        val contract = FormaCreateDocumentContract()
+        val oversized = android.net.Uri.parse(
+            "content://example.documents/document/" + "a".repeat(8_192)
+        )
+        val controlCharacter = android.net.Uri.parse(
+            "content://example.documents/document/note\u0000.txt"
+        )
+
+        assertFalse(isValidCreateDocumentResultUri(oversized))
+        assertFalse(isValidCreateDocumentResultUri(controlCharacter))
+        assertNull(
+            contract.parseResult(android.app.Activity.RESULT_OK, Intent().setData(oversized))
+        )
+        assertNull(
+            contract.parseResult(android.app.Activity.RESULT_OK, Intent().setData(controlCharacter))
+        )
+    }
+
+    @Test
     fun directoryPickerRejectsNonTreeResultUris() {
         val invalidResult = FormaOpenDocumentTreeContract().parseResult(
             android.app.Activity.RESULT_OK,
