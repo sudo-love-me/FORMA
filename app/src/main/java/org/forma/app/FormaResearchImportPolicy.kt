@@ -76,12 +76,21 @@ internal object FormaResearchImportPolicy {
                 combined.append(itemText)
             }
             val clipText = combined.toString()
-            if (text != null && text.toString() != clipText) {
-                return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+            if (text != null) {
+                if (text.length > MAX_TEXT_CHARS) {
+                    return Result.Rejected(Rejection.OVERSIZED_TEXT)
+                }
+                if (text.toString() != clipText) {
+                    return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+                }
             }
             clipText
         } else {
-            text?.toString() ?: return Result.Rejected(Rejection.MISSING_TEXT)
+            val incomingText = text ?: return Result.Rejected(Rejection.MISSING_TEXT)
+            if (incomingText.length > MAX_TEXT_CHARS) {
+                return Result.Rejected(Rejection.OVERSIZED_TEXT)
+            }
+            incomingText.toString()
         }
         if (rawText.length > MAX_TEXT_CHARS) {
             return Result.Rejected(Rejection.OVERSIZED_TEXT)
