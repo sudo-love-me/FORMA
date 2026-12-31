@@ -71,7 +71,8 @@ internal fun FormaHomeContent(
     onShareDocument: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenStudyStudio: () -> Unit,
-    onOpenFormaAi: () -> Unit
+    onOpenFormaAi: () -> Unit,
+    onOpenResearchOnline: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
     val visibleRecent = recentDocuments.filter {
@@ -89,7 +90,8 @@ internal fun FormaHomeContent(
         FormaHomeAction("Scan", "Capture paper pages and save a PDF") { onScan() },
         FormaHomeAction("Study Studio", "Create offline study sets and flashcards") { onOpenStudyStudio() },
         FormaHomeAction("Browse files", "Open a file from this device") { onOpenDocument() },
-        FormaHomeAction("Share a file", "Use Android's installed sharing options") { onShareDocument() }
+        FormaHomeAction("Share a file", "Use Android's installed sharing options") { onShareDocument() },
+        FormaHomeAction("Research Online", "Search with an external app and review shared sources") { onOpenResearchOnline() }
     )
     val matchingActions = homeActions.filter {
         searchQuery.isBlank() || it.title.contains(searchQuery, true) || it.description.contains(searchQuery, true)
@@ -165,7 +167,8 @@ internal fun FormaHomeContent(
                                 "Export as PDF" to "picture_as_pdf",
                                 "Templates" to "folder_open",
                                 "Slides" to "slideshow",
-                                "Study Studio" to "description"
+                                "Study Studio" to "description",
+                                "Research Online" to "search"
                             )
                             quickTools.forEach { (title, iconAsset) ->
                                 val click: () -> Unit = when (title) {
@@ -176,6 +179,7 @@ internal fun FormaHomeContent(
                                     "Templates" -> onOpenDiscover
                                     "Slides" -> onCreatePresentation
                                     "Study Studio" -> onOpenStudyStudio
+                                    "Research Online" -> onOpenResearchOnline
                                     "Export as PDF" -> ({ onToolSelected(FormaDocumentTool.EXPORT_AS_PDF) })
                                     else -> onCreateNote
                                 }
