@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -346,9 +348,11 @@ internal fun FormaGalleryScreen(
                     label = "gallery-selection-feedback"
                 )
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
-                    },
+                    modifier = Modifier.fillMaxWidth()
+                        .semantics { this.selected = selected }
+                        .clickable {
+                            selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
+                        },
                     colors = CardDefaults.cardColors(containerColor = selectionColor)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
