@@ -102,7 +102,7 @@ internal fun sanitizeCreateDocumentTitle(value: String): String {
         val character = value[index]
         when {
             Character.isHighSurrogate(character) -> {
-                if (index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) {
+                if (index + 1 < scanLimit && Character.isLowSurrogate(value[index + 1])) {
                     if (sanitized.length + 2 > 255) break
                     sanitized.append(character)
                     sanitized.append(value[index + 1])

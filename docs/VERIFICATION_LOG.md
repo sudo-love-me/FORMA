@@ -110,3 +110,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration limitation:** PR #97 overlaps PR #96 in application source and verification documentation, including save/export call sites and `MainActivity.kt`. Separate exact-head CI runs do not verify the combined branch result; a combined integration build/test remains required.
 - **Physical-device acceptance:** Galaxy A07/A33 SAF provider behaviour, persisted-grant lifecycle, default-folder onboarding, export workflows and restore cleanup remain pending (ATP-024–ATP-029). CI does not establish physical-device acceptance.
 - **Governance:** PR #97 remains open and draft. This verification does not authorize merge or alter `main`.
+
+## PR #97 — strict 1,024-code-unit Unicode scan boundary correction
+
+- **Code-review finding:** the filename sanitizer bounded its loop to the first 1,024 UTF-16 code units but allowed a high surrogate at index 1,023 to consume a low surrogate at index 1,024. This exceeded the documented scan boundary by one code unit.
+- **Correction:** a surrogate pair is now accepted only when both code units fall inside the scan limit. A pair crossing the limit is not partially emitted or read beyond the bounded region.
+- **Regression test:** added a boundary case with a high surrogate at the final permitted code unit and its low surrogate immediately beyond the limit.
+- **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. The previous successful run #1756 verifies the parent commit only, not this correction.

@@ -32,6 +32,12 @@ class DefaultOutputDirectoryTest {
     }
 
     @Test
+    fun createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit() {
+        val value = "a".repeat(1_023) + "\\uD83D\\uDE00" + "ignored"
+        assertEquals("a".repeat(1_023), sanitizeCreateDocumentTitle(value))
+    }
+
+    @Test
     fun createDocumentTitleRemovesUnpairedSurrogates() {
         assertEquals(
             "ab",
