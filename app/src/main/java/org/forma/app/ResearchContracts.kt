@@ -151,7 +151,6 @@ data class ResearchShareDraft(
         }
         require(!title.any { Character.isISOControl(it) }) { "Shared research title contains unsupported control characters." }
     }
-}
 
     companion object {
         /**
@@ -171,6 +170,7 @@ data class ResearchShareDraft(
             )
         }
     }
+}
 
 internal object ResearchSourceFactory {
     fun fromReviewedDraft(draft: ResearchShareDraft, receivedAtEpochMillis: Long): ResearchSource {
