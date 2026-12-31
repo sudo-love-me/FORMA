@@ -650,6 +650,7 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
 @Composable
 private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: () -> Unit, onReselect: () -> Unit) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -680,12 +681,31 @@ private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: 
                 Text(error!!)
                 if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
             }
-            bitmap != null -> Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Image preview",
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentScale = ContentScale.Fit
-            )
+            bitmap != null -> androidx.compose.animation.AnimatedVisibility(
+                visible = !loading && error == null,
+                enter = if (motionEnabled) {
+                    fadeIn(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                        scaleIn(
+                            initialScale = 0.985f,
+                            animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                        )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            ) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Image preview",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
         }
     }
 }
