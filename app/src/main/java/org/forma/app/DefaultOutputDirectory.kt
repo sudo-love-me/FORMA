@@ -81,10 +81,17 @@ internal class FormaCreateDocumentContract :
 
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
         if (resultCode != Activity.RESULT_OK) return null
-        return intent?.data?.takeIf {
-            it.scheme.equals("content", ignoreCase = true) && !it.authority.isNullOrBlank()
-        }
+        return intent?.data?.takeIf(::isValidCreateDocumentResultUri)
     }
+}
+
+internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
+    val value = uri.toString()
+    if (value.isBlank() || value.length > 8_192 || value.any { Character.isISOControl(it) }) {
+        return false
+    }
+    return uri.scheme.equals("content", ignoreCase = true) &&
+        !uri.authority.isNullOrBlank()
 }
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {
