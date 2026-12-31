@@ -22,6 +22,7 @@ public final class BoundedModelStagerSelfTest {
             concurrentIdenticalImportsAreSerialized(root);
             invalidLimitsAreRejected();
             closedEngineRejectsLateStatePublication();
+            nativeOperationSubmissionIsOrderedBeforeClose();
             System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -142,6 +143,52 @@ public final class BoundedModelStagerSelfTest {
                 "an open engine with a matching state may publish the transition");
     }
 
+    private static void nativeOperationSubmissionIsOrderedBeforeClose() throws Exception {
+        Object lifecycleLock = new Object();
+        java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        java.util.concurrent.CountDownLatch blockerStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseBlocker = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        try {
+            executor.execute(() -> {
+                blockerStarted.countDown();
+                try {
+                    releaseBlocker.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            check(blockerStarted.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                    "executor blocker started");
+
+            java.util.concurrent.Future<?> operation = EngineOperationQueue.submitBeforeClose(
+                    lifecycleLock,
+                    closed::get,
+                    executor,
+                    () -> order.add("reset"),
+                    () -> order.add("native-operation"));
+
+            synchronized (lifecycleLock) {
+                closed.set(true);
+                executor.execute(() -> order.add("native-destroy"));
+            }
+            releaseBlocker.countDown();
+            operation.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            executor.shutdown();
+            check(executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS),
+                    "native executor terminates after queued destruction");
+            check(order.equals(java.util.List.of("reset", "native-operation", "native-destroy")),
+                    "native operation is enqueued before destruction");
+
+            expectIllegalState(() -> EngineOperationQueue.submitBeforeClose(
+                    lifecycleLock, closed::get, executor, () -> {}, () -> {}));
+        } finally {
+            releaseBlocker.countDown();
+            executor.shutdownNow();
+        }
+    }
+
     private static byte[] validModel(int size) {
         byte[] value = new byte[size];
         value[0]='G'; value[1]='G'; value[2]='U'; value[3]='F'; value[4]=3;
@@ -174,6 +221,11 @@ public final class BoundedModelStagerSelfTest {
     private static void expectIo(IoAction action) {
         try { action.run(); throw new AssertionError("Expected IOException"); }
         catch (IOException expected) { assertions++; }
+    }
+
+    private static void expectIllegalState(Runnable action) {
+        try { action.run(); throw new AssertionError("Expected IllegalStateException"); }
+        catch (IllegalStateException expected) { assertions++; }
     }
 
     private static void expectArgument(Runnable action) {

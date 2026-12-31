@@ -65,7 +65,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             "Model architecture metadata is outside supported bounds."
         }
         val canonicalPath = canonicalFile.path
-        check(transitionState(null, State.LOADING) {
+        check(transitionState(State.INITIALIZED, State.LOADING) {
             qwen3NoThinking = false
         }) { "Inference engine is closed." }
         try {
@@ -206,11 +206,12 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 // Reset before dispatching the native operation. Otherwise a fast user
                 // cancellation can set the flag while the task is queued, only for the
                 // worker to clear it immediately before entering JNI.
-                synchronized(nativeHandleLock) {
-                    check(!closed) { "Inference engine is closed." }
-                    nativeResetCancellation(handle)
-                }
-                val future: Future<*> = executor.submit {
+                val future: Future<*> = org.forma.prototype.EngineOperationQueue.submitBeforeClose(
+                    lifecycleLock = nativeHandleLock,
+                    isClosed = { closed },
+                    executor = executor,
+                    beforeSubmit = { nativeResetCancellation(handle) }
+                ) {
                     try {
                         val result = operation()
                         if (result == RESULT_OK) {
