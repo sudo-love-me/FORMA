@@ -150,3 +150,17 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Result:** passed — Android build, JVM unit tests, Android lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV dependency vulnerability scan.
 - **Dependency limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. OSV scans `app/gradle.lockfile`; broader plugin/buildscript dependency coverage remains outstanding.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. Emulator verification does not establish physical-device acceptance.
+
+
+## Draft PR #96 — Galaxy A07 partial physical-device findings and layout corrections
+
+- **Device:** Samsung Galaxy A07.
+- **User-reported completion:** 35/48 checklist checks.
+- **Passed:** launch/navigation/motion, M01/M02 carousel gestures and finite boundaries, Files collection browsing and list/grid switching, Scan Studio and camera capture/processing, M13–M19 document/editor interactions, TalkBack, large-font and disabled-animation-scale checks, portrait, background/resume and rapid navigation.
+- **Pending:** Study Studio set/method/flashcard interactions; M20/M22–M27 tool coverage; landscape.
+- **Observed defects:** Files Grid Mode filenames wrapped into a narrow vertical-looking column; Study Studio overview/selector content was cramped, overlapping-looking and clipped on the A07.
+- **Corrective changes:** grid-specific file cards now allocate horizontal space to filenames and place secondary actions in a menu; Study Studio overview cards and learning-method controls now use full-width rows, with a flexible header text column and explicit title overflow handling.
+- **Commits:** Files layout ba813f18259e424f33b26b875cc63523cbf8ae3d; Study Studio responsive overview ef7f47a543324ae9735cbc3f003b859752bb690b; learning selector 4826a32d955de146007c12051a4b33b1ce2272fa; explicit overflow import 5cd34b35b3642196156a1e023d48fc598f2731eb.
+- **Verification:** these application-code changes require a fresh exact-head Android CI run. No build or test result is claimed yet.
+- **Retest:** A07 must recheck Files Grid Mode and Study Studio; remaining A07 checklist items and the Galaxy A33 batch remain outstanding.
+- **Product decision pending:** whether FORMA should prompt for a default SAF directory during first-run onboarding, and which operations should use it. No directory permission or storage behaviour was changed in this PR.
