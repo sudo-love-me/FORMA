@@ -62,3 +62,12 @@ Use the test report template in the master engineering standard and record resul
 ## Current physical-device plan
 
 See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33 and A07 cases remain Not Run until physically executed; CI and emulator outcomes must be recorded separately.
+
+
+## Default output directory coverage
+
+- Unit-test output title sanitization, control-character removal, empty-name fallback and maximum title length.
+- Instrument the custom create-document contract: correct action/category/MIME/title, no initial URI without a configured folder, cancellation parsing, result URI parsing and malformed MIME rejection.
+- Verify SAF grant acquisition requires read and write flags, verifies the persisted grant, rolls back only newly acquired flags on failure, and preserves grants referenced by the in-app SAF browser or recent documents/collections.
+- Verify settings replacement/clear, stale-reference handling, Android grant revocation, and normal-picker fallback.
+- Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
