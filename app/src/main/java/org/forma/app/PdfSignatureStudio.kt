@@ -142,6 +142,7 @@ internal fun PdfSignatureStudio(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
 
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
@@ -608,7 +609,7 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    val exportSignaturePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+    val exportSignaturePng = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri: Uri? ->
         val exportStrokes = strokes.map { stroke -> stroke.copy(points = stroke.points.toList()) }
         if (uri == null) {
             status = "PNG export cancelled. Your signature remains on the canvas."
@@ -653,7 +654,7 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+    val savePdf = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri: Uri? ->
         val bytes = outputBytes
         val password = documentPassword ?: ""
         val expectedEncryption = documentIsEncrypted
@@ -1117,7 +1118,7 @@ internal fun PdfSignatureStudio(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 OutlinedButton(
-                                    onClick = { exportSignaturePng.launch("FORMA-signature.png") },
+                                    onClick = { exportSignaturePng.launch(FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory)) },
                                     enabled = !busy && strokes.isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -1358,7 +1359,7 @@ internal fun PdfSignatureStudio(
                                         applyVisibleSignature(context, source, image, password, pageIndex, signatureX, signatureY, signatureWidth)
                                     }
                                     outputBytes = result
-                                    savePdf.launch("FORMA-signed-copy.pdf")
+                                    savePdf.launch(FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory))
                                 } catch (failure: Exception) {
                                     status = failure.message ?: "FORMA could not apply the signature."
                                 } finally {
