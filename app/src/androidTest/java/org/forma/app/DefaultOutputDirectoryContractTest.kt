@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,21 @@ class DefaultOutputDirectoryContractTest {
             Intent().setData(expected)
         )
         assertEquals(expected, result)
+    }
+
+    @Test
+    fun onlyContentTreeUrisAreAcceptedAsDefaultFolders() {
+        val validTree = android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        )
+        val singleDocument = android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fnote.txt"
+        )
+        val fileUri = android.net.Uri.parse("file:///storage/emulated/0/Documents")
+
+        assertTrue(DefaultOutputDirectoryStore.isValidTreeUri(validTree))
+        assertFalse(DefaultOutputDirectoryStore.isValidTreeUri(singleDocument))
+        assertFalse(DefaultOutputDirectoryStore.isValidTreeUri(fileUri))
     }
 
     @Test
