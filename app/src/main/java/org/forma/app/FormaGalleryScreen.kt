@@ -9,6 +9,8 @@ import android.os.CancellationSignal
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -179,6 +182,7 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 @Composable
 private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
         value = withContext(Dispatchers.IO) {
             try {
@@ -335,10 +339,17 @@ internal fun FormaGalleryScreen(
         ) {
             items(visibleMedia, key = { it.uri.toString() }) { item ->
                 val selected = item.uri.toString() in selectedUris
+                val selectionColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+                    label = "gallery-selection-feedback"
+                )
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable {
                         selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
-                    }
+                    },
+                    colors = CardDefaults.cardColors(containerColor = selectionColor)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FormaMediaThumbnail(item)
