@@ -195,3 +195,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Android CI:** [run #1746](https://github.com/sudo-love-me/FORMA/actions/runs/52969162257) passed on this exact head.
 - **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #96 overlaps PR #97 in save/export call sites, MainActivity and verification documents; a combined integration build/test remains required. Previously observed A07 Files Grid and Study Studio layout issues still require retest; remaining A07/A33 motion, accessibility, orientation and interaction acceptance remains pending.
 - **Governance:** PR #96 remains open and draft. This evidence does not authorize merge or modify `main`.
+
+## PR #96 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `a3bfc4eac045c6d4f6366cd2b261536d583650fc` on `feature/forma-motion-system`.
+- **Android CI:** [run #1763](https://github.com/sudo-love-me/FORMA/actions/runs/52979421398) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** combined integration with PR #97 and consolidated Galaxy A07/A33 motion, visual, accessibility and layout acceptance remain pending.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
