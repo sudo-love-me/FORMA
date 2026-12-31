@@ -114,3 +114,9 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Finding:** The FORMA AI header placed its title/subtitle column beside the Close action without assigning the text column a bounded weight. On narrow widths or increased font scale, the unweighted text could compete with the action for horizontal space.
 - **Correction:** The title/subtitle column now uses the remaining row width, leaving the Close action a stable measured width.
 - **Verification:** Source-level layout review completed. Exact-head Android CI is pending for the code and documentation commits. Physical compact-width and large-font acceptance remains outstanding.
+
+## PR #95 — research import screen theme consistency
+
+- **Finding:** The standalone Sharesheet import Activity used the default Material 3 theme rather than FORMA's configured palette and user theme/font-scale preferences. It could appear visually inconsistent with the main app and ignore the selected light/dark appearance.
+- **Correction:** `FormaTheme` is now package-internal and reused by the import Activity. The Activity reads the same `forma_preferences` theme mode and font scale as the main workspace, with the font scale bounded to the supported setting range.
+- **Verification:** Source-level theme wiring reviewed. Exact-head Android CI is pending. Physical-device visual checks remain required for both light and dark themes and larger font settings.
