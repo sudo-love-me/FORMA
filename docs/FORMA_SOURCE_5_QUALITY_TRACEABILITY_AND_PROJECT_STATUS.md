@@ -162,20 +162,43 @@ The roadmap is directional and contains no promised dates. A task checked off in
 
 ## 11. Documentation baseline and live PR status
 
-This source is a maintained evidence snapshot, not a live dashboard. The following repository facts were checked on 30 December 2026 and must be refreshed before a later release decision:
+**Snapshot date:** 31 December 2026. **Main head at inspection:** `9961cf91cc9985afbb8c887c367714696ccc7340`.
 
-- `main` remains at `9961cf91cc9985afbb8c887c367714696ccc7340`; no changes from this development batch were made to `main`.
-- PRs #89–#94 are open, draft and unmerged. Their contents are proposals and do not establish implementation on `main`.
-- PR #89 — five-source governance baseline: head `0daf5b6774791f2a58d11e9c067c800908ac0135`; Android CI run `52656873576` passed on that exact head.
-- PR #90 — guided Study Studio path: head `098b0853c828cc7335f8fdc11e49c1bc3408efab`; Android CI run `52511321207` passed on that exact head. Founder-reported Galaxy A07 installation and requested physical-device checks passed after a clean install.
-- PR #91 — local AI architecture and YouTube boundary reconciliation: head `be4d9c5ef6bcd4ca323cbd7924b1d3db4904b27c`; Android CI run `52657601773` passed on that exact head.
-- PR #92 — offline benchmark harness: head `9111090f3fb200d29120702c396c584411912b09`; Android CI run `52516129677` passed on that exact head. No physical model benchmark is claimed.
-- PR #93 — isolated llama.cpp Android prototype: head `dcb6b779d7e81f46422a37542a4cc1daf710817e`; Android CI run `52644449937` passed on that exact head. The founder reported successful A07 model import, load and response generation; complete device-performance and lifecycle measurements remain outstanding.
-- PR #94 — Research Online handoff/source inbox: head `f60651f75f8d8c44e7759d4ee8b7321a3b24d174`; Android CI run `52650965998` passed on that exact head. The founder subsequently cancelled Research Online and directed that existing YouTube functionality be preserved. This PR is therefore superseded by product direction but remains open pending an explicit close/retarget decision.
-- For these recorded runs, Android build/test/emulator checks, OSV scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped because repository prerequisites were not enabled; skipped is not a pass.
+Nine PRs (#89–#97) were open and draft at the inspection point. Each branch was zero commits behind this main head; all reported mergeable without a Git conflict. These facts do not establish combined integration, product acceptance or physical-device acceptance.
 
-This PR inventory and workflow evidence are time-sensitive. Consult GitHub directly for current state; do not treat this section as a substitute for live PR and exact-head CI inspection.
+| PR | Scope | Exact head | Latest exact-head Android CI | Outstanding |
+|---|---|---|---|---|
+| #89 | Five-source governance and AI documentation baseline | `736b04c3bf69961815a22e26ee483264246bb0f3` | #1562 passed before the current reconciliation documentation changes; new exact-head run required | Source-index and live-status reconciliation; no application changes. |
+| #90 | Guided Study Path | `098b0853c828cc7335f8fdc11e49c1bc3408efab` | #1430 passed | Overlaps PR #96 Study screens and PR #97 verification documents. Founder-reported A07 checks do not establish A33 acceptance. |
+| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `35116f472de8f57e5532a9f4e73156b2797ac663` | #1598 passed | POC is developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. No production retrieval provider approved. |
+| #92 | Offline local-AI benchmark harness | `9111090f3fb200d29120702c396c584411912b09` | #1434 passed | Test-only synthetic fixtures/aggregation; no runtime inference or physical benchmark claim. No changed-file overlap with the other open PRs. |
+| #93 | Isolated llama.cpp Android prototype | `9e4a44c5aec456503bd1d21ec149a889936199fb` | #1766 passed | Emulator inference passed. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. Overlaps PR #91 Android CI. |
+| #94 | Research Online search handoff/source inbox | `cae51f978085512272c5a5679a93fe46a3fe0c15` | #1767 passed | Product-scope approval is unresolved against earlier cancellation wording and PR #91's narrower POC approval. Sharesheet receiver overlaps PR #95. |
+| #95 | FORMA AI Unified Home pilot shell | `ccccead016d73ae3821318d67757b94865f7d2c9` | #1768 passed | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Canonical receiver and product scope remain unresolved. |
+| #96 | Selected FORMA motion system | `25d25bdedd8fd789aa7d03d3c07e81c412ba68ba` | #1769 passed | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
+| #97 | Optional SAF default output directory | `92e125b355df954e7d9b0856f69f6e3064a5b4c9` | #1770 passed | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
 
+All listed successful runs passed the Android build, JVM tests, lint and emulator instrumentation/install/launch checks; dependency vulnerability review and OSV scan passed where included. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. Skipped is not a pass. See the live workflow run for the exact job list and any workflow-specific exceptions.
+
+### Cross-PR reconciliation
+
+- PR #90/#96 share `StudyLearningWorkspace.kt` and `StudyStudioScreen.kt`, plus physical-device and verification documentation.
+- PR #91/#93 both change `.github/workflows/android-ci.yml`; PR #91/#97 share architecture, security/privacy, traceability and verification documents.
+- PR #94/#95 share `AndroidManifest.xml`, `FormaHomeScreen.kt` and `MainActivity.kt`. Both register Android `ACTION_SEND` / `text/plain` handling through different entry points; one canonical Sharesheet receiver is required.
+- PR #96/#97 share 12 files, including 10 application source files and two verification documents. Separate green CI runs do not verify the combined tree.
+- PR #92 has no changed-file overlap with the other eight open PRs and does not change production app code.
+
+### Product-decision conflict
+
+The source index and earlier Source 5 status text recorded a cancellation of the in-app Research Online feature. Later PR #94/#95 descriptions assert founder approval for a browser-search handoff and explicit selected plain-text import. PR #91 records approval only for an isolated synthetic-data You.com MCP POC and states that production retrieval is not approved. The current evidence does not resolve whether the later PR #94/#95 workflow received a distinct founder approval. Treat the product scope as unresolved until an authoritative founder decision is recorded; do not merge or silently consolidate the two receiver implementations.
+
+### Delivery sequencing
+
+The next unimplemented Sheets parity item in `TASKS.md` is data validation and validation UI. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Follow `CONTRIBUTING.md`: finish the relevant integration/acceptance sequence, then create a fresh branch from updated `main`. Do not use stacked PRs.
+
+### Repository governance gaps
+
+The active `Protect main` ruleset #30490710 requires zero approvals and review-thread resolution but currently has no required CI status contexts. The connected GitHub integration can read the ruleset but does not expose a ruleset-write operation. GitHub Dependency Review is skipped because the dependency-graph prerequisite is disabled. Broader resolved dependency/SBOM coverage for Gradle plugins and buildscript dependencies remains incomplete.
 ## 12. Traceability maintenance rules
 
 - Keep requirement IDs stable; do not delete or reuse IDs.
