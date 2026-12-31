@@ -191,3 +191,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
 - **Outstanding:** physical Galaxy A07/A33 runtime acceptance remains pending.
 - **Governance:** PR remains open and draft; no merge or change to `main`.
+
+
+## PR #93 — local llama.cpp native lifecycle correction exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `621af5ab28f96ba8d99d4df86bc6e05463e1514a`.
+- **Android CI:** [run #1836](https://github.com/sudo-love-me/FORMA/actions/runs/53000537469) passed on this exact head.
+- **Passed:** strict dependency verification, Android and prototype module builds, JVM tests (including the executor submission/close ordering regression), lint, emulator instrumentation, prototype install/launch smoke, diagnostic artifact upload and isolated real offline llama.cpp inference smoke.
+- **Security checks:** dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite remained skipped because the repository dependency-graph prerequisite is not enabled.
+- **Code review corrections:** native-operation submission and cancellation reset are atomic with respect to `close()` under the shared lifecycle lock; a single-thread executor serializes native destruction after submitted work. Model load admission rejects duplicate load attempts while READY/GENERATING.
+- **Not established:** Galaxy A07/A33 physical-device model import, memory/thermal, sustained inference, cancellation/reload and stability acceptance. Emulator inference is not device acceptance.
+- **PR state:** open, draft and unmerged; `main` unchanged.

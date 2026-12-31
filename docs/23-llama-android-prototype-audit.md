@@ -242,3 +242,12 @@ The prototype branch now addresses these cases:
 - Extend ATP-024 to include physical-device model-load cancellation and retry.
 
 These are prototype reliability controls only. They do not approve production runtime integration, model distribution, or a user-facing AI feature. Exact-head CI for the follow-up commit and physical-device validation remain required.
+
+
+## Native lifecycle review correction — 1 January 2027
+
+The final code review identified a close/load submission race in which a worker could pass the closed-state check, then enqueue its JNI operation after `close()` had already queued native destruction. The operation is now submitted while holding the same lifecycle lock used by `close()`, with cancellation reset performed under that lock. The executor queue therefore has only two safe outcomes: the native operation is queued before destruction, or a later submission is rejected after the closed flag is set.
+
+A dependency-free `EngineOperationQueue` helper and self-test verify operation-before-destroy ordering and rejection after close. Model-load admission also rejects attempts from READY/GENERATING states while retaining the existing INITIALIZED/ERROR recovery path. The helper and native lifecycle changes passed Android CI #1836 on exact head `621af5ab28f96ba8d99d4df86bc6e05463e1514a`.
+
+This remains an isolated evaluation prototype. It does not change FORMA's production architecture, enable network access, or approve production inference. Physical Galaxy A07/A33 acceptance remains outstanding.
