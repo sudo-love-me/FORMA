@@ -133,8 +133,10 @@ internal object DefaultOutputDirectoryStore {
             try {
                 resolver.takePersistableUriPermission(uri, requiredGrantFlags)
             } catch (_: SecurityException) {
+                releaseAddedFlags(context, uri, newlyAcquiredFlags)
                 return false
             } catch (_: IllegalArgumentException) {
+                releaseAddedFlags(context, uri, newlyAcquiredFlags)
                 return false
             }
         }
