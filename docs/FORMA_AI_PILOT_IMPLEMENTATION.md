@@ -103,3 +103,13 @@ Founder-reported Galaxy A07 results for the exact CI #1564 debug APK (commit `fb
 - Existing UTF-16, UTF-8 byte, control-character, and payload-origin validation remains in force after the bounded conversion.
 - Regression tests use oversized `CharSequence` fixtures whose `toString()` throws, proving the over-limit paths reject before copying.
 - No source is fetched, persisted, or passed to an inference runtime by this change.
+
+
+## Canonical Android Sharesheet integration — founder-approved, 1 January 2027
+
+- The standalone `FormaResearchImportActivity` and its duplicate `ACTION_SEND` / `text/plain` filter have been removed from this PR.
+- The single canonical Sharesheet target is `MainActivity` from PR #94. It routes accepted source material into Research Online's existing preview, explicit confirmation and bounded session inbox.
+- PR #94's receiver now applies the stricter import boundary previously implemented in this PR: maximum four text-only ClipData items, exact matching when both ClipData and `EXTRA_TEXT` are supplied, rejection of URI/stream/nested-intent payloads, 16,000 UTF-16 code units, 40 KiB UTF-8, malformed Unicode/control-character rejection, and bounded title metadata.
+- URL metadata is accepted only for valid HTTPS URLs without embedded credentials or non-standard ports. URL-only shares remain metadata-only; FORMA does not fetch or open them.
+- This PR is stacked on PR #94 so the AI pilot and the canonical receiver can be reviewed as one dependency chain. The source remains session-only in Research Online and is discarded when the workspace session ends.
+- No production AI inference, network client, cloud processing, or persistent research history is introduced.
