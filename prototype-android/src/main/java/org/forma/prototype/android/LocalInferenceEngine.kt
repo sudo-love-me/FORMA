@@ -65,9 +65,13 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             "Model architecture metadata is outside supported bounds."
         }
         val canonicalPath = canonicalFile.path
-        check(transitionState(State.INITIALIZED, State.LOADING) {
+        val currentState = mutableState.value
+        check(currentState == State.INITIALIZED || currentState == State.ERROR) {
+            "Unload the current model before loading another."
+        }
+        check(transitionState(currentState, State.LOADING) {
             qwen3NoThinking = false
-        }) { "Inference engine is closed." }
+        }) { "Inference engine is closed or its state changed." }
         try {
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
             if (result == RESULT_CANCELLED) throw ModelLoadCancelledException()
@@ -246,6 +250,8 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                     }
                     future.cancel(true)
                 }
+            } catch (closedFailure: IllegalStateException) {
+                continuation.resumeWithException(closedFailure)
             } catch (rejected: RejectedExecutionException) {
                 continuation.resumeWithException(IllegalStateException("Native worker is unavailable.", rejected))
             }
