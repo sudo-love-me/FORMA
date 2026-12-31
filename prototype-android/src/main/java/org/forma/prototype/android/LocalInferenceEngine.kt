@@ -65,18 +65,20 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             "Model architecture metadata is outside supported bounds."
         }
         val canonicalPath = canonicalFile.path
-        qwen3NoThinking = false
-        mutableState.value = State.LOADING
+        check(transitionState(null, State.LOADING) {
+            qwen3NoThinking = false
+        }) { "Inference engine is closed." }
         try {
             val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
             if (result == RESULT_CANCELLED) throw ModelLoadCancelledException()
             if (result != RESULT_OK) throw NativeInferenceException(result)
-            qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
-            mutableState.value = State.READY
+            check(transitionState(null, State.READY) {
+                qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
+            }) { "Inference engine closed while the model was loading." }
         } catch (failure: Throwable) {
             val safelyCancelled = failure is CancellationException ||
                 failure is ModelLoadCancelledException
-            mutableState.value = if (safelyCancelled) State.INITIALIZED else State.ERROR
+            transitionState(null, if (safelyCancelled) State.INITIALIZED else State.ERROR)
             throw failure
         }
     }
@@ -93,8 +95,9 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         return callbackFlow {
             operationMutex.withLock {
                 checkOpen()
-                check(mutableState.value == State.READY) { "Load a model before generating a response." }
-                mutableState.value = State.GENERATING
+                check(transitionState(State.READY, State.GENERATING)) {
+                    "Load a model before generating a response."
+                }
 
                 var terminalState = State.READY
                 val worker = launch(dispatcher) {
@@ -162,7 +165,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                     withContext(NonCancellable) {
                         requestNativeCancellation()
                         worker.join()
-                        if (!closed) mutableState.value = terminalState
+                        transitionState(null, terminalState)
                     }
                 }
             }
@@ -170,9 +173,14 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     }
 
     fun cancelGeneration() {
-        if (closed) return
-        mutableState.value = State.CANCELLING
-        requestNativeCancellation()
+        synchronized(nativeHandleLock) {
+            if (closed) return
+            val current = mutableState.value
+            if (current == State.LOADING || current == State.GENERATING) {
+                mutableState.value = State.CANCELLING
+                nativeCancel(handle)
+            }
+        }
     }
 
     suspend fun unloadModel() = operationMutex.withLock {
@@ -185,10 +193,10 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             }
         }
         if (result != RESULT_OK) {
-            mutableState.value = State.ERROR
+            transitionState(null, State.ERROR)
             throw NativeInferenceException(result)
         }
-        mutableState.value = State.INITIALIZED
+        transitionState(null, State.INITIALIZED)
     }
 
     private suspend fun runCancellableNative(operation: () -> Int): Int =
@@ -254,6 +262,21 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         }
     } catch (_: Throwable) {
         false
+    }
+
+    private fun transitionState(
+        expected: State?,
+        next: State,
+        beforePublish: (() -> Unit)? = null
+    ): Boolean = synchronized(nativeHandleLock) {
+        val expectedMatches = expected == null || mutableState.value == expected
+        if (!org.forma.prototype.EngineStateTransitionPolicy.canPublish(closed, expectedMatches)) {
+            false
+        } else {
+            beforePublish?.invoke()
+            mutableState.value = next
+            true
+        }
     }
 
     private fun checkOpen() {
