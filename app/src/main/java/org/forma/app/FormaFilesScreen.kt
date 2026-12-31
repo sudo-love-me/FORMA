@@ -481,14 +481,14 @@ internal fun FormaFilesScreen(
             item {
                 val storageCornerRadius by animateDpAsState(
                     targetValue = if (storageExpanded) 22.dp else 28.dp,
-                    animationSpec = tween(durationMillis = if (motionEnabled) FormaMotion.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
                     label = "device-storage-corner-radius"
                 )
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize(
-                            animationSpec = tween(durationMillis = if (motionEnabled) FormaMotion.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
+                            animationSpec = tween(durationMillis = if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
                             alignment = Alignment.TopCenter
                         ),
                     shape = RoundedCornerShape(storageCornerRadius),
@@ -613,14 +613,14 @@ internal fun FormaFilesScreen(
                                     AnimatedContent(
                                         targetState = visibleStorageEntries,
                                         transitionSpec = {
-                                            (fadeIn(animationSpec = tween(if (motionEnabled) FormaMotion.SHORT_DURATION_MS else 0)) +
+                                            (fadeIn(animationSpec = tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0)) +
                                                 slideInHorizontally(
-                                                    animationSpec = tween(if (motionEnabled) FormaMotion.STANDARD_DURATION_MS else 0),
+                                                    animationSpec = tween(if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0),
                                                     initialOffsetX = { fullWidth -> fullWidth / 8 }
                                                 )) togetherWith
-                                                (fadeOut(animationSpec = tween(if (motionEnabled) FormaMotion.MICRO_DURATION_MS else 0)) +
+                                                (fadeOut(animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0)) +
                                                     slideOutHorizontally(
-                                                        animationSpec = tween(if (motionEnabled) FormaMotion.SHORT_DURATION_MS else 0),
+                                                        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0),
                                                         targetOffsetX = { fullWidth -> -fullWidth / 8 }
                                                     ))
                                         },
