@@ -105,7 +105,7 @@ internal object DefaultOutputDirectoryStore {
     private const val preferencesName = "forma_default_output"
     private const val encryptedUriKey = "default_output_tree_encrypted_v1"
     private const val encryptionPurpose = "default_output_tree_uri_v1"
-    private const val requiredGrantFlags =
+    private val requiredGrantFlags =
         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
     private fun preferences(context: Context) =
