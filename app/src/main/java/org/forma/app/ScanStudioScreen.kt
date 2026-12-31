@@ -66,6 +66,7 @@ internal fun FormaScanScreen(
     onCaptureChanged: (Boolean) -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val motionEnabled = rememberFormaMotionEnabled()
 
     BackHandler(enabled = !isCapturing && selectedSection != ScanStudioSection.TOOLKIT) {
         onSectionSelected(ScanStudioSection.TOOLKIT)
@@ -85,7 +86,8 @@ internal fun FormaScanScreen(
             targetState = selectedSection,
             modifier = Modifier.weight(1f),
             transitionSpec = {
-                fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                fadeIn(tween(if (motionEnabled) FormaMotion.SHORT_DURATION_MS else 0)) togetherWith
+                    fadeOut(tween(if (motionEnabled) FormaMotion.MICRO_DURATION_MS else 0))
             },
             label = "scan-studio-section"
         ) { section ->
