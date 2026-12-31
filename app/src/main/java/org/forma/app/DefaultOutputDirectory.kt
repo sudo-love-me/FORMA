@@ -42,8 +42,10 @@ internal class FormaOpenDocumentTreeContract :
             }
         }
 
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-        if (resultCode == Activity.RESULT_OK) intent?.data else null
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        if (resultCode != Activity.RESULT_OK) return null
+        return intent?.data?.takeIf { DefaultOutputDirectoryStore.isValidTreeUri(it) }
+    }
 }
 
 /**
@@ -77,8 +79,12 @@ internal class FormaCreateDocumentContract :
         }
     }
 
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-        if (resultCode == Activity.RESULT_OK) intent?.data else null
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? {
+        if (resultCode != Activity.RESULT_OK) return null
+        return intent?.data?.takeIf {
+            it.scheme.equals("content", ignoreCase = true) && !it.authority.isNullOrBlank()
+        }
+    }
 }
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {
