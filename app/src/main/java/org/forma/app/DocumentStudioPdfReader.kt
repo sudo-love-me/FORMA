@@ -223,13 +223,11 @@ internal fun DocumentStudioPdfReader(
             TextButton(onClick = { fileToolkitOpen = true }) { Text("File Toolkit") }
         }
 
-        exportStatus?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        FormaMotionStatusText(
+            text = exportStatus,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
 
         if (fileToolkitOpen) {
             AlertDialog(
