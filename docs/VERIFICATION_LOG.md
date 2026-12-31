@@ -104,3 +104,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
 - **Follow-up batch:** search placeholder shimmer and search-clear fade; Scan Studio navigation feedback; Image-to-PDF and PDF-to-Word settings-dialog transitions now follow the shared motion policy. This new commit requires its own exact-head CI run.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
+
+
+## Draft PR #96 — global workspace navigation motion consistency
+
+- **Baseline verified:** Android CI #1676 passed against `112cb89b8a74c59187a9e9f6d8e1da72678e154d`.
+- **Next batch:** the primary workspace bottom bar visibility, search-clear icon and primary-to-Scan Studio bottom-bar content transitions are gated by the shared motion policy. This commit requires exact-head CI before verification can be claimed.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.

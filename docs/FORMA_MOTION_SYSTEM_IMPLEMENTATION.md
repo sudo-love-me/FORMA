@@ -248,3 +248,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - Validate M01/M02 carousel gestures and boundaries, M05/M06 large lists, camera capture, editor workflows, signature drawing, PDF viewing, conversion, backup/restore, SAF provider navigation, background/resume and large documents on Galaxy A07 and Galaxy A33.
 - Android's system SAF picker is system-owned and cannot be animated internally by FORMA.
 - Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
+
+
+### Global workspace navigation reduced-motion consistency follow-up
+
+- The primary workspace bottom bar visibility transition, HOME/FILES search-clear icon transition, and primary-to-Scan Studio bottom-bar content transition now consume the root shared motion policy.
+- When platform motion is disabled, these navigation elements settle immediately with no slide, fade or scale. Keyboard-driven bottom-bar visibility remains immediate as before.
+- Standard and short transition timings now use the shared policy tokens rather than local numeric timings.
+- Navigation destinations and selected state are unchanged; no tab routing or workspace behaviour was altered.

@@ -1919,6 +1919,7 @@ private fun FormaWorkspace(
         else -> "workspace:${selectedTab.name}"
     }
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
     val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
@@ -1967,10 +1968,18 @@ private fun FormaWorkspace(
                                 {
                                     AnimatedVisibility(
                                         visible = !isSearchClearing,
-                                        enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                                            scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
-                                        exit = fadeOut(animationSpec = tween(110)) +
-                                            scaleOut(targetScale = 0.88f, animationSpec = tween(110))
+                                        enter = if (motionEnabled) {
+                                            fadeIn(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                                                scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            androidx.compose.animation.EnterTransition.None
+                                        },
+                                        exit = if (motionEnabled) {
+                                            fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                                                scaleOut(targetScale = 0.88f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            ExitTransition.None
+                                        }
                                     ) {
                                         IconButton(
                                             onClick = {
@@ -2011,24 +2020,34 @@ private fun FormaWorkspace(
         bottomBar = {
             AnimatedVisibility(
                 visible = navVisible,
-                enter = fadeIn(animationSpec = tween(220)) +
-                    slideInVertically(animationSpec = tween(220)) { height -> height / 3 },
-                exit = if (isImeVisible) {
+                enter = if (motionEnabled) {
+                    fadeIn(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                        slideInVertically(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> height / 3 }
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (!motionEnabled || isImeVisible) {
                     ExitTransition.None
                 } else {
-                    fadeOut(animationSpec = tween(180)) +
-                        slideOutVertically(animationSpec = tween(180)) { height -> height / 3 }
+                    fadeOut(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                        slideOutVertically(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> height / 3 }
                 }
             ) {
                 AnimatedContent(
                     targetState = selectedTab == WorkspaceTab.SCAN,
                     transitionSpec = {
-                        if (targetState) {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> height / 3 }) togetherWith
-                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> -height / 3 })
+                        if (!motionEnabled) {
+                            androidx.compose.animation.EnterTransition.None togetherWith ExitTransition.None
+                        } else if (targetState) {
+                            (fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                                slideInVertically(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> height / 3 }) togetherWith
+                                (fadeOut(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    slideOutVertically(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> -height / 3 })
                         } else {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> -height / 3 }) togetherWith
-                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> height / 3 })
+                            (fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                                slideInVertically(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> -height / 3 }) togetherWith
+                                (fadeOut(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    slideOutVertically(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> height / 3 })
                         }
                     },
                     label = "primary-secondary-navigation-transition"
