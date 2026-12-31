@@ -172,3 +172,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Combined layout fixes:** Files grid cards now use a grid-specific horizontal filename region with secondary actions in an overflow menu; Study Studio uses a flexible header, full-width learning-method overview cards, full-width method selector chips and a two-by-two focus-duration selector.
 - **Verification:** no CI result is claimed for commit 41fa82612ce863098685c7e759024b09653e2af2. Exact-head CI is required.
 - **Physical-device status:** A07 initial partial pass is 35/48; Files and Study Studio corrective changes remain to be retested. A07 remaining checks and A33 testing are outstanding.
+
+## PR #96 — narrow-width Files Grid layout correction
+
+- **Finding:** In two-column grid mode, the filename shared a single horizontal row with a fixed 38 dp file icon and a 48 dp overflow button. On compact phone widths, the remaining text width could collapse to only a few characters, causing filenames to wrap vertically or become visually clipped.
+- **Correction:** The grid card now places the icon and overflow action on a dedicated top row and gives the filename the full card width below it, retaining a two-line ellipsis limit.
+- **Verification:** Source-level layout review completed. Automated exact-head CI is pending for the new code and documentation commits. Physical acceptance remains required on Galaxy A07 and A33, including long filenames, 320 dp compact width, larger font scale, and both grid/list modes.
+- **Implementation commit:** 81f7162b295d7d59f43fb5abbd551ba80877f6ee.
