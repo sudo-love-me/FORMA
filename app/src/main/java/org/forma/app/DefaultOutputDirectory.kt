@@ -85,7 +85,7 @@ internal fun sanitizeCreateDocumentTitle(value: String): String {
     val sanitized = value
         .filterNot { Character.isISOControl(it) }
         .replace('/', '_')
-        .replace('\\\\', '_')
+        .replace('\\', '_')
         .trim()
         .take(255)
     return sanitized.ifBlank { "FORMA-document" }
