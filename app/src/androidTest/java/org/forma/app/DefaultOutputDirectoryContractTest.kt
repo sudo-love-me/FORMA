@@ -31,6 +31,21 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun directoryPickerUsesScopedSystemTreePickerWithoutDefaultFolder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = FormaOpenDocumentTreeContract().createIntent(context, null)
+
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, intent.action)
+        assertTrue(
+            intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
+        )
+        assertTrue(
+            intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0
+        )
+        assertNull(intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI))
+    }
+
+    @Test
     fun cancelledPickerDoesNotReturnDestination() {
         assertNull(FormaCreateDocumentContract().parseResult(android.app.Activity.RESULT_CANCELED, null))
     }
