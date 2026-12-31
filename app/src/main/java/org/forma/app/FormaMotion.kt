@@ -1,5 +1,19 @@
 package org.forma.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import android.animation.ValueAnimator
 import android.database.ContentObserver
 import android.os.Handler
@@ -72,4 +86,42 @@ internal fun rememberFormaMotionEnabled(): Boolean {
     }
 
     return motionEnabled
+}
+
+/**
+ * Animates changes to non-sensitive, user-facing operation status text.
+ * A null status renders no content. Callers must still derive status from the
+ * real operation state; this helper does not imply operation completion.
+ */
+@Composable
+internal fun FormaMotionStatusText(
+    text: String?,
+    modifier: Modifier = Modifier,
+    style: TextStyle? = null,
+    color: Color? = null
+) {
+    val motionEnabled = rememberFormaMotionEnabled()
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier,
+        transitionSpec = {
+            if (motionEnabled) {
+                fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                    slideInVertically(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { it / 8 } togetherWith
+                    fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                    slideOutVertically(tween(FormaMotionPolicy.MICRO_DURATION_MS)) { -it / 8 }
+            } else {
+                EnterTransition.None togetherWith ExitTransition.None
+            }
+        },
+        label = "forma-operation-status"
+    ) { currentText ->
+        if (currentText != null) {
+            Text(
+                text = currentText,
+                style = style ?: MaterialTheme.typography.bodySmall,
+                color = color ?: MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
