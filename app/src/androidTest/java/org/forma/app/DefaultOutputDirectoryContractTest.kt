@@ -1,0 +1,62 @@
+package org.forma.app
+
+import android.content.Intent
+import android.provider.DocumentsContract
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DefaultOutputDirectoryContractTest {
+    @Test
+    fun createDocumentIntentUsesSystemPickerAndSafeTitleWithoutDefaultFolder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val contract = FormaCreateDocumentContract()
+
+        val intent = contract.createIntent(
+            context,
+            FormaCreateDocumentRequest("text/plain", "../Quarterly\\nReport.txt", null)
+        )
+
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
+        assertTrue(intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true)
+        assertEquals("text/plain", intent.type)
+        assertEquals(".._QuarterlyReport.txt", intent.getStringExtra(Intent.EXTRA_TITLE))
+        assertNull(intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI))
+    }
+
+    @Test
+    fun cancelledPickerDoesNotReturnDestination() {
+        assertNull(FormaCreateDocumentContract().parseResult(android.app.Activity.RESULT_CANCELED, null))
+    }
+
+    @Test
+    fun successfulPickerReturnsOnlyTheProviderUri() {
+        val expected = android.net.Uri.parse("content://example.documents/document/created")
+        val result = FormaCreateDocumentContract().parseResult(
+            android.app.Activity.RESULT_OK,
+            Intent().setData(expected)
+        )
+        assertEquals(expected, result)
+    }
+
+    @Test
+    fun mimeTypeWithWhitespaceIsRejected() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val contract = FormaCreateDocumentContract()
+
+        val failure = runCatching {
+            contract.createIntent(
+                context,
+                FormaCreateDocumentRequest("text /plain", "note.txt", null)
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+}
