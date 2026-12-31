@@ -86,3 +86,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Commits:** 574a89c2bf16ea3d862a2cf6fcbcf7bdd37c475c, 4a98e742e421389661dea0f4e3be352350f34206, 27a66b1152dced80b91ff9291ab320b4560d01dc, and 79ad19237eea5e516bae05af9763ddf61de34234.
 - **Verification:** Exact-head CI has not yet been returned for the latest implementation/documentation head. Earlier run #1603 passed on the preceding head and does not verify these changes. No new test result is claimed.
 - **Scope:** No network permission, provider, URL fetch, persistent inbox, or local-model integration was added. Physical-device acceptance remains outstanding.
+
+## PR #94 — current exact-head verification and integration blocker
+
+- **Verified head:** `0a7768b5b44e01e2144c37c88a420b521e97518f`.
+- **Android CI:** [run #1727](https://github.com/sudo-love-me/FORMA/actions/runs/52959429632) passed on this exact head. Locked dependency verification, Android build, JVM tests, lint, instrumentation, emulator install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Integration blocker:** PR #94 and PR #95 both register FORMA for Android `ACTION_SEND` + `text/plain`. Merging both unchanged can expose duplicate share targets and ambiguous routing. Canonical share-target consolidation requires the founder's pending product decision; no consolidation is implied by this CI result.
+- **Physical-device status:** Research Online and browser-share acceptance remains outstanding.
+- **Governance:** PR remains open/draft/unmerged.
