@@ -19,7 +19,7 @@ class DefaultOutputDirectoryContractTest {
 
         val intent = contract.createIntent(
             context,
-            FormaCreateDocumentRequest("text/plain", "../Quarterly\\nReport.txt", null)
+            FormaCreateDocumentRequest("text/plain", "../Quarterly\nReport.txt", null)
         )
 
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
