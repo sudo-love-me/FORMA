@@ -1046,6 +1046,7 @@ private fun FormaWorkspace(
             defaultOutputDirectoryLoaded &&
             fileAccessChoice != "not_asked" &&
             fileAccessChoice != "all_files_pending" &&
+            defaultOutputDirectoryUri == null &&
             !workspacePreferences.getBoolean("default_output_directory_prompted", false)
         ) {
             showDefaultOutputDirectoryPrompt = true
