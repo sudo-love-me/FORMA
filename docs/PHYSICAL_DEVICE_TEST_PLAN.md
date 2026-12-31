@@ -519,3 +519,18 @@ Record the Android provider/package, device model, Android build, app commit, ex
 **Expected:** Grid filenames occupy the available card width below the icon/action row and remain readable with a two-line ellipsis at most. Study Studio headings, fields, method selectors, flashcard actions, and status messages do not overlap or become clipped. No control is hidden behind the system bars or keyboard.
 
 **Record:** Device, Android version, display/font scale, orientation, longest test filename, affected screen/control, and redacted screenshot evidence.
+
+### ATP-032 — Study Studio flashcard draft isolation
+
+**Traceability:** FRM-003, FRM-004, FRM-040
+
+1. Open Study Studio and create two disposable study sets, **Set A** and **Set B**.
+2. Open Set A and enter a distinctive unsaved question and answer. Do not add the flashcard.
+3. Return to the study-set list and open Set B.
+4. Confirm both flashcard fields are empty. Enter a different question and answer, then add the flashcard.
+5. Return to Set A and confirm its flashcard draft fields are empty; add a separate test card if desired.
+6. Switch repeatedly between the sets and confirm unsaved text from one set never appears in another.
+
+**Expected:** Unsaved flashcard question/answer drafts are scoped to the selected study set and cleared when changing sets or leaving the detail view. Saved flashcards remain in the set where they were created. No draft text is written to another set accidentally.
+
+**Record:** Device, Android version, app commit, result, and any unexpected draft carry-over. Use synthetic study content only.
