@@ -95,3 +95,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
 - **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.
 - **Follow-up batch:** search placeholder shimmer and search-clear fade are now gated by the shared motion policy in the next commit. That new head requires its own CI run; no result is claimed here.
+
+
+## Draft PR #96 — exact-head verification and motion consistency follow-up
+
+- **Verified prior commit:** `bfd03d84e1a503a4d3a39858abdf1926872f5802`.
+- **Workflow:** [Android CI run #1674](https://github.com/sudo-love-me/FORMA/actions/runs/52902246442) passed dependency vulnerability review, OSV scan of `app/gradle.lockfile`, locked dependency verification, Android build, JVM unit tests, Android lint, emulator instrumentation tests and emulator install/launch.
+- **Dependency limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. The separate dependency vulnerability review and OSV scan passed.
+- **Follow-up batch:** search placeholder shimmer and search-clear fade; Scan Studio navigation feedback; Image-to-PDF and PDF-to-Word settings-dialog transitions now follow the shared motion policy. This new commit requires its own exact-head CI run.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run.

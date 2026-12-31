@@ -132,6 +132,7 @@ internal fun ImageToPdfScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
@@ -478,16 +479,24 @@ internal fun ImageToPdfScreen(
                 Dialog(onDismissRequest = { settingsExpanded = false }) {
                     AnimatedVisibility(
                         visibleState = settingsDialogTransition,
-                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                            scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = tween(220, easing = FastOutSlowInEasing)
-                            ),
-                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing)) +
-                            scaleOut(
-                                targetScale = 0.96f,
-                                animationSpec = tween(160, easing = FastOutSlowInEasing)
-                            )
+                        enter = if (motionEnabled) {
+                            fadeIn(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)) +
+                                scaleIn(
+                                    initialScale = 0.94f,
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)
+                                )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                        },
+                        exit = if (motionEnabled) {
+                            fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)) +
+                                scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)
+                                )
+                        } else {
+                            androidx.compose.animation.ExitTransition.None
+                        }
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),

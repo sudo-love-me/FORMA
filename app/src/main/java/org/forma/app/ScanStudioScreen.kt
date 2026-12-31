@@ -473,14 +473,15 @@ private fun ScanNavigationIcon(
     onClick: () -> Unit,
     selected: Boolean
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val background by animateColorAsState(
         targetValue = if (selected) Color.White else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
         label = "scan-nav-background-" + description
     )
     val tint by animateColorAsState(
         targetValue = if (selected) Color(0xFF263D55) else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(180),
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
         label = "scan-nav-icon-tint-" + description
     )
     Box(
