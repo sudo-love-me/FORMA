@@ -1032,7 +1032,7 @@ private fun FormaWorkspace(
         } catch (failure: Exception) {
             defaultOutputDirectoryUri = null
             defaultOutputDirectoryStored = true
-            Log.w("FORMA_SAF", "Could not restore the default output folder grant.", failure)
+            Log.w("FORMA_SAF", "Default output folder restore failed: " + failure.javaClass.simpleName)
         } finally {
             defaultOutputDirectoryLoaded = true
         }
