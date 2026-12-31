@@ -1,0 +1,209 @@
+package org.forma.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.staticCompositionLocalOf
+
+internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
+
+internal data class FormaCreateDocumentRequest(
+    val mimeType: String,
+    val fileName: String,
+    val initialDirectory: Uri?
+)
+
+/**
+ * Uses Android's create-document picker while asking it to start in FORMA's optional
+ * user-selected output folder. The user still confirms the filename and destination.
+ * If the saved SAF grant is no longer valid, the picker opens without an initial URI.
+ */
+internal class FormaCreateDocumentContract :
+    ActivityResultContract<FormaCreateDocumentRequest, Uri?>() {
+
+    override fun createIntent(context: Context, input: FormaCreateDocumentRequest): Intent {
+        val mimeType = input.mimeType.trim()
+        require(mimeType.isNotEmpty() && mimeType.length <= 128 && !mimeType.any(Char::isWhitespace)) {
+            "The requested document type is invalid."
+        }
+
+        return Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mimeType
+            putExtra(Intent.EXTRA_TITLE, sanitizeCreateDocumentTitle(input.fileName))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+            val directory = input.initialDirectory
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                directory != null &&
+                DefaultOutputDirectoryStore.hasReadWriteGrant(context, directory)
+            ) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, directory)
+            }
+        }
+    }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        if (resultCode == Activity.RESULT_OK) intent?.data else null
+}
+
+internal fun sanitizeCreateDocumentTitle(value: String): String {
+    val sanitized = value
+        .filterNot { Character.isISOControl(it) }
+        .replace('/', '_')
+        .replace('\\\\', '_')
+        .trim()
+        .take(255)
+    return sanitized.ifBlank { "FORMA-document" }
+}
+
+/**
+ * Stores the user's default output folder URI encrypted with the existing hardware-backed
+ * Android Keystore metadata key. SAF remains the authority for the persisted read/write grant.
+ */
+internal object DefaultOutputDirectoryStore {
+    private const val preferencesName = "forma_default_output"
+    private const val encryptedUriKey = "default_output_tree_encrypted_v1"
+    private const val encryptionPurpose = "default_output_tree_uri_v1"
+    private const val requiredGrantFlags =
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+
+    fun load(context: Context): Uri? {
+        val uri = decryptStoredUri(context) ?: return null
+        return uri.takeIf { hasReadWriteGrant(context, it) }
+    }
+
+    fun save(context: Context, uri: Uri): Boolean {
+        if (!isValidTreeUri(uri)) return false
+
+        val resolver = context.contentResolver
+        val previousUri = decryptStoredUri(context)
+        val existing = try {
+            resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+        } catch (_: Exception) {
+            return false
+        }
+        val existingFlags =
+            (if (existing?.isReadPermission == true) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (existing?.isWritePermission == true) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+        val newlyAcquiredFlags = requiredGrantFlags and existingFlags.inv()
+
+        if (newlyAcquiredFlags != 0) {
+            try {
+                resolver.takePersistableUriPermission(uri, requiredGrantFlags)
+            } catch (_: SecurityException) {
+                return false
+            } catch (_: IllegalArgumentException) {
+                return false
+            }
+        }
+
+        if (!hasReadWriteGrant(context, uri)) {
+            releaseAddedFlags(context, uri, newlyAcquiredFlags)
+            return false
+        }
+
+        val encrypted = try {
+            RecentDocumentCrypto.encrypt(uri.toString(), encryptionPurpose)
+        } catch (_: Exception) {
+            releaseAddedFlags(context, uri, newlyAcquiredFlags)
+            return false
+        }
+
+        val stored = try {
+            preferences(context).edit().putString(encryptedUriKey, encrypted).commit()
+        } catch (_: Exception) {
+            false
+        }
+        if (!stored) {
+            releaseAddedFlags(context, uri, newlyAcquiredFlags)
+            return false
+        }
+
+        if (previousUri != null && previousUri != uri) {
+            SafTreeStore.releaseTreeGrantIfUnused(context, previousUri)
+        }
+        return true
+    }
+
+    fun clear(context: Context): Boolean {
+        val encrypted = try {
+            preferences(context).getString(encryptedUriKey, null)
+        } catch (_: Exception) {
+            return false
+        } ?: return true
+
+        val uri = decryptStoredUri(context) ?: run {
+            // A revoked grant does not prevent clearing a still-decryptable stored URI.
+            try {
+                Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
+            } catch (_: Exception) {
+                return false
+            }
+        }
+        if (!isValidTreeUri(uri)) return false
+
+        val removed = try {
+            preferences(context).edit().remove(encryptedUriKey).commit()
+        } catch (_: Exception) {
+            false
+        }
+        if (!removed) return false
+
+        SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        return true
+    }
+
+    fun hasReadWriteGrant(context: Context, uri: Uri): Boolean {
+        if (!isValidTreeUri(uri)) return false
+        return try {
+            context.contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun decryptStoredUri(context: Context): Uri? {
+        val encrypted = try {
+            preferences(context).getString(encryptedUriKey, null)
+        } catch (_: Exception) {
+            return null
+        } ?: return null
+        val uri = try {
+            Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
+        } catch (_: Exception) {
+            return null
+        }
+        return uri.takeIf(::isValidTreeUri)
+    }
+
+    internal fun isValidTreeUri(uri: Uri): Boolean {
+        val value = uri.toString()
+        if (value.isBlank() || value.length > 8_192 || value.any { Character.isISOControl(it) }) {
+            return false
+        }
+        return uri.scheme.equals("content", ignoreCase = true) &&
+            !uri.authority.isNullOrBlank() &&
+            DocumentsContract.isTreeUri(uri)
+    }
+
+    private fun releaseAddedFlags(context: Context, uri: Uri, flags: Int) {
+        if (flags == 0) return
+        try {
+            context.contentResolver.releasePersistableUriPermission(uri, flags)
+        } catch (_: SecurityException) {
+            // Android or the document provider may already have revoked the grant.
+        } catch (_: IllegalArgumentException) {
+            // The provider may no longer recognize the URI.
+        }
+    }
+}
