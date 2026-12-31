@@ -21,6 +21,7 @@ public final class BoundedModelStagerSelfTest {
             identicalModelIsDeduplicated(root);
             concurrentIdenticalImportsAreSerialized(root);
             invalidLimitsAreRejected();
+            closedEngineRejectsLateStatePublication();
             System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -130,6 +131,15 @@ public final class BoundedModelStagerSelfTest {
     private static void invalidLimitsAreRejected() {
         expectArgument(() -> new BoundedModelStager(7));
         expectArgument(() -> new BoundedModelStager(BoundedModelStager.MAX_ALLOWED_MODEL_BYTES + 1));
+    }
+
+    private static void closedEngineRejectsLateStatePublication() {
+        check(!EngineStateTransitionPolicy.canPublish(true, true),
+                "a closed engine must reject late lifecycle state publication");
+        check(!EngineStateTransitionPolicy.canPublish(false, false),
+                "a stale expected state must reject the transition");
+        check(EngineStateTransitionPolicy.canPublish(false, true),
+                "an open engine with a matching state may publish the transition");
     }
 
     private static byte[] validModel(int size) {
