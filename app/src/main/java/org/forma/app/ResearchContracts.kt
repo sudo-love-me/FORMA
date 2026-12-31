@@ -196,7 +196,7 @@ data class ResearchShareDraft(
                     require(itemLength <= MAX_SHARE_TEXT_CHARS - combined.length - separatorLength) {
                         "Shared text exceeds the supported character limit."
                     }
-                    if (separatorLength == 1) combined.append('\\n')
+                    if (separatorLength == 1) combined.append('\n')
                     combined.append(copyBoundedCharacters(item, itemLength))
                 }
                 val clipText = combined.toString()
@@ -227,7 +227,7 @@ data class ResearchShareDraft(
                 "Shared text contains malformed Unicode."
             }
             require(!rawText.any {
-                it == '\\u0000' || (Character.isISOControl(it) && it != '\\n' && it != '\\r' && it != '\\t')
+                it == '\u0000' || (Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t')
             }) { "Shared text contains unsupported control characters." }
             require(rawText.toByteArray(StandardCharsets.UTF_8).size <= MAX_SHARE_TEXT_BYTES) {
                 "Shared text exceeds the supported byte limit."
@@ -246,7 +246,7 @@ data class ResearchShareDraft(
             val candidateUrl = if (urlLineIndex >= 0) lines[urlLineIndex].trim() else null
             val validUrl = candidateUrl?.takeIf(ResearchSourceValidator::isValidHttpsSourceUrl)
             val body = if (validUrl != null) {
-                lines.filterIndexed { index, _ -> index != urlLineIndex }.joinToString("\\n").trim()
+                lines.filterIndexed { index, _ -> index != urlLineIndex }.joinToString("\n").trim()
             } else {
                 rawText
             }
