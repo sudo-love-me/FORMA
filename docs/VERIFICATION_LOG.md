@@ -145,3 +145,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; not counted as a pass.
 - **Physical-device status:** Existing Galaxy A07 selected-text import evidence predates this change. The new hostile-input cases are automated; broader Galaxy A07/A33 theme, accessibility, Study/Work and lifecycle acceptance remains outstanding.
 - **Integration blocker:** PR #94 and PR #95 still declare the same Android plain-text share action. Consolidation requires the unresolved founder product decision; this correction does not alter routing.
+
+## PR #95 — AI Unified Home exact-head verification
+
+- **Verified head:** `625f512cd142fed91ea1a4392426efcde3c24c18` on `feature/forma-ai-pilot-shell`.
+- **Android CI:** [run #1752](https://github.com/sudo-love-me/FORMA/actions/runs/52973533832) passed on this exact head.
+- **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #95's dedicated ACTION_SEND text/plain import activity overlaps PR #94's MainActivity share registration; canonical share-target consolidation remains pending. Production AI, cloud processing and authentication are not approved by this pilot. Physical-device acceptance remains pending beyond previously recorded founder-reported A07 cases.
+- **Governance:** PR #95 remains open and draft. This evidence does not authorize merge or modify `main`.
