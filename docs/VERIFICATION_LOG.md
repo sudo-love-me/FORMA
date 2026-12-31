@@ -164,3 +164,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Verification:** these application-code changes require a fresh exact-head Android CI run. No build or test result is claimed yet.
 - **Retest:** A07 must recheck Files Grid Mode and Study Studio; remaining A07 checklist items and the Galaxy A33 batch remain outstanding.
 - **Product decision pending:** whether FORMA should prompt for a default SAF directory during first-run onboarding, and which operations should use it. No directory permission or storage behaviour was changed in this PR.
+
+
+## Draft PR #96 — compact-screen follow-up after Galaxy A07 report
+
+- **Commit:** 41fa82612ce863098685c7e759024b09653e2af2 — Study focus-duration options changed from one four-chip horizontal row to two rows of two equally weighted chips.
+- **Combined layout fixes:** Files grid cards now use a grid-specific horizontal filename region with secondary actions in an overflow menu; Study Studio uses a flexible header, full-width learning-method overview cards, full-width method selector chips and a two-by-two focus-duration selector.
+- **Verification:** no CI result is claimed for commit 41fa82612ce863098685c7e759024b09653e2af2. Exact-head CI is required.
+- **Physical-device status:** A07 initial partial pass is 35/48; Files and Study Studio corrective changes remain to be retested. A07 remaining checks and A33 testing are outstanding.
