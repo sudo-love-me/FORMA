@@ -95,13 +95,38 @@ internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
 }
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {
-    val sanitized = value
-        .filterNot { Character.isISOControl(it) }
-        .replace('/', '_')
-        .replace('\\', '_')
-        .trim()
-        .take(255)
-    return sanitized.ifBlank { "FORMA-document" }
+    val sanitized = StringBuilder(minOf(value.length, 255))
+    var index = 0
+    while (index < value.length && sanitized.length < 255) {
+        val character = value[index]
+        when {
+            Character.isHighSurrogate(character) -> {
+                if (index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) {
+                    if (sanitized.length + 2 > 255) break
+                    sanitized.append(character)
+                    sanitized.append(value[index + 1])
+                    index += 2
+                } else {
+                    // Drop an unpaired high surrogate rather than pass malformed UTF-16 to a provider.
+                    index += 1
+                }
+            }
+            Character.isLowSurrogate(character) -> {
+                // Drop an unpaired low surrogate.
+                index += 1
+            }
+            else -> {
+                when {
+                    Character.isISOControl(character) -> Unit
+                    character == '/' || character == '\\' -> sanitized.append('_')
+                    else -> sanitized.append(character)
+                }
+                index += 1
+            }
+        }
+    }
+    val result = sanitized.toString().trim()
+    return result.ifBlank { "FORMA-document" }
 }
 
 /**
