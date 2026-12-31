@@ -40,6 +40,15 @@ class DefaultOutputDirectoryTest {
     }
 
     @Test
+    fun createDocumentTitleBoundsScanningOfMalformedUnicode() {
+        val malformedPrefix = "\uD83D".repeat(5_000)
+        assertEquals(
+            "FORMA-document",
+            sanitizeCreateDocumentTitle(malformedPrefix + "valid")
+        )
+    }
+
+    @Test
     fun createDocumentTitleIsBounded() {
         assertEquals(255, sanitizeCreateDocumentTitle("a".repeat(300)).length)
     }
