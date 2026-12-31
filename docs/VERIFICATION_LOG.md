@@ -86,3 +86,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Correction:** The workflow now passes both lockfiles explicitly to OSV-Scanner. Its documented CLI supports repeated `--lockfile` arguments.
 - **Verification:** This correction is committed on the existing PR #93 branch. Exact-head Android CI and OSV scan are pending for the new commit; prior green runs do not verify this correction.
 - **Scope:** No dependency versions, production application dependencies, model/runtime integration, or Android permissions were changed.
+
+## PR #93 — broaden OSV scanning to both Gradle lockfiles
+
+- **Finding:** The prior OSV job scanned only `app/gradle.lockfile`; the isolated Android prototype also has `prototype-android/gradle.lockfile`.
+- **Correction:** The OSV job now passes both lockfiles explicitly using repeated `--lockfile` arguments, supported by the OSV-Scanner v2 source-scanning CLI.
+- **Implementation commit:** `26464bed9ae3194dfd46bb88f83ee0e39caa84e5`.
+- **Verification:** Exact-head Android CI and OSV results are pending for this documentation follow-up commit. Earlier green runs do not verify this expanded scan scope.
+- **Remaining limitation:** Gradle plugin/buildscript dependency graphs and non-lockfile build inputs are not thereby proven covered.
