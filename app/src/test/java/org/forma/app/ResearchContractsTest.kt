@@ -434,7 +434,7 @@ class ResearchContractsTest {
 
     @Test
     fun rejectsClipDataWithInvalidItemCountOrMissingText() {
-        val invalidPayloads = listOf(
+        val invalidPayloads: List<List<CharSequence?>> = listOf(
             emptyList(),
             listOf("one", "two", "three", "four", "five"),
             listOf(null)
