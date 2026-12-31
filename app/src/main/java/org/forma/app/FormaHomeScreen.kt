@@ -73,6 +73,7 @@ internal fun FormaHomeContent(
     onOpenStudyStudio: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
+    val motionEnabled = rememberFormaMotionEnabled()
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
@@ -268,8 +269,13 @@ internal fun FormaHomeContent(
                 AnimatedContent(
                     targetState = activeFileTab,
                     transitionSpec = {
-                        fadeIn(animationSpec = tween(FormaMotion.HOME_TAB_ENTER_MS)) togetherWith
-                            fadeOut(animationSpec = tween(FormaMotion.HOME_TAB_EXIT_MS))
+                        if (motionEnabled) {
+                            fadeIn(animationSpec = tween(FormaMotion.HOME_TAB_ENTER_MS)) togetherWith
+                                fadeOut(animationSpec = tween(FormaMotion.HOME_TAB_EXIT_MS))
+                        } else {
+                            fadeIn(animationSpec = tween(0)) togetherWith
+                                fadeOut(animationSpec = tween(0))
+                        }
                     },
                     label = "home-file-tab-content"
                 ) { selectedFileTab ->
