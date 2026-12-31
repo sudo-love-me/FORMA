@@ -113,7 +113,12 @@ internal object DefaultOutputDirectoryStore {
         if (!isValidTreeUri(uri)) return false
 
         val resolver = context.contentResolver
+        val hasPreviousReference = hasStoredReference(context)
         val previousUri = decryptStoredUri(context)
+        if (hasPreviousReference && previousUri == null) {
+            // Do not overwrite an encrypted reference that cannot be safely identified.
+            return false
+        }
         val existing = try {
             resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
@@ -163,7 +168,9 @@ internal object DefaultOutputDirectoryStore {
     }
 
     fun clear(context: Context): Boolean {
+        if (!hasStoredReference(context)) return true
         val uri = decryptStoredUri(context)
+            ?: return false // Preserve the reference and grant if its encrypted URI cannot be identified.
         val removed = try {
             preferences(context).edit().remove(encryptedUriKey).commit()
         } catch (_: Exception) {
@@ -171,11 +178,7 @@ internal object DefaultOutputDirectoryStore {
         }
         if (!removed) return false
 
-        // If the Keystore is unavailable or the grant was revoked, clear the encrypted
-        // preference without guessing which Android permission should be released.
-        if (uri != null) {
-            SafTreeStore.releaseTreeGrantIfUnused(context, uri)
-        }
+        SafTreeStore.releaseTreeGrantIfUnused(context, uri)
         return true
     }
 
