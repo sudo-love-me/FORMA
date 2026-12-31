@@ -69,5 +69,5 @@ See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33
 - Unit-test output title sanitization, control-character removal, empty-name fallback and maximum title length.
 - Instrument the custom create-document contract: correct action/category/MIME/title, no initial URI without a configured folder, cancellation parsing, result URI parsing and malformed MIME rejection.
 - Verify SAF grant acquisition requires read and write flags, verifies the persisted grant, rolls back only newly acquired flags on failure, and preserves grants referenced by the in-app SAF browser or recent documents/collections.
-- Verify settings replacement/clear, stale-reference handling, Android grant revocation, normal-picker fallback, and write-grant downgrade when only read-only references remain.
+- Verify settings replacement/clear, stale-reference handling, Android grant revocation, normal-picker fallback, write-grant downgrade when only read-only references remain, and cancellation-safe cleanup of temporary Backup Restore destination grants.
 - Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
