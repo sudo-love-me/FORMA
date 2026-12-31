@@ -71,92 +71,70 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **No physical-device result is inferred from CI.**
 
 
-## Draft PR #95 — FORMA AI Unified Home and controlled research
+## Historical PR #91 — hybrid online research architecture (superseded)
 
-- **Branch:** `feature/forma-ai-pilot-shell`; PR #95 remains open, draft and unmerged.
-- **Exact verified application-code head:** `7ec27db4a8578b03e1410684efa3198a169c835f`.
-- **Workflow:** [Android CI #1559](https://github.com/sudo-love-me/FORMA/actions/runs/52691011310) — passed on the exact head.
-- **Checks:** locked dependency verification, Android build, JVM tests, lint, instrumentation tests, emulator boot/install/launch, dependency vulnerability review and OSV dependency scan passed. The optional Dependency Review prerequisite was skipped because the repository prerequisite is not enabled.
-- **Debug APK artifact:** `forma-debug-apk`, artifact ID `18214619846`, from run #1559. Extracted APK SHA-256: `c2de8f0fe36011fcceb31797abb5d32cebe03d9af71bafcc91f859e988b2bfdd`. Debug build only; not production signed.
-- **Research handoff:** ATP-026 is included in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`; physical browser/search chooser behavior remains unverified on Galaxy A07.
-- **No physical-device result is inferred from CI.**
-
-
-## PR #95 — founder-reported Galaxy A07 research handoff acceptance (30 December 2026)
-
-- **Device:** Samsung Galaxy A07. Android version/build and Chrome version: Not recorded.
-- **Build:** commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; exact-head Android CI #1564 (run ID `52695672060`) passed. Debug APK artifact ID `18217393630`; SHA-256 `33dfb0b3b1d6acf4d6d6540a2cf5f4e359eefd35efe5b9d764fd442f4a4734ff`.
-- **ATP-025:** Founder reports selected paragraph text shared from Chrome to FORMA and import completed; Pass. Whole-page Chrome Share was rejected safely rather than treated as importable text; Pass.
-- **ATP-026:** Earlier founder report recorded disclosure/cancel and confirmed external search handoff as passed.
-- These are founder-reported physical-device results, not independently observed by CI. No screenshots/logs were supplied. They apply only to Galaxy A07 and the identified debug build. They do not establish external provider privacy or search-result correctness.
-- **Still outstanding:** Galaxy A33; broader PR #95 device acceptance (Study set loading/selection, Work local-provider selection and rejection paths, theme, font scaling, accessibility, rotation/background/lifecycle and low-memory behavior). Android/Chrome versions and device build details were not recorded.
+- **Workflow:** [Android CI run #1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271)
+- **Exact PR head tested:** `8e29310c4f21453a6625afd2fd86dd3364b85da8` — documentation-only commit on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — strict dependency-lock verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, and emulator install/launch smoke test. OSV dependency vulnerability scan and dependency vulnerability review passed.
+- **Skipped:** optional GitHub Dependency Review prerequisite; repository Dependency Graph / workflow opt-in is unavailable. This is not counted as a pass. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** ADR-0011, hybrid research interaction and provider boundaries, threat scenarios THR-023–THR-027, and architecture/security/roadmap reconciliation. No application code, INTERNET permission, provider, credential, network client or runtime dependency was added.
+- **Physical-device status:** no physical-device test was required for this documentation-only PR. Existing AI/runtime physical-device evaluation remains outstanding.
+- **PR state:** open, draft and unmerged; `main` unchanged.
 
 
-## PR #95 — latest exact-head documentation and device-evidence verification
+## Draft PR #91 — latest exact-head verification
 
-- **Current PR head at verification:** `c8ec07af4b1ce59b629d2f55f0984a011de08eda`.
-- **Workflow:** [Android CI #1566](https://github.com/sudo-love-me/FORMA/actions/runs/52699276407) — passed on this exact head.
-- **Checks:** locked dependency verification, Android build, JVM tests, Android lint, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped and is not counted as a pass.
-- **Artifact:** `forma-debug-apk`, artifact ID `18219392969`, produced from this exact head. This is a debug build, not production-signed. The prior Galaxy A07 acceptance was performed on the same application-code commit `fbfebc6517b54dc4af0be4f02fadb9f6d33e7bcc`; the intervening `c8ec...` changes were documentation-only.
-- **Physical-device report:** Founder-reported Galaxy A07 ATP-025 selected-text import and whole-page rejection passed; ATP-026 disclosure/cancel and external search handoff passed. Android/Chrome versions were not recorded. Galaxy A33 and broader Study/Work/accessibility/lifecycle acceptance remain outstanding.
+- **Workflow:** [Android CI run #1490](https://github.com/sudo-love-me/FORMA/actions/runs/52648766749)
+- **Exact PR head tested:** `7544a66d655fd14091dfcb99ee2b5f348343c011` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — locked dependency verification, Android build, JVM unit tests, Android lint, emulator boot, instrumentation tests, emulator install/launch smoke test, OSV scan and dependency vulnerability review.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** security threat register, research source traceability and exact-head verification reconciliation. Documentation only; no runtime or network behavior changed.
+- **PR state:** open, draft and unmerged; `main` unchanged.
 
-## PR #95 — pre-copy bounds for Android research Sharesheet text
+## Draft PR #91 — provider feasibility assessment exact-head verification
 
-- **Finding:** FormaResearchImportPolicy converted untrusted CharSequence extras to String before enforcing the 16,000-character bound in direct-text and duplicate-EXTRA_TEXT paths.
-- **Correction:** Check CharSequence.length before conversion. Existing UTF-16, UTF-8 byte, control-character, and payload validation remains in force after the bounded conversion.
-- **Regression tests:** Oversized CharSequence fixtures throw from toString(); direct and duplicate-extra paths must return OVERSIZED_TEXT without converting the input.
-- **Commits:** 1972db7ec1062196c39ece63be8413ccc196eeaf, 325886e1ade861050ba5b575f201c9bd424a94bf, ae6d2f7cd8b9387ac6d78bacfd4cbefbf992fc58.
-- **Verification:** No exact-head workflow run has been returned for the latest implementation/documentation head. Android CI #1576 passed on the preceding head and does not verify these changes. No new test result is claimed.
-- **Physical-device status:** Study/Work selection, broader accessibility/lifecycle/theme checks and Galaxy A33 acceptance remain outstanding.
-
-## PR #95 — compact AI header layout correction
-
-- **Finding:** The FORMA AI header placed its title/subtitle column beside the Close action without assigning the text column a bounded weight. On narrow widths or increased font scale, the unweighted text could compete with the action for horizontal space.
-- **Correction:** The title/subtitle column now uses the remaining row width, leaving the Close action a stable measured width.
-- **Verification:** Source-level layout review completed. Exact-head Android CI is pending for the code and documentation commits. Physical compact-width and large-font acceptance remains outstanding.
-
-## PR #95 — research import screen theme consistency
-
-- **Finding:** The standalone Sharesheet import Activity used the default Material 3 theme rather than FORMA's configured palette and user theme/font-scale preferences. It could appear visually inconsistent with the main app and ignore the selected light/dark appearance.
-- **Correction:** `FormaTheme` is now package-internal and reused by the import Activity. The Activity reads the same `forma_preferences` theme mode and font scale as the main workspace, with the font scale bounded to the supported setting range.
-- **Verification:** Source-level theme wiring reviewed. Exact-head Android CI is pending. Physical-device visual checks remain required for both light and dark themes and larger font settings.
-
-- Follow-up: the import Activity now rejects non-finite stored font-scale values and clamps finite values to the same 0.85–1.20 range exposed by Settings. Commit: `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`.
-- The latest head is `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`; exact-head CI is pending and earlier green runs do not verify this follow-up.
-
-## PR #95 — current exact-head verification and integration blocker
-
-- **Verified head:** `4322abb9bf51c8178564d0c10d255860a9e56dbd`.
-- **Android CI:** [run #1738](https://github.com/sudo-love-me/FORMA/actions/runs/52963272126) passed on this exact head. Locked dependency verification, Android build, JVM tests, lint, instrumentation, emulator install/launch, OSV scan and dependency vulnerability review passed.
-- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
-- **Integration blocker:** PR #95 and PR #94 both register FORMA for Android `ACTION_SEND` + `text/plain`. Merging both unchanged can expose duplicate share targets and ambiguous routing. Canonical share-target consolidation requires the founder's pending product decision; no consolidation is implied by this CI result.
-- **Physical-device status:** theme, compact layout, large-font, Study/Work and full share-import acceptance remain outstanding.
-- **Governance:** PR remains open/draft/unmerged.
+- **Workflow:** [Android CI run #1506](https://github.com/sudo-love-me/FORMA/actions/runs/52653638542)
+- **Exact PR head tested:** `c92ff346a7c309b60cff639f45f1af15fe052938` on `docs/bundled-local-ai-network-architecture`.
+- **Result:** passed — Android build, unit tests, lint, emulator boot, instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV dependency vulnerability scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** provider feasibility assessment; documentation only. No application code, permission, runtime dependency or network behavior changed.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
+- **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
 
 
-## PR #95 — bounded CharSequence copy hardening (31 December 2026)
+## Historical provider assessment — keyless search options (superseded; no integration)
 
-- **Finding:** The prior length check still called untrusted `CharSequence.toString()` / append conversion after checking the declared length. A hostile implementation could return a larger string or throw during conversion, bypassing the intended bounded-copy guarantee.
-- **Correction:** Copy exactly the validated UTF-16 code-unit count into a bounded `StringBuilder`; do not invoke the untrusted object's `toString()`. Apply the same policy to direct text, ClipData items, duplicate text extras and the optional subject. Runtime failures during length/access reject the payload safely.
-- **Regression tests:** Verify that a hostile `toString()` is never called for direct or ClipData text, and that a throwing character accessor is rejected without propagating an exception.
-- **Implementation commit:** `232e60a7bc0f4efcd10db0d556ea9dd618cffa75`.
-- **Test commit / exact application-code head:** `b912c2177c47356076564fec20dcd154e131421d`.
-- **Android CI:** [run #1751](https://github.com/sudo-love-me/FORMA/actions/runs/52972458413) passed on the exact head `b912c2177c47356076564fec20dcd154e131421d`. Android build, JVM tests, lint, instrumentation/emulator smoke, OSV scan and dependency vulnerability review passed.
-- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; not counted as a pass.
-- **Physical-device status:** Existing Galaxy A07 selected-text import evidence predates this change. The new hostile-input cases are automated; broader Galaxy A07/A33 theme, accessibility, Study/Work and lifecycle acceptance remains outstanding.
-- **Integration blocker:** PR #94 and PR #95 still declare the same Android plain-text share action. Consolidation requires the unresolved founder product decision; this correction does not alter routing.
+- **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
+- **Recommendation:** You.com keyless MCP is the leading candidate for a founder-approved limited POC, not a production provider. Its AUP/end-user terms and free-tier retention posture require explicit review.
+- **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
+- **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.
 
-## PR #95 — AI Unified Home exact-head verification
 
-- **Verified head:** `625f512cd142fed91ea1a4392426efcde3c24c18` on `feature/forma-ai-pilot-shell`.
-- **Android CI:** [run #1752](https://github.com/sudo-love-me/FORMA/actions/runs/52973533832) passed on this exact head.
-- **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. PR #95's dedicated ACTION_SEND text/plain import activity overlaps PR #94's MainActivity share registration; canonical share-target consolidation remains pending. Production AI, cloud processing and authentication are not approved by this pilot. Physical-device acceptance remains pending beyond previously recorded founder-reported A07 cases.
-- **Governance:** PR #95 remains open and draft. This evidence does not authorize merge or modify `main`.
+## PR #91 — founder scope reconciliation
 
-## PR #95 — latest documentation-inclusive exact-head verification
+The founder cancelled Research Online and general web-search integration while directing that the existing YouTube functionality be retained. The PR is being re-scoped to preserve the local-AI architecture, bundled-model decision, runtime evaluation, and the separate YouTube security boundary. The hybrid-research ADR and provider-feasibility document are removed; architecture, roadmap, security and traceability references are reconciled. Historical CI runs above apply only to their recorded earlier commits. The revised head requires a new exact-head Android CI run; no prior run is carried forward as verification of this change.
 
-- **Verified head:** `27f824dab8d7452a63849cacfc185d49a450fcb4` on `feature/forma-ai-pilot-shell`.
-- **Android CI:** [run #1762](https://github.com/sudo-love-me/FORMA/actions/runs/52979409242) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan. 
-- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
-- **Outstanding:** canonical ACTION_SEND share-target consolidation with PR #94 and remaining physical-device acceptance remain pending.
-- **Governance:** PR remains open and draft; no merge or change to `main`.
+
+## PR #91 — isolated You.com MCP synthetic-data POC (2026-12-30)
+
+- **Exact tested commit:** `5f75a292b52afdba1ce04f602893bfa2d39b7044` on `docs/bundled-local-ai-network-architecture`.
+- **Live provider verification:** guarded You.com MCP workflow #9, run `52712802854`, passed on the exact code commit. Three tools were discovered; five search results were returned; an HTTPS `tokyope.dfa.gov.ph` source was extracted; 15,402 characters were processed in memory; the dated officeholder terms matched. Search/page content was not written to logs or files.
+- **Offline contract verification:** 11 Node.js built-in tests passed in Android CI #1590 on the exact commit. Coverage includes MCP JSON/SSE parsing, request-ID matching, endpoint allowlisting, request safety flags, provider metadata handling, government-domain validation, extracted-text filtering, oversized responses and safe network failures.
+- **Android CI:** run #1590, ID `52712809994`, passed on the exact commit. Locked dependency verification, Android build, unit tests, lint, emulator setup/boot, instrumentation tests, install/launch smoke test and diagnostic artifact upload all succeeded.
+- **Security checks:** OSV dependency scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped because the repository configuration does not provide it; this is not counted as a pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or local-model change.
+- **Known POC limitation:** publication/update-date parsing, source-date freshness evaluation, user-facing citation records, per-request consent UI and local-model synthesis are not implemented by this POC.
+- **PR state at verification:** open, draft and unmerged; `main` unchanged.
+
+
+## Draft PR #91 — source-authority hardening and exact-head verification (30 December 2026)
+
+- **Current PR head:** `81bc859f41aee13520d3fce789a7cd82a58ae0d5` on `docs/bundled-local-ai-network-architecture`.
+- **Source-selection correction:** retrieval discovery remains scoped to the fixed synthetic Philippine-government query; extraction now accepts only HTTPS URLs whose hostname is exactly `pco.gov.ph`. Other government subdomains, including the previously selected Philippine Embassy in Tokyo, are rejected.
+- **POC documentation:** root README now links and describes the isolated synthetic-only developer POC. The POC README clarifies the exact source host and that keyword presence is not date parsing or factual verification.
+- **Live provider verification:** guarded You.com MCP workflow #21, run `52726501621`, passed on code commit `13ec431610ab88be2d37d258c2cc4dd35867a5db`: three tools discovered, five results, exact PCO source host, 15,982 extracted characters and synthetic keyword match. Content was not logged or persisted. Two earlier attempts returned no usable results; the query was broadened without relaxing the extraction allowlist.
+- **Exact-head Android CI:** run #1597, ID `52726509310`, is in progress at the time of this entry. Offline MCP contract tests and dependency review/OSV jobs passed; Android build, unit tests, lint and emulator jobs have not yet completed. This is not recorded as a full CI pass.
+- **Scope:** developer tooling and documentation only. No Android app source, INTERNET permission, runtime dependency, backend, cloud inference or model change.
+- **POC limitations:** no publication-date parsing, source freshness scoring, user-facing citation validation, per-request consent UX, local-model synthesis or factuality evaluation.
+- **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
+- **PR state:** open, draft and unmerged; `main` unchanged.

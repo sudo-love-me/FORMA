@@ -64,3 +64,78 @@ These controls are present on `main` through PR #69; its exact-head run #1148 pa
 - A revealed password is automatically remasked when the app receives the lifecycle `ON_STOP` event.
 - Password values are not stored in signing drafts or diagnostic logs; they remain transient in-memory values required by the active PDF operation.
 - Exported signed PDFs retain the supported encryption and permission state; real-device verification remains pending.
+
+## Networked source retrieval and bundled local AI — approved direction, implementation pending
+
+The founder approved app-wide local AI and a model bundled with the Android app installation. This does not approve a cloud AI provider, account, sync, telemetry or remote document processing.
+
+The current main-branch AndroidManifest.xml does not declare INTERNET permission. A future connected feature must add only reviewed permissions. INTERNET is a normal install-time permission, not a runtime dialog; user control must come from clear, user-initiated feature UX, not a fictitious Android permission prompt.
+
+Required network controls:
+- Strictly parse supported YouTube URL forms; reject user-info, unexpected ports, malformed IDs, lookalike hosts and non-HTTPS schemes.
+- Construct requests only to fixed, reviewed HTTPS endpoints. Revalidate redirect destinations and thumbnail hosts against a narrow allowlist.
+- Use platform TLS validation, disable cleartext traffic, set connect/read/call timeouts, cap response bytes, validate content types and parse JSON with strict bounds.
+- Never render provider-returned HTML. Use only validated metadata fields and a validated thumbnail URL.
+- Decode thumbnails with byte, dimension and pixel limits; obey provider caching/refresh policy.
+- Do not embed API keys, credentials or private tokens in the APK.
+- Never scrape YouTube pages or use unofficial transcript/audio/video extraction endpoints.
+- Do not download, import, cache or offer offline playback of YouTube audiovisual content without prior written approval.
+- YouTube captions.download requires permission to edit the video's captions. It is not a general public transcript endpoint.
+- Accept user-provided transcripts and creator-authorised caption files; validate and process them locally.
+
+Required local-model controls:
+- Pin publisher, immutable revision, source URL, exact file size, SHA-256, licence and notices.
+- Verify the packaged model manifest/digest before loading; a digest does not replace signed release provenance.
+- Keep model files in app-private storage; never accept model paths from prompt or document text.
+- Run inference off the main thread with bounded context/output/concurrency/deadline, cancellation and native-resource cleanup.
+- Do not enable unverified GPU/NPU backends by default. Never fall back to cloud.
+- Treat prompts, transcripts and model outputs as untrusted. No arbitrary tool calls, shell execution, file access, network access or silent file modifications.
+- Redact prompts, document content, transcripts, filenames and model output from logs.
+
+| Threat ID | Scenario | Required mitigation | Status |
+|---|---|---|---|
+| THR-011 | Crafted YouTube URL or redirect reaches unintended host | Strict parser, canonical ID, fixed endpoints, host/redirect allowlist, URL fuzz tests | Not implemented |
+| THR-012 | Malformed/oversized metadata or thumbnail exhausts resources or injects markup | Byte/time limits, strict JSON, no HTML rendering, image MIME/dimension/pixel bounds | Not implemented |
+| THR-013 | Video/caption scraping or downloading violates provider policy/rights | Official player only; no audiovisual download/offline caching; authorised transcript sources only | Design restriction |
+| THR-014 | Model artefact is substituted, corrupted, malicious or unlicensed | Immutable provenance, exact licence review, SHA-256, signed release provenance | Not implemented |
+| THR-015 | Prompt injection causes data exfiltration or destructive edits | No general tools; strict task schemas; source-grounded output; user confirmation; adversarial corpus | Not implemented |
+| THR-016 | Model runtime exhausts memory, battery or thermal budget | Context/output/concurrency caps, cancellation, off-main-thread inference, device stress tests | Not implemented |
+| THR-017 | Native inference parser/runtime memory-safety defect | Pinned reviewed runtime, supported ABI matrix, hostile model tests, regression tests | Not implemented |
+| THR-018 | Interrupted model staging or low storage leaves partial model | App-private temp file, bounded copy, digest, atomic rename, recovery tests | Not implemented |
+| THR-019 | A module transmits prompts/document content | No cloud adapter in initial scope, network allowlist, offline tests and per-task packet capture | Not implemented |
+| THR-020 | Model output is treated as trusted application instruction | Inert typed output, no shell/URL/file execution, deterministic validation and user confirmation | Not implemented |
+| THR-021 | Model variant is incompatible with device RAM/ABI/backend | Compatibility manifest, resource preflight and non-AI fallback | Not implemented |
+| THR-022 | Model licence or tokenizer terms differ from upstream model card | Exact artefact, tokenizer, template, notices and redistribution review | Not implemented |
+| THR-023 | Automatic research sends private prompt/document context without user awareness | Off-by-default setting, query minimisation, visible provider/query/status, no document context by default and cancellation | Not implemented |
+| THR-024 | Search results or shared pages contain prompt injection or malicious links | Treat source text as data, no tool execution, safe link handling, user-confirmed navigation and strict source schema | Not implemented |
+| THR-025 | Search provider returns oversized, malformed, misleading or conflicting results | Byte/time/result limits, schema validation, source attribution, conflict disclosure and abstention | Not implemented |
+| THR-026 | Browser handoff or share intent exposes more text than intended | Construct query from minimal text, preview before dispatch, accept only explicitly shared content and no background import | Not implemented |
+| THR-027 | Provider terms, retention or credentials make retrieval unsuitable | Provider review, no APK secrets, no paid integration without approval, documented retention and rate limits | Synthetic POC only; production terms/retention unresolved |
+
+YouTube API policies prohibit audiovisual downloading/caching without prior written approval and prohibit scraping. The captions download endpoint requires permission to edit captions. The initial Lecture Studio must therefore accept user-provided or creator-authorised transcripts and must not extract audio/video from the player.
+
+References:
+- https://developers.google.com/youtube/terms/developer-policies
+- https://developers.google.com/youtube/data/reference/rest/v3/captions/download
+- https://developers.google.com/youtube/player_parameters
+
+No penetration test, model red-team assessment, native runtime audit, provider-policy legal review or physical-device AI benchmark has been completed. This addendum defines required controls; it does not claim them implemented.
+
+
+## General web research exclusion — superseded only in a narrow scope
+
+The earlier cancellation of Research Online/general web research is superseded only for the founder-directed, bounded public-source retrieval architecture and the isolated synthetic-data You.com MCP POC approved on 30 December 2026. This does not authorize unrestricted browsing, a general search product, automatic research, private-context transfer, cloud inference, or end-user access. The YouTube source/player capability remains a separate boundary.
+
+
+## Controlled online retrieval — proposed boundary (30 December 2026)
+
+The founder has directed offline-first, online-second operation. The local model remains on-device; a separate retrieval adapter may obtain public-source evidence only after exact-query preview and per-request consent. Private documents, Study Studio notes, filenames, SAF URIs, credentials and hidden context remain local and are never attached automatically. Retrieved web content is untrusted and cannot issue instructions or invoke tools.
+
+No production provider, Android app network client, backend, API credential, paid service or Android INTERNET permission is approved. Prince approved only an isolated developer-tooling POC using a fixed synthetic public query and You.com's keyless MCP endpoint. It does not add app networking, user-query handling, document context, credentials, model invocation or persistent result storage. Before any Android integration or end-user use, complete provider terms/privacy/retention/cost review, threat-model update, endpoint and redirect controls, TLS/cleartext policy, parser/resource bounds, prompt-injection tests using synthetic fixtures, citation provenance tests and offline/failure verification. See docs/22-controlled-online-retrieval-architecture.md and proposed ADR-0012. Cloud inference and silent fallback remain prohibited.
+
+
+## You.com MCP synthetic POC boundary — 30 December 2026
+
+The POC is a Node.js developer tool under `tools/youcom-mcp-poc/`, not Android application code. It uses only `https://api.you.com/mcp/free`, one fixed public synthetic query, at most five search results scoped to `gov.ph` (preferring `pco.gov.ph` when present), and one URL-only extraction from the selected validated HTTPS government URL. It rejects redirects and all non-government hosts, omits credentials, disables caching, caps each response at 512 KiB and each request at 15 seconds, and checks the extracted page for synthetic officeholder keywords only (not publication-date parsing or independent factual verification) without printing the content. It performs no local model inference, does not parse publication/update dates or create citation records, and does not persist search or page content. Date/citation provenance validation remains a later product-integration requirement. Offline mock tests cover protocol parsing, source URL validation, size limits and failures. The guarded live workflow runs only on the approved feature branch for commits carrying the explicit POC marker.
+
+You.com's public Search documentation says Zero Data Retention is available through an enterprise agreement; the default retention behavior of the keyless free profile is not specified there. Its AUP requires developer safeguards and end-user terms/monitoring/enforcement when the service is exposed to end users, and restricts substantial Search Content retention or reuse. These are blockers for any end-user or production proposal pending written clarification and legal/privacy review.

@@ -92,9 +92,9 @@ This roadmap is directional. Dates are not promised until maintainers establish 
 - [ ] Benchmark candidate runtimes and appropriately licensed quantised models on low-, mid-, and high-tier Android devices.
 - [ ] Pilot one user-invoked on-device task after quality, resource, privacy, security, and licence gates pass.
 - [ ] Expand local task-specific assistance across modules where measurable value is demonstrated.
-- [ ] Consider optional cloud adapters only after local workflows exist; require explicit per-request consent and never silently fall back.
+- [x] Keep AI inference local-only; no cloud adapter or remote fallback is approved.
 
-Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, a model download, an account, or a network connection. Cloud processing is off by default and requires explicit user choice and consent for each document-content transfer.
+Local AI is optional and capability-gated. Core editing, local file management, saving, export, and recovery work without AI, an account, or a network connection. Prompts and document content remain on-device; cloud processing and general web research are not approved.
 
 ### Local AI evaluation deliverable
 - [x] Define runtime/model evaluation framework and candidate comparison.
@@ -126,3 +126,46 @@ No stage is complete solely because tasks are checked off. Each release must inc
 - [x] Add sample presentation templates with full preview and safe copy-to-new-draft behavior (implementation and unit tests are present on `main`; physical-device verification pending).
 
 These are planned onboarding and usability capabilities. They are not implemented merely by appearing in this roadmap; each requires design, implementation, accessibility checks, and physical-device verification.
+
+## Founder-approved scope addition — FORMA Intelligence and connected learning sources
+
+On 29 December 2026 the founder approved bundling the selected local model with the Android app installation and making FORMA Intelligence app-wide for suitable modules, rolled out progressively.
+
+### Updated Stage 7 — FORMA Local Intelligence
+
+The earlier recommendation for an opt-in separate model download is superseded for the approved Android release direction. Evaluate an install-time AI pack in the Android App Bundle so the model is available by first launch. llama.cpp remains the first-prototype choice; LiteRT-LM is a required challenger. No production runtime or exact model is yet approved.
+
+Next work:
+- [ ] Benchmark Qwen3 0.6B and 1.7B quantised candidates on the fixed corpus and exact A33/A07 variants.
+- [ ] Compare llama.cpp and LiteRT-LM with identical prompts, context limits, output constraints and device conditions.
+- [ ] Verify model publisher, revision, licence, tokenizer, quantisation, file digest and redistribution rights.
+- [ ] Prototype install-time AI-pack staging, checksum verification, low-storage failure, update and process-death recovery.
+- [ ] Prove offline inference and absence of prompt/transcript/document network transfer.
+- [ ] Add global and per-module AI controls; do not load at app startup.
+- [ ] Pilot grounded tasks before expanding to suitable modules.
+- [ ] Evaluate specialist OCR, embeddings and vision separately.
+
+### Stage 8 — Connected learning-source metadata
+
+- [ ] Add narrowly scoped internet access for user-initiated metadata/thumbnail retrieval.
+- [ ] Validate YouTube URLs and fetch permitted metadata and thumbnails from fixed HTTPS hosts.
+- [ ] Launch video playback using the official embedded player.
+- [ ] Support user-provided transcripts/caption files and creator-authorised sources for local study generation.
+- [ ] Do not scrape YouTube, download audiovisual content, cache video/audio for offline playback, or assume the public captions API permits downloading third-party captions.
+- [ ] Test URL fuzzing, malicious responses, byte/dimension limits, offline behavior and provider-policy compliance.
+
+The zero-spending constraint and absence of production distribution approval remain unchanged. Play for On-device AI is currently documented as beta; do not create a paid developer account or publish without a separate founder decision.
+
+
+## Network scope clarification — separate YouTube and controlled retrieval boundaries
+
+The earlier cancellation of Research Online/general web research is superseded only for the founder-directed controlled public-source retrieval architecture and the isolated synthetic-data You.com MCP POC approved on 30 December 2026. Do not add unrestricted browsing, automatic research, private-context transfer or cloud inference. Preserve the existing YouTube functionality as a separate metadata/player boundary. Android app integration still requires provider, privacy, retention, terms, cost and security gates.
+
+
+## Founder direction update — offline-first, online-second (30 December 2026)
+
+The founder has directed a hybrid assistant in which language-model inference remains local and controlled public-source retrieval may be used when current information is needed. This supersedes the prior cancellation of general web research only for the bounded, user-consented retrieval boundary. No cloud AI, silent fallback, unrestricted browsing, private-document upload, production provider, paid service or backend is approved.
+
+Prince approved an isolated synthetic-data You.com MCP POC on 30 December 2026. The live POC and Android CI #1590 passed on commit `5f75a292b52afdba1ce04f602893bfa2d39b7044`. It is developer tooling only: fixed synthetic public query, keyless MCP endpoint, bounded search scoped to Philippine government domains and one official-source extraction with an in-memory officeholder-term check. It does not add Android app code, INTERNET permission, local model inference, real user data or persistent search-content storage. Publication-date/citation validation is not implemented. The public AUP and free-tier retention uncertainty remain blockers to end-user use.
+
+The architecture, POC safeguards, provider feasibility findings and verification gates are recorded in docs/22-controlled-online-retrieval-architecture.md, proposed ADR-0012 and tools/youcom-mcp-poc/README.md. Existing browser handoff/source import on PR #95 remains the only implemented general research workflow in the Android app. Direct in-app retrieval is not implemented and still requires provider/cost/privacy/legal approval before app code or INTERNET permission is added.

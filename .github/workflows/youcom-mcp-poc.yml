@@ -1,0 +1,27 @@
+name: You.com MCP synthetic POC
+
+on:
+  push:
+    branches:
+      - 'docs/bundled-local-ai-network-architecture'
+
+permissions:
+  contents: read
+
+jobs:
+  live-synthetic-retrieval:
+    if: ${{ github.repository == 'sudo-love-me/FORMA' && github.ref == 'refs/heads/docs/bundled-local-ai-network-architecture' && contains(github.event.head_commit.message, '[run-youcom-live-poc]') }}
+    name: One bounded synthetic live retrieval
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out exact pushed commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify runtime and call the fixed synthetic query
+        run: |
+          node --version
+          node tools/youcom-mcp-poc/youcom-mcp-poc.mjs

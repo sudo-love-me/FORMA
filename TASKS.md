@@ -140,32 +140,38 @@ Emulator results are not physical-device evidence.
 
 ## Live PR reconciliation — 31 December 2026
 
-**Baseline main:** `9961cf91cc9985afbb8c887c367714696ccc7340`. The nine open PRs below were inspected against this exact main head. Each branch was zero commits behind main at the inspection point. All remain draft and unmerged. A green exact-head CI run does not resolve cross-PR integration or physical-device acceptance.
+**Current main:** `d19c4406949bb4bf0e54528e6487ad6d2f6166d5`. The nine-PR baseline has been reconciled: PR #89 and PR #92 are safely merged; all seven remaining open PR branches have been merged with current main as a second parent and verified zero commits behind at the time of sync. New exact-head CI runs are required after these branch-sync commits.
 
-| PR | Scope | Exact head | Latest exact-head Android CI | Reconciliation |
+### Completed merges
+
+| PR | Scope | Squash merge commit | Result |
+|---|---|---|---|
+| #89 | Five-source governance/product/engineering/security/quality baseline and live TASKS reconciliation | `8c92b2d2e3901354b3daccaf69758505ed6e2b3b` | Merged; documentation-only, no application changes. |
+| #92 | Offline local-AI synthetic benchmark harness | `d19c4406949bb4bf0e54528e6487ad6d2f6166d5` | Merged after exact-head CI #1775 passed. Test-only; no production runtime or app behavior. |
+
+### Remaining open PRs
+
+| PR | Scope | Latest branch head after main sync | Latest sync CI | Reconciliation |
 |---|---|---|---|---|
-| #89 | Five-source governance and AI documentation baseline | `736b04c3bf69961815a22e26ee483264246bb0f3` | #1562 passed before this reconciliation update; new run required | Source index and status snapshot being corrected before merge. |
-| #90 | Guided Study Path | `098b0853c828cc7335f8fdc11e49c1bc3408efab` | #1430 passed | Overlaps PR #96 in Study screens and PR #97 in status/verification documents. Founder-reported A07 checks do not establish A33 acceptance. |
-| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `35116f472de8f57e5532a9f4e73156b2797ac663` | #1598 passed | POC is developer-only and synthetic-data-only. Overlaps PR #93 in Android CI workflow and PR #97 in architecture/security/traceability documents. No production retrieval provider is approved. |
-| #92 | Offline local-AI benchmark harness | `9111090f3fb200d29120702c396c584411912b09` | #1434 passed | Test-only synthetic fixtures and aggregation; no runtime inference or physical benchmark claim. No file overlap with the other eight open PRs. |
-| #93 | Isolated llama.cpp Android prototype | `9e4a44c5aec456503bd1d21ec149a889936199fb` | #1766 passed | Emulator inference passed. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. Overlaps PR #91 in Android CI workflow. |
-| #94 | Research Online search handoff/source inbox | `cae51f978085512272c5a5679a93fe46a3fe0c15` | #1767 passed | Product-scope approval must be reconciled against the earlier cancellation record and PR #91's narrower POC approval. Sharesheet receiver overlaps PR #95. |
-| #95 | FORMA AI Unified Home pilot shell | `ccccead016d73ae3821318d67757b94865f7d2c9` | #1768 passed | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Canonical receiver and approved Research Online scope remain unresolved. |
-| #96 | Selected FORMA motion system | `25d25bdedd8fd789aa7d03d3c07e81c412ba68ba` | #1769 passed | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
-| #97 | Optional SAF default output directory | `92e125b355df954e7d9b0856f69f6e3064a5b4c9` | #1770 passed | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
+| #90 | Guided Study Path | `5280f21e283f9765360c72566affa0534153d2c2` | #1780 running | Overlaps PR #96 Study screens and PR #97 verification docs. Galaxy A07 acceptance reported; Galaxy A33 not established. |
+| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `dd18ac65eac8f22dc02ba5d133e695e7b024c7d6` before this source-index correction | #1781 running before this docs-only correction; new run required | POC developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. |
+| #93 | Isolated llama.cpp Android prototype | `bc579454af66c474a446cc37e8ec7013178d1651` | #1782 running | Code review found and corrected a close-vs-load lifecycle state race; added regression assertions. Emulator inference passes on prior head. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
+| #94 | Research Online search handoff/source inbox | `9d03c1169b89edc626d293efcae8754e22f92d11` | #1783 running | Bounded browser-search and explicit selected plain-text import are within the recorded user-controlled direction. Duplicate Sharesheet receiver with PR #95 must be consolidated. |
+| #95 | FORMA AI Unified Home pilot shell | `cbf903eb18e110f99b4ab564a544d768199dfea4` | #1784 running | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Accepted content is currently temporary/in-memory and is not connected to PR #94's session inbox. |
+| #96 | Selected FORMA motion system | `ba07d5b1b1a9afa8cc044771123929b63676de98` | #1785 running | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
+| #97 | Optional SAF default output directory | `e1cacde274f8e7f2363ebce9950f2d082d133a2c` | Pending lookup after branch sync | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
 
 ### Integration and merge gates
 
-- PR #89 must not merge until this source index and the live status snapshot are internally consistent. Its earlier statement that Research Online was cancelled conflicts with later PR #94/#95 descriptions that claim approval; PR #91 only records approval for the isolated synthetic-data POC. This is a founder product-decision conflict, not a technical assumption.
 - PR #90/#96 require combined Study-screen review; PR #96/#97 require combined review of their 12 shared files and one exact-head CI result.
-- PR #91/#93 require combined Android CI workflow review and exact-head CI. PR #91/#97 also share architecture/security/traceability documentation.
-- PR #94/#95 require one canonical Android Sharesheet receiver and a confirmed product scope before merge.
+- PR #91/#93 require combined Android CI workflow review and exact-head CI. PR #91/#97 share architecture, security/privacy, traceability and verification documents.
+- PR #94/#95 require one canonical Android Sharesheet receiver. PR #95's dedicated import Activity currently confirms and discards content in its own memory; it does not deliver the accepted source to PR #94's Research Online session inbox. The implementation must not be treated as end-to-end complete until this routing is resolved.
 - PR #93 and the SAF/motion PRs require consolidated Galaxy A07/A33 physical-device acceptance before their applicable merge gates can close.
-- PR #92 is isolated test-only work with a green exact-head run and no changed-file overlap; it can be evaluated independently for merge.
+- PR #92 was merged as isolated test-only work. No production AI runtime or retrieval provider was approved by that merge.
 
 ### Next planned engineering batch
 
-The next unimplemented FORMA Sheets parity item in this register is **data validation and validation UI**. Do not start a competing branch against the current Sheets UI while PR #96 still changes `FormaSheetsScreen.kt`. Follow the CONTRIBUTING rule against stacked PRs: first complete the PR #90/#96/#97 integration and acceptance sequence, then start a fresh Sheets branch from the updated `main`. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
+The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Complete PR #90/#96/#97 integration and acceptance first, then start a fresh Sheets branch from updated `main`. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
 
 ### P0 governance blockers
 
