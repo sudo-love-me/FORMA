@@ -109,3 +109,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Android CI:** [run #1749](https://github.com/sudo-love-me/FORMA/actions/runs/52970445031) passed on this exact head.
 - **Result:** Offline llama.cpp prototype build, JVM tests, Android lint, emulator instrumentation/inference smoke test, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. Physical Galaxy A07/A33 model import, inference, cancellation, memory, thermal and stability acceptance remains pending; production AI is not approved.
 - **Governance:** PR #93 remains open and draft. This evidence does not authorize merge or modify `main`.
+
+## PR #93 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `70a092250a31189d0aab0d6edd708d0af1e7e18d` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1760](https://github.com/sudo-love-me/FORMA/actions/runs/52979335294) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan. The run also completed the pinned, checksum-verified offline llama.cpp inference smoke test.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** physical Galaxy A07/A33 runtime acceptance remains pending.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
