@@ -583,11 +583,22 @@ private fun PageEditingNotePreviewOverlay(
     text: String,
     modifier: Modifier = Modifier
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { it / 3 },
-        exit = fadeOut() + slideOutVertically { it / 3 }
+        enter = if (motionEnabled) {
+            fadeIn(androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                slideInVertically(androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)) { it / 3 }
+        } else {
+            androidx.compose.animation.EnterTransition.None
+        },
+        exit = if (motionEnabled) {
+            fadeOut(androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                slideOutVertically(androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)) { it / 3 }
+        } else {
+            androidx.compose.animation.ExitTransition.None
+        }
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
