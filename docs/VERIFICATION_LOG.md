@@ -69,3 +69,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
+
+## PR #94 — malformed Unicode rejection for research inputs
+
+- **Finding:** Research query and source contracts bounded text length and rejected control characters but did not reject unpaired UTF-16 surrogate code units. Such malformed strings can be silently replaced during UTF-8 conversion or external handoff.
+- **Correction:** Added a bounded linear-time UTF-16 well-formedness check for queries, shared text, source titles, publishers and excerpts. Valid supplementary Unicode pairs remain accepted.
+- **Regression tests:** Added cases for unpaired high/low surrogates across query, draft and source fields, plus a valid supplementary Unicode case.
+- **Implementation commit:** `5db9eaa05802be4ee06fe045d05b0a0e78e8b43c`.
+- **Verification:** Exact-head Android CI is pending for the documentation follow-up commit; no test result is claimed yet.
