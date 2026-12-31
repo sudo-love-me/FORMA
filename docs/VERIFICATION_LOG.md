@@ -123,3 +123,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 
 - Follow-up: the import Activity now rejects non-finite stored font-scale values and clamps finite values to the same 0.85–1.20 range exposed by Settings. Commit: `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`.
 - The latest head is `d0b2a553a7725d2505c0b7d36e4b6c9c6d373de5`; exact-head CI is pending and earlier green runs do not verify this follow-up.
+
+## PR #95 — current exact-head verification and integration blocker
+
+- **Verified head:** `4322abb9bf51c8178564d0c10d255860a9e56dbd`.
+- **Android CI:** [run #1738](https://github.com/sudo-love-me/FORMA/actions/runs/52963272126) passed on this exact head. Locked dependency verification, Android build, JVM tests, lint, instrumentation, emulator install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Integration blocker:** PR #95 and PR #94 both register FORMA for Android `ACTION_SEND` + `text/plain`. Merging both unchanged can expose duplicate share targets and ambiguous routing. Canonical share-target consolidation requires the founder's pending product decision; no consolidation is implied by this CI result.
+- **Physical-device status:** theme, compact layout, large-font, Study/Work and full share-import acceptance remain outstanding.
+- **Governance:** PR remains open/draft/unmerged.
