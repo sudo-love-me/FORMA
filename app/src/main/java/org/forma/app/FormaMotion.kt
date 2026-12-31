@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -27,6 +28,8 @@ internal object FormaMotionPolicy {
     fun isAnimationEnabled(platformAnimatorsEnabled: Boolean): Boolean =
         platformAnimatorsEnabled
 }
+
+internal val LocalFormaMotionEnabled = staticCompositionLocalOf { true }
 
 /**
  * Observes Android's animator and transition animation settings for the lifetime
