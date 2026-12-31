@@ -153,6 +153,25 @@ data class ResearchShareDraft(
     }
 }
 
+    companion object {
+        /**
+         * Checks cross-app CharSequence bounds before allocating String copies.
+         * The constructor still performs Unicode and control-character validation.
+         */
+        fun fromUntrustedCharSequences(text: CharSequence, title: CharSequence? = null): ResearchShareDraft {
+            require(text.length in 1..ResearchSourceValidator.MAX_EXCERPT_CHARS) {
+                "Shared research text is empty or exceeds the supported limit."
+            }
+            require((title?.length ?: 0) <= ResearchSourceValidator.MAX_TITLE_CHARS) {
+                "Shared research title exceeds the supported limit."
+            }
+            return ResearchShareDraft(
+                text = text.toString(),
+                title = title?.toString().orEmpty()
+            )
+        }
+    }
+
 internal object ResearchSourceFactory {
     fun fromReviewedDraft(draft: ResearchShareDraft, receivedAtEpochMillis: Long): ResearchSource {
         require(receivedAtEpochMillis >= 0L) { "Research source timestamp is invalid." }
