@@ -530,7 +530,7 @@ private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onCl
 }
 
 @Composable
-private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
+internal fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val lightColors = lightColorScheme(
         primary = Color(0xFFB5380C),
         onPrimary = Color.White,
