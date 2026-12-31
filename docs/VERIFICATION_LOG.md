@@ -108,3 +108,9 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Commits:** 1972db7ec1062196c39ece63be8413ccc196eeaf, 325886e1ade861050ba5b575f201c9bd424a94bf, ae6d2f7cd8b9387ac6d78bacfd4cbefbf992fc58.
 - **Verification:** No exact-head workflow run has been returned for the latest implementation/documentation head. Android CI #1576 passed on the preceding head and does not verify these changes. No new test result is claimed.
 - **Physical-device status:** Study/Work selection, broader accessibility/lifecycle/theme checks and Galaxy A33 acceptance remain outstanding.
+
+## PR #95 — compact AI header layout correction
+
+- **Finding:** The FORMA AI header placed its title/subtitle column beside the Close action without assigning the text column a bounded weight. On narrow widths or increased font scale, the unweighted text could compete with the action for horizontal space.
+- **Correction:** The title/subtitle column now uses the remaining row width, leaving the Close action a stable measured width.
+- **Verification:** Source-level layout review completed. Exact-head Android CI is pending for the code and documentation commits. Physical compact-width and large-font acceptance remains outstanding.
