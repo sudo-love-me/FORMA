@@ -73,10 +73,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 
 ## Draft PR — optional default output directory
 
-- **PR:** pending creation from the isolated feature/default-output-directory branch, based on main commit 9961cf91cc9985afbb8c887c367714696ccc7340.
-- **Implementation:** optional post-file-access onboarding prompt; encrypted SAF tree URI store with verified folder-scoped read/write grants; Settings change/clear controls; custom create-document contract that supplies Android's EXTRA_INITIAL_URI only when the persisted grant is present.
-- **Integrated output workflows:** text/DOCX/CSV/XLSX/Slides, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing, Signature Studio, generic document tools, PDF Reader exports and backup export.
-- **Security boundary:** no broad storage permission; existing-file edits continue using their selected document URI; user confirms each file name/save; stale grants fall back to the normal Android picker; shared SAF grants are not released while referenced by either store.
-- **Automated tests added:** JVM filename sanitization tests and Android instrumentation tests for create-document intent construction, no-default fallback, cancellation, success URI parsing and invalid MIME rejection.
-- **Verification:** exact-head Android CI has not yet been run for this feature branch. No build/test success is claimed.
+- **PR:** [#97 — Add optional default output directory using Android SAF](https://github.com/sudo-love-me/FORMA/pull/97), isolated feature/default-output-directory branch, based on main commit 9961cf91cc9985afbb8c887c367714696ccc7340.
+- **Implementation:** optional post-file-access onboarding prompt (skipped when a default folder is already configured); encrypted SAF tree URI store with verified folder-scoped read/write grants; Settings change/clear controls; custom create-document and tree-picker contracts that supply Android's EXTRA_INITIAL_URI only when the persisted grant is present.
+- **Integrated output workflows:** text/DOCX/CSV/XLSX/Slides, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing, Signature Studio, generic document tools, PDF Reader exports and backup export; backup restore's destination picker also starts at the configured folder when supported.
+- **Security boundary:** no broad storage permission; existing-file edits continue using their selected document URI; user confirms each file name/save; stale grants fall back to the normal Android picker; shared SAF grants are not released while referenced, and write access is downgraded when only read references remain.
+- **Automated tests added:** JVM filename sanitization tests and Android instrumentation tests for create-document/tree-picker intents, missing-grant fallback, URI boundaries, cancellation/result parsing and MIME validation.
+- **Verification:** CI run #1700 failed compilation due to a duplicate declaration introduced while constructing the MIME validator; that source was replaced. Run #1703 was superseded by later grant-lifecycle and URI-validation corrections. Exact-head CI for the current head is pending; no build/test success is claimed.
 - **Physical-device acceptance:** Galaxy A07 and A33 tests ATP-024–ATP-029 are pending.
