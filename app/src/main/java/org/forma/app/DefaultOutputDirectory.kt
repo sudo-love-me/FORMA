@@ -27,7 +27,7 @@ internal class FormaCreateDocumentContract :
 
     override fun createIntent(context: Context, input: FormaCreateDocumentRequest): Intent {
         val mimeType = input.mimeType.trim()
-        require(mimeType.isNotEmpty() && mimeType.length <= 128 && !mimeType.any(Char::isWhitespace)) {
+        require(mimeType.isNotEmpty() && mimeType.length <= 128 && !mimeType.any { it.isWhitespace() }) {
             "The requested document type is invalid."
         }
 
@@ -55,7 +55,7 @@ internal fun sanitizeCreateDocumentTitle(value: String): String {
     val sanitized = value
         .filterNot { Character.isISOControl(it) }
         .replace('/', '_')
-        .replace('\\\\', '_')
+        .replace('\\', '_')
         .trim()
         .take(255)
     return sanitized.ifBlank { "FORMA-document" }
