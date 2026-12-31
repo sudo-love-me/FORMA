@@ -101,6 +101,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
     }
 
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var annotation by rememberSaveable(tool) { mutableStateOf("") }
     var conversionTarget by rememberSaveable(tool) { mutableStateOf(ConversionTarget.WORD) }
@@ -133,7 +134,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
             }
         }
     }
-    val saveSignature = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+    val saveSignature = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri ->
         val png = signaturePng
         if (uri != null && png != null) {
             scope.launch {
@@ -152,13 +153,13 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
         }
     }
 
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+    val savePdf = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri ->
         saveToolOutput(context, scope, uri, pendingOutput, { busy = it }, { status = it }, onSaved) { pendingOutput = null }
     }
-    val saveWord = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { uri ->
+    val saveWord = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri ->
         saveToolOutput(context, scope, uri, pendingOutput, { busy = it }, { status = it }, onSaved) { pendingOutput = null }
     }
-    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val saveText = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri ->
         saveToolOutput(context, scope, uri, pendingOutput, { busy = it }, { status = it }, onSaved) { pendingOutput = null }
     }
     val openInput = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -178,9 +179,9 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                         pendingOutput = result
                         status = "Ready to save. Choose a destination."
                         when (result.mimeType) {
-                            "application/pdf" -> savePdf.launch(result.fileName)
-                            "text/plain" -> saveText.launch(result.fileName)
-                            else -> saveWord.launch(result.fileName)
+                            "application/pdf" -> savePdf.launch(FormaCreateDocumentRequest("application/pdf", result.fileName, defaultOutputDirectory))
+                            "text/plain" -> saveText.launch(FormaCreateDocumentRequest("text/plain", result.fileName, defaultOutputDirectory))
+                            else -> saveWord.launch(FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", result.fileName, defaultOutputDirectory))
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -257,7 +258,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                             ) { Text("Use signature") }
                             OutlinedButton(
                                 enabled = signaturePng != null,
-                                onClick = { saveSignature.launch("FORMA-signature.png") }
+                                onClick = { saveSignature.launch(FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory)) }
                             ) { Text("Save signature") }
                             TextButton(onClick = { loadSignature.launch(arrayOf("image/png")) }) {
                                 Text("Load saved")
@@ -327,7 +328,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                         }
                                         pendingOutput = ToolOutput(output, "application/pdf", "FORMA-signed-copy.pdf")
                                         status = "Signature placed. Choose where to save the signed PDF."
-                                        savePdf.launch("FORMA-signed-copy.pdf")
+                                        savePdf.launch(FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory))
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
