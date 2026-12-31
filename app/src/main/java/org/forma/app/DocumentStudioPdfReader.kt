@@ -84,6 +84,7 @@ internal fun DocumentStudioPdfReader(
     openToolkitOnLaunch: Boolean = false
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -99,7 +100,7 @@ internal fun DocumentStudioPdfReader(
     val exportScope = rememberCoroutineScope()
 
     val saveLongImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("image/jpeg")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -118,7 +119,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePageImages = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -137,7 +138,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePdfCopy = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -236,27 +237,21 @@ internal fun DocumentStudioPdfReader(
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                saveLongImage.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-long.jpg"
-                                )
+                                saveLongImage.launch(FormaCreateDocumentRequest("image/jpeg", "${documentName.substringBeforeLast('.', documentName)}-long.jpg", defaultOutputDirectory))
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Long Image") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePageImages.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-pages.zip"
-                                )
+                                savePageImages.launch(FormaCreateDocumentRequest("application/zip", "${documentName.substringBeforeLast('.', documentName)}-pages.zip", defaultOutputDirectory))
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Images by Page") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePdfCopy.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-copy.pdf"
-                                )
+                                savePdfCopy.launch(FormaCreateDocumentRequest("application/pdf", "${documentName.substringBeforeLast('.', documentName)}-copy.pdf", defaultOutputDirectory))
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export as PDF") }
