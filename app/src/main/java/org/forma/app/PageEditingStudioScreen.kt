@@ -136,6 +136,7 @@ internal fun PageEditingStudioScreen(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceBytes by remember { mutableStateOf<ByteArray?>(null) }
     var sourceName by remember { mutableStateOf("FORMA-edited.pdf") }
@@ -218,7 +219,7 @@ internal fun PageEditingStudioScreen(
         }
     }
 
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination ->
+    val savePdf = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         val bytes = pendingOutput
         if (destination == null || bytes == null) {
             if (destination == null) status = "Save cancelled. The source PDF remains unchanged."
@@ -554,7 +555,7 @@ internal fun PageEditingStudioScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(onClick = { savePdf.launch(pageEditingOutputName(sourceName)) }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { savePdf.launch(FormaCreateDocumentRequest("application/pdf", pageEditingOutputName(sourceName), defaultOutputDirectory)) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Export edited PDF")
                             }
                         }
