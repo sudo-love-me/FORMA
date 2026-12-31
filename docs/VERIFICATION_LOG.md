@@ -90,3 +90,12 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency Review limitation:** the optional Dependency Review prerequisite was skipped because the repository dependency-graph prerequisite is not enabled. It is not counted as a pass.
 - **Physical-device acceptance:** Galaxy A07/A33 SAF provider and grant-lifecycle tests ATP-024–ATP-029 remain pending. CI does not establish provider-specific physical-device behaviour.
 - **Governance:** PR #97 remains open and draft. This evidence does not authorize merge or alter `main`.
+
+## PR #97 — current exact-head verification and combined-branch limitation
+
+- **Verified head:** `cbac18f14922058035d5728648c12f03b943a3d6`.
+- **Android CI:** [run #1740](https://github.com/sudo-love-me/FORMA/actions/runs/52967658165) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Integration limitation:** PR #97 and PR #96 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
+- **Physical-device status:** SAF provider behaviour, first-run prompt, folder persistence, all export types, grant revocation, shared tree grant lifecycle and restore cleanup require Galaxy A07/A33 acceptance (ATP-024–ATP-029).
+- **Governance:** PR remains open/draft/unmerged.
