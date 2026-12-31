@@ -67,8 +67,8 @@ internal object SafTreeStore {
         var acquiredNewGrant = false
 
         if (!alreadyPersisted) {
-            // This UI only browses and opens documents. Persist read access only;
-            // do not retain write capability until a user-facing write workflow exists.
+            // The browser itself only needs read access. A separate, explicit default-output
+            // setting may retain a write grant for this same tree.
             try {
                 resolver.takePersistableUriPermission(
                     uri,
@@ -126,17 +126,22 @@ internal object SafTreeStore {
             // Ordinary single-document URIs have no tree grant to release.
             return
         }
-        if (decryptStoredTreeUri(context) == treeUri) {
-            // The browser needs read access only. If the same tree is no longer the
-            // default output folder, downgrade its grant without removing browser access.
-            if (!DefaultOutputDirectoryStore.referencesTree(context, treeUri)) {
-                releaseWriteGrant(context, treeUri)
-            }
+        val defaultOutputReference =
+            DefaultOutputDirectoryStore.referencesTree(context, treeUri)
+        if (defaultOutputReference) return
+
+        val browserReference = decryptStoredTreeUri(context) == treeUri
+        val recentDocumentReference =
+            RecentDocumentStore.hasReferencesToTree(context, treeUri) != false
+        val collectionReference =
+            FormaCollectionStore.hasReferencesToTree(context, treeUri) != false
+
+        if (browserReference || recentDocumentReference || collectionReference) {
+            // These remaining features need read access only. Do not retain the
+            // default-output write grant after its explicit setting is removed.
+            releaseWriteGrant(context, treeUri)
             return
         }
-        if (DefaultOutputDirectoryStore.referencesTree(context, treeUri)) return
-        if (RecentDocumentStore.hasReferencesToTree(context, treeUri) != false) return
-        if (FormaCollectionStore.hasReferencesToTree(context, treeUri) != false) return
         releaseGrant(context, treeUri)
     }
 
