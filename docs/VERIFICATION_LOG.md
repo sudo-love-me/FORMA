@@ -150,6 +150,7 @@ The founder cancelled Research Online and general web-search integration while d
 - **Governance:** PR #97 remains open and draft. This evidence does not authorize merge or alter `main`.
 
 
+
 ## PR #97 — current exact-head verification and combined-branch limitation
 
 - **Verified head:** `cbac18f14922058035d5728648c12f03b943a3d6`.
@@ -158,6 +159,7 @@ The founder cancelled Research Online and general web-search integration while d
 - **Integration limitation:** PR #97 and PR #96 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
 - **Physical-device status:** SAF provider behaviour, first-run prompt, folder persistence, all export types, grant revocation, shared tree grant lifecycle and restore cleanup require Galaxy A07/A33 acceptance (ATP-024–ATP-029).
 - **Governance:** PR remains open/draft/unmerged.
+
 
 
 ## PR #97 — bounded Unicode-safe create-document filename handling and exact-head verification
@@ -172,6 +174,7 @@ The founder cancelled Research Online and general web-search integration while d
 - **Governance:** PR #97 remains open and draft. This verification does not authorize merge or alter `main`.
 
 
+
 ## PR #97 — strict 1,024-code-unit Unicode scan boundary correction
 
 - **Code-review finding:** the filename sanitizer bounded its loop to the first 1,024 UTF-16 code units but allowed a high surrogate at index 1,023 to consume a low surrogate at index 1,024. This exceeded the documented scan boundary by one code unit.
@@ -180,11 +183,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. The previous successful run #1756 verifies the parent commit only, not this correction.
 
 
+
 ## PR #97 — correction to Unicode scan-boundary regression fixture after CI #1759
 
 - **CI failure:** [Android CI run #1759](https://github.com/sudo-love-me/FORMA/actions/runs/52979207292) failed one JVM test, `createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit`. Compilation and dependency vulnerability checks passed; the test expected 1,023 output characters despite the independent 255 UTF-16 code-unit output cap. Because the test input filled that output cap before reaching the scan boundary, it did not exercise the intended condition.
 - **Correction:** replaced the fixture prefix with 1,023 unpaired high surrogates, followed by a valid surrogate pair crossing the scan boundary. The expected result is the documented `FORMA-document` fallback. This reaches the scan boundary without filling the output buffer and fails against the old out-of-bound pair handling.
 - **Verification:** the corrected regression test is committed; exact-head Android CI is required before claiming the correction passes.
+
 
 
 ## PR #97 — latest documentation-inclusive exact-head verification
