@@ -228,11 +228,37 @@ class MainActivity : ComponentActivity() {
     private fun readResearchShare(incoming: Intent?): ResearchShareDraft? {
         if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return null
         return try {
-            val sharedText = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: return null
-            val sharedTitle = incoming.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
-            ResearchShareDraft.fromUntrustedCharSequences(sharedText, sharedTitle)
+            val clipData = incoming.clipData
+            var clipDataHasUri = false
+            var clipDataHasIntent = false
+            var clipDataInvalid = false
+            val clipDataText: List<CharSequence?>? = if (clipData == null) {
+                null
+            } else if (clipData.itemCount !in 1..ResearchShareDraft.MAX_CLIP_ITEMS) {
+                clipDataInvalid = true
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until clipData.itemCount) {
+                        val item = clipData.getItemAt(index)
+                        if (item.uri != null) clipDataHasUri = true
+                        if (item.intent != null) clipDataHasIntent = true
+                        add(item.text)
+                    }
+                }
+            }
+            ResearchShareDraft.fromUntrustedPayload(
+                text = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT),
+                title = incoming.getCharSequenceExtra(Intent.EXTRA_SUBJECT),
+                hasStream = incoming.hasExtra(Intent.EXTRA_STREAM),
+                hasDataUri = incoming.data != null,
+                clipDataText = clipDataText,
+                clipDataHasUri = clipDataHasUri,
+                clipDataHasIntent = clipDataHasIntent,
+                clipDataInvalid = clipDataInvalid
+            )
         } catch (_: Exception) {
-            // Cross-app extras are untrusted and may have unexpected parcelable types.
+            // Cross-app Intent extras and ClipData are untrusted; fail closed without logging content.
             Toast.makeText(this, "The shared text is invalid or exceeds FORMA's research source limit.", Toast.LENGTH_LONG).show()
             null
         }
