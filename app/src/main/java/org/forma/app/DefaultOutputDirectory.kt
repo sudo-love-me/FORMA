@@ -11,6 +11,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
 
+private val createDocumentMimeTypePattern =
+    Regex("^[A-Za-z0-9!#internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
+
+internal data class FormaCreateDocumentRequest^_.+-]+/[A-Za-z0-9!#internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
+
+internal data class FormaCreateDocumentRequest^_.+-]+$")
+
+internal fun isValidCreateDocumentMimeType(value: String): Boolean =
+    value.length in 1..128 && createDocumentMimeTypePattern.matches(value)
+
 internal data class FormaCreateDocumentRequest(
     val mimeType: String,
     val fileName: String,
@@ -45,8 +55,8 @@ internal class FormaCreateDocumentContract :
     ActivityResultContract<FormaCreateDocumentRequest, Uri?>() {
 
     override fun createIntent(context: Context, input: FormaCreateDocumentRequest): Intent {
-        val mimeType = input.mimeType.trim()
-        require(mimeType.isNotEmpty() && mimeType.length <= 128 && !mimeType.any { it.isWhitespace() }) {
+        val mimeType = input.mimeType
+        require(isValidCreateDocumentMimeType(mimeType)) {
             "The requested document type is invalid."
         }
 
