@@ -23,6 +23,38 @@ class FormaResearchImportPolicyTest {
         clipDataText, clipDataHasUri, clipDataHasIntent, clipDataInvalid
     )
 
+    private fun oversizedCharSequence(length: Int): CharSequence = object : CharSequence {
+        override val length: Int = length
+        override fun get(index: Int): Char = throw AssertionError("Oversized text must not be copied.")
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+            throw AssertionError("Oversized text must not be copied.")
+        override fun toString(): String = throw AssertionError("Oversized text must not be copied.")
+    }
+
+    @Test
+    fun rejectsOversizedExtraTextBeforeStringConversion() {
+        val result = validate(
+            text = oversizedCharSequence(FormaResearchImportPolicy.MAX_TEXT_CHARS + 1),
+            clipDataText = null
+        )
+        assertEquals(
+            FormaResearchImportPolicy.Rejection.OVERSIZED_TEXT,
+            (result as FormaResearchImportPolicy.Result.Rejected).reason
+        )
+    }
+
+    @Test
+    fun rejectsOversizedDuplicateExtraTextBeforeStringConversion() {
+        val result = validate(
+            text = oversizedCharSequence(FormaResearchImportPolicy.MAX_TEXT_CHARS + 1),
+            clipDataText = listOf("bounded clip text")
+        )
+        assertEquals(
+            FormaResearchImportPolicy.Rejection.OVERSIZED_TEXT,
+            (result as FormaResearchImportPolicy.Result.Rejected).reason
+        )
+    }
+
     @Test
     fun acceptsBoundedPlainTextAndCleansSubject() {
         val result = validate(subject = " Article\nTitle ")
