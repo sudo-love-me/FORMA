@@ -385,10 +385,17 @@ internal object FormaMotion {
 
 @Composable
 private fun rememberFormaDestinationTransition(destinationKey: String): Modifier {
+    val motionEnabled = rememberFormaMotionEnabled()
     val alpha = remember { Animatable(1f) }
     val scale = remember { Animatable(1f) }
 
-    LaunchedEffect(destinationKey) {
+    LaunchedEffect(destinationKey, motionEnabled) {
+        if (!motionEnabled) {
+            alpha.snapTo(1f)
+            scale.snapTo(1f)
+            return@LaunchedEffect
+        }
+
         alpha.snapTo(FormaMotion.DESTINATION_START_ALPHA)
         scale.snapTo(FormaMotion.DESTINATION_START_SCALE)
 
@@ -459,12 +466,17 @@ private fun rememberFormaImeVisibility(): Boolean {
 private fun rememberFormaPressState(): FormaPressState {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val motionEnabled = rememberFormaMotionEnabled()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) FormaMotion.PRESSED_SCALE else 1f,
-        animationSpec = spring(
-            dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
-            stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
-        ),
+        targetValue = if (motionEnabled && isPressed) FormaMotion.PRESSED_SCALE else 1f,
+        animationSpec = if (motionEnabled) {
+            spring(
+                dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
+                stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
+            )
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "forma-press-feedback"
     )
     return FormaPressState(interactionSource, scale)
