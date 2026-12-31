@@ -22,6 +22,25 @@ internal data class FormaCreateDocumentRequest(
  * user-selected output folder. The user still confirms the filename and destination.
  * If the saved SAF grant is no longer valid, the picker opens without an initial URI.
  */
+internal class FormaOpenDocumentTreeContract :
+    ActivityResultContract<Uri?, Uri?>() {
+
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                input != null &&
+                DefaultOutputDirectoryStore.hasReadWriteGrant(context, input)
+            ) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, input)
+            }
+        }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
+        if (resultCode == Activity.RESULT_OK) intent?.data else null
+}
+
 internal class FormaCreateDocumentContract :
     ActivityResultContract<FormaCreateDocumentRequest, Uri?>() {
 
