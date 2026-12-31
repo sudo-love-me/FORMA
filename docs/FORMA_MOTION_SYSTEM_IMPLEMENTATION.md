@@ -280,3 +280,11 @@ Record exact device model, Android version, build/commit, steps, observed result
 - The static PDF export preview's entrance and size transition also use the shared policy. When motion is disabled, these previews render and update immediately without fade, scale or size animation.
 - Slide text, selection, editing, export behaviour and operation state are unchanged. Animation completion is not used to trigger or confirm any business operation.
 - This source and documentation batch requires exact-head CI; no build/test result is claimed until that run completes.
+
+
+### Presentation preview reduced-motion consistency — verified
+
+- Exact-head Android CI run #1681 passed against commit `6a04a99fef6a63f1b623371c696201b911c88128`.
+- The M14 selected-slide preview content and preview-card size transitions, plus the static PDF export preview entrance and size transitions, are gated by the shared motion policy and shared duration tokens.
+- Reduced-motion updates are immediate. Slide selection, editing and PDF export operations are unchanged and do not depend on animation completion.
+- This is automated verification only. Physical visual, accessibility and performance acceptance on Galaxy A07 and Galaxy A33 remains outstanding.
