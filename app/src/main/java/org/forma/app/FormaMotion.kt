@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import android.animation.ValueAnimator
 import android.content.Context
 import android.database.ContentObserver
@@ -135,7 +136,9 @@ internal fun FormaMotionStatusText(
     text: String?,
     modifier: Modifier = Modifier,
     style: TextStyle? = null,
-    color: Color? = null
+    color: Color? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip
 ) {
     val motionEnabled = rememberFormaMotionEnabled()
     AnimatedContent(
@@ -157,7 +160,9 @@ internal fun FormaMotionStatusText(
             Text(
                 text = currentText,
                 style = style ?: MaterialTheme.typography.bodySmall,
-                color = color ?: MaterialTheme.colorScheme.onSurfaceVariant
+                color = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = maxLines,
+                overflow = overflow
             )
         }
     }
