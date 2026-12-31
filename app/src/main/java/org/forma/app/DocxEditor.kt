@@ -31,6 +31,7 @@ internal fun DocxEditorScreen(
     title: String,
     modifier: Modifier = Modifier,
     text: String,
+    saveStatus: String?,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit
@@ -76,6 +77,11 @@ internal fun DocxEditorScreen(
         Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
             Text("Save as Word document")
         }
+        FormaMotionStatusText(
+            text = saveStatus,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
     if (showDiscardConfirmation) {
         AlertDialog(

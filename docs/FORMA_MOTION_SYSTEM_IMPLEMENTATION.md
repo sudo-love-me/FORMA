@@ -210,7 +210,7 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M10 | Flashcard answer reveal transition | Implemented; accessibility/device validation pending |
 | M11 | Settings category/detail content transition keyed to the selected category | Implemented; back/focus validation pending |
 | M12 | Gallery selection colour and semantic selected state | Implemented; TalkBack/device validation pending |
-| M13 | Text/DOCX editor destination entry transition | Partial; contextual save feedback needs screen-level validation |
+| M13 | Text and DOCX editor entry plus animated save-state feedback for preparation, location selection, active write/verification, cancellation, success and failure; status is derived from existing operation callbacks | Implemented; physical-device validation pending |
 | M14 | Editor entry and animated selected-slide counter; editing canvas remains immediate | Partial; full slide-content transition intentionally not added to avoid animating active editing fields |
 | M15 | Sheets ribbon/section-panel and status transitions | Implemented; workbook interaction regression pending |
 | M16 | Selected-page thumbnail border feedback and restrained reveal of the newly rendered PDF page; PDF rendering and page navigation remain independent of animation completion | Partial; tool-panel transition and device validation remain |
@@ -227,12 +227,13 @@ Record exact device model, Android version, build/commit, steps, observed result
 
 ### Automated verification status
 - Unit tests added for shared motion policy timing/scale handling and finite carousel selection bounds.
-- CI #1659 passed against `7ad496ba0b7023ab371239f195a5218594ef5194`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
-- The subsequent implementation batch must be verified against its own exact commit SHA.
+- CI #1659 passed against `7ad496ba0b7023ab371239f195a5218594ef5194`.
+- CI #1660 passed against `5a899dc37c7207c2f0ce7e289e39387cc5210f36`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
+- The current M13 save-feedback batch must be verified against its own exact commit SHA.
 - Physical-device acceptance remains pending.
 
 ### Known limitations and next implementation work
-- Add the remaining screen-specific transitions for partial placements where the existing screen structure supports them without disrupting editing, rendering, navigation or accessibility, particularly M03, M05, M08, M13, M14, M16, M19, M25 and M27.
+- M13 save-state feedback is now implemented; remaining screen-specific work includes M05 large-list behaviour, M14 where a safe slide-content state transition exists, M16 tool-panel transition, M19 tool-panel transition, M25 only if the existing tutorial exposes real step state, and M27 contextual transitions where real state changes exist.
 - Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
 - Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
 - The Android SAF picker is system-owned and cannot be animated internally by FORMA.

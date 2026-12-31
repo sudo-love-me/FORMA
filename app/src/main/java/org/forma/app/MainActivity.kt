@@ -1013,6 +1013,8 @@ private fun FormaWorkspace(
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
     var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
+    var textNoteSaveStatus by remember { mutableStateOf<String?>(null) }
+    var docxSaveStatus by remember { mutableStateOf<String?>(null) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
     var noteTitle by rememberSaveable { mutableStateOf(restoredDraft?.title ?: "Untitled note") }
@@ -1154,6 +1156,14 @@ private fun FormaWorkspace(
             uri = noteUri
         )
     )
+    LaunchedEffect(isCreatingNote, noteUri) {
+        if (isCreatingNote) textNoteSaveStatus = null
+    }
+
+    LaunchedEffect(docxTitle, docxEditing) {
+        if (docxEditing) docxSaveStatus = null
+    }
+
     val latestIsCreatingNote by rememberUpdatedState(isCreatingNote)
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -1176,8 +1186,10 @@ private fun FormaWorkspace(
     ) { uri: Uri? ->
         val bytes = pendingDocxBytes
         if (uri == null) {
+            docxSaveStatus = "Save cancelled. Your Word edits remain open."
             Toast.makeText(context, "Save cancelled. Your Word edits remain open.", Toast.LENGTH_LONG).show()
         } else if (bytes != null) {
+            docxSaveStatus = "Saving and verifying Word copy…"
             val expectedText = docxText.orEmpty()
             workspaceScope.launch {
                 try {
@@ -1197,14 +1209,16 @@ private fun FormaWorkspace(
                         RecentDocumentStore.remember(context, uri)
                     }
                     pendingDocxBytes = null
+                    docxSaveStatus = "Word copy saved and verified."
                     docxEditing = false
                     Toast.makeText(context, "Word document saved and verified.", Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
+                    val detail = failure.message ?: "Choose another location and try again."
+                    docxSaveStatus = "Word copy wasn't saved or verified. Your edits remain open. $detail"
                     Log.w("FormaDocx", "DOCX export failed: " + failure.javaClass.simpleName)
                     Toast.makeText(
                         context,
-                        "Word document wasn't saved. Your edits remain open. " +
-                            (failure.message ?: "Choose another location and try again."),
+                        "Word document wasn't saved. Your edits remain open. " + detail,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1328,8 +1342,10 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         if (uri == null) {
+            textNoteSaveStatus = "Save cancelled. Your text draft is safe."
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
+            textNoteSaveStatus = "Saving text note…"
             try {
                 val output = context.contentResolver.openOutputStream(uri, "wt")
                     ?: throw IllegalStateException("The selected location could not be opened.")
@@ -1337,10 +1353,12 @@ private fun FormaWorkspace(
                 recentDocuments = RecentDocumentStore.remember(context, uri)
                 noteUri = uri.toString()
                 TextDraftStore.clear(context)
+                textNoteSaveStatus = "Text note saved."
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
             } catch (failure: Exception) {
                 val detail = failure.message ?: "The storage provider could not write the file."
+                textNoteSaveStatus = "Text note wasn't saved. Your draft is still available. $detail"
                 Toast.makeText(
                     context,
                     "Note wasn't saved. Your draft is still available. $detail",
@@ -2265,15 +2283,20 @@ private fun FormaWorkspace(
                     title = docxTitle ?: "Word document",
                     modifier = Modifier.padding(top = padding.calculateTopPadding()),
                     text = docxText.orEmpty(),
+                    saveStatus = docxSaveStatus,
                     onTextChange = { docxText = it },
                     onSave = {
                         try {
+                            docxSaveStatus = "Preparing Word copy…"
                             pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
                             val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
                                 .take(120).ifBlank { "Document" }
+                            docxSaveStatus = "Choose a location to save the Word copy."
                             saveDocx.launch("$baseName-edited.docx")
                         } catch (failure: Exception) {
-                            Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
+                            val detail = failure.message ?: "FORMA could not prepare this Word copy."
+                            docxSaveStatus = "Word copy could not be prepared. Your edits remain open. $detail"
+                            Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
                         }
                     },
                     onClose = { docxText = null; docxTitle = null; docxEditing = false }
@@ -2328,27 +2351,34 @@ private fun FormaWorkspace(
                 body = noteBody,
                 onTitleChange = { noteTitle = it },
                 onBodyChange = { noteBody = it },
+                saveStatus = textNoteSaveStatus,
                 onSave = {
                     val existingUri = noteUri
                     if (existingUri == null) {
+                        textNoteSaveStatus = "Choose a location to save the text note."
                         val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                         saveNoteAs.launch(fileName)
                     } else {
+                        textNoteSaveStatus = "Saving text note…"
                         try {
                             val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
                                 ?: throw IllegalStateException("The original file could not be opened for saving.")
                             output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
                             recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
                             TextDraftStore.clear(context)
+                            textNoteSaveStatus = "Text note saved."
                             Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                             isCreatingNote = false
                         } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                            val detail = failure.message ?: "Please try Save as."
+                            textNoteSaveStatus = "Couldn't save changes. Your draft is safe. $detail"
+                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. $detail", Toast.LENGTH_LONG).show()
                         }
                     }
                 },
                 onSaveAs = {
+                    textNoteSaveStatus = "Choose a location to save the text note."
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                     saveNoteAs.launch(fileName)
@@ -2957,6 +2987,7 @@ private fun TextNoteEditor(
     body: String,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
+    saveStatus: String?,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
     onDiscard: () -> Unit
@@ -3071,6 +3102,11 @@ private fun TextNoteEditor(
             Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text(saveLabel) }
             TextButton(onClick = onSaveAs, modifier = Modifier.weight(1f)) { Text("Save as") }
         }
+        FormaMotionStatusText(
+            text = saveStatus,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         TextButton(
             onClick = { showDiscardConfirmation = true },
             modifier = Modifier.fillMaxWidth()
