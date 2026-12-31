@@ -68,29 +68,40 @@ internal object FormaResearchImportPolicy {
                 if (itemText == null) {
                     return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
                 }
+                val itemLength = safeLength(itemText)
+                    ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
                 val separatorLength = if (combined.isEmpty()) 0 else 1
-                if (itemText.length > MAX_TEXT_CHARS - combined.length - separatorLength) {
+                if (itemLength > MAX_TEXT_CHARS - combined.length - separatorLength) {
                     return Result.Rejected(Rejection.OVERSIZED_TEXT)
                 }
+                val copiedItem = copyCharacters(itemText, itemLength)
+                    ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
                 if (separatorLength == 1) combined.append('\n')
-                combined.append(itemText)
+                combined.append(copiedItem)
             }
             val clipText = combined.toString()
             if (text != null) {
-                if (text.length > MAX_TEXT_CHARS) {
+                val extraLength = safeLength(text)
+                    ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+                if (extraLength > MAX_TEXT_CHARS) {
                     return Result.Rejected(Rejection.OVERSIZED_TEXT)
                 }
-                if (text.toString() != clipText) {
+                val copiedExtra = copyCharacters(text, extraLength)
+                    ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+                if (copiedExtra != clipText) {
                     return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
                 }
             }
             clipText
         } else {
             val incomingText = text ?: return Result.Rejected(Rejection.MISSING_TEXT)
-            if (incomingText.length > MAX_TEXT_CHARS) {
+            val incomingLength = safeLength(incomingText)
+                ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+            if (incomingLength > MAX_TEXT_CHARS) {
                 return Result.Rejected(Rejection.OVERSIZED_TEXT)
             }
-            incomingText.toString()
+            copyCharacters(incomingText, incomingLength)
+                ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
         }
         if (rawText.length > MAX_TEXT_CHARS) {
             return Result.Rejected(Rejection.OVERSIZED_TEXT)
@@ -115,8 +126,10 @@ internal object FormaResearchImportPolicy {
         }
 
         val cleanedTitle = subject
-            ?.take(MAX_TITLE_CHARS)
-            ?.toString()
+            ?.let { value ->
+                val length = safeLength(value) ?: return Result.Rejected(Rejection.UNSUPPORTED_PAYLOAD)
+                copyCharacters(value, minOf(length, MAX_TITLE_CHARS))
+            }
             ?.filterNot { Character.isISOControl(it) }
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -146,6 +159,30 @@ internal object FormaResearchImportPolicy {
                 isUrlOnly = body.isEmpty() && validUrl != null
             )
         )
+    }
+
+    private fun safeLength(value: CharSequence): Int? = try {
+        value.length.takeIf { it >= 0 }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /**
+     * Copies only the declared, already-bounded number of UTF-16 code units.
+     * Do not call an untrusted CharSequence.toString(), which may allocate beyond its
+     * reported length or execute arbitrary implementation code.
+     */
+    private fun copyCharacters(value: CharSequence, length: Int): String? {
+        if (length < 0 || length > MAX_TEXT_CHARS) return null
+        return try {
+            val result = StringBuilder(length)
+            for (index in 0 until length) {
+                result.append(value[index])
+            }
+            result.toString()
+        } catch (_: RuntimeException) {
+            null
+        }
     }
 
     private fun validateHttpsUrl(value: String): String? {
