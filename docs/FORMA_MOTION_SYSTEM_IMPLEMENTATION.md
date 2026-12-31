@@ -223,27 +223,25 @@ Record exact device model, Android version, build/commit, steps, observed result
 | M22 | Decoded image enters with restrained fade/scale after the real load completes | Implemented; device validation pending |
 | M23 | Selected-cell/axis colour transition with selected semantics; editor input remains immediate | Implemented; large-table/device validation pending |
 | M24 | Preview-to-editor AnimatedContent transition; text editing remains immediate | Implemented; device validation pending |
-| M25 | Docs tutorial is a static, vertically scrolling reference containing six simultaneously visible guidance cards; it has no selected/current-step state or step navigation | Not applicable to the current interaction model; no new stepper or product behaviour was introduced |
+| M25 | Docs tutorial receives the shared destination-entry transition when opened; its six guidance cards remain a static scrolling reference with no current-step state or step navigation | Entry transition implemented; per-step transition is not applicable to the current interaction model |
 | M26 | In-app SAF folder path title transition on navigation | Implemented; provider/permission/device validation pending |
 | M27 | Existing document-tool operation status now uses the shared animated status component for actual busy and result-state changes; processing and save operations remain independent of animation completion | Implemented for the generic export tool; other tools retain their existing screen-specific transitions |
 
 ### Automated verification status
-- Unit tests added for shared motion policy timing/scale handling and finite carousel selection bounds.
-- CI #1659 passed against `7ad496ba0b7023ab371239f195a5218594ef5194`.
-- CI #1660 passed against `5a899dc37c7207c2f0ce7e289e39387cc5210f36`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
-- CI #1661 passed against `7106ca2813af858ad2498bf55e4a3aaa7c341399`: dependency review, OSV scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation, and emulator install/launch.
-- The next policy-hardening batch is recorded separately and must be verified against its own exact commit SHA.
-- Physical-device acceptance remains pending.
+- Unit tests cover shared motion-policy timing/scale handling and finite carousel selection bounds.
+- CI #1672 passed against the exact current feature-branch head before this documentation-only update: `55403d49ad113fcb010b9ee052bddf3167160b5a`.
+- CI #1672 completed successfully for dependency vulnerability review, OSV dependency vulnerability scan, locked dependency verification, Android build, unit tests, Android lint, emulator instrumentation tests, and emulator install/launch.
+- The dependency-review prerequisite job was skipped because the repository dependency-graph prerequisite is not enabled; the separate dependency vulnerability review and OSV scan both passed.
+- This documentation update requires a new exact-head CI run. Physical-device acceptance remains pending.
 
-### Known limitations and next implementation work
-- M13 save-state feedback is implemented. M14 now transitions the read-only slide preview on selection changes while leaving active editing fields immediate. M27 now animates the generic document export tool’s actual busy/result status using the shared status component. Remaining screen-specific work includes M05 large-list behaviour, M16 dialog/toolkit transition only if a suitable existing interaction warrants it, M19 tool-panel transition only if an independently toggled panel exists, and M25 only if the existing tutorial exposes real step state.
-- Validate M06 list/grid switching with large libraries and preserve reasonable scroll continuity.
-- Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on devices.
-- M16's current File Toolkit is an Android Compose `AlertDialog` controlled by `fileToolkitOpen`, not an in-layout panel; retain the existing dialog interaction rather than replacing its structure solely to add a custom transition. M19 currently has a preview and annotation section but no independently toggled tool-panel state; its existing note-preview overlay is already animated. Do not invent new panel state to claim these placements complete.
-- M25's current `DocsTutorialScreen` renders six static `TutorialStep` cards in a `LazyColumn`; there is no current-step state, next/previous control, or step-selection interaction. Turning it into a sequential stepper would change the tutorial interaction model, so this motion-only batch does not add that behaviour. M25 remains an explicit product/design gap for later founder direction rather than being marked complete.
-- Motion-policy platform settings reads and observer registration fail closed to static UI if Android settings access is unavailable; CI #1662 passed against `14c23f51efa92d9d06da1485ed3f8d03909fa558`.
-- M05 collection item-animation batch `066e683c4da1cbb89170c17647a7d1c8c85a61dc` failed CI #1665 due to an invalid top-level `animateItem` import. The import was removed in `f936f0e0eed83fcb0eea676cc4174bd5a806b8f8`; CI #1666 is running against that correction. M27 status feedback was added in `0338228cf48a2348f6e0f5be24b21737d30a9b0e`; its exact-head CI is pending.
-- M16 PDF Reader export status now uses the shared `FormaMotionStatusText` component; export operations and result verification remain independent of animation completion. Commit: `0f4fddb711966ba448de74a84acd0a406fc36df5`. CI for the updated PR head is pending.
-- The Android SAF picker is system-owned and cannot be animated internally by FORMA.
+### Known limitations and remaining work
+- M05: large-list performance, scroll continuity and device validation remain outstanding.
+- M06: validate list/grid switching with large libraries and preserve reasonable scroll continuity.
+- M16: the existing File Toolkit is an Android Compose `AlertDialog`, not an in-layout panel. Retain the existing dialog interaction rather than replacing its structure solely to add a custom transition.
+- M19: the screen has preview and annotation sections but no independently toggled tool-panel state. Its existing note-preview overlay is animated. Do not invent new panel state to claim the placement complete.
+- M25: the current `DocsTutorialScreen` renders six static `TutorialStep` cards in a `LazyColumn`. It has no current-step state, next/previous control, or step-selection interaction. The shared destination-entry transition applies when the tutorial opens, but a per-step transition cannot be implemented without changing the tutorial interaction model. That product/design change is not included in this motion-only scope.
+- M27: the generic document export tool uses shared animated status feedback for real busy/result states; other tools retain their existing screen-specific transitions.
+- Review TalkBack announcements, keyboard/focus navigation, large fonts, portrait/landscape and reduced-motion behaviour on physical devices.
+- Validate M01/M02 carousel gestures and boundaries, M05/M06 large lists, camera capture, editor workflows, signature drawing, PDF viewing, conversion, backup/restore, SAF provider navigation, background/resume and large documents on Galaxy A07 and Galaxy A33.
+- Android's system SAF picker is system-owned and cannot be animated internally by FORMA.
 - Do not mark a placement complete based only on a shared destination transition where the approved placement calls for an internal state transition.
-
