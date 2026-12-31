@@ -79,7 +79,8 @@ class FormaResearchImportActivity : ComponentActivity() {
             "light" -> false
             else -> true
         }
-        val fontScale = preferences.getFloat("font_scale", 1f).coerceIn(0.8f, 1.6f)
+        val storedFontScale = preferences.getFloat("font_scale", 1f)
+        val fontScale = if (storedFontScale.isFinite()) storedFontScale.coerceIn(0.85f, 1.2f) else 1f
 
         setContent {
             FormaTheme(darkTheme = darkTheme, fontScale = fontScale) {
