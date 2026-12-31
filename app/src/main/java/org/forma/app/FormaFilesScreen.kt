@@ -361,19 +361,46 @@ internal fun FormaFilesScreen(
                         TextButton(onClick = { deleteCollectionId = activeCollection.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
                     AnimatedContent(
-                        targetState = activeCollection.name,
+                        targetState = activeCollection.id,
                         transitionSpec = {
                             if (motionEnabled) {
-                                fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) togetherWith
+                                (fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    androidx.compose.animation.slideInVertically(
+                                        tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    ) { height -> height / 10 }) togetherWith
                                     fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
                             } else {
                                 androidx.compose.animation.EnterTransition.None togetherWith
                                     androidx.compose.animation.ExitTransition.None
                             }
                         },
-                        label = "files-collection-detail-title"
-                    ) { collectionName ->
-                        Text(collectionName, style = MaterialTheme.typography.headlineSmall)
+                        label = "files-collection-detail"
+                    ) { collectionId ->
+                        val displayedCollection = collections.firstOrNull { it.id == collectionId }
+                        if (displayedCollection != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(displayedCollection.name, style = MaterialTheme.typography.headlineSmall)
+                                AnimatedContent(
+                                    targetState = displayedCollection.documentUris.size,
+                                    transitionSpec = {
+                                        if (motionEnabled) {
+                                            fadeIn(tween(FormaMotionPolicy.MICRO_DURATION_MS)) togetherWith
+                                                fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            androidx.compose.animation.EnterTransition.None togetherWith
+                                                androidx.compose.animation.ExitTransition.None
+                                        }
+                                    },
+                                    label = "files-collection-item-count"
+                                ) { itemCount ->
+                                    Text(
+                                        itemCount.toString() + (if (itemCount == 1) " item" else " items"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
                     Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = {

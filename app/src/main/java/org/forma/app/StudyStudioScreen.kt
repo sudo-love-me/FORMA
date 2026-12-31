@@ -383,7 +383,30 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 OutlinedButton(onClick = { loadStudyLibrary() }, enabled = !isLoading) {
                     Text("Try secure storage again")
                 }
-            } else if (selectedSet == null) {
+            } else {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedSet?.id,
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            (androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) + androidx.compose.animation.slideInVertically(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) { height -> height / 12 }) togetherWith
+                                (androidx.compose.animation.fadeOut(
+                                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) + androidx.compose.animation.slideOutVertically(
+                                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) { height -> -height / 16 })
+                        } else {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        }
+                    },
+                    label = "study-set-library-detail"
+                ) { targetSetId ->
+                    val displayedSet = sets.firstOrNull { it.id == targetSetId }
+                    if (displayedSet == null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("LEARNING WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -451,13 +474,13 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         }
                     }
                 }
-            } else {
+                    } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = !isBusy, onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
                     TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
                 androidx.compose.animation.AnimatedContent(
-                    targetState = selectedSet.title,
+                    targetState = displayedSet.title,
                     transitionSpec = {
                         if (motionEnabled) {
                             androidx.compose.animation.fadeIn(
@@ -485,9 +508,9 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     supportingText = { Text("${notesDraft.length}/${StudySetValidator.MAX_NOTES_CHARS}") }
                 )
                 Button(
-                    enabled = !isBusy && notesDraft != selectedSet.notes,
+                    enabled = !isBusy && notesDraft != displayedSet.notes,
                     onClick = {
-                        persist(sets.map { if (it.id == selectedSet.id) it.copy(notes = notesDraft) else it }, "Study notes saved.")
+                        persist(sets.map { if (it.id == displayedSet.id) it.copy(notes = notesDraft) else it }, "Study notes saved.")
                     }
                 ) { Text("Save notes") }
                 Spacer(Modifier.height(4.dp))
@@ -509,26 +532,26 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 )
                 Button(
                     enabled = !isBusy && questionDraft.trim().isNotEmpty() && answerDraft.trim().isNotEmpty() &&
-                        selectedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
+                        displayedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
                     onClick = {
                         val card = StudyFlashcard(UUID.randomUUID().toString(), questionDraft.trim(), answerDraft.trim())
-                        val updated = sets.map { if (it.id == selectedSet.id) it.copy(flashcards = it.flashcards + card) else it }
+                        val updated = sets.map { if (it.id == displayedSet.id) it.copy(flashcards = it.flashcards + card) else it }
                         persist(updated, "Flashcard saved and encrypted.") {
                             questionDraft = ""
                             answerDraft = ""
-                            reviewIndex = selectedSet.flashcards.size
+                            reviewIndex = displayedSet.flashcards.size
                             answerVisible = false
                         }
                     }
                 ) { Text("Add flashcard") }
-                if (selectedSet.flashcards.isNotEmpty()) {
+                if (displayedSet.flashcards.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     Text("Flashcard review", style = MaterialTheme.typography.titleMedium)
-                    val safeIndex = reviewIndex.coerceIn(0, selectedSet.flashcards.lastIndex)
-                    val card = selectedSet.flashcards[safeIndex]
+                    val safeIndex = reviewIndex.coerceIn(0, displayedSet.flashcards.lastIndex)
+                    val card = displayedSet.flashcards[safeIndex]
                     Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) { answerVisible = !answerVisible }) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("CARD ${safeIndex + 1} OF ${selectedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
+                            Text("CARD ${safeIndex + 1} OF ${displayedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
                             androidx.compose.animation.AnimatedContent(
                                 targetState = answerVisible,
                                 transitionSpec = {
@@ -565,12 +588,12 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         Button(onClick = { answerVisible = !answerVisible }) {
                             Text(if (answerVisible) "Show question" else "Reveal answer")
                         }
-                        OutlinedButton(enabled = safeIndex < selectedSet.flashcards.lastIndex, onClick = {
+                        OutlinedButton(enabled = safeIndex < displayedSet.flashcards.lastIndex, onClick = {
                             reviewIndex = safeIndex + 1
                             answerVisible = false
                         }) { Text("Next") }
                     }
-                    selectedSet.flashcards.forEachIndexed { index, item ->
+                    displayedSet.flashcards.forEachIndexed { index, item ->
                         Row(
                             Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                                 reviewIndex = index
@@ -581,7 +604,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                             Text("${index + 1}. ${item.prompt}", modifier = Modifier.weight(1f), maxLines = 2)
                             TextButton(enabled = !isBusy, onClick = {
                                 val updated = sets.map { set ->
-                                    if (set.id == selectedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
+                                    if (set.id == displayedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
                                     else set
                                 }
                                 persist(updated, "Flashcard removed.") {
@@ -593,6 +616,8 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     }
                 } else {
                     Text("Add your first question and answer to begin reviewing flashcards.")
+                }
+                    }
                 }
             }
             if (selectedSet != null && storageAvailable) {
