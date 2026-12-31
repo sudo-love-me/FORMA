@@ -456,7 +456,24 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     TextButton(enabled = !isBusy, onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
                     TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
-                Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedSet.title,
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) togetherWith androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        }
+                    },
+                    label = "study-set-detail-title"
+                ) { title ->
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                }
                 Text("Study notes", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = notesDraft,
