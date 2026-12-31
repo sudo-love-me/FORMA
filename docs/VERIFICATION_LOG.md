@@ -69,3 +69,14 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Dependency limitation:** the optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph / opt-in workflow configuration is not enabled. OSV covers `app/gradle.lockfile`, not every plugin/buildscript dependency graph.
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
+
+
+## Draft PR — optional default output directory
+
+- **PR:** pending creation from the isolated feature/default-output-directory branch, based on main commit 9961cf91cc9985afbb8c887c367714696ccc7340.
+- **Implementation:** optional post-file-access onboarding prompt; encrypted SAF tree URI store with verified folder-scoped read/write grants; Settings change/clear controls; custom create-document contract that supplies Android's EXTRA_INITIAL_URI only when the persisted grant is present.
+- **Integrated output workflows:** text/DOCX/CSV/XLSX/Slides, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing, Signature Studio, generic document tools, PDF Reader exports and backup export.
+- **Security boundary:** no broad storage permission; existing-file edits continue using their selected document URI; user confirms each file name/save; stale grants fall back to the normal Android picker; shared SAF grants are not released while referenced by either store.
+- **Automated tests added:** JVM filename sanitization tests and Android instrumentation tests for create-document intent construction, no-default fallback, cancellation, success URI parsing and invalid MIME rejection.
+- **Verification:** exact-head Android CI has not yet been run for this feature branch. No build/test success is claimed.
+- **Physical-device acceptance:** Galaxy A07 and A33 tests ATP-024–ATP-029 are pending.
