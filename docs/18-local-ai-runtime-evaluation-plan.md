@@ -119,3 +119,27 @@ Do not redistribute model weights until legal review approves the exact artefact
 ## 11. Non-goals
 
 This plan does not approve a production runtime or model, promise that every Android phone can run an LLM, approve cloud processing, add runtime dependencies to the app, or claim any AI feature is implemented.
+
+## Founder-approved bundled delivery and app-wide scope — 29 December 2026
+
+The founder approved a bundled local model delivered with the Android app installation and app-wide FORMA Intelligence for suitable modules. This supersedes the earlier opt-in separate model-download recommendation. It does not approve a specific production model or runtime.
+
+Evaluate Google Play for On-device AI AI packs first:
+- Package the model in a dedicated install-time AI pack within the Android App Bundle; keep runtime code and native libraries in the app/feature module.
+- Install-time delivery is the target so the model is available at first launch.
+- Current documentation states a 1.5 GB compressed per-AI-pack limit and a 4 GB cumulative generated-app limit; re-check before release.
+- Install-time pack assets are streams, while candidate inference runtimes expect a file path. Evaluate one bounded copy to app-private internal storage, exact-size and SHA-256 verification, temporary-file cleanup and atomic promotion. Measure temporary/steady-state storage overhead.
+- Install-time model packs are not independently user-removable. AI can be disabled without affecting core workflows.
+- Play for On-device AI is currently beta. The project remains zero-spend and has no approved production Play distribution account. Do not create an account, incur a fee or publish. Use bundletool local testing or a controlled harness for engineering evaluation.
+
+Model candidates for controlled evaluation only:
+| Candidate | Quantisation | Approx. published size | Licence indication |
+|---|---|---:|---|
+| Qwen3-0.6B GGUF | Q4_K_M | 0.484 GB | Qwen model card indicates Apache-2.0; verify quantized artefact |
+| Qwen3-1.7B GGUF | Q4_K_M | 1.28 GB | Qwen model card indicates Apache-2.0; verify quantized artefact |
+
+Neither candidate is approved for redistribution. Pin exact publisher/revision, tokenizer, chat template, licence files, notices and checksum. The 1.7B candidate is close to the 1.5 GB compressed AI-pack limit; measure the actual package.
+
+Keep llama.cpp as the first prototype choice under ADR-001. Compare LiteRT-LM Kotlin API on the same task corpus and devices; AI-pack delivery does not select the inference runtime. ONNX Runtime remains a separate candidate for specialist models.
+
+Benchmark exact Samsung Galaxy A33 and A07 variants, recording SoC, RAM, free storage, Android version and ABI. Add entry (4 GB), mainstream (6–8 GB) and high (12 GB+) reference devices where available. Measure cold/warm load, time-to-first-token, throughput, peak memory, context/KV-cache growth, battery, temperature, cancellation, process death and low-storage behavior. Use synthetic fixtures for summaries, grounded Q&A, rewriting, flashcards, quizzes and structured output. No language-quality claim is permitted without a reviewed corpus.
