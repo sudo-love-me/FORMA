@@ -65,6 +65,12 @@ The current development-preview APK is distributed as a temporary GitHub Actions
 
 A milestone is not complete until its acceptance criteria and verification evidence are recorded.
 
+## Isolated online-retrieval engineering POC
+
+An isolated, synthetic-data-only You.com MCP proof of concept is being evaluated in developer tooling. It tests bounded public-source retrieval and extraction for a fixed synthetic query; it is **not an Android feature**, does not accept user prompts or documents, and does not add app networking or the Android `INTERNET` permission. It does not call the local model or establish factual correctness or source freshness. Provider retention and end-user terms remain unresolved, so production or end-user use is not approved.
+
+See the [You.com MCP synthetic-data POC README](tools/youcom-mcp-poc/README.md) for its exact safeguards, limitations and test instructions.
+
 ## FORMA Local Intelligence
 
 FORMA's AI direction is **local-AI-first**. The project will prioritise offline specialist tools and on-device models where licensing, quality, and Android device resources permit. Cloud AI is a possible opt-in extension, disabled by default, never a silent fallback, and never required. No document content should leave the device without clear, explicit user consent. Users should be able to inspect model versions, licences, provenance, and download sources, and remove models or disable AI entirely.
