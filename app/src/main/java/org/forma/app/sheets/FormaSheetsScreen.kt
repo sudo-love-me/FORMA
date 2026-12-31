@@ -80,6 +80,7 @@ fun FormaSheetsScreen(
 ) {
     var workbook by remember(initialWorkbook) { mutableStateOf(initialWorkbook) }
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var selectedAddress by remember { mutableStateOf(CellAddress(1, 1)) }
     var formulaInput by remember { mutableStateOf("") }
     var ribbon by remember { mutableStateOf(RibbonTab.HOME) }
@@ -552,8 +553,44 @@ fun FormaSheetsScreen(
             TextButton(onClick = { newSheetName = "Sheet${workbook.sheets.size + 1}"; showNewSheet = true }) { Text("+") }
             TextButton(onClick = { showRename = true; renameValue = activeSheet.name }) { Text("Rename") }
         }
-        if (showRibbon) {
-        if (showSectionNav) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showRibbon,
+            enter = if (motionEnabled) {
+                androidx.compose.animation.fadeIn(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) + androidx.compose.animation.slideInVertically(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) { it / 10 }
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            },
+            exit = if (motionEnabled) {
+                androidx.compose.animation.fadeOut(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.ExitTransition.None
+            }
+        ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showSectionNav,
+            enter = if (motionEnabled) {
+                androidx.compose.animation.fadeIn(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) + androidx.compose.animation.slideInVertically(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) { it / 10 }
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            },
+            exit = if (motionEnabled) {
+                androidx.compose.animation.fadeOut(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.ExitTransition.None
+            }
+        ) {
             Column(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -707,12 +744,10 @@ fun FormaSheetsScreen(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 4.dp)) { Text("⌄", fontSize = 20.sp) }
             }
         }
-        Text(
-            status,
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
+        FormaMotionStatusText(
+            text = status,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (isLandscape) 1.dp else 4.dp),
             style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         }
