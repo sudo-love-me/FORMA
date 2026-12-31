@@ -146,7 +146,7 @@ data class ResearchShareDraft(
         require(title.length <= ResearchSourceValidator.MAX_TITLE_CHARS) { "Shared research title exceeds the supported limit." }
         require(ResearchSourceValidator.hasWellFormedUtf16(text)) { "Shared research text contains malformed Unicode." }
         require(ResearchSourceValidator.hasWellFormedUtf16(title)) { "Shared research title contains malformed Unicode." }
-        require(!text.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' })
+        require(!text.any { Character.isISOControl(it) && it != '\n' && it != '\r' && it != '\t' }) {
             "Shared research text contains unsupported control characters."
         }
         require(!title.any { Character.isISOControl(it) }) { "Shared research title contains unsupported control characters." }
