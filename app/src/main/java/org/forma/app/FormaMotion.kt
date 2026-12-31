@@ -47,7 +47,7 @@ internal fun rememberFormaMotionEnabled(): Boolean {
         val resolver = context.contentResolver
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                motionEnabled = FormaMotion.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
+                motionEnabled = FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
             }
         }
 
@@ -61,7 +61,7 @@ internal fun rememberFormaMotionEnabled(): Boolean {
             false,
             observer
         )
-        motionEnabled = FormaMotion.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
+        motionEnabled = FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled())
 
         onDispose {
             resolver.unregisterContentObserver(observer)
