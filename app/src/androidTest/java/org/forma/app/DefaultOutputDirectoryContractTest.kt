@@ -31,6 +31,20 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun createDocumentContractIgnoresUnpersistedDefaultFolder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val unpersistedTree = android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        )
+        val intent = FormaCreateDocumentContract().createIntent(
+            context,
+            FormaCreateDocumentRequest("application/pdf", "export.pdf", unpersistedTree)
+        )
+
+        assertNull(intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI))
+    }
+
+    @Test
     fun directoryPickerUsesScopedSystemTreePickerWithoutDefaultFolder() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = FormaOpenDocumentTreeContract().createIntent(context, null)
