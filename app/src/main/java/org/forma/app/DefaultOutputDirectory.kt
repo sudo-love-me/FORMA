@@ -172,6 +172,9 @@ internal object DefaultOutputDirectoryStore {
         }
     }
 
+    internal fun referencesTree(context: Context, uri: Uri): Boolean =
+        decryptStoredUri(context) == uri
+
     private fun decryptStoredUri(context: Context): Uri? {
         val encrypted = try {
             preferences(context).getString(encryptedUriKey, null)
