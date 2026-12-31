@@ -1484,7 +1484,7 @@ private fun FormaWorkspace(
     }
 
     val chooseDefaultOutputDirectory = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
+        contract = FormaOpenDocumentTreeContract()
     ) { uri: Uri? ->
         workspaceScope.launch {
             if (uri == null) {
@@ -1851,7 +1851,7 @@ private fun FormaWorkspace(
                         workspacePreferences.edit()
                             .putBoolean("default_output_directory_prompted", true)
                             .apply()
-                        chooseDefaultOutputDirectory.launch(null)
+                        chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
                     }
                 ) { Text("Choose folder") }
             },
@@ -2699,7 +2699,7 @@ private fun FormaWorkspace(
                 onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
                 defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
                 defaultOutputDirectoryStored = defaultOutputDirectoryStored,
-                onChooseDefaultOutputDirectory = { chooseDefaultOutputDirectory.launch(null) },
+                onChooseDefaultOutputDirectory = { chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri) },
                 onClearDefaultOutputDirectory = {
                     workspaceScope.launch {
                         val cleared = withContext(Dispatchers.IO) {
