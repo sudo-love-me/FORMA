@@ -95,3 +95,10 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration blocker:** PR #94 and PR #95 both register FORMA for Android `ACTION_SEND` + `text/plain`. Merging both unchanged can expose duplicate share targets and ambiguous routing. Canonical share-target consolidation requires the founder's pending product decision; no consolidation is implied by this CI result.
 - **Physical-device status:** Research Online and browser-share acceptance remains outstanding.
 - **Governance:** PR remains open/draft/unmerged.
+
+## PR #94 — Research Online exact-head verification
+
+- **Verified head:** `c7db614ad5e9cbffb69979e6191b91a97494234b` on `feature/research-source-contracts`.
+- **Android CI:** [run #1744](https://github.com/sudo-love-me/FORMA/actions/runs/52969148299) passed on this exact head.
+- **Result:** Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. The ACTION_SEND text/plain registration overlaps PR #95's dedicated import activity; duplicate chooser/routing remains a product/integration blocker pending canonical target selection. Physical-device acceptance remains pending.
+- **Governance:** PR #94 remains open and draft. This evidence does not authorize merge or modify `main`.
