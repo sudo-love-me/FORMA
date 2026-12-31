@@ -132,3 +132,16 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Integration blocker:** PR #95 and PR #94 both register FORMA for Android `ACTION_SEND` + `text/plain`. Merging both unchanged can expose duplicate share targets and ambiguous routing. Canonical share-target consolidation requires the founder's pending product decision; no consolidation is implied by this CI result.
 - **Physical-device status:** theme, compact layout, large-font, Study/Work and full share-import acceptance remain outstanding.
 - **Governance:** PR remains open/draft/unmerged.
+
+
+## PR #95 — bounded CharSequence copy hardening (31 December 2026)
+
+- **Finding:** The prior length check still called untrusted `CharSequence.toString()` / append conversion after checking the declared length. A hostile implementation could return a larger string or throw during conversion, bypassing the intended bounded-copy guarantee.
+- **Correction:** Copy exactly the validated UTF-16 code-unit count into a bounded `StringBuilder`; do not invoke the untrusted object's `toString()`. Apply the same policy to direct text, ClipData items, duplicate text extras and the optional subject. Runtime failures during length/access reject the payload safely.
+- **Regression tests:** Verify that a hostile `toString()` is never called for direct or ClipData text, and that a throwing character accessor is rejected without propagating an exception.
+- **Implementation commit:** `232e60a7bc0f4efcd10db0d556ea9dd618cffa75`.
+- **Test commit / exact application-code head:** `b912c2177c47356076564fec20dcd154e131421d`.
+- **Android CI:** [run #1751](https://github.com/sudo-love-me/FORMA/actions/runs/52972458413) passed on the exact head `b912c2177c47356076564fec20dcd154e131421d`. Android build, JVM tests, lint, instrumentation/emulator smoke, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; not counted as a pass.
+- **Physical-device status:** Existing Galaxy A07 selected-text import evidence predates this change. The new hostile-input cases are automated; broader Galaxy A07/A33 theme, accessibility, Study/Work and lifecycle acceptance remains outstanding.
+- **Integration blocker:** PR #94 and PR #95 still declare the same Android plain-text share action. Consolidation requires the unresolved founder product decision; this correction does not alter routing.
