@@ -71,10 +71,14 @@ public final class GgufMetadataReader {
                 } else if ("general.name".equals(key) && value instanceof String) {
                     name = (String) value;
                 } else if (key.endsWith(".context_length")) {
-                    if (!(value instanceof Number)) {
-                        throw new IOException("GGUF context length has an invalid type.");
+                    if (!(value instanceof Byte || value instanceof Short
+                            || value instanceof Integer || value instanceof Long)) {
+                        throw new IOException("GGUF context length must use an integer metadata type.");
                     }
                     contextLength = ((Number) value).longValue();
+                    if (contextLength <= 0) {
+                        throw new IOException("GGUF context length is invalid.");
+                    }
                     contextLengthDeclared = true;
                 }
             }
