@@ -56,6 +56,46 @@ class FormaResearchImportPolicyTest {
     }
 
     @Test
+    fun copiesOnlyDeclaredCharactersWithoutCallingUntrustedToString() {
+        val hostile = object : CharSequence {
+            override val length: Int = 1
+            override fun get(index: Int): Char {
+                if (index != 0) throw IndexOutOfBoundsException()
+                return 'x'
+            }
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+                throw AssertionError("subSequence must not be called")
+            override fun toString(): String =
+                throw AssertionError("Untrusted toString must not be called")
+        }
+
+        val direct = validate(text = hostile, subject = null, clipDataText = null)
+        assertTrue(direct is FormaResearchImportPolicy.Result.Accepted)
+        assertEquals("x", (direct as FormaResearchImportPolicy.Result.Accepted).source.text)
+
+        val clip = validate(text = null, subject = null, clipDataText = listOf(hostile))
+        assertTrue(clip is FormaResearchImportPolicy.Result.Accepted)
+        assertEquals("x", (clip as FormaResearchImportPolicy.Result.Accepted).source.text)
+    }
+
+    @Test
+    fun rejectsCharSequenceThatThrowsWhileCopyingWithoutPropagatingFailure() {
+        val hostile = object : CharSequence {
+            override val length: Int = 1
+            override fun get(index: Int): Char =
+                throw IllegalStateException("untrusted CharSequence failure")
+            override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = ""
+            override fun toString(): String = "x"
+        }
+
+        val result = validate(text = hostile, subject = null, clipDataText = null)
+        assertEquals(
+            FormaResearchImportPolicy.Rejection.UNSUPPORTED_PAYLOAD,
+            (result as FormaResearchImportPolicy.Result.Rejected).reason
+        )
+    }
+
+    @Test
     fun acceptsBoundedPlainTextAndCleansSubject() {
         val result = validate(subject = " Article\nTitle ")
         assertTrue(result is FormaResearchImportPolicy.Result.Accepted)
