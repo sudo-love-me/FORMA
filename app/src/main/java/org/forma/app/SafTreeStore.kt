@@ -50,8 +50,12 @@ internal object SafTreeStore {
             return false
         }
         val alreadyPersisted = existingPermission?.isReadPermission == true
-        if (existingPermission?.isWritePermission == true) {
-            // Older builds may have retained write access although the UI is read-only.
+        if (
+            existingPermission?.isWritePermission == true &&
+            !DefaultOutputDirectoryStore.referencesTree(context, uri)
+        ) {
+            // Keep the in-app browser read-only unless the same tree is also the
+            // explicitly selected default output folder.
             try {
                 resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             } catch (_: SecurityException) {
@@ -123,6 +127,7 @@ internal object SafTreeStore {
             return
         }
         if (decryptStoredTreeUri(context) == treeUri) return
+        if (DefaultOutputDirectoryStore.referencesTree(context, treeUri)) return
         if (RecentDocumentStore.hasReferencesToTree(context, treeUri) != false) return
         if (FormaCollectionStore.hasReferencesToTree(context, treeUri) != false) return
         releaseGrant(context, treeUri)
