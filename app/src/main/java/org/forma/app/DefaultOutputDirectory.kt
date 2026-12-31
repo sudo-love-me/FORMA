@@ -134,22 +134,7 @@ internal object DefaultOutputDirectoryStore {
     }
 
     fun clear(context: Context): Boolean {
-        val encrypted = try {
-            preferences(context).getString(encryptedUriKey, null)
-        } catch (_: Exception) {
-            return false
-        } ?: return true
-
-        val uri = decryptStoredUri(context) ?: run {
-            // A revoked grant does not prevent clearing a still-decryptable stored URI.
-            try {
-                Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
-            } catch (_: Exception) {
-                return false
-            }
-        }
-        if (!isValidTreeUri(uri)) return false
-
+        val uri = decryptStoredUri(context)
         val removed = try {
             preferences(context).edit().remove(encryptedUriKey).commit()
         } catch (_: Exception) {
@@ -157,7 +142,11 @@ internal object DefaultOutputDirectoryStore {
         }
         if (!removed) return false
 
-        SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        // If the Keystore is unavailable or the grant was revoked, clear the encrypted
+        // preference without guessing which Android permission should be released.
+        if (uri != null) {
+            SafTreeStore.releaseTreeGrantIfUnused(context, uri)
+        }
         return true
     }
 
