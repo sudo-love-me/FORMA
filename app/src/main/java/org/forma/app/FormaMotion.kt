@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
  *
  * Business operations must never depend on these values or on animation completion.
  */
-internal object FormaMotion {
+internal object FormaMotionPolicy {
     const val MICRO_DURATION_MS = 120
     const val SHORT_DURATION_MS = 180
     const val STANDARD_DURATION_MS = 240
@@ -40,7 +40,7 @@ internal object FormaMotion {
 internal fun rememberFormaMotionEnabled(): Boolean {
     val context = LocalContext.current
     var motionEnabled by remember(context) {
-        mutableStateOf(FormaMotion.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled()))
+        mutableStateOf(FormaMotionPolicy.isAnimationEnabled(ValueAnimator.areAnimatorsEnabled()))
     }
 
     DisposableEffect(context) {
