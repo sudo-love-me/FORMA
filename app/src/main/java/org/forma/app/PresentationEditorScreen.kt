@@ -42,6 +42,7 @@ private data class FormaSlide(val title: String, val body: String)
 
 @Composable
 fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
     val draftScope = rememberCoroutineScope()
     var recoveredSlides by remember { mutableStateOf<List<FormaSlide>?>(null) }
@@ -194,8 +195,16 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     } else if (!hasStartedPresentation) {
         androidx.compose.animation.AnimatedVisibility(
             visible = true,
-            enter = androidx.compose.animation.fadeIn() +
-                androidx.compose.animation.scaleIn(initialScale = 0.98f)
+            enter = if (motionEnabled) {
+                androidx.compose.animation.fadeIn(
+                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) + androidx.compose.animation.scaleIn(
+                    initialScale = 0.98f,
+                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            }
         ) {
             Column(
                 modifier = Modifier
