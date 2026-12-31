@@ -109,3 +109,11 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Correction:** capture and validate text/title lengths once, then copy exactly those bounded UTF-16 code units by indexed access. Runtime failures during copying are converted to a safe validation failure. No untrusted `toString()` or `subSequence()` call is made.
 - **Regression coverage:** added a synthetic CharSequence whose reported length is four but whose `toString()` would return a value beyond the supported text/title limits. The test verifies only the four bounded characters are copied.
 - **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. Earlier successful runs verify parent commits only.
+
+## PR #94 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `08ec6134e8ce1b4ffd4f85db4d0f4624a400dcaf` on `feature/research-source-contracts`.
+- **Android CI:** [run #1764](https://github.com/sudo-love-me/FORMA/actions/runs/52979643996) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan. 
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** canonical ACTION_SEND share-target consolidation with PR #95 and physical-device share acceptance remain pending.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
