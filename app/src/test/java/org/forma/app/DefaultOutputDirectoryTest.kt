@@ -24,6 +24,13 @@ class DefaultOutputDirectoryTest {
     }
 
     @Test
+    fun unreadableStoredDefaultFolderReferenceCannotBeReplacedOrCleared() {
+        assertEquals(false, canModifyStoredDefaultOutputReference(true, false))
+        assertEquals(true, canModifyStoredDefaultOutputReference(true, true))
+        assertEquals(true, canModifyStoredDefaultOutputReference(false, false))
+    }
+
+    @Test
     fun createDocumentTitleRemovesPathSeparatorsAndControlCharacters() {
         assertEquals(
             "Quarterly_Report_final.docx",
