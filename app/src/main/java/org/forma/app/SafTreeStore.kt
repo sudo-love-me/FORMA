@@ -8,6 +8,16 @@ import android.provider.DocumentsContract
 internal fun canReplaceStoredSafTreeReference(hasStoredReference: Boolean, previousUriAvailable: Boolean): Boolean =
     !hasStoredReference || previousUriAvailable
 
+/** Unknown encrypted references must conservatively retain the SAF read grant. */
+internal fun shouldKeepSafTreeReadGrant(
+    browserReference: Boolean?,
+    recentDocumentReference: Boolean?,
+    collectionReference: Boolean?
+): Boolean =
+    browserReference != false ||
+        recentDocumentReference != false ||
+        collectionReference != false
+
 /**
  * Persists the user-selected SAF tree URI using the app's hardware-backed encrypted metadata key.
  * The actual document permission remains managed by Android's Storage Access Framework.
@@ -167,13 +177,37 @@ internal object SafTreeStore {
             DefaultOutputDirectoryStore.referencesTree(context, treeUri)
         if (defaultOutputReference) return
 
-        val browserReference = decryptStoredTreeUri(context) == treeUri
+        // Distinguish an absent browser reference from an encrypted reference that
+        // cannot currently be read. Unknown state must retain the read grant.
+        val browserReference = try {
+            val prefs = preferences(context)
+            if (!prefs.contains(encryptedTreeUriKey)) {
+                false
+            } else {
+                val encrypted = prefs.getString(encryptedTreeUriKey, null)
+                    ?: return
+                val storedUri = try {
+                    Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
+                } catch (_: Exception) {
+                    return
+                }
+                if (!isValidTreeUri(storedUri)) return
+                storedUri == treeUri
+            }
+        } catch (_: Exception) {
+            null
+        }
         val recentDocumentReference =
-            RecentDocumentStore.hasReferencesToTree(context, treeUri) != false
+            RecentDocumentStore.hasReferencesToTree(context, treeUri)
         val collectionReference =
-            FormaCollectionStore.hasReferencesToTree(context, treeUri) != false
+            FormaCollectionStore.hasReferencesToTree(context, treeUri)
 
-        if (browserReference || recentDocumentReference || collectionReference) {
+        if (shouldKeepSafTreeReadGrant(
+                browserReference,
+                recentDocumentReference,
+                collectionReference
+            )
+        ) {
             // These remaining features need read access only. Do not retain the
             // default-output write grant after its explicit setting is removed.
             releaseWriteGrant(context, treeUri)

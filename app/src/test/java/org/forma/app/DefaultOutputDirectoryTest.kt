@@ -35,6 +35,17 @@ class DefaultOutputDirectoryTest {
     }
 
     @Test
+    fun safTreeGrantCleanupRetainsReadGrantForUnknownReferences() {
+        assertEquals(false, shouldKeepSafTreeReadGrant(false, false, false))
+        assertEquals(true, shouldKeepSafTreeReadGrant(true, false, false))
+        assertEquals(true, shouldKeepSafTreeReadGrant(null, false, false))
+        assertEquals(true, shouldKeepSafTreeReadGrant(false, null, false))
+        assertEquals(true, shouldKeepSafTreeReadGrant(false, false, null))
+        assertEquals(true, shouldKeepSafTreeReadGrant(false, true, false))
+        assertEquals(true, shouldKeepSafTreeReadGrant(false, false, true))
+    }
+
+    @Test
     fun unreadableStoredDefaultFolderReferenceCannotBeReplacedOrCleared() {
         assertEquals(false, canModifyStoredDefaultOutputReference(true, false))
         assertEquals(true, canModifyStoredDefaultOutputReference(true, true))
