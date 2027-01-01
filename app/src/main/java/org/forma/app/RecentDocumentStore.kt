@@ -233,28 +233,29 @@ object RecentDocumentStore {
     }
 
     /**
-     * Reads encrypted references without filtering by current SAF permission. A null result
-     * means the metadata cannot be trusted, so callers must preserve any newly acquired grant.
+     * Reads encrypted references once for a bounded import batch, without filtering by current
+     * SAF permission. A null result means metadata is unreadable and must not be overwritten.
      */
-    internal fun hasReferenceToDocument(context: Context, uriValue: String): Boolean? {
-        if (!isValidDocumentUri(uriValue)) return false
+    internal fun loadReferenceSnapshot(context: Context): Set<String>? {
         val prefs = preferences(context)
         if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
         return try {
-            val documentReference = prefs.getString(encryptedDocumentsKey, null)?.let { encrypted ->
+            val references = LinkedHashSet<String>()
+            prefs.getString(encryptedDocumentsKey, null)?.let { encrypted ->
                 val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
                 if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
                 val array = JSONArray(serialized)
                 if (array.length() > maximumRecentDocuments) return null
-                (0 until array.length()).any { index ->
-                    array.optJSONObject(index)?.optString("uri") == uriValue
+                for (index in 0 until array.length()) {
+                    val uri = array.optJSONObject(index)?.optString("uri").orEmpty()
+                    if (isValidDocumentUri(uri)) references.add(uri)
                 }
-            } ?: false
-            val starredReference = prefs.getString(encryptedStarredKey, null)?.let { encrypted ->
+            }
+            prefs.getString(encryptedStarredKey, null)?.let { encrypted ->
                 val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
-                decodeStringSet(serialized).contains(uriValue)
-            } ?: false
-            documentReference || starredReference
+                references.addAll(decodeStringSet(serialized))
+            }
+            references
         } catch (_: Exception) {
             null
         }
@@ -452,18 +453,14 @@ object RecentDocumentStore {
         // Migrate any legacy starred metadata before inspecting encrypted references.
         loadStarred(context)
         val currentDocuments = load(context)
+        val recentReferences = loadReferenceSnapshot(context)
+            ?: return RecentDocumentImportResult(currentDocuments, 0, failedCount + batch.size)
         val importedDocuments = mutableListOf<RecentDocument>()
         val newlyAcquiredGrants = mutableListOf<Pair<Uri, String>>()
 
         for (uri in batch) {
             val uriValue = uri.toString()
             if (!isValidDocumentUri(uriValue)) {
-                failedCount++
-                continue
-            }
-
-            // Do not overwrite an unreadable encrypted recent-file store.
-            if (hasReferenceToDocument(context, uriValue) == null) {
                 failedCount++
                 continue
             }
@@ -508,10 +505,19 @@ object RecentDocumentStore {
             return RecentDocumentImportResult(updated, importedDocuments.size, failedCount)
         }
 
+        val collectionReferences = FormaCollectionStore.referencesToDocuments(
+            context,
+            newlyAcquiredGrants.mapTo(LinkedHashSet()) { it.second }
+        )
         newlyAcquiredGrants.forEach { (uri, uriValue) ->
-            val recentReference = hasReferenceToDocument(context, uriValue)
-            val collectionReference = FormaCollectionStore.hasReferenceToDocument(context, uriValue)
-            if (shouldReleaseNewlyAcquiredDocumentGrant(true, recentReference, collectionReference)) {
+            val collectionReference = collectionReferences?.contains(uriValue)
+            if (
+                shouldReleaseNewlyAcquiredDocumentGrant(
+                    newlyAcquired = true,
+                    recentReference = uriValue in recentReferences,
+                    collectionReference = collectionReference
+                )
+            ) {
                 releaseNewlyAcquiredReadGrant(context, uri)
             }
         }
