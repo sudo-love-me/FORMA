@@ -1064,7 +1064,7 @@ private fun FormaWorkspace(
             selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
         } catch (failure: Exception) {
             selectedSafTreeUri = null
-            Log.w("FORMA_SAF", "Could not restore the selected folder permission.", failure)
+            Log.w("FORMA_SAF", "Could not restore the selected folder permission: " + failure.javaClass.simpleName)
         } finally {
             safTreeLoaded = true
         }
