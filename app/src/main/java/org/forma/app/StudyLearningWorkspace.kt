@@ -1,5 +1,6 @@
 package org.forma.app
 
+import android.content.Context
 import android.animation.ValueAnimator
 import android.database.ContentObserver
 import android.os.Handler
@@ -969,14 +970,14 @@ internal fun StudyLearningWorkspace(
 private fun rememberStudyMotionEnabled(): Boolean {
     val context = LocalContext.current
     var motionEnabled by remember(context) {
-        mutableStateOf(readStudyMotionEnabled())
+        mutableStateOf(readStudyMotionEnabled(context))
     }
 
     DisposableEffect(context) {
         val resolver = context.contentResolver
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                motionEnabled = readStudyMotionEnabled()
+                motionEnabled = readStudyMotionEnabled(context)
             }
         }
         var observerRegistered = false
@@ -993,7 +994,7 @@ private fun rememberStudyMotionEnabled(): Boolean {
                 observer
             )
             observerRegistered = true
-            motionEnabled = readStudyMotionEnabled()
+            motionEnabled = readStudyMotionEnabled(context)
         } catch (_: RuntimeException) {
             // Motion is optional. If the settings provider is unavailable, render without animation.
             motionEnabled = false
@@ -1018,8 +1019,41 @@ private fun rememberStudyMotionEnabled(): Boolean {
     return motionEnabled
 }
 
-private fun readStudyMotionEnabled(): Boolean = try {
-    ValueAnimator.areAnimatorsEnabled()
+internal fun isStudyMotionEnabled(
+    platformAnimatorsEnabled: Boolean,
+    animatorDurationScale: Float,
+    transitionAnimationScale: Float,
+    windowAnimationScale: Float
+): Boolean {
+    return platformAnimatorsEnabled &&
+        animatorDurationScale.isFinite() && animatorDurationScale > 0f &&
+        transitionAnimationScale.isFinite() && transitionAnimationScale > 0f &&
+        windowAnimationScale.isFinite() && windowAnimationScale > 0f
+}
+
+private fun readStudyMotionEnabled(context: Context): Boolean = try {
+    val resolver = context.contentResolver
+    val animatorScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    )
+    val transitionScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.TRANSITION_ANIMATION_SCALE,
+        1f
+    )
+    val windowScale = Settings.Global.getFloat(
+        resolver,
+        Settings.Global.WINDOW_ANIMATION_SCALE,
+        1f
+    )
+    isStudyMotionEnabled(
+        platformAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
+        animatorDurationScale = animatorScale,
+        transitionAnimationScale = transitionScale,
+        windowAnimationScale = windowScale
+    )
 } catch (_: RuntimeException) {
     false
 }
