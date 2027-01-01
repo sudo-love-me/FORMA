@@ -240,3 +240,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #97 — conservative SAF grant cleanup for unreadable references (1 January 2027)
+
+- **Implementation commits:** `49dfe56ce02ce005c26d1e0a0b6c87e602660514` and follow-up `ee5f5dca79dc5f95f027138cc0e32fbe0b35db04`.
+- **Correction:** `SafTreeStore.releaseTreeGrantIfUnused` previously treated an unreadable encrypted browser URI as if no browser reference existed. Cleanup now models the browser reference as tri-state (present, absent, unknown). Unknown browser, recent-document or collection reference state conservatively retains read access. Write access is downgraded only when the default-output reference is known absent; if the default-output encrypted reference itself is unreadable, its existing fail-closed check preserves the grant.
+- **Regression coverage:** `DefaultOutputDirectoryTest.safTreeGrantCleanupRetainsReadGrantForUnknownReferences` covers known absence, known references and unknown browser/recent/collection states.
+- **Exact-head Android CI:** pending for the current PR #97 head. Earlier run #1968 passed on `6cbe528c90a725c8819e79036f2080acc1701b58`, not on these newer commits.
+- **Outstanding:** PR #96/#97 combined-tree integration and Galaxy A07/A33 provider/grant-lifecycle acceptance (ATP-024–ATP-029).
+- **Governance:** PR #97 remains open and draft; `main` is unchanged.
