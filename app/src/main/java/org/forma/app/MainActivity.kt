@@ -265,28 +265,28 @@ private fun FormaSheetsHomeScreen(
         )
     }
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF171717))
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()).padding(horizontal = if (isWide) 28.dp else 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(42.dp).background(Color(0xFF217346), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                    Text("▦", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Text("▦", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("FORMA Sheets", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text("FORMA Sheets", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = Color.White, fontSize = 23.sp) }
-                TextButton(onClick = onClose) { Text("Close", color = Color(0xFF65B987)) }
+                TextButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp) }
+                TextButton(onClick = onClose) { Text("Close", color = MaterialTheme.colorScheme.primary) }
             }
         }
         if (searchExpanded) {
             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it.take(120) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search workbooks") })
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Good morning", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-            Text("What would you like to work on?", color = Color(0xFFBDBDBD), fontSize = 14.sp)
+            Text("Good morning", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Text("What would you like to work on?", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
         if (isWide) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -312,41 +312,41 @@ private fun FormaSheetsHomeScreen(
                     onClick = { showDiscardRecoveryConfirmation = true },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Discard recovery copy", color = Color(0xFFBDBDBD), fontSize = 12.sp)
+                    Text("Discard recovery copy", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Recent workbooks", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("Recent workbooks", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             TextButton(onClick = { showAllRecent = !showAllRecent }) {
-                Text(if (showAllRecent) "Show less" else "See all", color = Color(0xFF65B987), fontSize = 12.sp)
+                Text(if (showAllRecent) "Show less" else "See all", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
             }
         }
         if (filteredWorkbooks.isEmpty()) {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF242424), RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = Color.White, fontWeight = FontWeight.Medium)
-                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (searchQuery.isBlank()) "No recent workbooks" else "No matching workbooks", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+                Text(if (searchQuery.isBlank()) "Create a workbook or open an existing .xlsx file to see it here." else "Try another workbook name.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
         } else {
             filteredWorkbooks.take(if (showAllRecent) 12 else 4).forEach { document ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenRecent(document) }
-                        .background(Color(0xFF242424)).padding(12.dp),
+                        .background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SheetsWorkbookPreview()
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(document.displayName, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("XLSX · On this device", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                        Text(document.displayName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("XLSX · On this device", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
-                    Text("›", color = Color(0xFFAAAAAA), fontSize = 26.sp)
+                    Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 26.sp)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
+            Text("Templates", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("3 templates", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Budget", "Invoice", "Schedule").forEach { template ->
@@ -472,7 +472,7 @@ private fun SheetsHomeActionCard(
     val pressState = rememberFormaPressState()
     Row(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF242424))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .scale(pressState.scale)
             .clickable(
                 interactionSource = pressState.interactionSource,
@@ -483,12 +483,12 @@ private fun SheetsHomeActionCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(Modifier.size(42.dp).background(Color(0xFF263A30), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Text(symbol, color = Color(0xFF65B987), fontSize = 25.sp)
+        Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Text(symbol, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 25.sp)
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(subtitle, color = Color(0xFFBDBDBD), fontSize = 12.sp)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -514,7 +514,7 @@ private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onCl
     val pressState = rememberFormaPressState()
     Column(
         modifier.clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF292929))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .scale(pressState.scale)
             .clickable(
                 interactionSource = pressState.interactionSource,
@@ -526,7 +526,7 @@ private fun SheetsTemplateCard(name: String, modifier: Modifier = Modifier, onCl
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         SheetsWorkbookPreview()
-        Text(name, color = Color.White, fontSize = 12.sp, maxLines = 1)
+        Text(name, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, maxLines = 1)
     }
 }
 
