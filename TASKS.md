@@ -151,7 +151,7 @@ Emulator results are not physical-device evidence.
 
 ### Remaining open PRs
 
-| PR | Scope | Current branch head | Latest exact-head CI | Reconciliation |
+| PR | Scope | Last verified feature head | Latest exact-head CI | Reconciliation |
 |---|---|---|---|---|
 | #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | Run ID `52986205932` passed | Overlaps PR #96 in three Study Studio files. Combined progression, accessibility and physical-device acceptance remain outstanding. |
 | #93 | Isolated llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | Run #1872 (`53082092387`) passed | Source-controlled Gradle buildscript lockfile matched current resolution; all three lockfiles scanned. Android/prototype build, tests, lint, emulator and offline inference passed. GitHub Dependency Review prerequisite skipped. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
@@ -187,6 +187,8 @@ The following open draft PR heads were refreshed and their latest returned Andro
 | #98 | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | [#1838](https://github.com/sudo-love-me/FORMA/actions/runs/53001021173) |
 
 This is independent-branch CI evidence only. It does not constitute combined-tree integration, physical-device acceptance, or merge authorization. All six PRs remain open and draft.
+
+PR #94 has a newer documentation-only task-register follow-up after its last verified feature head; the current exact commit and workflow state are recorded in the PR description. The prior passing run is not carried forward as verification for that newer commit.
 
 ## P0 governance blockers
 
