@@ -1014,6 +1014,16 @@ private fun FormaWorkspace(
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
     }
 
+    // Gate file-centric workspace actions on an explicit, persisted folder grant.
+    // SAF remains scoped to the chosen folder; it is not unrestricted device storage access.
+    fun ensureFileAccess(): Boolean {
+        if (selectedSafTreeUri == null && !formaHasAllFilesAccess(context)) {
+            showFileAccessDialog = true
+            return false
+        }
+        return true
+    }
+
     LaunchedEffect(context) {
         val recoveredCsvUri = EditorDraftStore.loadLatestCsvUriAsync(context)
         if (recoveredCsvUri != null) csvUri = recoveredCsvUri
@@ -2301,7 +2311,7 @@ private fun FormaWorkspace(
                 },
                 onClose = { showSheetsHome = false },
                 onCreateBlank = { createSheetsWorkbook(null) },
-                onOpen = { openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
+                onOpen = { if (ensureFileAccess()) openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
                 onOpenRecent = openRecentWorkbook,
                 onCreateTemplate = { template -> createSheetsWorkbook(template) }
             )
@@ -2529,7 +2539,7 @@ private fun FormaWorkspace(
                 starredDocuments = starredDocumentUris,
                 onToggleStar = { document -> starredDocumentUris = RecentDocumentStore.setStarred(context, document.uri, document.uri !in starredDocumentUris) },
                 searchQuery = fileSearchQuery,
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocument = { if (ensureFileAccess()) openDocument.launch(arrayOf("*/*")) },
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -2540,9 +2550,9 @@ private fun FormaWorkspace(
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
                 onOpenRecent = openRecentDocument,
-                onToolSelected = { activeToolName = it.name },
+                onToolSelected = { if (ensureFileAccess()) activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onShareDocument = { if (ensureFileAccess()) shareDocument.launch(arrayOf("*/*")) },
                 onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
                 onOpenStudyStudio = { isStudyStudioOpen = true }
             )
@@ -2551,7 +2561,7 @@ private fun FormaWorkspace(
                 onSaved = { recentDocuments = RecentDocumentStore.load(context) },
                 recentDocuments = recentDocuments,
                 onOpenRecent = openRecentDocument,
-                onToolSelected = { activeToolName = it.name },
+                onToolSelected = { if (ensureFileAccess()) activeToolName = it.name },
                 onOpenStudyStudio = { isStudyStudioOpen = true },
                 selectedSection = scanStudioSection,
                 onSectionSelected = { scanStudioSection = it },
@@ -2584,11 +2594,11 @@ private fun FormaWorkspace(
                     }
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
-                onOpenDocument = { openDocument.launch(arrayOf("*/*")) },
+                onOpenDocument = { if (ensureFileAccess()) openDocument.launch(arrayOf("*/*")) },
                 onOpenDocsTutorial = { showDocsTutorial = true },
-                onToolSelected = { activeToolName = it.name },
+                onToolSelected = { if (ensureFileAccess()) activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
-                onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
+                onShareDocument = { if (ensureFileAccess()) shareDocument.launch(arrayOf("*/*")) },
                 onCreateSheets = openSheets
             )
             WorkspaceTab.FILES -> FormaFilesScreen(
@@ -2677,10 +2687,10 @@ private fun FormaWorkspace(
                     recentFilesExpanded = expanded
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
-                onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
+                onImportDocuments = { if (ensureFileAccess()) importDocuments.launch(arrayOf("*/*")) },
                 hasAllFilesAccess = formaHasAllFilesAccess(context),
                 onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
-                onOpenGallery = { galleryOpen = true }, 
+                onOpenGallery = { if (ensureFileAccess()) galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
                     noteBody = ""
@@ -2785,7 +2795,7 @@ private fun FormaWorkspace(
                 collections = formaCollections,
                 mediaPermissionRefresh = mediaPermissionRefresh,
                 onRequestGalleryAccess = { galleryPermission.launch(formaMediaPermissionNames()) },
-                onOpenFiles = { selectedTab = WorkspaceTab.FILES },
+                onOpenFiles = { if (ensureFileAccess()) selectedTab = WorkspaceTab.FILES },
                 onRestoreCompleted = { restored, restoredCollections ->
                     restored.forEach { item ->
                         RecentDocumentStore.rememberRestored(context, Uri.parse(item.uri), item.displayName)
