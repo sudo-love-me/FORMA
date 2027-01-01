@@ -1484,6 +1484,12 @@ private fun FormaWorkspace(
                         RecentDocumentStore.rememberSelected(context, selectedUris)
                     }
                     recentDocuments = result.documents
+                    if (result.failedCount > 0) {
+                        Log.w(
+                            "FORMA_FILES",
+                            "event=files_import_partial_failure imported=${result.importedCount} failed=${result.failedCount}"
+                        )
+                    }
                     val message = when {
                         result.importedCount > 0 && result.failedCount == 0 ->
                             "${result.importedCount} file(s) added to your FORMA library."
