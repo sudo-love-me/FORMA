@@ -1966,7 +1966,16 @@ private fun FormaWorkspace(
     val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     val requestDefaultOutputDirectory: () -> Boolean = {
-        if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null, defaultOutputDirectoryReferenceIdentifiable)) {
+        if (!defaultOutputDirectoryLoaded) {
+            Toast.makeText(context, "FORMA is restoring your saved output-folder setting. Try saving again shortly.", Toast.LENGTH_SHORT).show()
+            true
+        } else if (
+            shouldPromptForDefaultOutputDirectory(
+                defaultOutputDirectoryLoaded,
+                defaultOutputDirectoryUri != null,
+                defaultOutputDirectoryReferenceIdentifiable
+            )
+        ) {
             showDefaultOutputDirectoryPrompt = true
             true
         } else {
