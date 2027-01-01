@@ -6,7 +6,7 @@ The founder approved an optional, user-selected default output directory for FOR
 
 - Opening the Files workspace does not request file access or show output-folder onboarding.
 - On the first explicit generated-file export action, FORMA asks whether the user wants to choose a default save folder. The prompt is not shown during ordinary navigation.
-- The prompt is optional. **Not now** dismisses it; subsequent exports use Android's normal save picker, and the user can configure or clear the folder later in Settings → Permissions & Privacy.
+- Folder selection is required before the first generated-file export can proceed. **Cancel export** closes the prompt without saving; the next explicit export action asks again. The user can replace the folder later in Settings → Permissions & Privacy.
 - After choosing a folder, the user returns to the export action and confirms the filename/destination through Android's create-document picker. The folder is used as the initial location when the provider supports it.
 - The user selects a folder through Android's Storage Access Framework (SAF) directory picker.
 - Supported Android create-document dialogs request that Android open at the selected folder. The user still confirms the filename and destination in the system picker.
