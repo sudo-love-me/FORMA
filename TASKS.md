@@ -239,3 +239,28 @@ Android CI #1951 ran on prior head `0fa3d51fc6eb0ec1a7ea1613f1da9a22351e1026`: b
 - The optional Dependency Review job remains skipped; enable dependency graph if available at no cost and add required CI status contexts to the protected main ruleset when integration capability permits.
 
 **No physical-device test has been marked passed by this reconciliation. No PR was merged, closed, or marked ready for review.**
+
+
+## Latest live reconciliation — 1 January 2027 (PR #97 password-state correction)
+
+**Main:** `fe4a061397ed4226e7cb1b1559e98459ad9f676c`. PR #97 compares as 198 commits ahead and 0 behind; main remains unchanged.
+
+### PR #97 exact-head verification
+
+- **Current PR head:** `e334c7b8325976d7e35f60c1008ee067cdd8d7dd`.
+- **Android CI #1954:** run `53119022994` passed on this exact SHA.
+- Passed: locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation tests, emulator boot, FORMA install/launch smoke test, dependency vulnerability review and OSV scan.
+- The optional Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- Code-review correction clears the PDF password input and hides it in the analysis `finally` block after success, failure or cancellation. JVM immutable strings passed to PDFBox cannot be reliably zeroized; no secure-memory-erasure claim is made.
+- PR remains open and draft; no merge or main-branch modification has occurred.
+
+### Current integration evidence and blockers
+
+- PR #96 head remains `5c94212d933b7de5f9cc83388ed0fa9ffddff5d7`; Android CI #1930 (run `53097567919`) passed on that exact head.
+- PR #96 and #97 currently share 11 changed files: `BackupRestorePanel.kt`, `ConvertStudioScreen.kt`, `DocumentStudioPdfReader.kt`, `FormaDocumentTools.kt`, `FormaScanScreen.kt`, `ImageToPdfScreen.kt`, `MainActivity.kt`, `PageEditingStudioScreen.kt`, `PdfSignatureStudio.kt`, `PdfToWordScreen.kt`, and `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
+- PR #90 and #96 also overlap Study Studio implementation; their combined tree remains unverified.
+- Independent green CI runs do not verify the combined source tree. Do not merge any overlapping PR until the integrated tree has been reviewed and passed exact-head CI.
+- PDF-to-Word physical acceptance remains outstanding: the reported analysis-return-to-card symptom has not been reproduced or conclusively diagnosed from repository evidence. Device acceptance must cover ordinary, encrypted, malformed and oversized PDFs, successful DOCX creation and verified export.
+- Default SAF first-use onboarding, folder persistence, cancellation, revocation, provider compatibility and export destination behavior remain pending Galaxy A07/A33 device acceptance.
+- App-wide Light Theme contrast and Study Studio visual/functional acceptance remain incomplete; the existing semantic-color correction covers only Sheets home.
+- No physical-device test has been marked passed by this reconciliation. PRs remain draft; no merge or main-branch modification has occurred.
