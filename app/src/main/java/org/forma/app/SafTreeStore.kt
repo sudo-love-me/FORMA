@@ -111,7 +111,7 @@ internal object SafTreeStore {
                 return false
             } catch (failure: RuntimeException) {
                 logFormaFileFailure("FORMA_SAF", "Persist selected tree grant", failure)
-                releaseGrant(context, uri)
+                releaseNewlyAcquiredReadGrant(context, uri)
                 return false
             }
         }
@@ -119,7 +119,7 @@ internal object SafTreeStore {
         val encrypted = try {
             RecentDocumentCrypto.encrypt(uri.toString(), encryptionPurpose)
         } catch (_: Exception) {
-            if (acquiredNewGrant) releaseGrant(context, uri)
+            if (acquiredNewGrant) releaseNewlyAcquiredReadGrant(context, uri)
             return false
         }
 
@@ -128,7 +128,7 @@ internal object SafTreeStore {
         } catch (_: Exception) {
             false
         }
-        if (!saved && acquiredNewGrant) releaseGrant(context, uri)
+        if (!saved && acquiredNewGrant) releaseNewlyAcquiredReadGrant(context, uri)
         if (saved && previousUri != null && previousUri != uri) {
             try {
                 releaseTreeGrantIfUnused(context, previousUri)
@@ -255,23 +255,26 @@ internal object SafTreeStore {
         }
     }
 
-    private fun releaseGrant(context: Context, uri: Uri) {
+    private fun releaseNewlyAcquiredReadGrant(context: Context, uri: Uri) {
         val permission = try {
             context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
             return
         } ?: return
-        val flags = (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
-            (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
-        if (flags == 0) return
+        if (!permission.isReadPermission) return
         try {
-            context.contentResolver.releasePersistableUriPermission(uri, flags)
+            // Only roll back the read flag acquired by SafTreeStore. A pre-existing
+            // write flag may belong to DefaultOutputDirectoryStore and must be preserved.
+            context.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
         } catch (_: SecurityException) {
             // Permission may already have been revoked by Android or the provider.
         } catch (_: IllegalArgumentException) {
             // Provider no longer recognizes the persisted grant.
         } catch (failure: RuntimeException) {
-            logFormaFileFailure("FORMA_SAF", "Release tree grant", failure)
+            logFormaFileFailure("FORMA_SAF", "Release newly acquired tree read grant", failure)
         }
     }
 }
