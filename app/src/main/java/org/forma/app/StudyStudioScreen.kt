@@ -73,6 +73,15 @@ internal data class StudySet(
     val conceptMap: String = ""
 )
 
+internal data class StudyFlashcardDraft(
+    val ownerStudySetId: String? = null,
+    val question: String = "",
+    val answer: String = ""
+) {
+    fun forStudySet(studySetId: String?): StudyFlashcardDraft =
+        if (ownerStudySetId == studySetId) this else StudyFlashcardDraft(ownerStudySetId = studySetId)
+}
+
 internal object StudySetValidator {
     const val MAX_SETS = 50
     const val MAX_CARDS_PER_SET = 100
@@ -279,8 +288,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var newSetTitle by remember { mutableStateOf("") }
     var notesDraft by remember { mutableStateOf("") }
-    var questionDraft by remember { mutableStateOf("") }
-    var answerDraft by remember { mutableStateOf("") }
+    var flashcardDraft by remember { mutableStateOf(StudyFlashcardDraft()) }
     var reviewIndex by remember { mutableStateOf(0) }
     var answerVisible by remember { mutableStateOf(false) }
     var showDeleteSetConfirmation by remember { mutableStateOf(false) }
@@ -347,6 +355,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     showDeleteSetConfirmation = false
                     persist(sets.filterNot { it.id == selectedSet.id }, "Study set removed from the library.") {
                         selectedSetId = null
+                        flashcardDraft = flashcardDraft.forStudySet(null)
                         notesDraft = ""
                     }
                 }) { Text("Delete") }
@@ -416,6 +425,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         persist(sets + set, "Study set created and encrypted.") {
                             newSetTitle = ""
                             selectedSetId = set.id
+                            flashcardDraft = flashcardDraft.forStudySet(set.id)
                             notesDraft = ""
                             reviewIndex = 0
                         }
@@ -427,6 +437,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     sets.forEach { set ->
                         Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                             selectedSetId = set.id
+                            flashcardDraft = flashcardDraft.forStudySet(set.id)
                             notesDraft = set.notes
                             reviewIndex = 0
                             answerVisible = false
@@ -441,7 +452,11 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(enabled = !isBusy, onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
+                    TextButton(enabled = !isBusy, onClick = {
+                        selectedSetId = null
+                        flashcardDraft = flashcardDraft.forStudySet(null)
+                        status = null
+                    }) { Text("All study sets") }
                     TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
                 Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
@@ -472,29 +487,28 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text("Add a flashcard", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
-                    value = questionDraft,
-                    onValueChange = { questionDraft = it.take(StudySetValidator.MAX_PROMPT_CHARS) },
+                    value = flashcardDraft.question,
+                    onValueChange = { flashcardDraft = flashcardDraft.copy(question = it.take(StudySetValidator.MAX_PROMPT_CHARS)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Question or prompt") }
                 )
                 OutlinedTextField(
-                    value = answerDraft,
-                    onValueChange = { answerDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                    value = flashcardDraft.answer,
+                    onValueChange = { flashcardDraft = flashcardDraft.copy(answer = it.take(StudySetValidator.MAX_ANSWER_CHARS)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     maxLines = 5,
                     label = { Text("Answer") }
                 )
                 Button(
-                    enabled = !isBusy && questionDraft.trim().isNotEmpty() && answerDraft.trim().isNotEmpty() &&
+                    enabled = !isBusy && flashcardDraft.question.trim().isNotEmpty() && flashcardDraft.answer.trim().isNotEmpty() &&
                         selectedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
                     onClick = {
-                        val card = StudyFlashcard(UUID.randomUUID().toString(), questionDraft.trim(), answerDraft.trim())
+                        val card = StudyFlashcard(UUID.randomUUID().toString(), flashcardDraft.question.trim(), flashcardDraft.answer.trim())
                         val updated = sets.map { if (it.id == selectedSet.id) it.copy(flashcards = it.flashcards + card) else it }
                         persist(updated, "Flashcard saved and encrypted.") {
-                            questionDraft = ""
-                            answerDraft = ""
+                            flashcardDraft = StudyFlashcardDraft(ownerStudySetId = selectedSet.id)
                             reviewIndex = selectedSet.flashcards.size
                             answerVisible = false
                         }
