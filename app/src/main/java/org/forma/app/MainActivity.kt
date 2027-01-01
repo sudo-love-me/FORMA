@@ -1008,6 +1008,7 @@ private fun FormaWorkspace(
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
     var showFileAccessDialog by rememberSaveable { mutableStateOf(false) }
     var pendingFilesTabOpen by rememberSaveable { mutableStateOf(false) }
+    var isChoosingSafFolder by remember { mutableStateOf(false) }
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
@@ -1087,20 +1088,21 @@ private fun FormaWorkspace(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 fileAccessRefresh++
-                workspaceScope.launch {
-                    // Revalidate persisted SAF grants whenever FORMA returns to the foreground.
-                    // Android/providers can revoke a grant while the process remains alive.
-                    val restoredTree = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
-                    selectedSafTreeUri = restoredTree
-                    if (restoredTree == null && latestFileAccessChoice == "selected") {
-                        fileAccessChoice = "denied"
-                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
-                    } else if (restoredTree != null) {
-                        fileAccessChoice = "selected"
-                        workspacePreferences.edit().putString("file_access_choice", "selected").apply()
-                    }
+                if (!isChoosingSafFolder) {
+                    workspaceScope.launch {
+                        // Revalidate persisted SAF grants whenever FORMA returns to the foreground.
+                        // Skip the picker-return lifecycle event to avoid racing its result callback.
+                        val restoredTree = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+                        selectedSafTreeUri = restoredTree
+                        if (restoredTree == null && latestFileAccessChoice == "selected") {
+                            fileAccessChoice = "denied"
+                            workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                        } else if (restoredTree != null) {
+                            fileAccessChoice = "selected"
+                            workspacePreferences.edit().putString("file_access_choice", "selected").apply()
+                        }
 
-                    if (formaHasAllFilesAccess(context)) {
+                        if (formaHasAllFilesAccess(context)) {
                         fileAccessChoice = "all_files"
                         workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
                     } else if (
@@ -1116,8 +1118,9 @@ private fun FormaWorkspace(
                     defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.hasStoredReference(context)
                     }
-                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                        defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                            DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                        }
                     }
                 }
             }
@@ -1556,6 +1559,7 @@ private fun FormaWorkspace(
     val chooseSafFolder = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
+        isChoosingSafFolder = false
         if (uri != null) {
             workspaceScope.launch {
                 val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
@@ -1826,7 +1830,15 @@ private fun FormaWorkspace(
                 Button(
                     onClick = {
                         showFileAccessDialog = false
-                        chooseSafFolder.launch(null)
+                        isChoosingSafFolder = true
+                        try {
+                            chooseSafFolder.launch(null)
+                        } catch (failure: Exception) {
+                            isChoosingSafFolder = false
+                            pendingFilesTabOpen = false
+                            Log.w("FORMA_SAF", "Could not launch the folder picker: " + failure.javaClass.simpleName)
+                            Toast.makeText(context, "The folder picker could not be opened. Try again.", Toast.LENGTH_LONG).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Choose folder") }
