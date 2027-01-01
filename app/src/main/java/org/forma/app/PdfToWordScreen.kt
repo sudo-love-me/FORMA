@@ -73,6 +73,8 @@ internal fun PdfToWordScreen(
     onSaved: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceName by remember { mutableStateOf<String?>(null) }
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
@@ -139,7 +141,7 @@ internal fun PdfToWordScreen(
     }
 
     val saveDocx = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(DOCX_MIME)
+        FormaCreateDocumentContract()
     ) { destination ->
         val bytes = pendingDocx
         if (destination == null || bytes == null) {
@@ -351,7 +353,7 @@ internal fun PdfToWordScreen(
             }
 
             if (pendingDocx != null && !busy) {
-                TextButton(onClick = { saveDocx.launch(outputName) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save Word document again")
                 }
             }
@@ -368,7 +370,7 @@ internal fun PdfToWordScreen(
                             }
                             pendingDocx = output
                             status = "Word document created. Choose where to save it."
-                            saveDocx.launch(outputName)
+                            launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Log.w(PDF_TO_WORD_LOG_TAG, "DOCX generation failed: " + failure.javaClass.simpleName)
                             status = pdfToWordSafeError(failure)

@@ -9,6 +9,14 @@ import org.junit.Test
 
 class PdfToWordConversionTest {
     @Test
+    fun usesSafeFallbackWhenPdfProviderOmitsDisplayName() {
+        assertEquals("document.pdf", safePdfDisplayName(null))
+        assertEquals("document.pdf", safePdfDisplayName("  "))
+        assertEquals("report.pdf", safePdfDisplayName("report.pdf"))
+        assertEquals("report.pdf", safePdfDisplayName("report\u0000.pdf"))
+    }
+
+    @Test
     fun createsValidDocxPackageWithExtractedTextAndPageBreaks() {
         val bytes = createPdfToWordDocx(
             listOf("First paragraph & <heading>", "Second page text"),
@@ -76,5 +84,23 @@ class PdfToWordConversionTest {
             }
         }
         return result
+    }
+
+    @Test
+    fun safePdfErrorsNeverEchoProviderPathsOrUris() {
+        val oversized = pdfToWordSafeError(
+            java.io.IOException("PDF exceeds the 15 MB analysis limit: content://private.provider/secret")
+        )
+        assertEquals(
+            "This PDF exceeds FORMA's supported analysis limits. Choose a smaller PDF and try again.",
+            oversized
+        )
+        assertFalse(oversized.contains("private.provider"))
+
+        val invalidHeader = pdfToWordSafeError(
+            java.io.IOException("Invalid PDF header at /storage/emulated/0/private/report.pdf")
+        )
+        assertEquals("The selected file does not appear to be a valid PDF.", invalidHeader)
+        assertFalse(invalidHeader.contains("/storage/"))
     }
 }

@@ -169,3 +169,120 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #97 — current exact-head verification and combined-branch limitation
+
+- **Verified head:** `cbac18f14922058035d5728648c12f03b943a3d6`.
+- **Android CI:** [run #1740](https://github.com/sudo-love-me/FORMA/actions/runs/52967658165) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Integration limitation:** PR #97 and PR #96 both modify 10 application source files and 2 verification documents, including save/export call sites and `MainActivity.kt`. Their separate green CI runs do not verify the combined result. A combined integration build and test is still required before merge.
+- **Physical-device status:** SAF provider behaviour, first-run prompt, folder persistence, all export types, grant revocation, shared tree grant lifecycle and restore cleanup require Galaxy A07/A33 acceptance (ATP-024–ATP-029).
+- **Governance:** PR remains open/draft/unmerged.
+
+
+## PR #97 — bounded Unicode-safe create-document filename handling and exact-head verification
+
+- **Current application-code head:** `91a417022c1691caa6d6816a370855d66bbf565f` on `feature/default-output-directory`.
+- **Android CI:** [run #1756](https://github.com/sudo-love-me/FORMA/actions/runs/52973776244) passed on this exact head. Android build, JVM tests, lint, emulator instrumentation/install/launch smoke tests, dependency vulnerability review and OSV dependency scan passed.
+- **Filename boundary correction:** create-document title sanitization now preserves valid UTF-16 surrogate pairs, removes unpaired high/low surrogates, avoids splitting supplementary characters at the 255 UTF-16 code-unit limit, and bounds scanning to 1,024 code units.
+- **Regression coverage:** tests cover supplementary characters at the filename length boundary, trailing characters after a supplementary pair, unpaired surrogate removal and bounded processing of oversized malformed input.
+- **Dependency Review limitation:** the optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled; this is not counted as a pass. OSV coverage remains limited to `app/gradle.lockfile`.
+- **Integration limitation:** PR #97 overlaps PR #96 in application source and verification documentation, including save/export call sites and `MainActivity.kt`. Separate exact-head CI runs do not verify the combined branch result; a combined integration build/test remains required.
+- **Physical-device acceptance:** Galaxy A07/A33 SAF provider behaviour, persisted-grant lifecycle, default-folder onboarding, export workflows and restore cleanup remain pending (ATP-024–ATP-029). CI does not establish physical-device acceptance.
+- **Governance:** PR #97 remains open and draft. This verification does not authorize merge or alter `main`.
+
+
+## PR #97 — strict 1,024-code-unit Unicode scan boundary correction
+
+- **Code-review finding:** the filename sanitizer bounded its loop to the first 1,024 UTF-16 code units but allowed a high surrogate at index 1,023 to consume a low surrogate at index 1,024. This exceeded the documented scan boundary by one code unit.
+- **Correction:** a surrogate pair is now accepted only when both code units fall inside the scan limit. A pair crossing the limit is not partially emitted or read beyond the bounded region.
+- **Regression test:** added a boundary case with a high surrogate at the final permitted code unit and its low surrogate immediately beyond the limit.
+- **Verification:** pending exact-head Android CI for this implementation, test and documentation batch. The previous successful run #1756 verifies the parent commit only, not this correction.
+
+
+## PR #97 — correction to Unicode scan-boundary regression fixture after CI #1759
+
+- **CI failure:** [Android CI run #1759](https://github.com/sudo-love-me/FORMA/actions/runs/52979207292) failed one JVM test, `createDocumentTitleDoesNotReadSurrogatePairBeyondScanLimit`. Compilation and dependency vulnerability checks passed; the test expected 1,023 output characters despite the independent 255 UTF-16 code-unit output cap. Because the test input filled that output cap before reaching the scan boundary, it did not exercise the intended condition.
+- **Correction:** replaced the fixture prefix with 1,023 unpaired high surrogates, followed by a valid surrogate pair crossing the scan boundary. The expected result is the documented `FORMA-document` fallback. This reaches the scan boundary without filling the output buffer and fails against the old out-of-bound pair handling.
+- **Verification:** the corrected regression test is committed; exact-head Android CI is required before claiming the correction passes.
+
+
+## PR #97 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `a7604bcd5c307aa2130df8ced23a0445cf24f8b1` on `feature/default-output-directory`.
+- **Android CI:** [run #1765](https://github.com/sudo-love-me/FORMA/actions/runs/52979988684) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** combined integration with PR #96 and Galaxy A07/A33 SAF provider, persisted-grant, onboarding, export and restore acceptance remain pending. The corrected Unicode scan-boundary regression fixture passed on this exact head.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
+
+
+## PR #97 — unreadable encrypted default-output reference recovery and exact-head verification (1 January 2027)
+
+- **PR:** [#97 — Add optional default output directory using Android SAF](https://github.com/sudo-love-me/FORMA/pull/97).
+- **Exact current head:** `ca7d0e88f27d8516a2366307d8ccb89bfa019dfb` on `feature/default-output-directory` (documentation-only clarification of fail-closed recovery when the encrypted folder URI cannot be decrypted).
+- **Android CI:** [run #1849](https://github.com/sudo-love-me/FORMA/actions/runs/53070952310), ID `53070952310`, passed on this exact head. Android build, JVM tests, lint, emulator instrumentation, install/launch smoke test, dependency vulnerability review and OSV scan passed.
+- **Skipped prerequisite:** GitHub Dependency Review remained skipped because the repository dependency-graph prerequisite is not enabled. This is not counted as a pass; OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** documentation-only. The change clarifies that an unreadable encrypted URI must not be replaced or cleared because FORMA cannot safely identify and reconcile its SAF grant. Normal save pickers remain available.
+- **Outstanding:** combined PR #96/#97 integration verification and Galaxy A07/A33 provider/grant-lifecycle acceptance (ATP-024–ATP-029) remain pending. This CI run does not close those gates.
+- **Governance:** PR #97 remains open and draft. No merge or change to `main` is authorized by this verification.
+
+## PR #94 — Research Online bounded Sharesheet receiver exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `3c2c38185ba18a8a220a34326be4a6a16dc55eeb`.
+- **Android CI:** [run #1821](https://github.com/sudo-love-me/FORMA/actions/runs/52997130844) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV dependency scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because the repository dependency-graph prerequisite is not enabled. Skipped is not a pass.
+- **Scope:** single MainActivity `ACTION_SEND` / `text/plain` receiver; bounded EXTRA_TEXT/text-only ClipData validation; URI, stream, nested-intent, malformed Unicode, unsupported control-character, oversized and conflicting-payload rejection; explicit preview/confirmation and session-only inbox.
+- **Not established:** physical browser Sharesheet behavior and provider compatibility on Galaxy A07/A33. Emulator instrumentation confirms target registration, not real browser/provider acceptance.
+- **PR state:** open, draft and unmerged. `main` unchanged.
+
+## PR #94 — browser Sharesheet URI-metadata compatibility exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `7e3c116f454fd74b976d5d8ea905fc06727c96eb`.
+- **Android CI:** [run ID 53079904889](https://github.com/sudo-love-me/FORMA/actions/runs/53079904889) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation, emulator install/launch smoke test, dependency vulnerability review, and OSV dependency scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled. Skipped is not a pass.
+- **Security scope:** bounded text may be accepted alongside URI metadata in ClipData; URI-only ClipData entries are ignored and bounded EXTRA_TEXT is used only when present. No URI is opened, read, or resolved. Streams, nested intents, top-level data URIs, conflicting text, malformed/oversized text and unsupported controls remain rejected.
+- **Regression coverage:** URI metadata with EXTRA_TEXT; URI-only ClipData with bounded EXTRA_TEXT fallback; URI-only payload without text rejection; existing hostile CharSequence, size, Unicode, and conflicting-payload cases.
+- **Not established:** actual Chrome Sharesheet behavior on Galaxy A07/A33. The original failing Intent was not captured, so the fix is a bounded compatibility correction, not a confirmed root-cause attribution.
+- **PR state:** open, draft and unmerged. `main` unchanged.
+
+## PR #94 — Research Online task-register and physical-test-plan reconciliation exact-head verification (1 January 2027)
+
+- **Exact PR head:** `64e6fbd96186057e4e10bdaf70f92c59b43b3a29` on `feature/research-source-contracts`.
+- **Android CI:** [run #1871](https://github.com/sudo-love-me/FORMA/actions/runs/53080936046) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation, FORMA install/launch smoke test, dependency vulnerability review and OSV scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
+- **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
+- **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #97 — conservative SAF grant cleanup for unreadable references (1 January 2027)
+
+- **Implementation commits:** `49dfe56ce02ce005c26d1e0a0b6c87e602660514` and follow-up `ee5f5dca79dc5f95f027138cc0e32fbe0b35db04`.
+- **Correction:** `SafTreeStore.releaseTreeGrantIfUnused` previously treated an unreadable encrypted browser URI as if no browser reference existed. Cleanup now models the browser reference as tri-state (present, absent, unknown). Unknown browser, recent-document or collection reference state conservatively retains read access. Write access is downgraded only when the default-output reference is known absent; if the default-output encrypted reference itself is unreadable, its existing fail-closed check preserves the grant.
+- **Regression coverage:** `DefaultOutputDirectoryTest.safTreeGrantCleanupRetainsReadGrantForUnknownReferences` covers known absence, known references and unknown browser/recent/collection states.
+- **Exact-head Android CI:** pending for the current PR #97 head. Earlier run #1968 passed on `6cbe528c90a725c8819e79036f2080acc1701b58`, not on these newer commits.
+- **Outstanding:** PR #96/#97 combined-tree integration and Galaxy A07/A33 provider/grant-lifecycle acceptance (ATP-024–ATP-029).
+- **Governance:** PR #97 remains open and draft; `main` is unchanged.
+
+
+## PR #97 — safe file-operation errors and non-PII diagnostics (1 January 2027)
+
+- **Implementation commit:** `90b52ebfee0f9b5cb48ae41488192b3303b18f9d`.
+- **Correction:** MainActivity file import/export/open flows and Backup Restore no longer display raw exception messages. A provider exception may contain a private URI, filename, filesystem path or account/provider metadata. UI now uses authored fallback messages, with generic permission and I/O explanations.
+- **Diagnostics:** Backup operation logging records only fixed operation labels and exception class names; existing external-file diagnostics retain the same non-PII pattern.
+- **Regression tests:** `FormaSafeFileErrorTest` covers SecurityException, IOException and generic failure fallback behavior, asserting provider URI/path details are not exposed.
+- **Exact-head Android CI:** pending; the prior PR #97 run #1968 does not include this commit.
+- **Outstanding:** PR #97/main integration, exact-head CI and Galaxy A07/A33 SAF/provider acceptance remain pending.
+
+
+## PR #97 — resume first export after optional folder selection (1 January 2027)
+
+- **Implementation commit:** `a8ad2e151e1dbc7d91f8d657c9978976c5d075e6` plus the deferred-save continuation implementation immediately preceding it.
+- **Defect:** the previous helper returned after showing the first-export default-folder prompt but did not retain the initiating save request. The save dialog therefore never opened after the user chose a folder; the user had to retry the export. A still-loading preference also returned a defer signal without showing a prompt, dropping the action.
+- **Correction:** the create-document helper now passes a typed continuation to the prompt owner. MainActivity retains the pending continuation until folder selection, Not now, picker cancellation or grant failure, then resumes the same export with the selected folder or normal picker. A still-loading preference falls back to the normal picker immediately.
+- **Lifecycle:** the prompt is transient and not restored independently from its in-memory continuation. A configuration recreation dismisses the transient prompt rather than showing a stale prompt with no pending save.
+- **Regression tests:** DefaultOutputDirectoryTest verifies the deferred continuation receives the selected folder, and that a configured folder or declined prompt does not defer the save.
+- **Exact-head CI:** pending after this implementation and documentation batch. Physical acceptance ATP-024 must verify selection, skip and cancellation paths on Galaxy A07/A33.
