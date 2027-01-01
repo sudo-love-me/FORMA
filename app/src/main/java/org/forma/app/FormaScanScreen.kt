@@ -168,6 +168,7 @@ internal fun FormaCameraCaptureScreen(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val activity = context.findActivity()
     val scope = rememberCoroutineScope()
     val pages = remember { mutableStateListOf<FormaScanPage>() }
@@ -559,7 +560,7 @@ internal fun FormaCameraCaptureScreen(
                                     }
                                     pendingPdf = file
                                     status = "PDF ready. Choose where to save it."
-                                    savePdf.launch(FormaCreateDocumentRequest("application/pdf", "FORMA-scan.pdf", defaultOutputDirectory))
+                                    launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", "FORMA-scan.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (failure: Exception) {
