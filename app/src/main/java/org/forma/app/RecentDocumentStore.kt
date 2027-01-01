@@ -27,6 +27,18 @@ data class RecentDocument(
         uri.isNotBlank() && uri in persistedReadUris
 }
 
+internal data class RecentDocumentImportResult(
+    val documents: List<RecentDocument>,
+    val importedCount: Int,
+    val failedCount: Int
+)
+
+internal fun shouldReleaseNewlyAcquiredDocumentGrant(
+    newlyAcquired: Boolean,
+    recentReference: Boolean?,
+    collectionReference: Boolean?
+): Boolean = newlyAcquired && recentReference == false && collectionReference == false
+
 /**
  * Encrypts document identifiers and names with an AES-256-GCM key held by Android Keystore.
  * The key is non-exportable. Ciphertext is authenticated with a purpose-specific AAD value.
@@ -220,6 +232,34 @@ object RecentDocumentStore {
         }
     }
 
+    /**
+     * Reads encrypted references without filtering by current SAF permission. A null result
+     * means the metadata cannot be trusted, so callers must preserve any newly acquired grant.
+     */
+    internal fun hasReferenceToDocument(context: Context, uriValue: String): Boolean? {
+        if (!isValidDocumentUri(uriValue)) return false
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
+        return try {
+            val documentReference = prefs.getString(encryptedDocumentsKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
+                val array = JSONArray(serialized)
+                if (array.length() > maximumRecentDocuments) return null
+                (0 until array.length()).any { index ->
+                    array.optJSONObject(index)?.optString("uri") == uriValue
+                }
+            } ?: false
+            val starredReference = prefs.getString(encryptedStarredKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+                decodeStringSet(serialized).contains(uriValue)
+            } ?: false
+            documentReference || starredReference
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val current = loadStarred(context)
@@ -390,25 +430,103 @@ object RecentDocumentStore {
         }
     }
 
-    fun remember(context: Context, uri: Uri): List<RecentDocument> {
-        val uriValue = uri.toString()
-        if (!isValidDocumentUri(uriValue)) return load(context)
+    /**
+     * Registers selected SAF documents as library references. Import never copies or moves
+     * source files. Grants are persisted before metadata is committed and rolled back only
+     * when the failed write leaves no known recent/starred/collection reference.
+     */
+    internal fun rememberSelected(
+        context: Context,
+        selectedUris: List<Uri>
+    ): RecentDocumentImportResult {
+        val uniqueUris = selectedUris.distinctBy { it.toString() }
+        val batch = uniqueUris.take(maximumRecentDocuments)
+        var failedCount = uniqueUris.size - batch.size
+        if (batch.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
 
+        val currentDocuments = load(context)
+        val importedDocuments = mutableListOf<RecentDocument>()
+        val newlyAcquiredGrants = mutableListOf<Pair<Uri, String>>()
+
+        for (uri in batch) {
+            val uriValue = uri.toString()
+            if (!isValidDocumentUri(uriValue)) {
+                failedCount++
+                continue
+            }
+
+            // Do not overwrite an unreadable encrypted recent-file store.
+            if (hasReferenceToDocument(context, uriValue) == null) {
+                failedCount++
+                continue
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    newlyAcquiredGrants.add(uri to uriValue)
+                } catch (_: SecurityException) {
+                    failedCount++
+                    continue
+                } catch (_: IllegalArgumentException) {
+                    failedCount++
+                    continue
+                }
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                newlyAcquiredGrants.removeAll { it.second == uriValue }
+                releaseNewlyAcquiredReadGrant(context, uri)
+                failedCount++
+                continue
+            }
+
+            importedDocuments.add(
+                RecentDocument(uriValue, queryDisplayName(context, uri))
+            )
+        }
+
+        if (importedDocuments.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
+
+        val updated = (importedDocuments + currentDocuments.filterNot { existing ->
+            importedDocuments.any { it.uri == existing.uri }
+        }).distinctBy { it.uri }.take(maximumRecentDocuments)
+
+        if (save(context, updated)) {
+            return RecentDocumentImportResult(updated, importedDocuments.size, failedCount)
+        }
+
+        newlyAcquiredGrants.forEach { (uri, uriValue) ->
+            val recentReference = hasReferenceToDocument(context, uriValue)
+            val collectionReference = FormaCollectionStore.hasReferenceToDocument(context, uriValue)
+            if (shouldReleaseNewlyAcquiredDocumentGrant(true, recentReference, collectionReference)) {
+                releaseNewlyAcquiredReadGrant(context, uri)
+            }
+        }
+        return RecentDocumentImportResult(load(context), 0, failedCount + importedDocuments.size)
+    }
+
+    fun remember(context: Context, uri: Uri): List<RecentDocument> =
+        rememberSelected(context, listOf(uri)).documents
+
+    private fun releaseNewlyAcquiredReadGrant(context: Context, uri: Uri) {
         try {
-            context.contentResolver.takePersistableUriPermission(
+            context.contentResolver.releasePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
-            return load(context)
+            // Android or the provider may already have revoked the grant.
         } catch (_: IllegalArgumentException) {
-            return load(context)
+            // The provider may no longer recognize the URI.
         }
-
-        val document = RecentDocument(uriValue, queryDisplayName(context, uri))
-        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
-            .take(maximumRecentDocuments)
-        return if (save(context, updated)) updated else load(context)
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
