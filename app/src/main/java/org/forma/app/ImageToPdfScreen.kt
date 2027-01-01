@@ -134,6 +134,7 @@ internal fun ImageToPdfScreen(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
@@ -653,7 +654,7 @@ internal fun ImageToPdfScreen(
                                 }
                                 pendingPdf = outputFile
                                 status = "PDF ready. Choose where to save it."
-                                saveDocument.launch(FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory))
+                                launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
@@ -681,7 +682,7 @@ internal fun ImageToPdfScreen(
 
             Text(status, style = MaterialTheme.typography.bodySmall, color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             if (pendingPdf != null && !busy) {
-                OutlinedButton(onClick = { saveDocument.launch(FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory)) }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     FormaSvgIcon("save", null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Save PDF again")
