@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -149,6 +150,18 @@ internal fun ConvertStudioScreen(
         if (uri == null) {
             status = "No PDF selected. Your files have not been changed."
         } else {
+            // ACTION_OPEN_DOCUMENT grants a persistable, document-scoped read permission.
+            // Retain only read access so analysis can resume after activity/process recreation.
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (failure: SecurityException) {
+                Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider did not allow a persistent read grant.")
+            } catch (failure: IllegalArgumentException) {
+                Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider returned an invalid permission grant.")
+            }
             analysis = null
             output = null
             selectedPdfUri = uri.toString()
