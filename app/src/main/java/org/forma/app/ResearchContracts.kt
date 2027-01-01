@@ -179,16 +179,19 @@ data class ResearchShareDraft(
             clipDataHasIntent: Boolean = false,
             clipDataInvalid: Boolean = false
         ): ResearchShareDraft {
-            require(!hasStream && !hasDataUri && !clipDataHasUri && !clipDataHasIntent && !clipDataInvalid) {
+            require(!hasStream && !hasDataUri && !clipDataHasIntent && !clipDataInvalid) {
                 "Shared payload contains an unsupported attachment."
             }
 
             val rawText = if (clipDataText != null) {
-                require(clipDataText.isNotEmpty() && clipDataText.size <= MAX_CLIP_ITEMS) {
+                require((clipDataText.isNotEmpty() || clipDataHasUri) && clipDataText.size <= MAX_CLIP_ITEMS) {
                     "Shared text payload has an unsupported number of items."
                 }
                 val combined = StringBuilder()
                 for (item in clipDataText) {
+                    // Browser Sharesheets may attach URI metadata alongside text. Never open or
+                    // copy that URI; ignore URI-only items and consume only bounded text.
+                    if (item == null && clipDataHasUri) continue
                     require(item != null) { "Shared text payload contains a non-text item." }
                     val itemLength = safeLength(item)
                         ?: throw IllegalArgumentException("Shared text length could not be safely read.")
@@ -200,17 +203,31 @@ data class ResearchShareDraft(
                     combined.append(copyBoundedCharacters(item, itemLength))
                 }
                 val clipText = combined.toString()
-                if (text != null) {
-                    val extraLength = safeLength(text)
+                if (clipText.isEmpty() && clipDataHasUri) {
+                    // Some browser Sharesheets place the selected URL only in EXTRA_TEXT
+                    // while ClipData contains a URI-only item. Fall back to EXTRA_TEXT;
+                    // the URI itself remains unused.
+                    val incomingText = text
+                        ?: throw IllegalArgumentException("No supported shared text was supplied.")
+                    val incomingLength = safeLength(incomingText)
                         ?: throw IllegalArgumentException("Shared text length could not be safely read.")
-                    require(extraLength <= MAX_SHARE_TEXT_CHARS) {
-                        "Shared text exceeds the supported character limit."
+                    require(incomingLength in 1..MAX_SHARE_TEXT_CHARS) {
+                        "Shared text is empty or exceeds the supported character limit."
                     }
-                    require(copyBoundedCharacters(text, extraLength) == clipText) {
-                        "Shared text representations do not match."
+                    copyBoundedCharacters(incomingText, incomingLength)
+                } else {
+                    if (text != null) {
+                        val extraLength = safeLength(text)
+                            ?: throw IllegalArgumentException("Shared text length could not be safely read.")
+                        require(extraLength <= MAX_SHARE_TEXT_CHARS) {
+                            "Shared text exceeds the supported character limit."
+                        }
+                        require(copyBoundedCharacters(text, extraLength) == clipText) {
+                            "Shared text representations do not match."
+                        }
                     }
+                    clipText
                 }
-                clipText
             } else {
                 val incomingText = text
                     ?: throw IllegalArgumentException("No supported shared text was supplied.")
