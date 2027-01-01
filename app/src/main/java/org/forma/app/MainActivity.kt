@@ -995,6 +995,7 @@ private fun FormaWorkspace(
     var defaultOutputDirectoryReferenceIdentifiable by remember { mutableStateOf(true) }
     var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
     var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
+    var pendingDefaultOutputPromptAfterSaf by rememberSaveable { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1044,6 +1045,21 @@ private fun FormaWorkspace(
         }
     }
 
+    LaunchedEffect(defaultOutputDirectoryLoaded, pendingDefaultOutputPromptAfterSaf) {
+        if (
+            defaultOutputDirectoryLoaded &&
+            pendingDefaultOutputPromptAfterSaf &&
+            defaultOutputDirectoryUri == null &&
+            defaultOutputDirectoryReferenceIdentifiable &&
+            !workspacePreferences.getBoolean("default_output_directory_prompted", false)
+        ) {
+            showDefaultOutputDirectoryPrompt = true
+        }
+        if (defaultOutputDirectoryLoaded && pendingDefaultOutputPromptAfterSaf) {
+            pendingDefaultOutputPromptAfterSaf = false
+        }
+    }
+
     LaunchedEffect(showSheetsHome) {
         recoverableWorkbookDraft = if (showSheetsHome) {
             withContext(Dispatchers.IO) { WorkbookDraftStore.loadLatest(context) }
@@ -1071,16 +1087,29 @@ private fun FormaWorkspace(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 fileAccessRefresh++
-                if (formaHasAllFilesAccess(context)) {
-                    fileAccessChoice = "all_files"
-                    workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
-                } else if (
-                    workspacePreferences.getString("file_access_choice", latestFileAccessChoice) == "all_files_pending"
-                ) {
-                    fileAccessChoice = "denied"
-                    workspacePreferences.edit().putString("file_access_choice", "denied").apply()
-                }
                 workspaceScope.launch {
+                    // Revalidate persisted SAF grants whenever FORMA returns to the foreground.
+                    // Android/providers can revoke a grant while the process remains alive.
+                    val restoredTree = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
+                    selectedSafTreeUri = restoredTree
+                    if (restoredTree == null && latestFileAccessChoice == "selected") {
+                        fileAccessChoice = "denied"
+                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                    } else if (restoredTree != null) {
+                        fileAccessChoice = "selected"
+                        workspacePreferences.edit().putString("file_access_choice", "selected").apply()
+                    }
+
+                    if (formaHasAllFilesAccess(context)) {
+                        fileAccessChoice = "all_files"
+                        workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
+                    } else if (
+                        workspacePreferences.getString("file_access_choice", latestFileAccessChoice) == "all_files_pending"
+                    ) {
+                        fileAccessChoice = "denied"
+                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                    }
+
                     defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.load(context)
                     }
@@ -1538,14 +1567,7 @@ private fun FormaWorkspace(
                         selectedTab = WorkspaceTab.FILES
                         pendingFilesTabOpen = false
                     }
-                    if (
-                        defaultOutputDirectoryLoaded &&
-                        defaultOutputDirectoryUri == null &&
-                        defaultOutputDirectoryReferenceIdentifiable &&
-                        !workspacePreferences.getBoolean("default_output_directory_prompted", false)
-                    ) {
-                        showDefaultOutputDirectoryPrompt = true
-                    }
+                    pendingDefaultOutputPromptAfterSaf = true
                     Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
                 } else {
                     pendingFilesTabOpen = false
