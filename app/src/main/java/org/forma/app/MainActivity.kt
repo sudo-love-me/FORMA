@@ -1838,17 +1838,19 @@ private fun FormaWorkspace(
         AlertDialog(
             onDismissRequest = {
                 showDefaultOutputDirectoryPrompt = false
+                workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
             },
-            title = { Text("Choose FORMA’s output folder") },
+            title = { Text("Choose a default save folder?") },
             text = {
                 Text(
-                    "Choose where FORMA should save new documents and exports. This folder is used as the starting destination for supported save flows. Existing files will not be moved."
+                    "FORMA can remember a folder for new documents and exports. Supported save dialogs will start there when possible. You can skip this and use Android’s normal save picker. Existing files will not be moved."
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
+                        workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
                         chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
                     }
                 ) { Text("Choose folder") }
@@ -1857,8 +1859,9 @@ private fun FormaWorkspace(
                 TextButton(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
+                        workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
                     }
-                ) { Text("Cancel export") }
+                ) { Text("Not now") }
             }
         )
     }
@@ -1973,7 +1976,8 @@ private fun FormaWorkspace(
             shouldPromptForDefaultOutputDirectory(
                 defaultOutputDirectoryLoaded,
                 defaultOutputDirectoryUri != null,
-                defaultOutputDirectoryReferenceIdentifiable
+                defaultOutputDirectoryReferenceIdentifiable,
+                workspacePreferences.getBoolean("default_output_directory_prompted", false)
             )
         ) {
             showDefaultOutputDirectoryPrompt = true
