@@ -40,8 +40,10 @@ internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: Str
     val coroutineContext = currentCoroutineContext()
     coroutineContext.ensureActive()
     val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
+    var stage = "metadata"
     try {
         val sourceName = queryPdfDisplayName(context, uri)
+        stage = "source_read"
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(temporaryPdf).use { output ->
                 val buffer = ByteArray(8192)
@@ -69,7 +71,15 @@ internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: Str
             }
         } ?: error("FORMA could not read the selected PDF.")
         coroutineContext.ensureActive()
+        stage = "pdf_parse_and_text_extract"
         return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        // Diagnostic contains only a fixed processing stage and exception class; never log URI,
+        // display name, document content, or password.
+        Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed at stage=$stage exception=${failure.javaClass.simpleName}")
+        throw failure
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
             Log.w(PDF_TO_WORD_LOG_TAG, "Temporary source PDF could not be deleted from the app cache.")
