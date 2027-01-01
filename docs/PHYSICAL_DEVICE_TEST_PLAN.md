@@ -519,3 +519,28 @@ Record the Android provider/package, device model, Android build, app commit, ex
 | ATP-029 | Shared SAF tree grant | Select the same tree for the default output folder and the in-app read-only SAF browser. Add recent-file/collection references, then change/remove the browser selection and clear/replace the default folder. | Browser and recent-file/collection features retain read access. Write access is retained only while the default output setting references the tree, then downgraded to read-only while other references remain; the full grant is released only when no references remain. |
 
 Record device model, Android build, provider/package, app commit, exact output type and result. Use synthetic files only; do not include folder URI, filenames or document contents in logs/screenshots.
+
+## ATP-030 — Research Online browser Sharesheet import
+
+**Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
+
+Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and synthetic search text. Record the exact app commit, Android build, Chrome version and device model.
+
+1. Install the exact PR #94 build under test and launch FORMA.
+2. Open **Research Online**, enter the synthetic query `photosynthesis study guide`, confirm the external-search handoff and choose Chrome.
+3. In Chrome, use the three-dot menu and select **Share**, then choose FORMA. Do not select a private page, account page or personal content.
+4. Confirm FORMA opens the Research Online share-preview flow. The preview must display only bounded text supplied by Android; no page is fetched or opened by FORMA.
+5. Review the preview and explicitly confirm import. Confirm one source appears in the current Research Online session inbox and is identified as an Android Sharesheet source.
+6. Repeat the share, but cancel/dismiss the preview. Confirm no source is added.
+7. Open a public page with a short synthetic paragraph. Select a short passage, use Android's text-selection Share action and choose FORMA. Confirm the bounded passage is previewed and enters the inbox only after explicit confirmation.
+8. Repeat with a URL-only browser share. Confirm it is shown as URL metadata only and FORMA does not fetch the URL.
+9. If a safe test fixture is available, repeat with an unsupported attachment/share type. Confirm the Research Online receiver does not import it and does not crash.
+10. Background and resume FORMA during preview. Confirm the preview is either safely retained by the current activity flow or dismissed without silently importing content. Record the actual result.
+11. Leave Research Online and return to it. Confirm session-only sources follow the documented activity/session lifecycle and no source is unexpectedly persisted across recreation.
+12. Capture only non-sensitive screenshots of the preview and inbox. Do not include private browser history, account details, page contents unrelated to the synthetic test, or raw Intent/log payloads.
+
+**Expected:** Chrome's page-share and text-selection share flows reach FORMA's single `ACTION_SEND` / `text/plain` receiver. URI metadata accompanying text is ignored and never dereferenced; bounded `EXTRA_TEXT` may be used when ClipData contains URI-only items. Unsupported streams, nested intents, top-level data URIs, malformed/oversized text and conflicting text remain rejected. Import requires explicit preview confirmation; cancellation adds nothing. No browser page is fetched, no source content is sent to an inference runtime, and no private content is logged.
+
+**Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
+
+**Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
