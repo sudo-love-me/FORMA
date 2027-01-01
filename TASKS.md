@@ -177,5 +177,5 @@ The next unimplemented FORMA Sheets parity item is **data validation and validat
 
 - The active `Protect main` ruleset #30490710 currently requires zero approving reviews and conversation resolution, but has no required CI status contexts. The GitHub connection can read the ruleset but does not expose a ruleset-write action.
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
-- Resolved-dependency/SBOM coverage for Gradle plugins and buildscript dependencies outside `app/gradle.lockfile` remains incomplete.
+- The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1868 (exact head `16f3efde65806b384cf4f890a3a893b53df498b6`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
 - Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
