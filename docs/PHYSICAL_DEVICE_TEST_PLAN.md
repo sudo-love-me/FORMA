@@ -505,6 +505,35 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+### ATP-030 — Files Grid and Study Studio compact visual layout
+
+**Traceability:** FRM-003, FRM-004, FRM-040
+
+1. On each device, open FORMA Files and switch the Recent/Library files view to Grid.
+2. Use at least six disposable files with long names, mixed extensions, and names containing spaces. Inspect every card at normal font size.
+3. Increase Android font size and display size, then inspect the same grid without changing orientation.
+4. Switch repeatedly between Grid and List and verify that names, icons, and actions remain legible and reachable.
+5. Open Study Studio, create a test study set with a long title and multiline notes, then inspect the library, selected-set editor, flashcard controls, and each learning method.
+6. Repeat in landscape if the device and build permit it. Capture redacted screenshots of any overlap, clipping, horizontal overflow, collapsed text, or inaccessible control.
+
+**Expected:** Grid filenames occupy the available card width below the icon/action row and remain readable with a two-line ellipsis at most. Study Studio headings, fields, method selectors, flashcard actions, and status messages do not overlap or become clipped. No control is hidden behind the system bars or keyboard.
+
+**Record:** Device, Android version, display/font scale, orientation, longest test filename, affected screen/control, and redacted screenshot evidence.
+
+### ATP-032 — Study Studio flashcard draft isolation
+
+**Traceability:** FRM-003, FRM-004, FRM-040
+
+1. Open Study Studio and create two disposable study sets, **Set A** and **Set B**.
+2. Open Set A and enter a distinctive unsaved question and answer. Do not add the flashcard.
+3. Return to the study-set list and open Set B.
+4. Confirm both flashcard fields are empty. Enter a different question and answer, then add the flashcard.
+5. Return to Set A and confirm its flashcard draft fields are empty; add a separate test card if desired.
+6. Switch repeatedly between the sets and confirm unsaved text from one set never appears in another.
+
+**Expected:** Unsaved flashcard question/answer drafts are scoped to the selected study set and cleared when changing sets or leaving the detail view. Saved flashcards remain in the set where they were created. No draft text is written to another set accidentally.
+
+**Record:** Device, Android version, app commit, result, and any unexpected draft carry-over. Use synthetic study content only.
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.

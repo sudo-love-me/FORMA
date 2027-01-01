@@ -9,6 +9,8 @@ import android.os.CancellationSignal
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -237,6 +242,7 @@ internal fun FormaGalleryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var media by remember { mutableStateOf<List<FormaMediaItem>>(emptyList()) }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
@@ -335,10 +341,19 @@ internal fun FormaGalleryScreen(
         ) {
             items(visibleMedia, key = { it.uri.toString() }) { item ->
                 val selected = item.uri.toString() in selectedUris
+                val selectionColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+                    label = "gallery-selection-feedback"
+                )
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
-                    }
+                    modifier = Modifier.fillMaxWidth()
+                        .semantics { this.selected = selected }
+                        .clickable {
+                            selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
+                        },
+                    colors = CardDefaults.cardColors(containerColor = selectionColor)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FormaMediaThumbnail(item)

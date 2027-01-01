@@ -44,6 +44,7 @@ internal fun BackupRestorePanel(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val scope = rememberCoroutineScope()
     var dialogAction by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
@@ -251,7 +252,23 @@ internal fun BackupRestorePanel(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Restore from backup") }
-        if (busy) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = busy,
+            enter = if (motionEnabled) {
+                androidx.compose.animation.fadeIn(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            },
+            exit = if (motionEnabled) {
+                androidx.compose.animation.fadeOut(
+                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.ExitTransition.None
+            }
+        ) {
             Text("Processing backup securely…", color = MaterialTheme.colorScheme.primary)
         }
         Text(

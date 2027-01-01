@@ -107,6 +107,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -285,6 +286,7 @@ private fun FormaSheetsHomeScreen(
     onOpenRecent: (RecentDocument) -> Unit,
     onCreateTemplate: (String) -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -391,38 +393,54 @@ private fun FormaSheetsHomeScreen(
             Text("Templates", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("3 templates", color = Color(0xFF65B987), fontSize = 12.sp)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Budget", "Invoice", "Schedule").forEach { template ->
-                SheetsTemplateCard(template, Modifier.weight(1f)) {
-                    onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
-                }
+        FormaFinite3DCarousel(
+            items = listOf("Budget", "Invoice", "Schedule"),
+            itemKey = { it },
+            modifier = Modifier.fillMaxWidth().height(258.dp),
+            motionEnabled = motionEnabled,
+            onItemActivated = { template ->
+                onCreateTemplate(if (template == "Budget") "Monthly Budget" else template)
+            },
+            content = { template, cardModifier, _, onClick ->
+                SheetsTemplateCard(
+                    name = template,
+                    modifier = cardModifier.fillMaxSize(),
+                    onClick = onClick
+                )
             }
-        }
+        )
         Spacer(Modifier.height(12.dp))
     }
 }
 
 internal object FormaMotion {
-    const val MICRO_DURATION_MS = 120
+    const val MICRO_DURATION_MS = FormaMotionPolicy.MICRO_DURATION_MS
     const val SEARCH_TEXT_FADE_MS = 135
     const val SEARCH_CLEAR_DURATION_MS = 145
     const val SEARCH_RESET_DELAY_MS = 45
     const val PRESSED_SCALE = 0.975f
     const val PRESS_SPRING_DAMPING = 0.72f
     const val PRESS_SPRING_STIFFNESS = 700f
-    const val DESTINATION_FADE_DURATION_MS = 180
+    const val DESTINATION_FADE_DURATION_MS = FormaMotionPolicy.SHORT_DURATION_MS
     const val DESTINATION_START_ALPHA = 0.88f
     const val DESTINATION_START_SCALE = 0.985f
     const val HOME_TAB_ENTER_MS = 160
-    const val HOME_TAB_EXIT_MS = 120
+    const val HOME_TAB_EXIT_MS = FormaMotionPolicy.MICRO_DURATION_MS
 }
 
 @Composable
 private fun rememberFormaDestinationTransition(destinationKey: String): Modifier {
+    val motionEnabled = rememberFormaMotionEnabled()
     val alpha = remember { Animatable(1f) }
     val scale = remember { Animatable(1f) }
 
-    LaunchedEffect(destinationKey) {
+    LaunchedEffect(destinationKey, motionEnabled) {
+        if (!motionEnabled) {
+            alpha.snapTo(1f)
+            scale.snapTo(1f)
+            return@LaunchedEffect
+        }
+
         alpha.snapTo(FormaMotion.DESTINATION_START_ALPHA)
         scale.snapTo(FormaMotion.DESTINATION_START_SCALE)
 
@@ -493,12 +511,17 @@ private fun rememberFormaImeVisibility(): Boolean {
 private fun rememberFormaPressState(): FormaPressState {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val motionEnabled = rememberFormaMotionEnabled()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) FormaMotion.PRESSED_SCALE else 1f,
-        animationSpec = spring(
-            dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
-            stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
-        ),
+        targetValue = if (motionEnabled && isPressed) FormaMotion.PRESSED_SCALE else 1f,
+        animationSpec = if (motionEnabled) {
+            spring(
+                dampingRatio = FormaMotion.PRESS_SPRING_DAMPING,
+                stiffness = FormaMotion.PRESS_SPRING_STIFFNESS
+            )
+        } else {
+            tween(durationMillis = 0)
+        },
         label = "forma-press-feedback"
     )
     return FormaPressState(interactionSource, scale)
@@ -596,13 +619,15 @@ private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Comp
         onPrimaryContainer = Color(0xFFFFDBCC)
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
-    ) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) darkColors else lightColors,
-            content = content
-        )
+    FormaMotionProvider {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
+        ) {
+            MaterialTheme(
+                colorScheme = if (darkTheme) darkColors else lightColors,
+                content = content
+            )
+        }
     }
 }
 
@@ -611,7 +636,8 @@ private fun FormaSearchPlaceholder(
     text: String,
     animate: Boolean
 ) {
-    if (!animate) {
+    val motionEnabled = rememberFormaMotionEnabled()
+    if (!animate || !motionEnabled) {
         Text(
             text,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -671,6 +697,7 @@ private suspend fun loadImagePreview(context: Context, uri: Uri): Bitmap = withC
 @Composable
 private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: () -> Unit, onReselect: () -> Unit) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var error by remember(uri) { mutableStateOf<String?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -683,7 +710,7 @@ private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: 
         try {
             bitmap = loadImagePreview(context, uri)
         } catch (failure: Exception) {
-            error = failure.message ?: "FORMA could not display this image."
+            error = "FORMA could not display this image."
             canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
@@ -701,12 +728,31 @@ private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: 
                 Text(error!!)
                 if (canReselect) Button(onClick = onReselect) { Text("Choose this file again") }
             }
-            bitmap != null -> Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Image preview",
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentScale = ContentScale.Fit
-            )
+            bitmap != null -> androidx.compose.animation.AnimatedVisibility(
+                visible = !loading && error == null,
+                enter = if (motionEnabled) {
+                    fadeIn(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                        scaleIn(
+                            initialScale = 0.985f,
+                            animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                        )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            ) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Image preview",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
         }
     }
 }
@@ -814,7 +860,7 @@ private fun PdfReaderScreen(
             pageInput = (pageIndex + 1).toString()
         } catch (error: Exception) {
             pageBitmap = null
-            errorMessage = error.message ?: "FORMA could not render this PDF page."
+            errorMessage = "FORMA could not render this PDF page."
             canReselect = isRecoverableDocumentAccessFailure(error)
         } finally {
             isLoading = false
@@ -1001,9 +1047,12 @@ private fun FormaWorkspace(
     var fileSearchQuery by rememberSaveable { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     var isSearchClearing by remember { mutableStateOf(false) }
+    val motionEnabled = rememberFormaMotionEnabled()
     val searchTextAlpha by animateFloatAsState(
         targetValue = if (isSearchClearing) 0f else 1f,
-        animationSpec = tween(durationMillis = FormaMotion.SEARCH_TEXT_FADE_MS),
+        animationSpec = tween(
+            durationMillis = if (motionEnabled) FormaMotion.SEARCH_TEXT_FADE_MS else 0
+        ),
         label = "search-clear-dissolve"
     )
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1016,6 +1065,8 @@ private fun FormaWorkspace(
     var recentFilesGrid by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_grid", false)) }
     var recentFilesExpanded by remember { mutableStateOf(workspacePreferences.getBoolean("recent_files_expanded", true)) }
     var isCreatingNote by rememberSaveable { mutableStateOf(restoredDraft != null) }
+    var textNoteSaveStatus by remember { mutableStateOf<String?>(null) }
+    var docxSaveStatus by remember { mutableStateOf<String?>(null) }
     var pendingCsvContent by remember { mutableStateOf<String?>(null) }
     var pendingPresentationContent by remember { mutableStateOf<String?>(null) }
     var noteTitle by rememberSaveable { mutableStateOf(restoredDraft?.title ?: "Untitled note") }
@@ -1067,15 +1118,9 @@ private fun FormaWorkspace(
             selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
         } catch (failure: Exception) {
             selectedSafTreeUri = null
-            Log.w("FORMA_SAF", "Could not restore the selected folder permission.", failure)
+            Log.w("FORMA_SAF", "Could not restore the selected folder permission: " + failure.javaClass.simpleName)
         } finally {
             safTreeLoaded = true
-        }
-    }
-
-    LaunchedEffect(selectedTab, fileAccessChoice) {
-        if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
-            showFileAccessDialog = true
         }
     }
 
@@ -1165,6 +1210,14 @@ private fun FormaWorkspace(
             uri = noteUri
         )
     )
+    LaunchedEffect(isCreatingNote, noteUri) {
+        if (isCreatingNote) textNoteSaveStatus = null
+    }
+
+    LaunchedEffect(docxTitle, docxEditing) {
+        if (docxEditing) docxSaveStatus = null
+    }
+
     val latestIsCreatingNote by rememberUpdatedState(isCreatingNote)
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -1187,8 +1240,10 @@ private fun FormaWorkspace(
     ) { uri: Uri? ->
         val bytes = pendingDocxBytes
         if (uri == null) {
+            docxSaveStatus = "Save cancelled. Your Word edits remain open."
             Toast.makeText(context, "Save cancelled. Your Word edits remain open.", Toast.LENGTH_LONG).show()
         } else if (bytes != null) {
+            docxSaveStatus = "Saving and verifying Word copy…"
             val expectedText = docxText.orEmpty()
             workspaceScope.launch {
                 try {
@@ -1208,14 +1263,16 @@ private fun FormaWorkspace(
                         RecentDocumentStore.remember(context, uri)
                     }
                     pendingDocxBytes = null
+                    docxSaveStatus = "Word copy saved and verified."
                     docxEditing = false
                     Toast.makeText(context, "Word document saved and verified.", Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
+                    val detail = "Choose another location and try again."
+                    docxSaveStatus = "Word copy wasn't saved or verified. Your edits remain open. $detail"
                     Log.w("FormaDocx", "DOCX export failed: " + failure.javaClass.simpleName)
                     Toast.makeText(
                         context,
-                        "Word document wasn't saved. Your edits remain open. " +
-                            (failure.message ?: "Choose another location and try again."),
+                        "Word document wasn't saved. Your edits remain open. " + detail,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1242,7 +1299,7 @@ private fun FormaWorkspace(
                     csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
+                    val detail = "The storage provider could not write the file."
                     Toast.makeText(
                         context,
                         "CSV wasn't saved. Your edits are still open. $detail",
@@ -1296,7 +1353,7 @@ private fun FormaWorkspace(
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
                     Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
-                        (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
+                        ("Storage provider error."), Toast.LENGTH_LONG).show()
                 } finally {
                     pendingXlsxBytes = null
                     pendingWorkbookId = null
@@ -1324,7 +1381,7 @@ private fun FormaWorkspace(
                     isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
+                    val detail = "The storage provider could not write the file."
                     Toast.makeText(
                         context,
                         "Export failed. Your slides are still here. $detail",
@@ -1339,8 +1396,10 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         if (uri == null) {
+            textNoteSaveStatus = "Save cancelled. Your text draft is safe."
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
+            textNoteSaveStatus = "Saving text note…"
             try {
                 val output = context.contentResolver.openOutputStream(uri, "wt")
                     ?: throw IllegalStateException("The selected location could not be opened.")
@@ -1348,10 +1407,12 @@ private fun FormaWorkspace(
                 recentDocuments = RecentDocumentStore.remember(context, uri)
                 noteUri = uri.toString()
                 TextDraftStore.clear(context)
+                textNoteSaveStatus = "Text note saved."
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
             } catch (failure: Exception) {
-                val detail = failure.message ?: "The storage provider could not write the file."
+                val detail = "The storage provider could not write the file."
+                textNoteSaveStatus = "Text note wasn't saved. Your draft is still available. $detail"
                 Toast.makeText(
                     context,
                     "Note wasn't saved. Your draft is still available. $detail",
@@ -1400,7 +1461,7 @@ private fun FormaWorkspace(
                         isCreatingSheets = true
                     } catch (failure: Exception) {
                         Toast.makeText(context, "Workbook could not be safely opened: " +
-                            (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
+                            ("Unsupported XLSX file."), Toast.LENGTH_LONG).show()
                     }
                 }
             } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
@@ -1438,7 +1499,7 @@ private fun FormaWorkspace(
                 } catch (error: Exception) {
                     Toast.makeText(
                         context,
-                        error.message ?: "FORMA could not read this text file.",
+                        "FORMA could not read this text file.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1465,7 +1526,7 @@ private fun FormaWorkspace(
             } catch (failure: Exception) {
                 Toast.makeText(
                     context,
-                    failure.message ?: "FORMA could not import the selected files.",
+                    "FORMA could not import the selected files.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1492,7 +1553,7 @@ private fun FormaWorkspace(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
-                Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "FORMA could not open the Android share menu: " + ("Try another file."), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1565,7 +1626,7 @@ private fun FormaWorkspace(
             } else {
                 Toast.makeText(
                     context,
-                    failure.message ?: "FORMA could not open this file.",
+                    "FORMA could not open this file.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1600,7 +1661,7 @@ private fun FormaWorkspace(
             Log.w("FormaExternalOpen", "External file open failed: " + failure.javaClass.simpleName)
             Toast.makeText(
                 context,
-                failure.message ?: "FORMA could not open the selected file.",
+                "FORMA could not open the selected file.",
                 Toast.LENGTH_LONG
             ).show()
         } finally {
@@ -1684,7 +1745,7 @@ private fun FormaWorkspace(
                     }
                 } catch (failure: Exception) {
                     Log.w("FormaExternalOpen", "Selected file action failed: " + failure.javaClass.simpleName)
-                    Toast.makeText(context, failure.message ?: "FORMA could not open this file.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "FORMA could not open this file.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1884,7 +1945,7 @@ private fun FormaWorkspace(
                 }
             } catch (failure: Exception) {
                 Toast.makeText(context, "Workbook could not be safely opened: " +
-                    (failure.message ?: "Unsupported workbook file."), Toast.LENGTH_LONG).show()
+                    ("Unsupported workbook file."), Toast.LENGTH_LONG).show()
                 recentDocuments = withContext(Dispatchers.IO) { RecentDocumentStore.load(context) }
             }
         }
@@ -1960,10 +2021,18 @@ private fun FormaWorkspace(
                                 {
                                     AnimatedVisibility(
                                         visible = !isSearchClearing,
-                                        enter = fadeIn(animationSpec = tween(FormaMotion.MICRO_DURATION_MS)) +
-                                            scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotion.MICRO_DURATION_MS)),
-                                        exit = fadeOut(animationSpec = tween(110)) +
-                                            scaleOut(targetScale = 0.88f, animationSpec = tween(110))
+                                        enter = if (motionEnabled) {
+                                            fadeIn(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                                                scaleIn(initialScale = 0.88f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            androidx.compose.animation.EnterTransition.None
+                                        },
+                                        exit = if (motionEnabled) {
+                                            fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                                                scaleOut(targetScale = 0.88f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            ExitTransition.None
+                                        }
                                     ) {
                                         IconButton(
                                             onClick = {
@@ -2004,24 +2073,34 @@ private fun FormaWorkspace(
         bottomBar = {
             AnimatedVisibility(
                 visible = navVisible,
-                enter = fadeIn(animationSpec = tween(220)) +
-                    slideInVertically(animationSpec = tween(220)) { height -> height / 3 },
-                exit = if (isImeVisible) {
+                enter = if (motionEnabled) {
+                    fadeIn(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                        slideInVertically(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> height / 3 }
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (!motionEnabled || isImeVisible) {
                     ExitTransition.None
                 } else {
-                    fadeOut(animationSpec = tween(180)) +
-                        slideOutVertically(animationSpec = tween(180)) { height -> height / 3 }
+                    fadeOut(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                        slideOutVertically(animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> height / 3 }
                 }
             ) {
                 AnimatedContent(
                     targetState = selectedTab == WorkspaceTab.SCAN,
                     transitionSpec = {
-                        if (targetState) {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> height / 3 }) togetherWith
-                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> -height / 3 })
+                        if (!motionEnabled) {
+                            androidx.compose.animation.EnterTransition.None togetherWith ExitTransition.None
+                        } else if (targetState) {
+                            (fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                                slideInVertically(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> height / 3 }) togetherWith
+                                (fadeOut(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    slideOutVertically(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> -height / 3 })
                         } else {
-                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { height -> -height / 3 }) togetherWith
-                                (fadeOut(tween(180)) + slideOutVertically(tween(180)) { height -> height / 3 })
+                            (fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) +
+                                slideInVertically(tween(FormaMotionPolicy.STANDARD_DURATION_MS)) { height -> -height / 3 }) togetherWith
+                                (fadeOut(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    slideOutVertically(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { height -> height / 3 })
                         }
                     },
                     label = "primary-secondary-navigation-transition"
@@ -2067,12 +2146,17 @@ private fun FormaWorkspace(
                                 val slotWidth = maxWidth / tabCount
                                 val selectedIndex = WorkspaceTab.entries.indexOf(selectedTab)
                                 val selectedPillWidth = (slotWidth - 4.dp).coerceAtLeast(40.dp)
+                                val motionEnabled = rememberFormaMotionEnabled()
                                 val pillOffset by animateDpAsState(
                                     targetValue = slotWidth * selectedIndex + (slotWidth - selectedPillWidth) / 2,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.78f,
-                                        stiffness = 420f
-                                    ),
+                                    animationSpec = if (motionEnabled) {
+                                        spring(
+                                            dampingRatio = 0.78f,
+                                            stiffness = 420f
+                                        )
+                                    } else {
+                                        tween(durationMillis = 0)
+                                    },
                                     label = "navigation-selection-glide"
                                 )
                                 Box(
@@ -2091,16 +2175,22 @@ private fun FormaWorkspace(
                                         val pressState = rememberFormaPressState()
                                         val selectionScale by animateFloatAsState(
                                             targetValue = if (isSelected) 1f else 0.96f,
-                                            animationSpec = spring(
-                                                dampingRatio = 0.76f,
-                                                stiffness = 520f
-                                            ),
+                                            animationSpec = if (motionEnabled) {
+                                                spring(
+                                                    dampingRatio = 0.76f,
+                                                    stiffness = 520f
+                                                )
+                                            } else {
+                                                tween(durationMillis = 0)
+                                            },
                                             label = "navigation-item-scale"
                                         )
                                         val iconTint by animateColorAsState(
                                             targetValue = if (isSelected) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            animationSpec = tween(durationMillis = 180),
+                                            animationSpec = tween(
+                                                durationMillis = if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0
+                                            ),
                                             label = "navigation-icon-tint"
                                         )
                                         Column(
@@ -2160,7 +2250,7 @@ private fun FormaWorkspace(
                                 Toast.makeText(
                                     context,
                                     "Encrypted workbook recovery failed. The recovery copy was retained. " +
-                                        (failure.message ?: "Unsupported workbook data."),
+                                        ("Unsupported workbook data."),
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -2206,7 +2296,7 @@ private fun FormaWorkspace(
                             saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
-                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                                ("Unsupported workbook content."), Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -2280,20 +2370,40 @@ private fun FormaWorkspace(
                 }
             )
         } else if (docxText != null) {
-            if (docxEditing) {
+            val docxMotionEnabled = rememberFormaMotionEnabled()
+            AnimatedContent(
+                targetState = docxEditing,
+                transitionSpec = {
+                    if (docxMotionEnabled) {
+                        fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                            slideInHorizontally(tween(FormaMotionPolicy.SHORT_DURATION_MS)) { it / 12 } togetherWith
+                            fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                label = "docx-preview-editor-transition"
+            ) { editing ->
+            if (editing) {
                 DocxEditorScreen(
                     title = docxTitle ?: "Word document",
                     modifier = Modifier.padding(top = padding.calculateTopPadding()),
                     text = docxText.orEmpty(),
+                    saveStatus = docxSaveStatus,
                     onTextChange = { docxText = it },
                     onSave = {
                         try {
+                            docxSaveStatus = "Preparing Word copy…"
                             pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
                             val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
                                 .take(120).ifBlank { "Document" }
+                            docxSaveStatus = "Choose a location to save the Word copy."
                             saveDocx.launch("$baseName-edited.docx")
                         } catch (failure: Exception) {
-                            Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
+                            val detail = "FORMA could not prepare this Word copy."
+                            docxSaveStatus = "Word copy could not be prepared. Your edits remain open. $detail"
+                            Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
                         }
                     },
                     onClose = { docxText = null; docxTitle = null; docxEditing = false }
@@ -2336,6 +2446,7 @@ private fun FormaWorkspace(
                     }
                 }
             }
+            }
         } else if (showDocsTutorial) {
             DocsTutorialScreen(modifier = Modifier.padding(top = padding.calculateTopPadding()), onClose = { showDocsTutorial = false })
         } else if (isCreatingNote) {
@@ -2347,27 +2458,34 @@ private fun FormaWorkspace(
                 body = noteBody,
                 onTitleChange = { noteTitle = it },
                 onBodyChange = { noteBody = it },
+                saveStatus = textNoteSaveStatus,
                 onSave = {
                     val existingUri = noteUri
                     if (existingUri == null) {
+                        textNoteSaveStatus = "Choose a location to save the text note."
                         val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                         saveNoteAs.launch(fileName)
                     } else {
+                        textNoteSaveStatus = "Saving text note…"
                         try {
                             val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
                                 ?: throw IllegalStateException("The original file could not be opened for saving.")
                             output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
                             recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
                             TextDraftStore.clear(context)
+                            textNoteSaveStatus = "Text note saved."
                             Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                             isCreatingNote = false
                         } catch (failure: Exception) {
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${failure.message ?: "Please try Save as."}", Toast.LENGTH_LONG).show()
+                            val detail = "Please try Save as."
+                            textNoteSaveStatus = "Couldn't save changes. Your draft is safe. $detail"
+                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. $detail", Toast.LENGTH_LONG).show()
                         }
                     }
                 },
                 onSaveAs = {
+                    textNoteSaveStatus = "Choose a location to save the text note."
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                     saveNoteAs.launch(fileName)
@@ -2583,7 +2701,15 @@ private fun FormaWorkspace(
                 },
                 onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 hasAllFilesAccess = formaHasAllFilesAccess(context),
-                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
+                onOpenStorageFile = { file ->
+                    if (formaHasAllFilesAccess(context)) {
+                        openSharedStorageFile(context, file)
+                    } else {
+                        // Request broad storage access only after the user selects an operation
+                        // that actually requires it, never when opening the Files destination.
+                        showFileAccessDialog = true
+                    }
+                },
                 onOpenGallery = { galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
@@ -2633,7 +2759,7 @@ private fun FormaWorkspace(
                         } catch (failure: Exception) {
                             Toast.makeText(
                                 context,
-                                failure.message ?: "FORMA could not open this folder item.",
+                                "FORMA could not open this folder item.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -2816,6 +2942,7 @@ private fun CreateContent(
     onShareDocument: () -> Unit,
     onCreateSheets: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp),
@@ -2897,20 +3024,22 @@ private fun CreateContent(
                 Triple("Project Plan", "PLANNING", Color(0xFFDCD8E9)),
                 Triple("Presentation", "SLIDES", Color(0xFFE8D7D5))
             )
-            templateCards.chunked(2).forEach { rowCards ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowCards.forEach { (title, category, accent) ->
-                        FormaTemplatePreviewCard(
-                            title = title,
-                            category = category,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onCreateTemplate(title) }
-                        )
-                    }
-                    if (rowCards.size == 1) Spacer(Modifier.weight(1f))
+            FormaFinite3DCarousel(
+                items = templateCards,
+                itemKey = { it.first },
+                modifier = Modifier.fillMaxWidth().height(258.dp),
+                motionEnabled = motionEnabled,
+                onItemActivated = { template -> onCreateTemplate(template.first) },
+                content = { template, cardModifier, _, onClick ->
+                    FormaTemplatePreviewCard(
+                        title = template.first,
+                        category = template.second,
+                        accent = template.third,
+                        modifier = cardModifier.fillMaxSize(),
+                        onClick = onClick
+                    )
                 }
-            }
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormaToolActionCard("Document starter", "Start a new text document") { onCreateNote() }
                 FormaToolActionCard("Presentation outline", "Start a slide-by-slide outline") { onCreatePresentation() }
@@ -2974,6 +3103,7 @@ private fun TextNoteEditor(
     body: String,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
+    saveStatus: String?,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
     onDiscard: () -> Unit
@@ -3088,6 +3218,11 @@ private fun TextNoteEditor(
             Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text(saveLabel) }
             TextButton(onClick = onSaveAs, modifier = Modifier.weight(1f)) { Text("Save as") }
         }
+        FormaMotionStatusText(
+            text = saveStatus,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         TextButton(
             onClick = { showDiscardConfirmation = true },
             modifier = Modifier.fillMaxWidth()

@@ -71,6 +71,7 @@ internal fun ConvertStudioScreen(
     initialFormat: ConvertStudioFormat = ConvertStudioFormat.WORD
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val scope = rememberCoroutineScope()
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
     var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
@@ -156,7 +157,14 @@ internal fun ConvertStudioScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            status = "Choose a PDF. FORMA will validate and analyse it locally."
+                            openPdf.launch(arrayOf("application/pdf", "application/octet-stream", "*/*"))
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(if (analysis == null) "Choose PDF" else "Choose a different PDF")
                     }
             }
@@ -236,13 +244,33 @@ internal fun ConvertStudioScreen(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp))
                     Text("Working locally…", color = MaterialTheme.colorScheme.primary)
                 }
             }
-            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            FormaMotionStatusText(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
