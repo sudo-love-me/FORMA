@@ -535,7 +535,7 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 
 **Purpose:** Verify the six-stage guided path, Study Studio interaction, bounded local progress and compact-screen accessibility.
 
-**Test build:** PR #90 exact application-code head `bea932b4cc6dd8107f13c2c8123c1b793b2d5156`; [Android CI #2004](https://github.com/sudo-love-me/FORMA/actions/runs/53139889612) passed. Download `forma-debug-apk` artifact ID `18400644668` (expires 15 January 2027). Debug build only; not production-signed.
+**Test build:** PR #90 exact application-code head `8ed0c2e2103401b3055b9821b59f9515a3c30828`; [Android CI #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed. Download `forma-debug-apk` artifact ID `18403295604` (expires 15 January 2027). Debug build only; not production-signed.
 
 **Devices:** Galaxy A07 and Galaxy A33. Record OS/One UI version and font scale.
 
@@ -547,9 +547,10 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 5. Use Review on due cards. Grade known/unknown answers and confirm scheduling changes are bounded and persisted only through the existing encrypted Study Studio store.
 6. Use Retain when due cards exist and verify the empty state when none are due.
 7. Start, pause, resume and finish the focus timer. Background/resume and rotate; confirm no duplicate timer or stale countdown.
-8. Set font scale to 1.3x and 1.5x. Verify full-width stage rows remain readable and controls do not overlap.
-9. Enable TalkBack and traverse the six stages and study controls. Verify accessible names, logical focus and touch targets.
-10. Disable network and repeat the workflow; no account/network dependency or document upload should occur.
+8. Open Study Set A, type an unsaved flashcard question and answer, then return to the set list and open Study Set B. Confirm both draft fields are empty and no text from A appears in B. Return to A and confirm the abandoned draft is not restored. Repeat by selecting All study sets before opening B.
+9. Set font scale to 1.3x and 1.5x. Verify full-width stage rows remain readable and controls do not overlap.
+10. Enable TalkBack and traverse the six stages and study controls. Verify accessible names, logical focus and touch targets.
+11. Disable network and repeat the workflow; no account/network dependency or document upload should occur.
 
 **Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
 

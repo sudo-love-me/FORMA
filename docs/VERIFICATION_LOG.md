@@ -180,3 +180,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Debug APK artifact:** `forma-debug-apk`, ID `18400644668`, expires 15 January 2027. Debug build only; not production-signed.
 - **Physical acceptance:** Guided path, Study Studio compact layout, TalkBack, motion settings and A07/A33 provider/device behavior remain Not Run on hardware.
 - **Integration:** PR #96 provides the shared motion provider; PR #90 still has a separate local motion observer/policy. Consolidate these when the combined Study tree is integrated.
+
+
+## PR #90 — integrated Study UX exact-head verification (1 January 2027)
+
+- **Exact application-code head:** `8ed0c2e2103401b3055b9821b59f9515a3c30828`.
+- **Android CI:** [run #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed on this exact head.
+- **Passed:** dependency verification, Android build, unit tests (including shared motion policy and flashcard draft ownership), lint, instrumentation/emulator smoke and security scans.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18403295604`, expires 15 January 2027. Debug build only; not production-signed.
+- **Code-review corrections:** Study mode selector and Guided Study Path stages use full-width layouts; Study uses the shared app motion provider (no local observer); unsaved flashcard drafts are bound to a study-set ID and cleared on set change/exit.
+- **Physical acceptance:** ATP-035 A07/A33 UI, font-scale, TalkBack, timer and draft-isolation tests remain Not Run.
