@@ -124,15 +124,36 @@ internal suspend fun extractPdfTextFromFile(
     }
 }
 
+internal fun safePdfDisplayName(value: String?): String {
+    val normalized = value
+        ?.filterNot { Character.isISOControl(it) }
+        ?.trim()
+        ?.take(255)
+        ?.takeIf { it.isNotBlank() }
+    return normalized ?: "document.pdf"
+}
+
 private fun queryPdfDisplayName(context: Context, uri: Uri): String {
-    var result = "document.pdf"
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) {
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0) result = cursor.getString(index) ?: result
+    val result = try {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
         }
+    } catch (_: Exception) {
+        // Some SAF providers do not expose metadata reliably. File reading can still proceed.
+        null
     }
-    return result.take(255)
+    return safePdfDisplayName(result)
 }
 
 internal fun pdfToWordOutputName(sourceName: String): String {

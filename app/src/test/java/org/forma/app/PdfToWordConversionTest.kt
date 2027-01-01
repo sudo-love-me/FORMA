@@ -9,6 +9,14 @@ import org.junit.Test
 
 class PdfToWordConversionTest {
     @Test
+    fun usesSafeFallbackWhenPdfProviderOmitsDisplayName() {
+        assertEquals("document.pdf", safePdfDisplayName(null))
+        assertEquals("document.pdf", safePdfDisplayName("  "))
+        assertEquals("report.pdf", safePdfDisplayName("report.pdf"))
+        assertEquals("report.pdf", safePdfDisplayName("report\u0000.pdf"))
+    }
+
+    @Test
     fun createsValidDocxPackageWithExtractedTextAndPageBreaks() {
         val bytes = createPdfToWordDocx(
             listOf("First paragraph & <heading>", "Second page text"),
