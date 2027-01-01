@@ -2329,7 +2329,7 @@ private fun FormaWorkspace(
                             val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
                             pendingXlsxBytes = bytes
                             pendingWorkbookId = workbook.id
-                            launchFormaCreateDocument(saveXlsx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                            if (ensureFileAccess()) launchFormaCreateDocument(saveXlsx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
                                 (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
@@ -2371,7 +2371,7 @@ private fun FormaWorkspace(
                     } else {
                         "FORMA-table.csv"
                     }
-                    launchFormaCreateDocument(saveCsv, FormaCreateDocumentRequest("text/csv", defaultName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                    if (ensureFileAccess()) launchFormaCreateDocument(saveCsv, FormaCreateDocumentRequest("text/csv", defaultName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                 },
                 onReselect = { recoverRecentDocument(csvUri) },
                 onDiscard = {
@@ -2383,7 +2383,7 @@ private fun FormaWorkspace(
                 onClose = { isCreatingPresentation = false },
                 onSave = { content ->
                     pendingPresentationContent = content
-                    launchFormaCreateDocument(savePresentation, FormaCreateDocumentRequest("text/markdown", "FORMA-presentation.md", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                    if (ensureFileAccess()) launchFormaCreateDocument(savePresentation, FormaCreateDocumentRequest("text/markdown", "FORMA-presentation.md", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                 }
             )
         } else if (docxText != null) {
@@ -2398,7 +2398,7 @@ private fun FormaWorkspace(
                             pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
                             val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
                                 .take(120).ifBlank { "Document" }
-                            launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                            if (ensureFileAccess()) launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
                         }
@@ -2459,7 +2459,7 @@ private fun FormaWorkspace(
                     if (existingUri == null) {
                         val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                        launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                        if (ensureFileAccess()) launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                     } else {
                         try {
                             val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
@@ -2477,7 +2477,7 @@ private fun FormaWorkspace(
                 onSaveAs = {
                     val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                     val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
-                    launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                    if (ensureFileAccess()) launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                 },
                 onDiscard = {
                     TextDraftStore.clear(context)
