@@ -21,7 +21,7 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 - FormaCreateDocumentContract creates the normal ACTION_CREATE_DOCUMENT intent, supplies a bounded/sanitized title, and adds DocumentsContract.EXTRA_INITIAL_URI only on API 26+ when the persisted read/write grant is present.
 - LocalFormaDefaultOutputDirectory supplies the active folder to document-producing screens without duplicating preference or permission logic.
 - The default folder is applied to the main text/DOCX/CSV/XLSX/Slides save flows, scan PDF, Image-to-PDF, PDF-to-Word, Convert Studio, Page Editing Studio, PDF Signature Studio, generic document tools, PDF Reader exports, and backup export. The backup restore destination picker also starts at the selected folder when Android/provider support permits.
-- Settings lets the user replace or clear the folder. A stale reference is visible as unavailable. If the URI can be decrypted, the setting can be cleared and the grant safely reconciled; if the Keystore cannot identify it, clearing fails closed rather than releasing an unknown grant.
+- Settings lets the user replace or clear the folder when its encrypted URI can be identified. If Android has revoked the grant but the URI remains decryptable, the user can choose another folder or clear the old reference. If secure storage cannot decrypt the saved URI, FORMA preserves it, continues using the normal save picker, and disables replacement/clearing rather than risking release of an unknown SAF grant. The controls can become available again if secure storage becomes readable on a later resume.
 - SafTreeStore and DefaultOutputDirectoryStore share SAF tree grants safely: the read-only in-app browser must not revoke write access when the same tree is also the explicit default output folder. When the default-output reference is removed but the browser/recent-document/collection still needs the tree, cleanup downgrades the grant to read-only; when no references remain, the grant is released. Backup Restore also reconciles its temporary destination grant after the operation, preserving write access only when the destination remains the default output folder and otherwise retaining read-only access only for remaining references.
 
 ## Security and failure handling
@@ -39,7 +39,7 @@ Android providers may ignore an initial-location hint. The UI therefore describe
 ## Verification
 
 Automated coverage:
-- JVM tests verify filename sanitization, control-character removal, fallback names and maximum title length.
+- JVM tests verify filename sanitization, control-character removal, fallback names, maximum title length, and fail-closed handling of unreadable encrypted folder references.
 - Android instrumentation tests verify create-document and directory-picker intent actions/flags, no initial URI when none is configured or a grant is not persisted, cancellation/result parsing, content/tree URI boundaries and strict MIME validation.
 - Exact-head Android CI must pass build, JVM tests, lint, instrumentation and emulator install/launch checks.
 
