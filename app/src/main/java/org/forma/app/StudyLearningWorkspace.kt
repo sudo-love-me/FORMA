@@ -993,6 +993,11 @@ private fun rememberStudyMotionEnabled(): Boolean {
                 false,
                 observer
             )
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
+                false,
+                observer
+            )
             observerRegistered = true
             motionEnabled = readStudyMotionEnabled(context)
         } catch (_: RuntimeException) {
