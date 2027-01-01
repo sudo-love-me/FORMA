@@ -1890,11 +1890,15 @@ private fun FormaWorkspace(
         }
     }
 
+    val primaryDestination = resolveFormaPrimaryDestination(
+        isResearchOnlineOpen = isResearchOnlineOpen,
+        isFormaAiOpen = false
+    )
     val destinationKey = when {
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
         isStudyStudioOpen -> "study-studio"
-        isResearchOnlineOpen -> "research-online"
+        primaryDestination == FormaPrimaryDestination.RESEARCH_ONLINE -> "research-online"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
         imageUri != null -> "image-viewer"
@@ -1910,7 +1914,7 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = !isResearchOnlineOpen && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
+    val navVisible = primaryDestination != FormaPrimaryDestination.RESEARCH_ONLINE && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
@@ -2207,7 +2211,7 @@ private fun FormaWorkspace(
                     }
                 }
             )
-        } else if (isResearchOnlineOpen) {
+        } else if (primaryDestination == FormaPrimaryDestination.RESEARCH_ONLINE) {
             ResearchOnlineScreen(
                 pendingShare = externalResearchShare,
                 onShareHandled = onExternalResearchShareHandled,
