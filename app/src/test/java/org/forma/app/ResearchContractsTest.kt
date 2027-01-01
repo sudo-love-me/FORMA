@@ -333,12 +333,32 @@ class ResearchContractsTest {
                 hasDataUri = false
             )
         }
+        val browserShareWithUriMetadata = ResearchShareDraft.fromUntrustedPayload(
+            text = "selected",
+            title = null,
+            hasStream = false,
+            hasDataUri = false,
+            clipDataHasUri = true
+        )
+        assertEquals("selected", browserShareWithUriMetadata.text)
+
+        val browserShareWithUriOnlyClipItem = ResearchShareDraft.fromUntrustedPayload(
+            text = "selected",
+            title = null,
+            hasStream = false,
+            hasDataUri = false,
+            clipDataText = listOf(null),
+            clipDataHasUri = true
+        )
+        assertEquals("selected", browserShareWithUriOnlyClipItem.text)
+
         assertThrows(IllegalArgumentException::class.java) {
             ResearchShareDraft.fromUntrustedPayload(
-                text = "selected",
+                text = null,
                 title = null,
                 hasStream = false,
                 hasDataUri = false,
+                clipDataText = listOf(null),
                 clipDataHasUri = true
             )
         }
