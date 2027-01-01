@@ -276,3 +276,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Regression tests:** `FormaSafeFileErrorTest` covers SecurityException, IOException and generic failure fallback behavior, asserting provider URI/path details are not exposed.
 - **Exact-head Android CI:** pending; the prior PR #97 run #1968 does not include this commit.
 - **Outstanding:** PR #97/main integration, exact-head CI and Galaxy A07/A33 SAF/provider acceptance remain pending.
+
+
+## PR #97 — resume first export after optional folder selection (1 January 2027)
+
+- **Implementation commit:** `a8ad2e151e1dbc7d91f8d657c9978976c5d075e6` plus the deferred-save continuation implementation immediately preceding it.
+- **Defect:** the previous helper returned after showing the first-export default-folder prompt but did not retain the initiating save request. The save dialog therefore never opened after the user chose a folder; the user had to retry the export. A still-loading preference also returned a defer signal without showing a prompt, dropping the action.
+- **Correction:** the create-document helper now passes a typed continuation to the prompt owner. MainActivity retains the pending continuation until folder selection, Not now, picker cancellation or grant failure, then resumes the same export with the selected folder or normal picker. A still-loading preference falls back to the normal picker immediately.
+- **Lifecycle:** the prompt is transient and not restored independently from its in-memory continuation. A configuration recreation dismisses the transient prompt rather than showing a stale prompt with no pending save.
+- **Regression tests:** DefaultOutputDirectoryTest verifies the deferred continuation receives the selected folder, and that a configured folder or declined prompt does not defer the save.
+- **Exact-head CI:** pending after this implementation and documentation batch. Physical acceptance ATP-024 must verify selection, skip and cancellation paths on Galaxy A07/A33.

@@ -71,3 +71,5 @@ See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33
 - Verify SAF grant acquisition requires read and write flags, verifies the persisted grant, rolls back only newly acquired flags on failure, and preserves grants referenced by the in-app SAF browser or recent documents/collections.
 - Verify settings replacement/clear, stale-reference handling, Android grant revocation, normal-picker fallback, write-grant downgrade when only read-only references remain, and cancellation-safe cleanup of temporary Backup Restore destination grants.
 - Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
+
+- Verify the first-export prompt defers exactly the initiating save action: selecting a folder resumes it with the selected initial directory; Not now, folder-picker cancellation and grant failure resume it with the normal picker; a still-loading preference falls back to the normal picker rather than dropping the action. The transient prompt and continuation share lifecycle so rotation cannot restore a dialog without its pending callback.

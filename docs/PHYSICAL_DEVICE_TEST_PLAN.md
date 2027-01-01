@@ -6,7 +6,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current PR #97 build:** no synchronized exact-head debug APK has passed CI yet. Do not use the historical PR #87 artifact for PR #97 acceptance. After exact-head CI passes, use only that run's `forma-debug-apk` artifact, verify its SHA-256, and record the exact commit, device model and Android build. This is a debug acceptance build, not a production-signed release.
+**PR #97 build rule:** For each physical test, install only the debug APK artifact from the latest successful Android CI run on the exact current PR head. Verify and record the APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
@@ -535,7 +535,7 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 
 | ID | Test | Steps | Expected result |
 |---|---|---|---|
-| ATP-024 | Optional first-export folder setup | Open Files and browse without opening a file or export action. Then invoke a generated-file export (for example PDF-to-Word). Cancel the folder prompt and retry the export. | Ordinary Files navigation shows no permission or output-folder prompt. The first explicit export offers the optional folder choice; skipping it allows Android's normal save picker to continue. No broad storage permission is requested. |
+| ATP-024 | Optional first-export folder setup | Open Files and browse without opening a file or export action. Then invoke a generated-file export (for example PDF-to-Word). Choose a folder in the optional prompt; repeat with Not now and with cancelling the folder picker. | Ordinary Files navigation shows no permission or output-folder prompt. Choosing a folder resumes the same export automatically in Android's create-document picker. Not now/cancel resumes the same export in the normal save picker without a second tap. No broad storage permission is requested. |
 | ATP-025 | Select and persist folder | From the first-export prompt or Settings → Permissions & Privacy, choose a test folder through Android's SAF picker. Complete the export, then close/reopen FORMA and export another test file. | Folder selection persists with a scoped read/write grant; supported save dialogs start in the selected folder; the user confirms each filename and save. |
 | ATP-026 | Default location for output | Save a text note, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, converted document, edited PDF, signed PDF, signature PNG, PDF Reader export and backup. Also open Backup Restore and select its restore destination. | Supported Android save dialogs and the restore destination picker open at the chosen folder when the provider honours EXTRA_INITIAL_URI. Filename remains editable; user confirms each save. Cancellation preserves source/editor state. |
 | ATP-027 | Change and clear | Change the folder in Settings, save a test copy, then clear the default folder and start another export. | New folder is used after change. After clear, normal Android save picker is used. Existing files are not moved. |

@@ -5,9 +5,9 @@
 The founder-approved behaviour is an optional user-selected default output directory for generated files and exports.
 
 - Opening the Files workspace does not request file access or show output-folder onboarding.
-- On the first explicit generated-file export action, FORMA offers an optional default save-folder prompt. The prompt is not shown during ordinary navigation. Choosing Not now records the choice and allows subsequent exports to use Android's normal save picker.
+- On the first explicit generated-file export action, FORMA offers an optional default save-folder prompt. The prompt is not shown during ordinary navigation. Choosing a folder resumes the original export action and opens Android's create-document picker with that folder as the initial location when supported. Choosing Not now, cancelling the folder picker, or failing to persist the grant opens Android's normal save picker for the same export.
 - Folder selection is optional. **Not now** closes the prompt and leaves Android's normal save picker available for the current and subsequent exports. The user can configure or change the folder later in Settings → Permissions & Privacy.
-- After choosing a folder, the user returns to the export action and confirms the filename/destination through Android's create-document picker. The folder is used as the initial location when the provider supports it.
+- After choosing a folder, the original pending export continues automatically to Android's create-document picker. The user confirms the filename/destination there; the folder is used as the initial location when the provider supports it. Skipping/cancelling the folder choice does not drop the export or require a second tap.
 - The user selects a folder through Android's Storage Access Framework (SAF) directory picker.
 - Supported Android create-document dialogs request that Android open at the selected folder. The user still confirms the filename and destination in the system picker.
 - If Android revokes the persisted grant but the encrypted URI remains readable, the next generated-file action offers a one-time replacement-folder prompt for that revoked reference. Choosing Not now leaves Android's normal save picker available. If the encrypted URI cannot be identified safely, FORMA preserves it and uses Android's normal save picker rather than replacing an unknown grant.
@@ -46,8 +46,8 @@ Automated coverage:
 - Exact-head Android CI must pass build, JVM tests, lint, instrumentation and emulator install/launch checks.
 
 Physical-device acceptance is still required on Galaxy A07 and A33:
-1. Complete file-access onboarding and verify the optional default-folder prompt appears once.
-2. Choose a folder and verify representative save dialogs open there when supported.
+1. Complete file-access onboarding and verify the optional default-folder prompt appears only after the first explicit export.
+2. Choose a folder and verify the same export continues automatically into the save dialog without requiring a second tap. Also verify Not now, folder-picker cancellation and grant-persistence failure continue through Android's normal save picker.
 3. Verify the user can still change the filename and cancel without losing editor/source state.
 4. Verify all major output types: text, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, PDF Reader export, Page Editing, Signature Studio, generic document tool and backup.
 5. Verify Settings can change and clear the folder.
