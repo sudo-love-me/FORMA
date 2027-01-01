@@ -226,6 +226,10 @@ internal object DefaultOutputDirectoryStore {
             } catch (_: IllegalArgumentException) {
                 releaseAddedFlags(context, uri, newlyAcquiredFlags)
                 return false
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FORMA_SAF", "Persist default output grant", failure)
+                releaseAddedFlags(context, uri, newlyAcquiredFlags)
+                return false
             }
         }
 
@@ -358,6 +362,8 @@ internal object DefaultOutputDirectoryStore {
             // Android or the document provider may already have revoked the grant.
         } catch (_: IllegalArgumentException) {
             // The provider may no longer recognize the URI.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FORMA_SAF", "Release default output grant", failure)
         }
     }
 }

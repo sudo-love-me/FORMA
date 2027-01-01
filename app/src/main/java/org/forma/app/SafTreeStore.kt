@@ -89,6 +89,9 @@ internal object SafTreeStore {
                 return false
             } catch (_: IllegalArgumentException) {
                 return false
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FORMA_SAF", "Release unneeded write grant", failure)
+                return false
             }
         }
         var acquiredNewGrant = false
@@ -105,6 +108,10 @@ internal object SafTreeStore {
             } catch (_: SecurityException) {
                 return false
             } catch (_: IllegalArgumentException) {
+                return false
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FORMA_SAF", "Persist selected tree grant", failure)
+                releaseGrant(context, uri)
                 return false
             }
         }
@@ -243,6 +250,8 @@ internal object SafTreeStore {
             // Android may already have revoked the write grant.
         } catch (_: IllegalArgumentException) {
             // The provider may no longer recognize the URI.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FORMA_SAF", "Release tree write grant", failure)
         }
     }
 
@@ -261,6 +270,8 @@ internal object SafTreeStore {
             // Permission may already have been revoked by Android or the provider.
         } catch (_: IllegalArgumentException) {
             // Provider no longer recognizes the persisted grant.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FORMA_SAF", "Release tree grant", failure)
         }
     }
 }
