@@ -514,7 +514,7 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                                             context.startActivity(
                                                 Intent.createChooser(searchIntent, "Choose search app")
                                             )
-                                            researchStatus = "Search opened outside FORMA. Review sources before sharing text back."
+                                            researchStatus = "Search chooser opened. The query is sent only if you select a search app."
                                         } catch (_: ActivityNotFoundException) {
                                             researchStatus = "No compatible search app was found. Open your browser and search manually."
                                         } catch (_: SecurityException) {
