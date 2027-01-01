@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +86,10 @@ internal fun ConvertStudioScreen(
     var keepPageBreaks by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    var selectedPdfUri by remember { mutableStateOf<Uri?>(null) }
+    // Keep the selected document URI across activity recreation. If Android recreates
+    // the activity while the picker is open or analysis is running, LaunchedEffect
+    // resumes analysis from the still-valid SAF grant instead of dropping the flow.
+    var selectedPdfUri by rememberSaveable { mutableStateOf<String?>(null) }
     var passwordPromptOpen by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -99,7 +104,6 @@ internal fun ConvertStudioScreen(
                 }
                 analysis = result
                 output = null
-                selectedPdfUri = null
                 passwordPromptOpen = false
                 passwordInput = ""
                 passwordVisible = false
@@ -109,7 +113,7 @@ internal fun ConvertStudioScreen(
                     "Some pages contain no selectable text. OCR is not included."
                 }
             } catch (failure: InvalidPasswordException) {
-                selectedPdfUri = uri
+                selectedPdfUri = uri.toString()
                 passwordInput = ""
                 passwordVisible = false
                 passwordPromptOpen = true
@@ -126,16 +130,30 @@ internal fun ConvertStudioScreen(
         }
     }
 
+    // The picker callback only records the result. Analysis is driven from saveable
+    // state so it can restart safely after activity/process recreation.
+    LaunchedEffect(selectedPdfUri, analysis == null) {
+        val uriString = selectedPdfUri
+        if (uriString != null && analysis == null && !passwordPromptOpen) {
+            val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+            if (uri == null) {
+                status = "The selected PDF reference is invalid. Choose the file again."
+                selectedPdfUri = null
+            } else {
+                analyseSelectedPdf(uri)
+            }
+        }
+    }
+
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) {
             status = "No PDF selected. Your files have not been changed."
         } else {
             analysis = null
             output = null
-            selectedPdfUri = uri
+            selectedPdfUri = uri.toString()
             passwordInput = ""
             passwordVisible = false
-            analyseSelectedPdf(uri)
         }
     }
 
@@ -194,6 +212,16 @@ internal fun ConvertStudioScreen(
             ConvertStudioSectionCard(section = "02", title = "SOURCE ANALYSIS", containerColor = MaterialTheme.colorScheme.surface) {
                 if (report == null) {
                     Text("PENDING · Choose a source PDF to analyse its selectable text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (selectedPdfUri != null && !busy && !passwordPromptOpen) {
+                        OutlinedButton(
+                            onClick = {
+                                val uri = runCatching { Uri.parse(selectedPdfUri.orEmpty()) }.getOrNull()
+                                if (uri != null) analyseSelectedPdf(uri)
+                                else status = "The selected PDF reference is invalid. Choose the file again."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Retry PDF analysis") }
+                    }
                 } else {
                     Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
