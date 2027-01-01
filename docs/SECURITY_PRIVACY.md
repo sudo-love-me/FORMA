@@ -148,3 +148,11 @@ You.com's public Search documentation says Zero Data Retention is available thro
 - The user still confirms each filename and destination. Existing source documents are not moved, and edits to an existing document continue to use that document's selected URI.
 - Missing/revoked grants are not used as initial locations; the normal Android save picker remains available. Shared SAF grants are retained while either the read-only browser or default-output setting still references them. Write access is downgraded to read-only when non-output features still reference the tree. Backup Restore reconciles its temporary destination grant after completion/cancellation, preserving write access only when the destination remains the configured default output folder.
 - See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md). Provider-specific behaviour and permission revocation require physical-device validation.
+
+
+## Safe file-operation errors and diagnostics
+
+- User-facing file, document-provider and backup errors must not display raw exception messages. Provider exceptions can contain private filenames, content URIs, filesystem paths or account/provider details.
+- FORMA uses bounded, authored fallback messages and only exposes a generic permission or I/O explanation for those exception classes.
+- Diagnostic logging uses a fixed operation label and exception class only. Do not log exception messages, stack traces, document URIs, filenames, document contents, passwords or backup secrets.
+- Regression coverage: `FormaSafeFileErrorTest` verifies that provider URIs and local paths are not included in user-facing error text.

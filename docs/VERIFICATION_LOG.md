@@ -250,3 +250,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Exact-head Android CI:** pending for the current PR #97 head. Earlier run #1968 passed on `6cbe528c90a725c8819e79036f2080acc1701b58`, not on these newer commits.
 - **Outstanding:** PR #96/#97 combined-tree integration and Galaxy A07/A33 provider/grant-lifecycle acceptance (ATP-024–ATP-029).
 - **Governance:** PR #97 remains open and draft; `main` is unchanged.
+
+
+## PR #97 — safe file-operation errors and non-PII diagnostics (1 January 2027)
+
+- **Implementation commit:** `90b52ebfee0f9b5cb48ae41488192b3303b18f9d`.
+- **Correction:** MainActivity file import/export/open flows and Backup Restore no longer display raw exception messages. A provider exception may contain a private URI, filename, filesystem path or account/provider metadata. UI now uses authored fallback messages, with generic permission and I/O explanations.
+- **Diagnostics:** Backup operation logging records only fixed operation labels and exception class names; existing external-file diagnostics retain the same non-PII pattern.
+- **Regression tests:** `FormaSafeFileErrorTest` covers SecurityException, IOException and generic failure fallback behavior, asserting provider URI/path details are not exposed.
+- **Exact-head Android CI:** pending; the prior PR #97 run #1968 does not include this commit.
+- **Outstanding:** PR #97/main integration, exact-head CI and Galaxy A07/A33 SAF/provider acceptance remain pending.
