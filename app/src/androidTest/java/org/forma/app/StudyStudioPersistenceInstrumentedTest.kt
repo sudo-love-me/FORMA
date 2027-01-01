@@ -3,6 +3,7 @@ package org.forma.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
+import java.security.GeneralSecurityException
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +33,24 @@ class StudyStudioPersistenceInstrumentedTest {
                 )
             )
 
-            StudySetStore.save(context, listOf(set))
+            try {
+                StudySetStore.save(context, listOf(set))
+            } catch (failure: GeneralSecurityException) {
+                // CI emulators may expose only software-backed Android Keystore keys.
+                // FORMA must reject that storage rather than silently downgrade protection.
+                assertEquals("Hardware-backed secure storage is unavailable.", failure.message)
+                assertEquals(
+                    "A failed secure-storage write must preserve the prior ciphertext.",
+                    previousEncryptedValue,
+                    preferences.getString("study_sets_encrypted_v1", null)
+                )
+                preferences.all.values.filterIsInstance<String>().forEach { storedValue ->
+                    assertFalse(storedValue.contains(set.title))
+                    assertFalse(storedValue.contains(set.notes))
+                    assertFalse(storedValue.contains(set.flashcards.single().answer))
+                }
+                return
+            }
 
             assertEquals(listOf(set), StudySetStore.load(context))
             val encryptedValue = preferences.getString("study_sets_encrypted_v1", null)
