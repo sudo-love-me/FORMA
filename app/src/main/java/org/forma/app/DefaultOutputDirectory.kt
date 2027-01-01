@@ -31,6 +31,18 @@ internal fun canModifyStoredDefaultOutputReference(
     encryptedUriReadable: Boolean
 ): Boolean = !hasStoredReference || encryptedUriReadable
 
+internal fun launchFormaCreateDocument(
+    launcher: androidx.activity.result.ActivityResultLauncher<FormaCreateDocumentRequest>,
+    request: FormaCreateDocumentRequest,
+    defaultOutputDirectory: Uri?,
+    requestDefaultOutputDirectory: (() -> Boolean)?
+) {
+    if (defaultOutputDirectory == null && requestDefaultOutputDirectory?.invoke() == true) {
+        return
+    }
+    launcher.launch(request)
+}
+
 internal data class FormaCreateDocumentRequest(
     val mimeType: String,
     val fileName: String,
