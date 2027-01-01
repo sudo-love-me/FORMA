@@ -157,7 +157,7 @@ internal fun ConvertStudioScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { openPdf.launch(arrayOf("application/pdf", "application/octet-stream", "*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (analysis == null) "Choose PDF" else "Choose a different PDF")
                     }
             }
