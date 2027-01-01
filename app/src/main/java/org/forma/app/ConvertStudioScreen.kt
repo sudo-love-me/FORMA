@@ -316,12 +316,20 @@ internal fun ConvertStudioScreen(
                     Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
                     Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
-                        if (defaultOutputDirectory == null && requestDefaultOutputDirectory?.invoke() == true) {
-                            status = "Choose FORMA's default output folder, then tap Save separate copy again."
-                        } else if (readyOutput.mimeType == DOCX_MIME) {
-                            launchFormaCreateDocument(saveWord, FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
+                        if (readyOutput.mimeType == DOCX_MIME) {
+                            launchFormaCreateDocument(
+                                saveWord,
+                                FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory),
+                                defaultOutputDirectory,
+                                requestDefaultOutputDirectory
+                            )
                         } else {
-                            launchFormaCreateDocument(saveText, FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
+                            launchFormaCreateDocument(
+                                saveText,
+                                FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory),
+                                defaultOutputDirectory,
+                                requestDefaultOutputDirectory
+                            )
                         }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Save separate copy") }
                 }
