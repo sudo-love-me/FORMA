@@ -24,8 +24,12 @@ internal fun missingPersistableGrantFlags(existingFlags: Int, requiredFlags: Int
 internal fun shouldPromptForDefaultOutputDirectory(
     defaultDirectoryStateLoaded: Boolean,
     hasDefaultDirectory: Boolean,
-    canSafelyModifyStoredReference: Boolean
-): Boolean = defaultDirectoryStateLoaded && !hasDefaultDirectory && canSafelyModifyStoredReference
+    canSafelyModifyStoredReference: Boolean,
+    alreadyPrompted: Boolean
+): Boolean = defaultDirectoryStateLoaded &&
+    !hasDefaultDirectory &&
+    canSafelyModifyStoredReference &&
+    !alreadyPrompted
 
 internal fun canModifyStoredDefaultOutputReference(
     hasStoredReference: Boolean,
