@@ -54,8 +54,8 @@ private enum class StudyMode(val title: String, val description: String) {
     FOCUS("Focus timer", "Protect time for uninterrupted study")
 }
 
-private const val STUDY_SCREEN_TRANSITION_MS = 220
-private const val STUDY_REVEAL_TRANSITION_MS = 180
+private const val STUDY_SCREEN_TRANSITION_MS = FormaMotionPolicy.STANDARD_DURATION_MS
+private const val STUDY_REVEAL_TRANSITION_MS = FormaMotionPolicy.SHORT_DURATION_MS
 
 @Composable
 internal fun StudyLearningWorkspace(
@@ -202,41 +202,34 @@ internal fun StudyLearningWorkspace(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudyMode.values().toList().chunked(2).forEach { rowModes ->
-                    Row(
+                StudyMode.values().forEach { item ->
+                    FilterChip(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowModes.forEach { item ->
-                            FilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = mode == item,
-                                onClick = {
-                                    selectStudyMode(
-                                        selected = item,
-                                        onModeSelected = { mode = it },
-                                        onPracticeReset = {
-                                            queue = StudyLearningEngine.allCardsInterleaved(
-                                                allSets,
-                                                System.currentTimeMillis()
-                                            )
-                                            questionIndex = 0
-                                            answer = ""
-                                            answerRevealed = false
-                                            correct = 0
-                                            completed = 0
-                                            practiceSeconds = 15 * 60
-                                            practiceTimerRunning = false
-                                            practiceTimerDeadlineElapsedRealtime = 0L
-                                            practiceStarted = false
-                                        }
+                        selected = mode == item,
+                        onClick = {
+                            selectStudyMode(
+                                selected = item,
+                                onModeSelected = { mode = it },
+                                onPracticeReset = {
+                                    queue = StudyLearningEngine.allCardsInterleaved(
+                                        allSets,
+                                        System.currentTimeMillis()
                                     )
-                                },
-                                label = { Text(item.title) },
-                                enabled = !isBusy
+                                    questionIndex = 0
+                                    answer = ""
+                                    answerRevealed = false
+                                    correct = 0
+                                    completed = 0
+                                    practiceSeconds = 15 * 60
+                                    practiceTimerRunning = false
+                                    practiceTimerDeadlineElapsedRealtime = 0L
+                                    practiceStarted = false
+                                }
                             )
-                        }
-                    }
+                        },
+                        label = { Text(item.title) },
+                        enabled = !isBusy
+                    )
                 }
             }
 
