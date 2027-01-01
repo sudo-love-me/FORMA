@@ -2549,7 +2549,7 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onCreatePresentation = { isCreatingPresentation = true },
-                onOpenRecent = openRecentDocument,
+                onOpenRecent = { document -> if (ensureFileAccess()) openRecentDocument(document) },
                 onToolSelected = { if (ensureFileAccess()) activeToolName = it.name },
                 onScan = { selectedTab = WorkspaceTab.SCAN },
                 onShareDocument = { if (ensureFileAccess()) shareDocument.launch(arrayOf("*/*")) },
@@ -2560,7 +2560,7 @@ private fun FormaWorkspace(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 onSaved = { recentDocuments = RecentDocumentStore.load(context) },
                 recentDocuments = recentDocuments,
-                onOpenRecent = openRecentDocument,
+                onOpenRecent = { document -> if (ensureFileAccess()) openRecentDocument(document) },
                 onToolSelected = { if (ensureFileAccess()) activeToolName = it.name },
                 onOpenStudyStudio = { isStudyStudioOpen = true },
                 selectedSection = scanStudioSection,
@@ -2699,8 +2699,8 @@ private fun FormaWorkspace(
                     saveButtonLabel = "Save note"
                     isCreatingNote = true
                 },
-                onOpenRecent = openRecentDocument,
-                onShareDocument = { document -> shareRecentDocument(context, document) },
+                onOpenRecent = { document -> if (ensureFileAccess()) openRecentDocument(document) },
+                onShareDocument = { document -> if (ensureFileAccess()) shareRecentDocument(context, document) },
                 onRemoveRecent = { document ->
                     recentDocuments = RecentDocumentStore.remove(context, document)
                     formaCollections.forEach { collection ->
