@@ -117,10 +117,11 @@ internal fun BackupRestorePanel(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
+                    logFormaFileFailure("FormaBackup", "Backup operation", failure)
                     secret?.fill('\u0000')
                     Toast.makeText(
                         context,
-                        failure.message ?: "FORMA could not create the backup.",
+                        safeFormaFileError(failure, "FORMA could not create the backup."),
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
@@ -167,10 +168,11 @@ internal fun BackupRestorePanel(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
+                    logFormaFileFailure("FormaBackup", "Backup operation", failure)
                     secret?.fill('\u0000')
                     Toast.makeText(
                         context,
-                        failure.message ?: "The backup could not be restored. Check the destination folder before retrying.",
+                        safeFormaFileError(failure, "The backup could not be restored. Check the destination folder before retrying."),
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
@@ -213,7 +215,8 @@ internal fun BackupRestorePanel(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    Toast.makeText(context, failure.message ?: "FORMA could not identify this backup.", Toast.LENGTH_LONG).show()
+                    logFormaFileFailure("FormaBackup", "Backup identification", failure)
+                    Toast.makeText(context, safeFormaFileError(failure, "FORMA could not identify this backup."), Toast.LENGTH_LONG).show()
                 } finally {
                     busy = false
                 }
