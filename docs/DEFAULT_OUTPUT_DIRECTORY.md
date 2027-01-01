@@ -10,7 +10,7 @@ The founder-approved behaviour is an optional user-selected default output direc
 - After choosing a folder, the user returns to the export action and confirms the filename/destination through Android's create-document picker. The folder is used as the initial location when the provider supports it.
 - The user selects a folder through Android's Storage Access Framework (SAF) directory picker.
 - Supported Android create-document dialogs request that Android open at the selected folder. The user still confirms the filename and destination in the system picker.
-- If Android revokes the persisted grant but the encrypted URI remains readable, the next generated-file action asks the user to select a replacement folder. If the encrypted URI cannot be identified safely, FORMA preserves it and uses Android's normal save picker rather than replacing an unknown grant.
+- If Android revokes the persisted grant but the encrypted URI remains readable, the next generated-file action offers a one-time replacement-folder prompt for that revoked reference. Choosing Not now leaves Android's normal save picker available. If the encrypted URI cannot be identified safely, FORMA preserves it and uses Android's normal save picker rather than replacing an unknown grant.
 - Existing files opened for editing continue to save through their existing selected document URI. The default folder is for new files and separate generated/exported copies. The backup restore destination picker also starts at this folder when the provider supports the initial-location hint.
 - FORMA does not move existing files or write an export silently in the background.
 
