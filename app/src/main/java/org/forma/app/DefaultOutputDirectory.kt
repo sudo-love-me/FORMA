@@ -124,7 +124,8 @@ internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
         return false
     }
     return uri.scheme.equals("content", ignoreCase = true) &&
-        !uri.authority.isNullOrBlank()
+        !uri.authority.isNullOrBlank() &&
+        !uri.path.isNullOrBlank()
 }
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {

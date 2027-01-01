@@ -84,6 +84,18 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun createDocumentContractRejectsContentUrisWithoutAPath() {
+        val uriWithoutPath = android.net.Uri.parse("content://example.documents")
+        assertFalse(isValidCreateDocumentResultUri(uriWithoutPath))
+        assertNull(
+            FormaCreateDocumentContract().parseResult(
+                android.app.Activity.RESULT_OK,
+                Intent().setData(uriWithoutPath)
+            )
+        )
+    }
+
+    @Test
     fun createDocumentContractRejectsOversizedAndControlCharacterResultUris() {
         val contract = FormaCreateDocumentContract()
         val oversized = android.net.Uri.parse(
