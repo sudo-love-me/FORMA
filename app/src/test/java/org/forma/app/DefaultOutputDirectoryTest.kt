@@ -5,9 +5,10 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
-    fun defaultOutputFolderIsRequiredBeforeGeneratedFilesCanBeSaved() {
-        assertEquals(true, shouldPromptForDefaultOutputDirectory(false))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true))
+    fun defaultOutputFolderIsRequiredBeforeGeneratedFilesCanBeSavedWhenReferenceIsRecoverable() {
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(false, true))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, false))
     }
 
     @Test
