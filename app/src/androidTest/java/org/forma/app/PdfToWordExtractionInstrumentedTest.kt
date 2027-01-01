@@ -89,6 +89,21 @@ class PdfToWordExtractionInstrumentedTest {
     }
 
     @Test
+    fun rejectsMalformedPdfBeforeParserInvocation() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fixture = File.createTempFile("forma-pdf-to-word-malformed-", ".pdf", context.cacheDir)
+        try {
+            fixture.writeText("This is not a PDF document.")
+            val failure = runCatching {
+                runBlocking { analysePdfForWord(context, Uri.fromFile(fixture)) }
+            }.exceptionOrNull()
+            assertTrue(failure?.message.orEmpty().contains("valid PDF header"))
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
     fun promptsForAndAcceptsPasswordProtectedPdf() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         PDFBoxResourceLoader.init(context)
