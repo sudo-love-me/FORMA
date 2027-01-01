@@ -1839,7 +1839,7 @@ private fun FormaWorkspace(
             onDismissRequest = {
                 showDefaultOutputDirectoryPrompt = false
             },
-            title = { Text("Choose a default save folder?") },
+            title = { Text("Choose FORMA’s output folder") },
             text = {
                 Text(
                     "Choose where FORMA should save new documents and exports. This folder is used as the starting destination for supported save flows. Existing files will not be moved."
@@ -1968,7 +1968,7 @@ private fun FormaWorkspace(
     CompositionLocalProvider(
         LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri,
         LocalFormaRequestDefaultOutputDirectory provides {
-            if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null)) {
+            if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null, defaultOutputDirectoryReferenceIdentifiable)) {
                 showDefaultOutputDirectoryPrompt = true
                 true
             } else {
