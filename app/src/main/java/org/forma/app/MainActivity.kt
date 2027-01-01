@@ -1548,6 +1548,7 @@ private fun FormaWorkspace(
                     }
                     Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
                 } else {
+                    pendingFilesTabOpen = false
                     Toast.makeText(
                         context,
                         "FORMA could not securely save access to this folder. No folder data was changed.",
@@ -1555,6 +1556,8 @@ private fun FormaWorkspace(
                     ).show()
                 }
             }
+        } else {
+            pendingFilesTabOpen = false
         }
     }
 
