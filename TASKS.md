@@ -138,46 +138,38 @@ Emulator results are not physical-device evidence.
 7. Do not merge failing/unverified changes or bypass branch protections.
 8. Keep work on dedicated branches and reconcile against current main before merging.
 
-## Live PR reconciliation — 1 January 2027
+## Live PR reconciliation — 1 January 2027 (refreshed snapshot)
 
-**Current main:** `5698ee5e7cc099a26d50c661311099b81432956f` (merge of PR #94, Research Online search handoff and source inbox). Android CI run [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) passed its build/test/emulator-smoke job on this exact main SHA. The OSV scan, dependency-vulnerability review and GitHub Dependency Review prerequisite were all skipped on this push; none is counted as a pass.
+**Current main baseline:** `5698ee5e7cc099a26d50c661311099b81432956f`, including merged PR #94 (Research Online search handoff and source inbox). Main Android CI [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) passed its build/test/emulator-smoke job on this exact SHA. OSV, dependency-vulnerability review and GitHub Dependency Review were skipped on that push; none is counted as a pass.
 
-### Completed merges since the previous snapshot
+### Current open feature PRs
 
-| PR | Scope | Main commit | Result |
-|---|---|---|---|
-| #94 | Research Online search handoff and source inbox | `5698ee5e7cc099a26d50c661311099b81432956f` | Squash-merged; exact main CI #1969 passed. Research source intake remains local, bounded and user-reviewed. |
+| PR | Scope | Current head | Exact-head CI | Status and remaining gate |
+|---|---|---|---|---|
+| #90 | Guided Study Path and compact Study UX | `8ed0c2e2103401b3055b9821b59f9515a3c30828` | [#2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) in progress; build, tests, lint and APK upload passed; emulator components installation still running | Shared motion policy/provider integrated; duplicate Study observer removed; full-width mode/stage rows; flashcard draft ownership regression fixed. Physical A07/A33 acceptance and combined-tree review with #96 remain. |
+| #93 | Isolated llama.cpp Android prototype | `e296640999f0585ea3f0259bc30f593694cd8aa7` | [#2006](https://github.com/sudo-love-me/FORMA/actions/runs/53140599959) passed | Current-main merge and native cancellation-start race fix verified. ATP-024 A07/A33 model import, inference, cancellation/reload, memory, thermal and stability tests remain. Prototype only; no production runtime/model approval. |
+| #96 | App-wide FORMA motion system | `ef2d671206ed9213ffe8449661ce966ab0502792` | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | Current-main merge preserves PR #94. ATP-033/034 cover compact layout, reduced motion, lifecycle and TalkBack; A07 retest and A33 acceptance remain. Integration with #90/#97 remains. |
+| #97 | Optional SAF default output directory | `49a09c7f153ab56c4c934737112eb21300f0ec99` | [#2012](https://github.com/sudo-love-me/FORMA/actions/runs/53141859647) passed | Current-main merge, guarded folder-picker failure recovery and ATP-036 recorded. Initial #2005 failure was ADB emulator offline; retry attempt 2 passed. A07/A33 SAF provider/grant acceptance and integration with #96 remain. |
+| #98 | FORMA AI Unified Home pilot shell | `bffbaa015f07e607882276f2ff37f0a32fde1570` | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | Research Online/AI destination arbitration and exact artifact traceability verified. ATP-031/026 physical accessibility, font-scale, lifecycle and chooser acceptance remain. Generation stays disabled; no production AI runtime/network path. |
 
-PR #89 and PR #92 remain previously merged as recorded above. PR #94 is no longer an open PR and must not be counted as outstanding work.
-
-### Current open PRs
-
-| PR | Scope | Current head | Base | Latest exact-head CI evidence | Current gate |
-|---|---|---|---|---|---|
-| #90 | Guided Study Path | `ca55545595de2a0d9516d1fa156b2ce2a853d5e4` | Current main integrated | [#1998](https://github.com/sudo-love-me/FORMA/actions/runs/53138125938) passed | Current-main merge and motion-scale correction verified; combined observer consolidation with #96 and physical acceptance remain open. |
-| #93 | Isolated llama.cpp Android prototype | `06182162d97a342bf4c7af2b3ffb9c290ac846af` | Current main integrated | [#2000](https://github.com/sudo-love-me/FORMA/actions/runs/53139075979) running | PR #94 documentation overlaps were combined; GitHub reports mergeable and branch is zero behind. Native cancellation-start race fix and regression tests included. A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance remain open. Prototype only; no production runtime approval. |
-| #96 | Selected FORMA motion system | `57d36ca677175776010dae9578372b637cd30018` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1957](https://github.com/sudo-love-me/FORMA/actions/runs/53122593603) passed on this exact head | GitHub currently reports merge conflict. Overlaps #90 and #97; combined lifecycle, reduced-motion, visual/accessibility and SAF integration review required. |
-| #97 | Optional SAF default output directory | `b2b73b900295dec176e1a926c9f375a7d4bd3f5c` | Current main integrated | [#1996](https://github.com/sudo-love-me/FORMA/actions/runs/53137816135) passed | Overlaps #96 in eleven files; combined-tree verification and A07/A33 SAF provider/grant acceptance remain open. |
-| #98 | FORMA AI Unified Home pilot shell | `09d69294abe89ccd851e0b34388cef6e2e13bc30` | Current main `5698ee5e7cc099a26d50c661311099b81432956f` | [#1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) passed on this exact head | Search chooser status corrected; Research Online/AI destination arbitration integrated. Physical accessibility, theme/font-scale and lifecycle acceptance remains open. Generation remains disabled; no production AI runtime or network path. |
-
-Current exact-head runs #1998 (PR #90), #1996 (PR #97) and #1993 (PR #98) passed build/test/emulator smoke, OSV and dependency-vulnerability review. PR #93's current mainline-integrated head is being verified by run #2000; prior run #1872 applies only to its previous head. PR #96 run #1957 passed on its current head, but the branch still conflicts with main. GitHub Dependency Review prerequisite was skipped and remains an assurance gap. Emulator/CI results are not physical-device acceptance.
+All five feature branches are reconciled with current main. CI passes apply only to the exact heads shown. GitHub Dependency Review was skipped because the repository dependency-graph prerequisite is not enabled; skipped is not a pass. Emulator results do not substitute for physical-device acceptance.
 
 ### Integration and merge gates
 
-- #90/#96: reconcile the overlapping Study Studio files. The guided workspace must consume the shared motion preference/provider rather than retain duplicate content observers. Verify observer cleanup, reduced-motion behavior, Back/navigation state, process recreation and accessibility in the combined tree.
-- #96/#97: reconcile the eleven shared motion/SAF files, including `MainActivity.kt`, export launchers, SAF grant ownership and cancellation/failure paths. Run one CI workflow against the combined candidate and complete A07/A33 provider acceptance.
-- #93: the PR #94 documentation conflict is resolved by a two-parent merge commit preserving both append-only histories; the branch is zero behind current main and run #2000 is in progress. Keep llama.cpp isolated as an evaluation prototype; no production runtime/model approval is implied.
-- #98: exact-head CI #1993 passed after the chooser-status correction. Complete ATP-026/ATP-031 physical acceptance; keep Study/Work context transient, bounded, local-only and excluded from external search.
-- #94 is merged. Its canonical ACTION_SEND/text/plain Research Online intake is now part of main; do not recreate a competing receiver in another PR.
-- GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. The integration can read but cannot change the repository ruleset/dependency-graph settings. Do not bypass required controls or misreport skipped checks.
+- **#90/#96:** Both now use the same `FormaMotion.kt`, `FormaMotionSpecTest`, app-level provider and flashcard draft ownership model. The Study screens still require combined-tree review so Guided Study Path, animated transitions, draft isolation, Back/navigation state and compact layout work together. Verify one settings observer and disposal.
+- **#96/#97:** These branches overlap in 13 files, including `MainActivity.kt`, `FormaSheetsScreen.kt`, document/export flows and SAF stores. Reconcile default-output routing with motion transitions, then run one CI workflow on the combined candidate.
+- **#93:** Isolated prototype; no production runtime/model decision is implied. Physical model import/inference and resource tests remain.
+- **#98:** Pilot shell only. Study/Work context remains bounded, transient and local; external search receives only a user-approved query.
+- **#94:** Already merged. Preserve its canonical `ACTION_SEND`/`text/plain` Research Online intake and destination resolver; do not recreate a competing receiver.
+- **#99:** This live-status documentation PR remains draft. Its previous exact-head CI #2001 passed before this refresh; a new exact-head run is required.
 
 ### Next engineering batch
 
-The next product engineering priority remains **FORMA Sheets data validation and validation UI**, but do not start it while PR #96 still changes `FormaSheetsScreen.kt`. First complete the #90/#96/#97 integration sequence and its exact-head CI/device gates, and finish the independent #98 review. After those overlapping branches are resolved, create a fresh Sheets branch from then-current main. Preserve explicit rejection of unsupported workbook features; do not claim Excel Mobile parity.
+The next product engineering priority remains **FORMA Sheets data validation and validation UI**, but do not start while #96/#97 still change `FormaSheetsScreen.kt` and export integration. First complete the #90/#96 Study integration, #96/#97 SAF integration, exact-head CI and device acceptance. Then create a fresh Sheets branch from the then-current main. Preserve explicit rejection of unsupported workbook features; do not claim Excel Mobile parity.
 
 ### Governance and supply-chain blockers
 
-- Active ruleset #30490710 has no required CI status contexts configured. The current GitHub integration exposes read access but no ruleset-write operation.
+- Active repository ruleset **#30490710** has no required CI status contexts configured. The available GitHub integration can inspect rulesets but cannot modify them.
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is not enabled.
-- Root Gradle buildscript dependency locking and OSV coverage were added in the #93 workstream; retain all lockfiles and drift checks. This does not establish complete SBOM/plugin coverage.
-- These repository-administration settings require owner action through GitHub's repository settings. No branch-protection bypass, ruleset weakening or paid service is authorized.
+- Root Gradle buildscript dependency locking and OSV coverage were added in the #93 workstream; full plugin/buildscript/SBOM coverage remains incomplete.
+- Do not bypass branch protections or merge while required enforcement is absent. Repository-administration changes require owner action through GitHub settings.
