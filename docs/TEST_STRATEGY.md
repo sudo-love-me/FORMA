@@ -34,7 +34,8 @@
 9. For Scan Studio, verify camera permission gating, multi-page capture/review/delete, PDF bounds, cancellation, destination failure, SHA-256 read-back verification and retention of unsaved captures.
 10. For Convert Studio and Page Editing Studio, verify selectable-text-only extraction, TXT/DOCX output validity, page separators, selected-page note placement, bounded input/output and source preservation on cancellation/failure.
 11. For Study Studio, verify encrypted persistence/recovery, timer deadline pause/resume/expiry behavior, Leitner scheduling, accessibility semantics, reduced motion and process-restart boundaries.
-12. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
+12. For the Guided Study Path, verify all six stage actions, direct navigation to the intended method, learner-confirmed progression, completion/restart, progress reset when changing study sets, and continued access to individual method selectors.
+13. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
 
 ## Current physical test devices
 

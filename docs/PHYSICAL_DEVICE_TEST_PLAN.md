@@ -6,7 +6,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**Current Guided Study Path test build (1 January 2027):** PR #90 exact head `a5748f540b9c778fa860f12425be025f82402257`; Android CI [run #1974](https://github.com/sudo-love-me/FORMA/actions/runs/53128274883) passed on this exact SHA. Use the `forma-debug-apk` artifact (ID `18398275170`) from that run. Verify the downloaded APK SHA-256 before installation and record it with the exact commit, device model and Android build. This is a debug acceptance build, not a production-signed release. Guided Study Path physical-device acceptance remains Not Run.
 
 ## 1. Authority and references
 

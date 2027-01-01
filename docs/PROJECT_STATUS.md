@@ -1,7 +1,7 @@
 # FORMA — Current Project Status
 
-**Status date:** 29 December 2026  
-**Current main commit:** `c725fe577946f35e159e0ebab518278821bef85b`  
+**Status date:** 1 January 2027  
+**Current main commit:** `5698ee5e7cc099a26d50c661311099b81432956f`  
 **Latest post-merge main run:** #1226 — passed after PR #77  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
@@ -90,3 +90,15 @@ Samsung Galaxy A33 and Samsung Galaxy A07 acceptance tests remain **Not Run**. C
 ## Legal and distribution boundaries
 
 FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. Nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising, paid service, production signing setup or production release has been initiated or authorized.
+
+
+## PR #90 — Guided Study Path exact-head verification and mainline reconciliation (1 January 2027)
+
+- **Feature branch:** `feature/study-guided-learning-path`.
+- **Pre-sync exact head:** `a5748f540b9c778fa860f12425be025f82402257`.
+- **Android CI:** [run #1974](https://github.com/sudo-love-me/FORMA/actions/runs/53128274883) passed on the exact pre-sync head. Android build/test/emulator smoke, dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph configuration is not enabled; skipped is not passed.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18398275170`; verify APK SHA-256 before device installation.
+- **Implementation:** six-stage guided learning path over existing Study Studio methods; learner-confirmed progression; session-only progress reset by study-set key; no new persistence, permissions, network, AI generation or dependencies. The Study motion settings observer now fails closed and guards registration/disposal failures.
+- **Tests:** stage order, action metadata, one-step progression, idempotent completion and invalid progress boundaries are covered in `StudyStudioCodecTest`.
+- **Integration:** the branch has been synchronized with current main `5698ee5e7cc099a26d50c661311099b81432956f` using a two-parent merge commit, preserving its original history. The only shared file with the mainline Research Online merge was the physical-device test plan; the mainline ATP-030 Research Online procedure was retained, and the Guided Study build header was updated. The PR remains open and draft.
+- **Not established:** the synchronized merge commit has not yet completed exact-head CI. Physical-device acceptance on Galaxy A33 and A07 remains Not Run. PR #90 also shares Study Studio screens with PR #96; the combined motion-provider integration must be reviewed and tested before merge.
