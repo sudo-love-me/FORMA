@@ -2703,7 +2703,17 @@ private fun FormaWorkspace(
                 },
                 onImportDocuments = { if (ensureFileAccess()) importDocuments.launch(arrayOf("*/*")) },
                 hasAllFilesAccess = formaHasAllFilesAccess(context),
-                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
+                onOpenStorageFile = { file ->
+                    if (formaHasAllFilesAccess(context)) {
+                        openSharedStorageFile(context, file)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Device Storage browsing requires the optional All files access setting. You can still use the scoped FORMA folder and Android file picker.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
                 onOpenGallery = { if (ensureFileAccess()) galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
@@ -2743,19 +2753,21 @@ private fun FormaWorkspace(
                     }
                 },
                 onOpenSafFile = { uri, displayName, _ ->
-                    workspaceScope.launch {
-                        try {
-                            val updated = withContext(Dispatchers.IO) {
-                                RecentDocumentStore.rememberRestored(context, uri, displayName)
+                    if (ensureFileAccess()) {
+                        workspaceScope.launch {
+                            try {
+                                val updated = withContext(Dispatchers.IO) {
+                                    RecentDocumentStore.rememberRestored(context, uri, displayName)
+                                }
+                                recentDocuments = updated
+                                openRecentDocument(RecentDocument(uri.toString(), displayName))
+                            } catch (failure: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    failure.message ?: "FORMA could not open this folder item.",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
-                            recentDocuments = updated
-                            openRecentDocument(RecentDocument(uri.toString(), displayName))
-                        } catch (failure: Exception) {
-                            Toast.makeText(
-                                context,
-                                failure.message ?: "FORMA could not open this folder item.",
-                                Toast.LENGTH_LONG
-                            ).show()
                         }
                     }
                 }
@@ -2781,7 +2793,7 @@ private fun FormaWorkspace(
                         }
                     }
                 },
-                onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
+                onSelectFiles = { if (ensureFileAccess()) importDocuments.launch(arrayOf("*/*")) },
                 defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
                 defaultOutputDirectoryStored = defaultOutputDirectoryStored,
                 defaultOutputDirectoryReferenceIdentifiable = defaultOutputDirectoryReferenceIdentifiable,
