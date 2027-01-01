@@ -102,6 +102,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
 
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var annotation by rememberSaveable(tool) { mutableStateOf("") }
     var conversionTarget by rememberSaveable(tool) { mutableStateOf(ConversionTarget.WORD) }
@@ -179,9 +180,9 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                         pendingOutput = result
                         status = "Ready to save. Choose a destination."
                         when (result.mimeType) {
-                            "application/pdf" -> savePdf.launch(FormaCreateDocumentRequest("application/pdf", result.fileName, defaultOutputDirectory))
-                            "text/plain" -> saveText.launch(FormaCreateDocumentRequest("text/plain", result.fileName, defaultOutputDirectory))
-                            else -> saveWord.launch(FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", result.fileName, defaultOutputDirectory))
+                            "application/pdf" -> launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", result.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
+                            "text/plain" -> launchFormaCreateDocument(saveText, FormaCreateDocumentRequest("text/plain", result.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
+                            else -> launchFormaCreateDocument(saveWord, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", result.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -258,7 +259,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                             ) { Text("Use signature") }
                             OutlinedButton(
                                 enabled = signaturePng != null,
-                                onClick = { saveSignature.launch(FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory)) }
+                                onClick = { launchFormaCreateDocument(saveSignature, FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }
                             ) { Text("Save signature") }
                             TextButton(onClick = { loadSignature.launch(arrayOf("image/png")) }) {
                                 Text("Load saved")
@@ -328,7 +329,7 @@ internal fun FormaDocumentToolScreen(tool: FormaDocumentTool, onClose: () -> Uni
                                         }
                                         pendingOutput = ToolOutput(output, "application/pdf", "FORMA-signed-copy.pdf")
                                         status = "Signature placed. Choose where to save the signed PDF."
-                                        savePdf.launch(FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory))
+                                        launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
