@@ -666,7 +666,7 @@ private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: 
         try {
             bitmap = loadImagePreview(context, uri)
         } catch (failure: Exception) {
-            error = failure.message ?: "FORMA could not display this image."
+            error = "FORMA could not display this image."
             canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             loading = false
@@ -816,7 +816,7 @@ private fun PdfReaderScreen(
             pageInput = (pageIndex + 1).toString()
         } catch (error: Exception) {
             pageBitmap = null
-            errorMessage = error.message ?: "FORMA could not render this PDF page."
+            errorMessage = "FORMA could not render this PDF page."
             canReselect = isRecoverableDocumentAccessFailure(error)
         } finally {
             isLoading = false
@@ -1212,7 +1212,7 @@ private fun FormaWorkspace(
                     docxEditing = false
                     Toast.makeText(context, "Word document saved and verified.", Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
-                    val detail = failure.message ?: "Choose another location and try again."
+                    val detail = "Choose another location and try again."
                     docxSaveStatus = "Word copy wasn't saved or verified. Your edits remain open. $detail"
                     Log.w("FormaDocx", "DOCX export failed: " + failure.javaClass.simpleName)
                     Toast.makeText(
@@ -1244,7 +1244,7 @@ private fun FormaWorkspace(
                     csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
+                    val detail = "The storage provider could not write the file."
                     Toast.makeText(
                         context,
                         "CSV wasn't saved. Your edits are still open. $detail",
@@ -1298,7 +1298,7 @@ private fun FormaWorkspace(
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
                     Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
-                        (failure.message ?: "Storage provider error."), Toast.LENGTH_LONG).show()
+                        ("Storage provider error."), Toast.LENGTH_LONG).show()
                 } finally {
                     pendingXlsxBytes = null
                     pendingWorkbookId = null
@@ -1326,7 +1326,7 @@ private fun FormaWorkspace(
                     isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
-                    val detail = failure.message ?: "The storage provider could not write the file."
+                    val detail = "The storage provider could not write the file."
                     Toast.makeText(
                         context,
                         "Export failed. Your slides are still here. $detail",
@@ -1356,7 +1356,7 @@ private fun FormaWorkspace(
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
             } catch (failure: Exception) {
-                val detail = failure.message ?: "The storage provider could not write the file."
+                val detail = "The storage provider could not write the file."
                 textNoteSaveStatus = "Text note wasn't saved. Your draft is still available. $detail"
                 Toast.makeText(
                     context,
@@ -1406,7 +1406,7 @@ private fun FormaWorkspace(
                         isCreatingSheets = true
                     } catch (failure: Exception) {
                         Toast.makeText(context, "Workbook could not be safely opened: " +
-                            (failure.message ?: "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
+                            ("Unsupported XLSX file."), Toast.LENGTH_LONG).show()
                     }
                 }
             } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
@@ -1444,7 +1444,7 @@ private fun FormaWorkspace(
                 } catch (error: Exception) {
                     Toast.makeText(
                         context,
-                        error.message ?: "FORMA could not read this text file.",
+                        "FORMA could not read this text file.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1471,7 +1471,7 @@ private fun FormaWorkspace(
             } catch (failure: Exception) {
                 Toast.makeText(
                     context,
-                    failure.message ?: "FORMA could not import the selected files.",
+                    "FORMA could not import the selected files.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1498,7 +1498,7 @@ private fun FormaWorkspace(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
-                Toast.makeText(context, "FORMA could not open the Android share menu: " + (failure.message ?: "Try another file."), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "FORMA could not open the Android share menu: " + ("Try another file."), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1571,7 +1571,7 @@ private fun FormaWorkspace(
             } else {
                 Toast.makeText(
                     context,
-                    failure.message ?: "FORMA could not open this file.",
+                    "FORMA could not open this file.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -1606,7 +1606,7 @@ private fun FormaWorkspace(
             Log.w("FormaExternalOpen", "External file open failed: " + failure.javaClass.simpleName)
             Toast.makeText(
                 context,
-                failure.message ?: "FORMA could not open the selected file.",
+                "FORMA could not open the selected file.",
                 Toast.LENGTH_LONG
             ).show()
         } finally {
@@ -1690,7 +1690,7 @@ private fun FormaWorkspace(
                     }
                 } catch (failure: Exception) {
                     Log.w("FormaExternalOpen", "Selected file action failed: " + failure.javaClass.simpleName)
-                    Toast.makeText(context, failure.message ?: "FORMA could not open this file.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "FORMA could not open this file.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1890,7 +1890,7 @@ private fun FormaWorkspace(
                 }
             } catch (failure: Exception) {
                 Toast.makeText(context, "Workbook could not be safely opened: " +
-                    (failure.message ?: "Unsupported workbook file."), Toast.LENGTH_LONG).show()
+                    ("Unsupported workbook file."), Toast.LENGTH_LONG).show()
                 recentDocuments = withContext(Dispatchers.IO) { RecentDocumentStore.load(context) }
             }
         }
@@ -2190,7 +2190,7 @@ private fun FormaWorkspace(
                                 Toast.makeText(
                                     context,
                                     "Encrypted workbook recovery failed. The recovery copy was retained. " +
-                                        (failure.message ?: "Unsupported workbook data."),
+                                        ("Unsupported workbook data."),
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -2236,7 +2236,7 @@ private fun FormaWorkspace(
                             saveXlsx.launch(workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx")
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
-                                (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
+                                ("Unsupported workbook content."), Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -2322,7 +2322,7 @@ private fun FormaWorkspace(
                             docxSaveStatus = "Choose a location to save the Word copy."
                             saveDocx.launch("$baseName-edited.docx")
                         } catch (failure: Exception) {
-                            val detail = failure.message ?: "FORMA could not prepare this Word copy."
+                            val detail = "FORMA could not prepare this Word copy."
                             docxSaveStatus = "Word copy could not be prepared. Your edits remain open. $detail"
                             Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
                         }
@@ -2399,7 +2399,7 @@ private fun FormaWorkspace(
                             Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                             isCreatingNote = false
                         } catch (failure: Exception) {
-                            val detail = failure.message ?: "Please try Save as."
+                            val detail = "Please try Save as."
                             textNoteSaveStatus = "Couldn't save changes. Your draft is safe. $detail"
                             Toast.makeText(context, "Couldn't save changes. Your draft is safe. $detail", Toast.LENGTH_LONG).show()
                         }
@@ -2679,7 +2679,7 @@ private fun FormaWorkspace(
                         } catch (failure: Exception) {
                             Toast.makeText(
                                 context,
-                                failure.message ?: "FORMA could not open this folder item.",
+                                "FORMA could not open this folder item.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
