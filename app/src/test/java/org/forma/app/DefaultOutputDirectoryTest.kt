@@ -5,6 +5,14 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
+    fun defaultOutputFolderPromptOccursOnlyOnFirstExplicitExportWithoutAConfiguredFolder() {
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(false, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, true))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true))
+    }
+
+    @Test
     fun persistedGrantAcquisitionRequestsOnlyMissingFlags() {
         val required = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
             android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
