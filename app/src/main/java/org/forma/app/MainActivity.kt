@@ -1977,7 +1977,7 @@ private fun FormaWorkspace(
     CompositionLocalProvider(
         LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri,
         LocalFormaRequestDefaultOutputDirectory provides {
-            if (!workspacePreferences.getBoolean("default_output_directory_prompted", false)) {
+            if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null, workspacePreferences.getBoolean("default_output_directory_prompted", false))) {
                 showDefaultOutputDirectoryPrompt = true
                 true
             } else {
