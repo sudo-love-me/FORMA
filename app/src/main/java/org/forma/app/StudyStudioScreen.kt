@@ -2,7 +2,6 @@ package org.forma.app
 
 import android.content.Context
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -426,7 +425,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         } else {
                             androidx.compose.animation.EnterTransition.None togetherWith
                                 androidx.compose.animation.ExitTransition.None
-                        }.using(sizeTransform = null)
+                        }
                     },
                     label = "study-set-library-detail",
                     contentAlignment = Alignment.TopStart
