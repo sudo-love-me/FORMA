@@ -139,6 +139,113 @@ The founder cancelled Research Online and general web-search integration while d
 - **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
 - **PR state:** open, draft and unmerged; `main` unchanged.
 
+## Draft PR #93 — isolated local llama.cpp runtime evaluation
+
+- **Latest verified PR head:** `d6ce59cfaa915d554695c1baaf3f252dc99ab75e` on `ai/llama-android-prototype`; PR #93 remains open, draft and unmerged.
+- **Exact-head workflow:** [Android CI run #1543](https://github.com/sudo-love-me/FORMA/actions/runs/52683263969), completed successfully for the exact latest head.
+- **Automated evidence:** locked dependency verification, Android build, JVM self-tests (including `:prototype-core:verifyDeviceClockContext`), Android lint, emulator boot, instrumentation tests, emulator install/launch, and actual offline llama.cpp inference passed. OSV dependency scan and dependency vulnerability review passed. The optional Dependency Review prerequisite was skipped because the repository prerequisite is not enabled; it is not counted as a pass.
+- **Debug APK artifact:** `forma-debug-apk`, artifact ID `18212824767`, produced by run #1543. Artifact ZIP SHA-256: `62bccccde04153c0a4ad21e9219fdd0dbb8789b3b29bf4acd72a735e9e6b63da`. Extracted prototype APK: `prototype-android/build/outputs/apk/debug/prototype-android-debug.apk`; SHA-256: `8a2d6d64d8c3bfb3d0e0db72fc5a7b20369d835848abb3de02b8d6e9dcfe1d8d`. The artifact also contains the separate FORMA app debug APK; use the prototype APK for ATP-024. Debug builds are not production-signed.
+- **Pinned model fixture:** Qwen3 0.6B Q4_K_M from Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`; expected SHA-256 `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. CI downloads and verifies the fixture; it is not committed or packaged in the APK.
+- **Physical-device status:** Galaxy A07 — Not Run; Galaxy A33 — Not Run. ATP-024 requires physical-device evaluation; emulator success is not physical-device acceptance.
+- **Scope:** isolated local runtime evaluation only. No production runtime/model selection, distribution approval, production integration, or change to `main`.
+
+
+## PR #93 — include isolated prototype dependencies in OSV coverage
+
+- **Finding:** The OSV job previously scanned only `app/gradle.lockfile`, while PR #93 also introduces the isolated `prototype-android/gradle.lockfile`. The prototype's locked Android dependencies were therefore outside the reported OSV scan.
+- **Correction:** The workflow now passes both lockfiles explicitly to OSV-Scanner. Its documented CLI supports repeated `--lockfile` arguments.
+- **Verification:** This correction is committed on the existing PR #93 branch. Exact-head Android CI and OSV scan are pending for the new commit; prior green runs do not verify this correction.
+- **Scope:** No dependency versions, production application dependencies, model/runtime integration, or Android permissions were changed.
+
+
+## PR #93 — broaden OSV scanning to both Gradle lockfiles
+
+- **Finding:** The prior OSV job scanned only `app/gradle.lockfile`; the isolated Android prototype also has `prototype-android/gradle.lockfile`.
+- **Correction:** The OSV job now passes both lockfiles explicitly using repeated `--lockfile` arguments, supported by the OSV-Scanner v2 source-scanning CLI.
+- **Implementation commit:** `26464bed9ae3194dfd46bb88f83ee0e39caa84e5`.
+- **Verification:** Exact-head Android CI and OSV results are pending for this documentation follow-up commit. Earlier green runs do not verify this expanded scan scope.
+- **Remaining limitation:** Gradle plugin/buildscript dependency graphs and non-lockfile build inputs are not thereby proven covered.
+
+
+## PR #93 — current exact-head verification
+
+- **Verified head:** `fe3c44f86bdd83b424d877c1bf6a824b8434d130`.
+- **Android CI:** [run #1603](https://github.com/sudo-love-me/FORMA/actions/runs/52870743044) passed on this exact head. Build, JVM tests, lint, emulator instrumentation/install/launch, offline inference smoke, OSV scan and dependency vulnerability review passed.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+- **Physical-device status:** Galaxy A07/A33 local model import, inference, cancellation, memory, thermal and stability evaluation remain not run. Emulator inference is not target-device acceptance.
+- **Governance:** PR remains open/draft/unmerged; production runtime/model selection and integration remain unapproved.
+
+
+## PR #93 — isolated local AI prototype exact-head verification
+
+- **Verified head:** `f56c1b79d75c8e06065b56ef20485143b81a3e25` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1749](https://github.com/sudo-love-me/FORMA/actions/runs/52970445031) passed on this exact head.
+- **Result:** Offline llama.cpp prototype build, JVM tests, Android lint, emulator instrumentation/inference smoke test, dependency vulnerability review and OSV scan passed. The optional Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled. Physical Galaxy A07/A33 model import, inference, cancellation, memory, thermal and stability acceptance remains pending; production AI is not approved.
+- **Governance:** PR #93 remains open and draft. This evidence does not authorize merge or modify `main`.
+
+
+## PR #93 — latest documentation-inclusive exact-head verification
+
+- **Verified head:** `70a092250a31189d0aab0d6edd708d0af1e7e18d` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1760](https://github.com/sudo-love-me/FORMA/actions/runs/52979335294) passed on this exact head, including locked dependency verification, Android build, JVM tests, lint, emulator instrumentation/install/launch, dependency vulnerability review and OSV scan. The run also completed the pinned, checksum-verified offline llama.cpp inference smoke test.
+- **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Outstanding:** physical Galaxy A07/A33 runtime acceptance remains pending.
+- **Governance:** PR remains open and draft; no merge or change to `main`.
+
+
+## PR #93 — local llama.cpp native lifecycle correction exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `621af5ab28f96ba8d99d4df86bc6e05463e1514a`.
+- **Android CI:** [run #1836](https://github.com/sudo-love-me/FORMA/actions/runs/53000537469) passed on this exact head.
+- **Passed:** strict dependency verification, Android and prototype module builds, JVM tests (including the executor submission/close ordering regression), lint, emulator instrumentation, prototype install/launch smoke, diagnostic artifact upload and isolated real offline llama.cpp inference smoke.
+- **Security checks:** dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite remained skipped because the repository dependency-graph prerequisite is not enabled.
+- **Code review corrections:** native-operation submission and cancellation reset are atomic with respect to `close()` under the shared lifecycle lock; a single-thread executor serializes native destruction after submitted work. Model load admission rejects duplicate load attempts while READY/GENERATING.
+- **Not established:** Galaxy A07/A33 physical-device model import, memory/thermal, sustained inference, cancellation/reload and stability acceptance. Emulator inference is not device acceptance.
+- **PR state:** open, draft and unmerged; `main` unchanged.
+
+
+## PR #93 — Gradle verification-metadata scan assessment (1 January 2027)
+
+- **Initial hypothesis:** Adding `gradle/verification-metadata.xml` to OSV scanning might extend coverage to Gradle plugin/build-tool artifacts not present in the app lockfile.
+- **Observed result:** OSV-Scanner v2.8.1 parsed 430 components from the verification metadata and reported 10 advisories, including versions older than the currently declared AGP/Kotlin plugin versions and versions already constrained to patched levels in the active build. The verification metadata is cumulative and can retain artifacts from earlier resolution states; it is therefore not a reliable current resolved-dependency inventory by itself.
+- **Correction:** The experimental metadata input was removed from the OSV job. The job continues to scan the two actual Gradle lockfiles: `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. Do not suppress the reported advisories or treat the historical metadata findings as confirmed active vulnerabilities without proving the versions are selected in a current configuration.
+- **Experimental workflow commit:** `4f58e557567e1b7bb28b968eb80581f49897c2de` (superseded; failed OSV because the metadata input reported historical vulnerable versions).
+- **Corrective workflow commit:** `32e41870e6606f78ca03e8e25bb923ed7a46d040` on `ai/llama-android-prototype`.
+- **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependency coverage still needs a generated lockfile or SBOM tied to the actual build resolution. `gradle/verification-metadata.xml` must not be used as a substitute unless stale entries can be excluded based on verified current resolution.
+- **Verification:** A fresh exact-head Android CI/OSV run is required for the corrective workflow commit. The experimental scan failure is retained as evidence; earlier green runs do not verify the correction.
+- **Scope:** CI/security-only. No application code, dependency versions, model artifacts, runtime selection, permissions, or production AI behavior changed.
+
+
+## PR #93 — corrected OSV lockfile scope exact-head verification (1 January 2027)
+
+- **Exact PR head:** `9d21c723b797b3a485ccbaa003577c8a133b0f52` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1854](https://github.com/sudo-love-me/FORMA/actions/runs/53074380931) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android/prototype builds, JVM tests, lint, emulator instrumentation, FORMA install/launch, isolated offline llama.cpp inference, dependency vulnerability review, and OSV scanning of both `app/gradle.lockfile` and `prototype-android/gradle.lockfile`.
+- **Dependency Review limitation:** the optional GitHub Dependency Review prerequisite remained skipped because the repository dependency-graph prerequisite is not enabled; it is not counted as a pass.
+- **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependencies are not yet represented by a generated, source-controlled `buildscript-gradle.lockfile`. The previous experiment using cumulative `gradle/verification-metadata.xml` was reverted because it surfaced historical versions that were not proven to be currently resolved. Do not claim comprehensive dependency coverage.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain not run.
+- **Governance:** PR #93 remains open and draft; no merge or change to `main`. Production runtime/model selection and integration remain unapproved.
+
+## PR #93 — generated Gradle buildscript dependency scan exact-head verification (1 January 2027)
+
+- **Exact PR head:** `a8c3fb86c14480b98be5e8f755d8df416a7041ef` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1861](https://github.com/sudo-love-me/FORMA/actions/runs/53078280944) completed successfully on this exact head.
+- **Passed:** strict dependency verification, Android and prototype builds, JVM tests, Android lint, emulator instrumentation, FORMA install/launch, isolated real offline llama.cpp inference, dependency vulnerability review, and OSV scanning of `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the Gradle-generated `buildscript-gradle.lockfile`.
+- **Generated lockfile artifact:** `forma-buildscript-gradle-lockfile`, artifact ID `18376662227`, SHA-256 `75ff2e2b948d50d5d9b5b0c034bd159eb065948f9fe7ec53136c53a9e994b2fc`. The artifact is tied to this run and expires after seven days. It is generated during CI; it is not currently committed to source control. This provides current-resolution scan coverage for this workflow run but does not yet provide a checked-in buildscript lockfile for reproducible local verification.
+- **Dependency Review limitation:** the optional GitHub Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain not run. Emulator inference is not physical-device acceptance.
+- **Governance:** PR #93 remains open and draft. No production runtime/model selection, production integration, merge, or change to `main` is authorized by this verification.
+
+## PR #93 — committed Gradle buildscript lockfile exact-head verification (1 January 2027)
+
+- **Exact PR head:** `16f3efde65806b384cf4f890a3a893b53df498b6` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1868](https://github.com/sudo-love-me/FORMA/actions/runs/53080735720) completed successfully on this exact head.
+- **Passed:** source-controlled `buildscript-gradle.lockfile` was non-empty and matched the lockfile regenerated by `./gradlew --no-daemon --write-locks buildEnvironment`; CI failed on mismatch and printed a diff. Android and prototype builds, locked dependency verification, JVM tests, Android lint, emulator instrumentation, FORMA install/launch, isolated real offline llama.cpp inference, dependency vulnerability review, and OSV scanning of all three lockfiles passed.
+- **Lockfile evidence:** 119 resolved dependency entries; file SHA-256 `62836686b8ea62ff4e80a506539da244eddfe21263b5a02083b1568392dbe79d`. This supersedes the prior generated-artifact-only state documented above.
+- **Dependency Review limitation:** optional GitHub Dependency Review prerequisite remained skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain outstanding. Emulator inference is not physical-device acceptance.
+- **Governance:** PR #93 remains open and draft; no production runtime/model selection, production integration, merge, or change to `main` is authorized by this verification.
+
 
 ## PR #94 — Research Online bounded Sharesheet receiver exact-head verification (1 January 2027)
 
