@@ -1838,23 +1838,17 @@ private fun FormaWorkspace(
         AlertDialog(
             onDismissRequest = {
                 showDefaultOutputDirectoryPrompt = false
-                workspacePreferences.edit()
-                    .putBoolean("default_output_directory_prompted", true)
-                    .apply()
             },
             title = { Text("Choose a default save folder?") },
             text = {
                 Text(
-                    "FORMA can remember a folder for new documents and exports. Supported Android save dialogs will open there when possible. You will still confirm each file name and save. Existing files will not be moved."
+                    "Choose where FORMA should save new documents and exports. This folder is used as the starting destination for supported save flows. Existing files will not be moved."
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
-                        workspacePreferences.edit()
-                            .putBoolean("default_output_directory_prompted", true)
-                            .apply()
                         chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
                     }
                 ) { Text("Choose folder") }
@@ -1863,11 +1857,8 @@ private fun FormaWorkspace(
                 TextButton(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
-                        workspacePreferences.edit()
-                            .putBoolean("default_output_directory_prompted", true)
-                            .apply()
                     }
-                ) { Text("Not now") }
+                ) { Text("Cancel export") }
             }
         )
     }
@@ -1977,7 +1968,7 @@ private fun FormaWorkspace(
     CompositionLocalProvider(
         LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri,
         LocalFormaRequestDefaultOutputDirectory provides {
-            if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null, workspacePreferences.getBoolean("default_output_directory_prompted", false))) {
+            if (shouldPromptForDefaultOutputDirectory(defaultOutputDirectoryUri != null)) {
                 showDefaultOutputDirectoryPrompt = true
                 true
             } else {
