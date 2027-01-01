@@ -120,6 +120,40 @@ class PdfToWordExtractionInstrumentedTest {
         }
     }
 
+    @Test
+    fun savesAndReadBackVerifiesGeneratedDocxBytes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val destination = File.createTempFile("forma-pdf-to-word-export-", ".docx", context.cacheDir)
+        try {
+            val expected = createPdfToWordDocx(
+                listOf("DOCX export integrity fixture", "Second page"),
+                keepPageBreaks = true
+            )
+            saveAndVerifyConvertStudioOutput(context, Uri.fromFile(destination), expected)
+
+            val actual = destination.readBytes()
+            assertTrue(actual.contentEquals(expected))
+            java.util.zip.ZipInputStream(destination.inputStream()).use { zip ->
+                val names = mutableSetOf<String>()
+                var documentXml = ""
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    names += entry.name
+                    if (entry.name == "word/document.xml") {
+                        documentXml = zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                    zip.closeEntry()
+                }
+                assertTrue(names.contains("[Content_Types].xml"))
+                assertTrue(names.contains("_rels/.rels"))
+                assertTrue(names.contains("word/document.xml"))
+                assertTrue(documentXml.contains("DOCX export integrity fixture"))
+            }
+        } finally {
+            destination.delete()
+        }
+    }
+
     private fun addTextPage(document: PDDocument, text: String) {
         val page = PDPage()
         document.addPage(page)
