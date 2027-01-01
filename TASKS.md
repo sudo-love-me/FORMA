@@ -40,6 +40,15 @@
 
 The ruleset already has zero required approvals, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. Only the required CI contexts remain unconfigured. The connected GitHub integration can read rulesets but does not expose a ruleset-write operation.
 
+## P1 — PDF-to-Word, Study Studio and default FORMA output directory (active priority)
+
+- [ ] Verify PDF selection and analysis through the actual Convert Studio entry point, including generic-MIME providers, malformed, encrypted, scanned and oversized PDFs.
+- [ ] Verify generated DOCX package integrity and export/read-back behavior; preserve source files on cancellation or provider failure.
+- [ ] Verify Study Studio library/detail transitions, Light Mode contrast, study-set creation, notes, flashcards and encrypted persistence.
+- [ ] Verify the first default-output-folder prompt occurs only after an explicit export action, not on Files navigation; verify SAF grant restoration, revocation, cancellation and export fallback.
+- [ ] Run exact-head Android CI on PR #96 and PR #97 and reconcile overlapping source files before any merge consideration.
+- [ ] Complete physical-device acceptance on Galaxy A07/A33; emulator success does not replace provider/device testing.
+
 ## P1 — SAF folder browser
 
 - [x] Merge read-only SAF folder browsing in PR #70.
