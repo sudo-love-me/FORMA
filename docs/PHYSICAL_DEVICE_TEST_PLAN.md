@@ -505,7 +505,7 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
-### ATP-030 — Files Grid and Study Studio compact visual layout
+### ATP-033 — Files Grid and Study Studio compact visual layout
 
 **Traceability:** FRM-003, FRM-004, FRM-040
 
