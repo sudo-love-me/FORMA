@@ -28,7 +28,7 @@ The following exact-head CI records are historical evidence for the listed PRs, 
 
 | PR | Scope | Exact-head CI evidence | Status |
 |---|---|---|---|
-| #60 | Android CI dependency/security hardening | [#1012](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000) | Historical pass recorded in verification baseline |
+| #60 | Android CI dependency/security hardening | run #1012 | Historical pass recorded in verification baseline |
 | #62 | Encrypted asynchronous editor drafts | #1135 | Historical pass |
 | #63 | PDF preview resource bounds | #1062 | Historical pass |
 | #66 | CSV hardening and draft recovery | #1143 | Historical pass |
@@ -40,11 +40,11 @@ The following exact-head CI records are historical evidence for the listed PRs, 
 | #75 | Password-protected PDF signing | #1211 | Historical pass |
 | #76 | PDF password visibility controls | #1216 | Historical pass |
 | #77 | Signature font and password auto-hide hardening | #1225 | Historical pass |
-| #87 | Scan, Convert, Page Editing and Study Studio foundations | [#1414](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000) | Merged; physical acceptance remains incomplete |
-| #89 | Consolidated governance/source baseline | [#1773](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000) | Merged |
-| #91 | Local AI and controlled online retrieval architecture | [#1789](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000) | Merged; production AI remains unapproved |
-| #92 | Offline local-AI benchmark harness | [#1775](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000) | Merged |
-| #94 | Research Online search handoff and source inbox | [#1885](https://github.com/sudo-love-me/FORMA/actions/runs/53100000000); main [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) | Squash-merged; canonical `ACTION_SEND`/`text/plain` intake is on main |
+| #87 | Scan, Convert, Page Editing and Study Studio foundations | run #1414 | Merged; physical acceptance remains incomplete |
+| #89 | Consolidated governance/source baseline | run #1773 | Merged |
+| #91 | Local AI and controlled online retrieval architecture | run #1789 | Merged; production AI remains unapproved |
+| #92 | Offline local-AI benchmark harness | run #1775 | Merged |
+| #94 | Research Online search handoff and source inbox | run #1885; main [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) | Squash-merged; canonical `ACTION_SEND`/`text/plain` intake is on main |
 
 Older run IDs #1012–#1225 are retained from the consolidated assurance record. Links for those historical runs should be resolved from the repository Actions history before being used as external evidence; they are not current-head verification.
 
