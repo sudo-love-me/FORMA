@@ -47,11 +47,20 @@ internal object FormaCollectionStore {
             }
         }
 
-    internal fun hasReferenceToDocument(context: Context, uriValue: String): Boolean? =
-        synchronized(lock) {
-            val collections = read(context) ?: return null
-            collections.any { collection -> uriValue in collection.documentUris }
+    internal fun referencesToDocuments(
+        context: Context,
+        uriValues: Set<String>
+    ): Set<String>? = synchronized(lock) {
+        if (uriValues.isEmpty()) return emptySet()
+        val collections = read(context) ?: return null
+        val references = LinkedHashSet<String>()
+        collections.forEach { collection ->
+            collection.documentUris.forEach { uri ->
+                if (uri in uriValues) references.add(uri)
+            }
         }
+        references
+    }
 
     /**
      * Returns null when encrypted data exists but cannot be authenticated or parsed.
