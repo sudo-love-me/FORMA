@@ -439,9 +439,12 @@ object RecentDocumentStore {
         context: Context,
         selectedUris: List<Uri>
     ): RecentDocumentImportResult {
-        val uniqueUris = selectedUris.distinctBy { it.toString() }
-        val batch = uniqueUris.take(maximumRecentDocuments)
-        var failedCount = uniqueUris.size - batch.size
+        // Bound both the processed selection and deduplication set. The Android picker
+        // has already materialized its result list, but FORMA must not create another
+        // unbounded collection from provider-controlled selection counts.
+        val limitedSelection = selectedUris.take(maximumRecentDocuments)
+        val batch = limitedSelection.distinctBy { it.toString() }
+        var failedCount = selectedUris.size - limitedSelection.size
         if (batch.isEmpty()) {
             return RecentDocumentImportResult(load(context), 0, failedCount)
         }
