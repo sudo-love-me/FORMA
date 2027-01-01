@@ -276,3 +276,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #93 — current-main reconciliation and native cancellation gate exact-head verification (1 January 2027)
+
+- **Exact PR head:** `06182162d97a342bf4c7af2b3ffb9c290ac846af` on `ai/llama-android-prototype`; merge parents are current main `5698ee5e7cc099a26d50c661311099b81432956f` and prior PR head `253922aed8c43733addfe9d4a351fdb02c9d5210`.
+- **Android CI:** [run #2000](https://github.com/sudo-love-me/FORMA/actions/runs/53139075979) completed successfully on this exact head.
+- **Passed:** strict dependency verification, Android and prototype builds, JVM/self-tests (including the new NativeCancellationGate race regression cases), Android lint, emulator instrumentation, FORMA install/launch, isolated offline llama.cpp inference, dependency-vulnerability review and OSV scanning of the source-controlled lockfiles.
+- **Skipped:** GitHub Dependency Review prerequisite because the repository dependency-graph prerequisite is not enabled; skipped is not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, artifact ID `18401482452`, available until 15 January 2027. Use `prototype-android-debug.apk` for ATP-024, not the separate FORMA app APK. Debug build only; not production-signed.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain Not Run. Emulator inference is not physical-device acceptance.
+- **Governance:** PR #93 remains open/draft; no production runtime/model selection or production integration is approved.
