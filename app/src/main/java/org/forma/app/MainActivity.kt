@@ -1103,21 +1103,21 @@ private fun FormaWorkspace(
                         }
 
                         if (formaHasAllFilesAccess(context)) {
-                        fileAccessChoice = "all_files"
-                        workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
-                    } else if (
-                        workspacePreferences.getString("file_access_choice", latestFileAccessChoice) == "all_files_pending"
-                    ) {
-                        fileAccessChoice = "denied"
-                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
-                    }
+                            fileAccessChoice = "all_files"
+                            workspacePreferences.edit().putString("file_access_choice", "all_files").apply()
+                        } else if (
+                            workspacePreferences.getString("file_access_choice", latestFileAccessChoice) == "all_files_pending"
+                        ) {
+                            fileAccessChoice = "denied"
+                            workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                        }
 
-                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.load(context)
-                    }
-                    defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.hasStoredReference(context)
-                    }
+                        defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                            DefaultOutputDirectoryStore.load(context)
+                        }
+                        defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
+                            DefaultOutputDirectoryStore.hasStoredReference(context)
+                        }
                         defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
                             DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
                         }
