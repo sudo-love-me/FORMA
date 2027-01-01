@@ -21,8 +21,8 @@ internal fun isValidCreateDocumentMimeType(value: String): Boolean =
 internal fun missingPersistableGrantFlags(existingFlags: Int, requiredFlags: Int): Int =
     requiredFlags and existingFlags.inv()
 
-internal fun shouldPromptForDefaultOutputDirectory(hasDefaultDirectory: Boolean, alreadyPrompted: Boolean): Boolean =
-    !hasDefaultDirectory && !alreadyPrompted
+internal fun shouldPromptForDefaultOutputDirectory(hasDefaultDirectory: Boolean): Boolean =
+    !hasDefaultDirectory
 
 internal fun canModifyStoredDefaultOutputReference(
     hasStoredReference: Boolean,
