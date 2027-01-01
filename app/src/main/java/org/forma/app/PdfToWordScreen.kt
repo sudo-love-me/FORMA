@@ -74,6 +74,7 @@ internal fun PdfToWordScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceName by remember { mutableStateOf<String?>(null) }
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
@@ -352,7 +353,7 @@ internal fun PdfToWordScreen(
             }
 
             if (pendingDocx != null && !busy) {
-                TextButton(onClick = { saveDocx.launch(FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory)) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save Word document again")
                 }
             }
@@ -369,7 +370,7 @@ internal fun PdfToWordScreen(
                             }
                             pendingDocx = output
                             status = "Word document created. Choose where to save it."
-                            saveDocx.launch(FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory))
+                            launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Log.w(PDF_TO_WORD_LOG_TAG, "DOCX generation failed: " + failure.javaClass.simpleName)
                             status = pdfToWordSafeError(failure)
