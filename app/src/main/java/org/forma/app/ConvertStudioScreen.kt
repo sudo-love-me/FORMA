@@ -345,10 +345,16 @@ internal fun ConvertStudioScreen(
                 TextButton(
                     enabled = passwordInput.isNotEmpty() && !busy,
                     onClick = {
-                        val uri = selectedPdfUri
+                        val uri = selectedPdfUri?.let { value ->
+                            runCatching { Uri.parse(value) }.getOrNull()
+                        }
                         val enteredPassword = passwordInput
                         passwordVisible = false
                         if (uri != null) analyseSelectedPdf(uri, enteredPassword)
+                        else {
+                            passwordPromptOpen = false
+                            status = "The selected PDF reference is invalid. Choose the file again."
+                        }
                     }
                 ) { Text("Unlock PDF") }
             },
