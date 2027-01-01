@@ -235,9 +235,9 @@ internal fun ConvertStudioScreen(
                         if (defaultOutputDirectory == null && requestDefaultOutputDirectory?.invoke() == true) {
                             status = "Choose FORMA's default output folder, then tap Save separate copy again."
                         } else if (readyOutput.mimeType == DOCX_MIME) {
-                            saveWord.launch(FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory))
+                            launchFormaCreateDocument(saveWord, FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } else {
-                            saveText.launch(FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory))
+                            launchFormaCreateDocument(saveText, FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Save separate copy") }
                 }
