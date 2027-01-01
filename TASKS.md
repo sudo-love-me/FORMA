@@ -140,7 +140,7 @@ Emulator results are not physical-device evidence.
 
 ## Live PR reconciliation — 1 January 2027
 
-**Current main:** `5698ee5e7cc099a26d50c661311099b81432956f` (merge of PR #94, Research Online search handoff and source inbox). Android CI run [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) passed on this exact main SHA. The optional GitHub Dependency Review prerequisite was skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+**Current main:** `5698ee5e7cc099a26d50c661311099b81432956f` (merge of PR #94, Research Online search handoff and source inbox). Android CI run [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) passed its build/test/emulator-smoke job on this exact main SHA. The OSV scan, dependency-vulnerability review and GitHub Dependency Review prerequisite were all skipped on this push; none is counted as a pass.
 
 ### Completed merges since the previous snapshot
 
@@ -154,20 +154,20 @@ PR #89 and PR #92 remain previously merged as recorded above. PR #94 is no longe
 
 | PR | Scope | Current head | Base | Latest exact-head CI evidence | Current gate |
 |---|---|---|---|---|---|
-| #90 | Guided Study Path | `4872b359dcd1cb9afa19ce2d7049335b39f83c87` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1975](https://github.com/sudo-love-me/FORMA/actions/runs/53130069482) passed | Study Studio overlap with #96; branch needs main reconciliation; physical acceptance remains open. |
+| #90 | Guided Study Path | `ca55545595de2a0d9516d1fa156b2ce2a853d5e4` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1998](https://github.com/sudo-love-me/FORMA/actions/runs/53138125938) running | Branch includes current main merge and motion-scale code-review correction; combined observer consolidation with #96 and physical acceptance remain open. |
 | #93 | Isolated llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1872](https://github.com/sudo-love-me/FORMA/actions/runs/53082092387) passed on this head | GitHub currently reports merge conflict against main. A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance remain open. Prototype only; no production runtime approval. |
 | #96 | Selected FORMA motion system | `57d36ca677175776010dae9578372b637cd30018` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1957](https://github.com/sudo-love-me/FORMA/actions/runs/53122593603) passed on this exact head | GitHub currently reports merge conflict. Overlaps #90 and #97; combined lifecycle, reduced-motion, visual/accessibility and SAF integration review required. |
-| #97 | Optional SAF default output directory | `986824521e5fa597a74526d58c2c3e959ac34c7f` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1990](https://github.com/sudo-love-me/FORMA/actions/runs/53136196891) passed on this exact head | Overlaps #96 in eleven files; combined-tree verification and A07/A33 SAF provider/grant acceptance remain open. |
+| #97 | Optional SAF default output directory | `b2b73b900295dec176e1a926c9f375a7d4bd3f5c` | Older main `fe4a061397ed4226e7cb1b1559e98459ad9f676c` | [#1996](https://github.com/sudo-love-me/FORMA/actions/runs/53137816135) running | Branch includes current main merge; overlaps #96 in eleven files; combined-tree verification and A07/A33 SAF provider/grant acceptance remain open. |
 | #98 | FORMA AI Unified Home pilot shell | `09d69294abe89ccd851e0b34388cef6e2e13bc30` | Current main `5698ee5e7cc099a26d50c661311099b81432956f` | [#1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) is running on this exact head; #1973 passed only on the preceding head | Research Online/AI destination arbitration is wired on the integrated branch; physical accessibility, theme/font-scale and lifecycle acceptance remains open. Generation remains disabled; no production AI runtime or network path. |
 
-All listed passing runs also passed their reported OSV and dependency-vulnerability-review jobs. The GitHub Dependency Review prerequisite was skipped and remains an assurance gap. Emulator/CI results are not physical-device acceptance.
+Prior exact-head runs #1872 (PR #93), #1957 (PR #96), #1975 (PR #90), #1973 (PR #98) and #1990 (PR #97) are historical evidence for the heads listed at the time. Following later #90/#97 branch sync and #98 chooser-status correction, current runs #1998, #1996 and #1993 are required; they are still running. The GitHub Dependency Review prerequisite was skipped and remains an assurance gap. Emulator/CI results are not physical-device acceptance.
 
 ### Integration and merge gates
 
 - #90/#96: reconcile the overlapping Study Studio files. The guided workspace must consume the shared motion preference/provider rather than retain duplicate content observers. Verify observer cleanup, reduced-motion behavior, Back/navigation state, process recreation and accessibility in the combined tree.
 - #96/#97: reconcile the eleven shared motion/SAF files, including `MainActivity.kt`, export launchers, SAF grant ownership and cancellation/failure paths. Run one CI workflow against the combined candidate and complete A07/A33 provider acceptance.
 - #93: resolve the reported merge conflict against current main, then rerun exact-head CI. Keep llama.cpp isolated as an evaluation prototype; no production runtime/model approval is implied.
-- #98: exact-head CI passed on the current main base. Review the complete AI Home diff and ensure Study/Work context remains transient, bounded, local-only and excluded from external search. Complete ATP-026/ATP-031 physical-device checks before claiming user acceptance.
+- #98: current exact-head CI #1993 is running after the chooser-status correction. Review the complete AI Home diff and ensure Study/Work context remains transient, bounded, local-only and excluded from external search. Complete ATP-026/ATP-031 physical-device checks before claiming user acceptance.
 - #94 is merged. Its canonical ACTION_SEND/text/plain Research Online intake is now part of main; do not recreate a competing receiver in another PR.
 - GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. The integration can read but cannot change the repository ruleset/dependency-graph settings. Do not bypass required controls or misreport skipped checks.
 
