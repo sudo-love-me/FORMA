@@ -1979,6 +1979,9 @@ private fun FormaWorkspace(
         LocalFormaRequestDefaultOutputDirectory provides {
             if (!workspacePreferences.getBoolean("default_output_directory_prompted", false)) {
                 showDefaultOutputDirectoryPrompt = true
+                true
+            } else {
+                false
             }
         }
     ) {
