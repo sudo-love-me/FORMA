@@ -510,7 +510,7 @@ Record the Android provider/package, device model, Android build, app commit, ex
 **Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
 
 **Preconditions**
-- Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
+- Install the debug APK built from exact application-code head `09d69294abe89ccd851e0b34388cef6e2e13bc30`; Android CI [run #1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) passed. Download `forma-debug-apk` artifact ID `18401675055` (expires 15 January 2027). Debug build only; not production-signed.
 - Record device model/variant and Android version.
 - Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
 

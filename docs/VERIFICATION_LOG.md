@@ -178,3 +178,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration was unavailable. Skipped is not a pass.
 - **Feature boundary:** local Study/Work context selection, strict bounded plain-text validation, transient in-memory context, disabled generation actions and explicit external-search disclosure. No production inference, model, API key, cloud fallback, network client, telemetry or INTERNET permission.
 - **Not established:** physical-device accessibility, theme/font scaling, transient-context lifecycle and external-search chooser acceptance (ATP-026 and ATP-031). These are historical pre-rebase results; the integrated PR #98 branch requires new exact-head verification.
+
+
+## PR #98 — integrated AI Home pilot exact-head verification (1 January 2027)
+
+- **Exact application-code head:** `09d69294abe89ccd851e0b34388cef6e2e13bc30` on current main base `5698ee5e7cc099a26d50c661311099b81432956f`.
+- **Android CI:** [run #1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, unit tests, lint, emulator instrumentation/boot/install/launch, OSV and dependency-vulnerability review.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18401675055`, expires 15 January 2027. Debug build only; not production-signed.
+- **Feature boundary:** bounded local Study/Work context selection, transient in-memory context, disabled generation, and explicit external search chooser. No production inference, model, API key, cloud fallback, network client, telemetry or new INTERNET permission.
+- **Physical acceptance:** ATP-031 and ATP-026 remain Not Run on Galaxy A07/A33. Emulator results do not establish TalkBack, OEM lifecycle, font scaling or chooser acceptance.
