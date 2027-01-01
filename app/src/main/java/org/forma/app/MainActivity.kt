@@ -2312,14 +2312,14 @@ private fun FormaWorkspace(
                 onClose = { showSheetsHome = false },
                 onCreateBlank = { createSheetsWorkbook(null) },
                 onOpen = { if (ensureFileAccess()) openDocument.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")) },
-                onOpenRecent = openRecentWorkbook,
+                onOpenRecent = { document -> if (ensureFileAccess()) openRecentWorkbook(document) },
                 onCreateTemplate = { template -> createSheetsWorkbook(template) }
             )
         } else if (isCreatingSheets) {
             FormaSheetsScreen(
                 initialWorkbook = sheetsWorkbook ?: Workbook.blank(),
                 onClose = { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true },
-                onOpen = { openDocument.launch(arrayOf(
+                onOpen = { if (ensureFileAccess()) openDocument.launch(arrayOf(
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     "application/octet-stream"
                 )) },
