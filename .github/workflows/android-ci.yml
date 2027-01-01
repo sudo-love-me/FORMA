@@ -399,6 +399,14 @@ jobs:
           test -s buildscript-gradle.lockfile
           cat buildscript-gradle.lockfile
 
+      - name: Upload generated Gradle buildscript lockfile for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: forma-buildscript-gradle-lockfile
+          path: buildscript-gradle.lockfile
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Scan app, prototype, and Gradle buildscript lockfiles
         uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
         with:
