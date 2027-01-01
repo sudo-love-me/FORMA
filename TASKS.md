@@ -154,8 +154,8 @@ Emulator results are not physical-device evidence.
 | PR | Scope | Current branch head | Latest exact-head CI | Reconciliation |
 |---|---|---|---|---|
 | #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | Run ID `52986205932` passed | Overlaps PR #96 in three Study Studio files. Combined progression, accessibility and physical-device acceptance remain outstanding. |
-| #93 | Isolated llama.cpp Android prototype | `16f3efde65806b384cf4f890a3a893b53df498b6` | Run ID `53080735720` passed | Source-controlled Gradle buildscript lockfile matched current resolution; all three lockfiles scanned. Android/prototype build, tests, lint, emulator and offline inference passed. GitHub Dependency Review prerequisite skipped. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
-| #94 | Research Online search handoff/source inbox | `64e6fbd96186057e4e10bdaf70f92c59b43b3a29` | Run ID `53080936046` passed | Canonical bounded ACTION_SEND/text/plain receiver; URI-metadata compatibility correction, regression tests and ATP-030 Chrome Sharesheet physical acceptance added. Docs/TASKS reconciliation is included in the exact-head run. Chrome Sharesheet physical acceptance remains outstanding. |
+| #93 | Isolated llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | Run #1872 (`53082092387`) passed | Source-controlled Gradle buildscript lockfile matched current resolution; all three lockfiles scanned. Android/prototype build, tests, lint, emulator and offline inference passed. GitHub Dependency Review prerequisite skipped. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
+| #94 | Research Online search handoff/source inbox | `610630156961dc21e8e187147e8fe5015aa675b1` | Run #1874 (`53082313557`) passed | Canonical bounded ACTION_SEND/text/plain receiver; URI-metadata compatibility correction, regression tests and ATP-030 Chrome Sharesheet physical acceptance added. Docs/TASKS reconciliation is included in the exact-head run. Chrome Sharesheet physical acceptance remains outstanding. |
 | #96 | Selected FORMA motion system | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | Run ID `52986304848` passed | Overlaps PR #90 in Study screens and PR #97 in 11 motion/SAF files. Combined lifecycle, visual and accessibility acceptance remains outstanding. |
 | #97 | Optional SAF default output directory | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | Run ID `53073478159` passed | Overlaps PR #96 in 11 files; combined SAF grant lifecycle and physical-provider acceptance remain outstanding. |
 | #98 | FORMA AI Unified Home pilot shell | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | Run ID `53001021173` passed | Does not register a competing ACTION_SEND/text/plain receiver in its current manifest. Still overlaps PR #94 in MainActivity/Home integration and requires combined-tree review. |
@@ -173,7 +173,22 @@ Emulator results are not physical-device evidence.
 
 The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Complete PR #90/#96/#97 integration and acceptance first, then start a fresh Sheets branch from updated `main`. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
 
-### P0 governance blockers
+#### Exact-head CI reconciliation — 1 January 2027
+
+The following open draft PR heads were refreshed and their latest returned Android CI workflow runs completed successfully. Each run includes successful Android build/test/emulator smoke test, OSV scan and dependency vulnerability review; the optional GitHub Dependency Review prerequisite was skipped for all six because repository dependency-graph configuration is unavailable. The skipped prerequisite is not counted as a pass.
+
+| PR | Exact head | Android CI run |
+|---|---|---|
+| #90 | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | [#1793](https://github.com/sudo-love-me/FORMA/actions/runs/52986205932) |
+| #93 | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | [#1872](https://github.com/sudo-love-me/FORMA/actions/runs/53082092387) |
+| #94 | `610630156961dc21e8e187147e8fe5015aa675b1` | [#1874](https://github.com/sudo-love-me/FORMA/actions/runs/53082313557) |
+| #96 | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | [#1796](https://github.com/sudo-love-me/FORMA/actions/runs/52986304848) |
+| #97 | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | [#1850](https://github.com/sudo-love-me/FORMA/actions/runs/53073478159) |
+| #98 | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | [#1838](https://github.com/sudo-love-me/FORMA/actions/runs/53001021173) |
+
+This is independent-branch CI evidence only. It does not constitute combined-tree integration, physical-device acceptance, or merge authorization. All six PRs remain open and draft.
+
+## P0 governance blockers
 
 - The active `Protect main` ruleset #30490710 currently requires zero approving reviews and conversation resolution, but has no required CI status contexts. The GitHub connection can read the ruleset but does not expose a ruleset-write action.
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
