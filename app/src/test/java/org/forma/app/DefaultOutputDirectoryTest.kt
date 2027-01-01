@@ -5,12 +5,14 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
-    fun optionalDefaultOutputFolderPromptWaitsForRestorationAndCanBeSkippedOnce() {
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, false, true, false))
-        assertEquals(true, shouldPromptForDefaultOutputDirectory(true, false, true, false))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, true, true))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true, true, false))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, false, false))
+    fun optionalOutputFolderPromptAndRevokedGrantRecoveryAreIndependentlyOneTime() {
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, false, false, true, false, false))
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(true, false, false, true, false, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, false, true, true, false))
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(true, false, true, true, true, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, true, true, true, true))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true, false, true, false, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, false, false, false, false))
     }
 
     @Test
