@@ -309,7 +309,8 @@ internal class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writ
 internal fun pdfToWordSafeError(failure: Exception): String {
     val message = failure.message.orEmpty()
     return when {
-        failure is SecurityException -> "FORMA cannot access this PDF. Choose it again and grant access."
+        failure is SecurityException ->
+            "FORMA cannot access this PDF. Choose it again and grant access."
         message.contains("password", ignoreCase = true) || message.contains("encrypted", ignoreCase = true) ->
             "The PDF could not be unlocked. Check the password and try again."
         message.contains("No selectable text", ignoreCase = true) || message.contains("OCR", ignoreCase = true) ->
@@ -317,9 +318,11 @@ internal fun pdfToWordSafeError(failure: Exception): String {
         message.contains("15 MB", ignoreCase = true) ||
             message.contains("500 pages", ignoreCase = true) ||
             message.contains("2-million-character", ignoreCase = true) ||
-            message.contains("10 MB", ignoreCase = true) ||
-            message.contains("PDF header", ignoreCase = true) ->
-            message
-        else -> "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
+            message.contains("10 MB", ignoreCase = true) ->
+            "This PDF exceeds FORMA's supported analysis limits. Choose a smaller PDF and try again."
+        message.contains("PDF header", ignoreCase = true) ->
+            "The selected file does not appear to be a valid PDF."
+        else ->
+            "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
     }
 }

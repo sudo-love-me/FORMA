@@ -552,19 +552,5 @@ internal fun saveAndVerifyConvertStudioOutput(context: Context, destination: Uri
     }
 }
 
-private fun convertStudioSafeError(failure: Exception): String {
-    val message = failure.message.orEmpty()
-    return when {
-        failure is SecurityException ->
-            "FORMA could not access this PDF. Choose it again and grant access."
-        message.contains("No selectable text", ignoreCase = true) ->
-            "No selectable text was found. This may be a scanned PDF; OCR is not included."
-        message.contains("15 MB", ignoreCase = true) ||
-            message.contains("500 pages", ignoreCase = true) ||
-            message.contains("2-million-character", ignoreCase = true) ||
-            message.contains("10 MB", ignoreCase = true) ->
-            message
-        else ->
-            "FORMA could not safely process this PDF. Check that it is a valid, readable PDF and try again."
-    }
-}
+private fun convertStudioSafeError(failure: Exception): String =
+    pdfToWordSafeError(failure)
