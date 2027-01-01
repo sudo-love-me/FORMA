@@ -225,3 +225,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependencies are not yet represented by a generated, source-controlled `buildscript-gradle.lockfile`. The previous experiment using cumulative `gradle/verification-metadata.xml` was reverted because it surfaced historical versions that were not proven to be currently resolved. Do not claim comprehensive dependency coverage.
 - **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain not run.
 - **Governance:** PR #93 remains open and draft; no merge or change to `main`. Production runtime/model selection and integration remain unapproved.
+
+## PR #93 — generated Gradle buildscript dependency scan exact-head verification (1 January 2027)
+
+- **Exact PR head:** `a8c3fb86c14480b98be5e8f755d8df416a7041ef` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1861](https://github.com/sudo-love-me/FORMA/actions/runs/53078280944) completed successfully on this exact head.
+- **Passed:** strict dependency verification, Android and prototype builds, JVM tests, Android lint, emulator instrumentation, FORMA install/launch, isolated real offline llama.cpp inference, dependency vulnerability review, and OSV scanning of `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the Gradle-generated `buildscript-gradle.lockfile`.
+- **Generated lockfile artifact:** `forma-buildscript-gradle-lockfile`, artifact ID `18376662227`, SHA-256 `75ff2e2b948d50d5d9b5b0c034bd159eb065948f9fe7ec53136c53a9e994b2fc`. The artifact is tied to this run and expires after seven days. It is generated during CI; it is not currently committed to source control. This provides current-resolution scan coverage for this workflow run but does not yet provide a checked-in buildscript lockfile for reproducible local verification.
+- **Dependency Review limitation:** the optional GitHub Dependency Review prerequisite remains skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain not run. Emulator inference is not physical-device acceptance.
+- **Governance:** PR #93 remains open and draft. No production runtime/model selection, production integration, merge, or change to `main` is authorized by this verification.
