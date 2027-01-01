@@ -16,7 +16,7 @@ class StudyStudioPersistenceInstrumentedTest {
     fun studySetsNotesAndFlashcardsRoundTripThroughEncryptedStorage() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("forma_study_sets", Context.MODE_PRIVATE)
-        check(preferences.edit().clear().commit())
+        val previousEncryptedValue = preferences.getString("study_sets_encrypted_v1", null)
 
         try {
             val set = StudySet(
@@ -41,7 +41,13 @@ class StudyStudioPersistenceInstrumentedTest {
             assertFalse(encryptedValue.orEmpty().contains(set.notes))
             assertFalse(encryptedValue.orEmpty().contains(set.flashcards.single().answer))
         } finally {
-            check(preferences.edit().clear().commit())
+            val restore = preferences.edit()
+            if (previousEncryptedValue == null) {
+                restore.remove("study_sets_encrypted_v1")
+            } else {
+                restore.putString("study_sets_encrypted_v1", previousEncryptedValue)
+            }
+            check(restore.commit())
         }
     }
 }
