@@ -10,7 +10,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
-internal val LocalFormaRequestDefaultOutputDirectory = staticCompositionLocalOf<(() -> Unit)?> { null }
+internal val LocalFormaRequestDefaultOutputDirectory = staticCompositionLocalOf<(() -> Boolean)?> { null }
 
 private val createDocumentMimeTypePattern =
     Regex("[A-Za-z0-9!#&^_.+-]+/[A-Za-z0-9!#&^_.+-]+")
