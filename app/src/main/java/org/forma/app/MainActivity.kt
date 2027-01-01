@@ -1041,7 +1041,8 @@ private fun FormaWorkspace(
     var defaultOutputDirectoryStored by remember { mutableStateOf(false) }
     var defaultOutputDirectoryReferenceIdentifiable by remember { mutableStateOf(true) }
     var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
-    var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
+    // This prompt is transient and paired with an in-memory continuation; do not restore it without its callback.
+    var showDefaultOutputDirectoryPrompt by remember { mutableStateOf(false) }
     var pendingDefaultOutputContinuation by remember {
         mutableStateOf<FormaDefaultOutputContinuation?>(null)
     }
@@ -1978,7 +1979,7 @@ private fun FormaWorkspace(
             title = { Text("Choose a default save folder?") },
             text = {
                 Text(
-                    "FORMA can remember a folder for new documents and exports. Supported save dialogs will start there when possible. You can skip this and use Android’s normal save picker. Existing files will not be moved."
+                    "FORMA can remember a folder for new documents and exports. If you choose one, this save will continue in Android’s save picker with that folder selected when supported. If you skip or cancel, Android’s normal save picker opens. You still confirm each filename and save; existing files are not moved."
                 )
             },
             confirmButton = {
