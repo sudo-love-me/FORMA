@@ -294,3 +294,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Correction:** Both entry points now use one guarded picker-launch helper. Failures are logged without URI/document content, shown through a safe user-facing error, and the pending export resumes through Android's normal save picker when applicable.
 - **Verification:** A fresh exact-head Android CI run is required. Prior run #1996 applies only to the preceding branch head.
 - **Security scope:** No new permission, dependency, network path or storage mode. SAF grants remain user-selected and persisted only through the existing encrypted store.
+
+
+## PR #97 — default output directory exact-head verification (1 January 2027)
+
+- **Exact application-code head:** `2733f063c7e6227ce7481d7378e3194ad6f294a4`.
+- **Android CI:** [run #2005, attempt 2](https://github.com/sudo-love-me/FORMA/actions/runs/53140113383/attempts/2) passed on this exact head after the initial attempt failed because ADB reported the emulator offline during the final install/launch smoke step. The retry passed; no application crash/assertion failure was found in the first attempt's log.
+- **Passed on retry:** dependency verification, Android build, unit tests, lint, instrumentation, emulator install/launch smoke, OSV and dependency-vulnerability review.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18402640063`, expires 15 January 2027. Debug build only; not production-signed.
+- **Code-review correction:** both Settings and first-export entry points use a guarded SAF folder-picker launcher; failure resumes a pending export through Android's normal save picker.
+- **Physical acceptance:** ATP-036 remains Not Run on Galaxy A07/A33.
