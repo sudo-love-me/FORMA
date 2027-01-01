@@ -69,7 +69,7 @@ class DefaultOutputDirectoryTest {
     @Test
     fun createDocumentDoesNotPromptWhenFolderExistsOrPromptIsDeclined() {
         var prompted = false
-        val prompt: FormaDefaultOutputPromptRequest = {
+        val prompt: ((String?) -> Unit) -> Boolean = {
             prompted = true
             true
         }
