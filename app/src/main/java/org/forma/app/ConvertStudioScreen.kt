@@ -226,14 +226,21 @@ internal fun ConvertStudioScreen(
             val report = analysis
             ConvertStudioSectionCard(section = "02", title = "SOURCE ANALYSIS", containerColor = MaterialTheme.colorScheme.surface) {
                 if (report == null) {
-                    Text("PENDING · Choose a source PDF to analyse its selectable text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (selectedPdfUri == null) {
+                            "PENDING · Choose a source PDF to analyse its selectable text."
+                        } else {
+                            "ANALYSIS NOT COMPLETE · Check the status message or retry analysis."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (selectedPdfUri != null && !busy && !passwordPromptOpen) {
                         OutlinedButton(
                             onClick = {
                                 val uri = runCatching { Uri.parse(selectedPdfUri.orEmpty()) }.getOrNull()
                                 if (uri != null) {
                                     analysisRequestId++
-                                    analyseSelectedPdf(uri)
                                 } else status = "The selected PDF reference is invalid. Choose the file again."
                             },
                             modifier = Modifier.fillMaxWidth()
