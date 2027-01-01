@@ -91,6 +91,7 @@ internal fun ConvertStudioScreen(
     // the activity while the picker is open or analysis is running, LaunchedEffect
     // resumes analysis from the still-valid SAF grant instead of dropping the flow.
     var selectedPdfUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var analysisRequestId by rememberSaveable { mutableStateOf(0) }
     var passwordPromptOpen by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -133,7 +134,7 @@ internal fun ConvertStudioScreen(
 
     // The picker callback only records the result. Analysis is driven from saveable
     // state so it can restart safely after activity/process recreation.
-    LaunchedEffect(selectedPdfUri, analysis == null) {
+    LaunchedEffect(selectedPdfUri, analysis == null, analysisRequestId) {
         val uriString = selectedPdfUri
         if (uriString != null && analysis == null && !passwordPromptOpen) {
             val uri = runCatching { Uri.parse(uriString) }.getOrNull()
@@ -165,6 +166,7 @@ internal fun ConvertStudioScreen(
             analysis = null
             output = null
             selectedPdfUri = uri.toString()
+            analysisRequestId++
             passwordInput = ""
             passwordVisible = false
         }
@@ -229,8 +231,10 @@ internal fun ConvertStudioScreen(
                         OutlinedButton(
                             onClick = {
                                 val uri = runCatching { Uri.parse(selectedPdfUri.orEmpty()) }.getOrNull()
-                                if (uri != null) analyseSelectedPdf(uri)
-                                else status = "The selected PDF reference is invalid. Choose the file again."
+                                if (uri != null) {
+                                    analysisRequestId++
+                                    analyseSelectedPdf(uri)
+                                } else status = "The selected PDF reference is invalid. Choose the file again."
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Retry PDF analysis") }
