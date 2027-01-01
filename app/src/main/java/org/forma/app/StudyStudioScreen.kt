@@ -410,22 +410,12 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
             } else {
                 androidx.compose.animation.AnimatedContent(
                     targetState = selectedSet?.id,
+                    // Study-set library and detail content can have very different heights.
+                    // Keep this switch atomic: overlapping outgoing/incoming content caused
+                    // visible text and input-field collisions on compact devices.
                     transitionSpec = {
-                        if (motionEnabled) {
-                            (androidx.compose.animation.fadeIn(
-                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
-                            ) + androidx.compose.animation.slideInVertically(
-                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
-                            ) { height -> height / 12 }) togetherWith
-                                (androidx.compose.animation.fadeOut(
-                                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
-                                ) + androidx.compose.animation.slideOutVertically(
-                                    androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
-                                ) { height -> -height / 16 })
-                        } else {
-                            androidx.compose.animation.EnterTransition.None togetherWith
-                                androidx.compose.animation.ExitTransition.None
-                        }
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
                     },
                     label = "study-set-library-detail",
                     contentAlignment = Alignment.TopStart
