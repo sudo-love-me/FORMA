@@ -505,6 +505,44 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+## ATP-026 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
+
+**Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
+
+**Preconditions**
+- Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
+- Record device model/variant and Android version.
+- Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
+
+**Steps**
+1. Open FORMA → AI Unified Home → Research.
+2. Enter the synthetic query and tap **Search online**.
+3. Verify that FORMA displays the disclosure before launching another app. Confirm it explains external query handling, possible provider retention, no automatic attachment of Study/Work context and possible data charges.
+4. Tap **Cancel**. Verify FORMA remains open and no search app is launched.
+5. Tap **Search online** again, then tap **Continue**.
+6. Verify Android displays the system search-app chooser or an available search handler. Select a browser/search app if offered.
+7. Verify the external app receives the entered query and FORMA remains in the background. Do not infer that FORMA can see search results.
+8. If no compatible handler is available, verify FORMA displays its safe fallback message and does not crash.
+9. Repeat with a query containing Unicode characters. Verify it remains intact and no malformed text is sent.
+10. Verify that no selected Study Studio notes or Work document content appears in the external search query.
+
+**Expected**
+- No external app opens before the explicit disclosure confirmation.
+- Cancel performs no handoff.
+- Continue sends only the bounded query using Android `ACTION_WEB_SEARCH`.
+- FORMA does not make a direct network request and has no research-specific `INTERNET` permission.
+- No compatible search handler results in a safe message, not a crash.
+- Query text is not written to logs or persistent app storage.
+
+**Record**
+- Device and Android version.
+- Available chooser targets and selected app.
+- Whether cancel prevented handoff.
+- Whether the selected app received the exact query.
+- Any crash, missing handler, accessibility issue or disclosure text clipping.
+
+**Pass condition:** all expected behavior is observed on each target device. If `ACTION_WEB_SEARCH` is unsupported on a device, record the limitation; do not silently replace it with a hard-coded provider URL or add direct networking.
+
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
@@ -529,3 +567,45 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+## ATP-031 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
+
+**Purpose:** Verify the AI pilot shell's honest disabled state, bounded local context selection, visual adaptation and transient-data lifecycle. This test does not validate inference quality because generation is not implemented.
+
+**Preconditions**
+- Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
+- Prepare one saved Study Studio set containing synthetic, non-sensitive notes.
+- Prepare one small UTF-8 plain-text file with synthetic content in device storage.
+- Record device model/variant, Android version/build, selected theme and font/display scale.
+
+**Steps**
+1. Open FORMA Home and select **FORMA AI**. Verify Study appears before Work on one Unified Home screen.
+2. Verify the Study and Work task actions are visibly disabled or marked not configured. Confirm no sample/generated answer is presented as real output.
+3. Open Study context selection. Select the prepared study set and verify only its notes are previewed. Clear the selection and verify the preview is removed.
+4. Open Work context selection and choose the prepared local plain-text file through Android's document picker.
+5. Verify the bounded preview matches the synthetic file. Attempt an unsupported MIME type or connected/cloud document provider if one is available; verify it is rejected with safe feedback.
+6. Return to the AI Home and press Back/Close. Reopen it and verify prior transient Work content is not restored.
+7. Repeat in Light and Dark appearance modes.
+8. Increase Android font/display scale. Verify labels, previews, disclosures and buttons remain readable, reachable and non-overlapping.
+9. Enable TalkBack and navigate the AI Home, context selectors, disclosure and Close action. Verify meaningful labels, logical focus order and accessible disabled-state descriptions.
+10. Rotate the device or trigger the supported configuration change, then background and resume FORMA. Verify no crash and no unexpected persistence of selected context.
+11. If safe and available, repeat Work selection with malformed UTF-8, blank text and content above the documented byte/character limits. Verify safe rejection.
+12. Verify the AI Home and context selection do not require network access. Do not use private documents or personal text.
+
+**Expected**
+- AI Home is a single screen with Study before Work and predictable Back/Close behavior.
+- Study context comes only from an explicitly selected saved Study Studio set.
+- Work context comes only from an explicitly selected supported local `text/plain` provider; content is read with strict UTF-8 and documented size limits.
+- Unsupported providers, MIME types, malformed/blank/oversized content and storage failures fail closed.
+- Selected content is transient in-memory context only; it is not persisted in saved state, preferences, drafts, files or logs.
+- Generation remains honestly unconfigured. No mock output, cloud fallback, network request or model download occurs.
+- Light/dark theme, font scaling, TalkBack and lifecycle transitions do not hide content or controls.
+
+**Record**
+- Device/Android build, app commit, theme and font/display scale.
+- Supported and rejected provider behavior.
+- Study/Work selection and transient-state observations.
+- Accessibility, clipping, overlap, crash or lifecycle defects.
+- Redacted screenshots only; never include note or document content.
+
+**Pass condition:** all applicable expected behavior is observed. Provider-specific scenarios unavailable on a device are Blocked/Not Run, not Pass. Emulator results do not replace physical-device acceptance.
