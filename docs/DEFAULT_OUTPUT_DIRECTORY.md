@@ -2,7 +2,7 @@
 
 ## Decision and user-visible behaviour
 
-The founder directed FORMA to establish a user-selected default output directory for generated files and exports.
+The founder-approved behaviour is an optional user-selected default output directory for generated files and exports.
 
 - Opening the Files workspace does not request file access or show output-folder onboarding.
 - On the first explicit generated-file export action, FORMA requires the user to choose a default save folder before proceeding. The prompt is not shown during ordinary navigation.
