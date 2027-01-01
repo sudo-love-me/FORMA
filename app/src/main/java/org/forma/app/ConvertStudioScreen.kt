@@ -229,7 +229,7 @@ internal fun ConvertStudioScreen(
                     Text("PENDING · Generate an output to review its filename, size and save destination.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
-                    Text("\${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
+                    Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
                         if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory))
                         else saveText.launch(FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory))
