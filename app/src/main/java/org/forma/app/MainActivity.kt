@@ -992,6 +992,7 @@ private fun FormaWorkspace(
     var safTreeLoaded by remember { mutableStateOf(false) }
     var defaultOutputDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     var defaultOutputDirectoryStored by remember { mutableStateOf(false) }
+    var defaultOutputDirectoryReferenceIdentifiable by remember { mutableStateOf(true) }
     var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
     var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
@@ -1029,9 +1030,13 @@ private fun FormaWorkspace(
             defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
                 DefaultOutputDirectoryStore.hasStoredReference(context)
             }
+            defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+            }
         } catch (failure: Exception) {
             defaultOutputDirectoryUri = null
             defaultOutputDirectoryStored = true
+            defaultOutputDirectoryReferenceIdentifiable = false
             Log.w("FORMA_SAF", "Default output folder restore failed: " + failure.javaClass.simpleName)
         } finally {
             defaultOutputDirectoryLoaded = true
@@ -1047,6 +1052,7 @@ private fun FormaWorkspace(
             fileAccessChoice != "not_asked" &&
             fileAccessChoice != "all_files_pending" &&
             defaultOutputDirectoryUri == null &&
+            (!defaultOutputDirectoryStored || defaultOutputDirectoryReferenceIdentifiable) &&
             !workspacePreferences.getBoolean("default_output_directory_prompted", false)
         ) {
             showDefaultOutputDirectoryPrompt = true
@@ -1095,6 +1101,9 @@ private fun FormaWorkspace(
                     }
                     defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.hasStoredReference(context)
+                    }
+                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
                     }
                 }
             }
@@ -1501,6 +1510,9 @@ private fun FormaWorkspace(
                     defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.hasStoredReference(context)
                     }
+                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                    }
                     Toast.makeText(context, "Default save folder remembered.", Toast.LENGTH_SHORT).show()
                 } else {
                     defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
@@ -1509,9 +1521,16 @@ private fun FormaWorkspace(
                     defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.hasStoredReference(context)
                     }
+                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                    }
                     Toast.makeText(
                         context,
-                        "FORMA could not securely remember that folder with read and write access. Choose another folder or continue using the normal save picker.",
+                        if (defaultOutputDirectoryStored && !defaultOutputDirectoryReferenceIdentifiable) {
+                            "FORMA preserved an existing encrypted folder reference that secure storage could not identify. The normal save picker remains available; replacement and clearing are disabled until the reference can be identified safely."
+                        } else {
+                            "FORMA could not securely remember that folder with read and write access. Choose another folder or continue using the normal save picker."
+                        },
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -2700,6 +2719,7 @@ private fun FormaWorkspace(
                 onSelectFiles = { importDocuments.launch(arrayOf("*/*")) },
                 defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
                 defaultOutputDirectoryStored = defaultOutputDirectoryStored,
+                defaultOutputDirectoryReferenceIdentifiable = defaultOutputDirectoryReferenceIdentifiable,
                 onChooseDefaultOutputDirectory = { chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri) },
                 onClearDefaultOutputDirectory = {
                     workspaceScope.launch {
@@ -2709,8 +2729,12 @@ private fun FormaWorkspace(
                         if (cleared) {
                             defaultOutputDirectoryUri = null
                             defaultOutputDirectoryStored = false
+                            defaultOutputDirectoryReferenceIdentifiable = true
                             Toast.makeText(context, "Default save folder cleared.", Toast.LENGTH_SHORT).show()
                         } else {
+                            defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                                DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                            }
                             Toast.makeText(context, "FORMA could not safely clear the saved folder reference.", Toast.LENGTH_LONG).show()
                         }
                     }
@@ -3242,6 +3266,7 @@ private fun SettingsContent(
     onSelectFiles: () -> Unit,
     defaultOutputDirectoryConfigured: Boolean,
     defaultOutputDirectoryStored: Boolean,
+    defaultOutputDirectoryReferenceIdentifiable: Boolean,
     onChooseDefaultOutputDirectory: () -> Unit,
     onClearDefaultOutputDirectory: () -> Unit,
     recentDocuments: List<RecentDocument>,
@@ -3520,8 +3545,10 @@ private fun SettingsContent(
                                 when {
                                     defaultOutputDirectoryConfigured ->
                                         "A default folder is selected. Supported Android save dialogs will open there when possible."
+                                    defaultOutputDirectoryStored && !defaultOutputDirectoryReferenceIdentifiable ->
+                                        "A saved folder reference cannot currently be decrypted with secure storage. FORMA will use Android's normal save picker and preserve the encrypted reference. Replacement and clearing are disabled until the reference can be identified safely."
                                     defaultOutputDirectoryStored ->
-                                        "A folder reference is saved, but FORMA cannot verify its access. Choose another folder or clear the saved reference."
+                                        "A folder reference is saved, but Android no longer reports the required read and write access. Choose another folder or clear the saved reference."
                                     else ->
                                         "No default save folder is selected. FORMA will use Android's normal save-location picker."
                                 },
@@ -3532,11 +3559,19 @@ private fun SettingsContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(onClick = onChooseDefaultOutputDirectory, modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = onChooseDefaultOutputDirectory,
+                                enabled = !defaultOutputDirectoryStored || defaultOutputDirectoryReferenceIdentifiable,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(if (defaultOutputDirectoryConfigured) "Change default folder" else "Choose default folder")
                             }
                             if (defaultOutputDirectoryStored) {
-                                TextButton(onClick = onClearDefaultOutputDirectory, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(
+                                    onClick = onClearDefaultOutputDirectory,
+                                    enabled = defaultOutputDirectoryReferenceIdentifiable,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Text("Clear default folder")
                                 }
                             }
