@@ -197,3 +197,45 @@ The next unimplemented FORMA Sheets parity item is **data validation and validat
 - Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review. Until enabled, the skipped job is not a pass.
 - Add resolved-dependency/SBOM coverage for Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
 - Do not bypass branch protection, merge an unverified combined tree, or treat skipped checks as successful.
+
+## Latest live reconciliation — 1 January 2027 (PR #97 continuation)
+
+**Main:** `fe4a061397ed4226e7cb1b1559e98459ad9f676c`. No changes to main have been made.
+
+### Live open draft PR heads and exact-head CI
+
+| PR | Scope | Live head SHA | Exact-head Android CI |
+|---|---|---|---|
+| #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | #1793 passed (run `52986205932`) |
+| #93 | llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | #1872 passed (run `53082092387`) |
+| #94 | Research source contracts | `c248df661431bb8457ef2e8f7082b787bce35b60` | #1885 passed (run `53088152182`) |
+| #96 | Motion system | `5c94212d933b7de5f9cc83388ed0fa9ffddff5d7` | #1930 passed (run `53097567919`) |
+| #97 | SAF output directory / PDF-to-Word | `7de6fbe89ff30c2624e09d66e6dd2ec510f71738` | #1952 in progress (run `53117377153`) |
+| #98 | AI pilot shell | `a2ddd80f18e5dc5739c553caff5a885cc0bb78f6` | #1883 passed (run `53086847431`) |
+
+All six PRs are open and draft at the time of this reconciliation. The table records exact-head workflow state only; it does not establish combined-tree integration or physical-device acceptance. The Dependency Review prerequisite is skipped because repository dependency-graph configuration is not enabled; this is not a pass.
+
+### PR #97 follow-up code review
+
+Current head `7de6fbe89ff30c2624e09d66e6dd2ec510f71738` includes:
+- Fail-closed gating while SAF permission state is restoring.
+- Recovery file-picker launch gated by the same access policy.
+- Existing text-note writes gated before opening the output stream.
+- XLSX and DOCX export checks occur before expensive serialization/generation.
+- Settings' Select Files action and SAF-browser file opening are gated.
+- Legacy Device Storage opening explicitly checks optional Android All files access and explains that scoped SAF and Android picker workflows remain available without it.
+
+Android CI #1951 ran on prior head `0fa3d51fc6eb0ec1a7ea1613f1da9a22351e1026`: build/JVM tests/lint and dependency vulnerability review/OSV passed, but instrumentation was cancelled when the branch advanced and emulator launch was skipped. It is not accepted as complete verification. Current exact-head Android CI #1952 is running; dependency vulnerability review and OSV scan passed, build/tests/lint and emulator checks remain pending/in progress.
+
+### Integration gates and next work
+
+- PR #90 and #96 share Study Studio implementation and test-plan files.
+- PR #96 and #97 share 12 files, including MainActivity, Convert Studio, document tools and physical-device plan. Independent green runs do not verify the combined tree.
+- PR #94 and #98 share MainActivity/Home integration points; sequence integration without stacking feature branches.
+- Do not merge any of these PRs until shared-file integration, exact-head CI, security review and applicable physical-device acceptance are complete, and Prince explicitly authorizes the merge.
+- PDF-to-Word's reported analysis-return-to-card symptom remains unresolved; diagnostic logging is non-PII and stage-based, but a successful physical-device DOCX workflow has not been accepted.
+- Default SAF first-use flow, folder persistence/revocation and all file-action gates still require Galaxy A07/A33 provider testing.
+- App-wide Light Theme contrast and Study Studio layout/functional acceptance remain incomplete; the semantic-color change currently covers only Sheets home.
+- The optional Dependency Review job remains skipped; enable dependency graph if available at no cost and add required CI status contexts to the protected main ruleset when integration capability permits.
+
+**No physical-device test has been marked passed by this reconciliation. No PR was merged, closed, or marked ready for review.**
