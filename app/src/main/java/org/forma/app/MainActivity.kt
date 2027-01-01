@@ -1497,6 +1497,7 @@ private fun FormaWorkspace(
                     defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
                         DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
                     }
+                    workspacePreferences.edit().putBoolean("default_output_directory_revoked_prompted", false).apply()
                     Toast.makeText(context, "Default save folder remembered.", Toast.LENGTH_SHORT).show()
                 } else {
                     defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
@@ -1838,7 +1839,10 @@ private fun FormaWorkspace(
         AlertDialog(
             onDismissRequest = {
                 showDefaultOutputDirectoryPrompt = false
-                workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
+                workspacePreferences.edit().apply {
+                    if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
+                    else putBoolean("default_output_directory_prompted", true)
+                }
             },
             title = { Text("Choose a default save folder?") },
             text = {
@@ -1850,7 +1854,10 @@ private fun FormaWorkspace(
                 Button(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
-                        workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
+                        workspacePreferences.edit().apply {
+                            if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
+                            else putBoolean("default_output_directory_prompted", true)
+                        }
                         chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
                     }
                 ) { Text("Choose folder") }
@@ -1859,7 +1866,10 @@ private fun FormaWorkspace(
                 TextButton(
                     onClick = {
                         showDefaultOutputDirectoryPrompt = false
-                        workspacePreferences.edit().putBoolean("default_output_directory_prompted", true).apply()
+                        workspacePreferences.edit().apply {
+                            if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
+                            else putBoolean("default_output_directory_prompted", true)
+                        }
                     }
                 ) { Text("Not now") }
             }
@@ -1976,8 +1986,10 @@ private fun FormaWorkspace(
             shouldPromptForDefaultOutputDirectory(
                 defaultOutputDirectoryLoaded,
                 defaultOutputDirectoryUri != null,
+                defaultOutputDirectoryStored,
                 defaultOutputDirectoryReferenceIdentifiable,
-                workspacePreferences.getBoolean("default_output_directory_prompted", false)
+                workspacePreferences.getBoolean("default_output_directory_prompted", false),
+                workspacePreferences.getBoolean("default_output_directory_revoked_prompted", false)
             )
         ) {
             showDefaultOutputDirectoryPrompt = true
