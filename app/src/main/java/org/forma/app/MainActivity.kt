@@ -1918,7 +1918,7 @@ private fun FormaWorkspace(
 
     Scaffold(
         topBar = {
-            if (!isResearchOnlineOpen && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (primaryDestination != FormaPrimaryDestination.RESEARCH_ONLINE && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
