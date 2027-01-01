@@ -392,11 +392,17 @@ jobs:
       - name: Set up Gradle for buildscript dependency locking
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
 
-      - name: Generate and inspect the resolved Gradle buildscript lockfile
+      - name: Verify the committed Gradle buildscript lockfile against current resolution
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --write-locks buildEnvironment
           test -s buildscript-gradle.lockfile
+          cp buildscript-gradle.lockfile "$RUNNER_TEMP/buildscript-gradle.lockfile.expected"
+          ./gradlew --no-daemon --write-locks buildEnvironment
+          if ! cmp -s "$RUNNER_TEMP/buildscript-gradle.lockfile.expected" buildscript-gradle.lockfile; then
+            echo "Resolved Gradle buildscript dependencies differ from the committed lockfile." >&2
+            diff -u "$RUNNER_TEMP/buildscript-gradle.lockfile.expected" buildscript-gradle.lockfile || true
+            exit 1
+          fi
           cat buildscript-gradle.lockfile
 
       - name: Upload generated Gradle buildscript lockfile for review
