@@ -52,7 +52,7 @@ Older run IDs #1012–#1225 are retained from the consolidated assurance record.
 
 | PR | Scope | Current head | Exact-head CI | Outstanding |
 |---|---|---|---|---|
-| #90 | Guided Study Path and compact Study UX | `8ed0c2e2103401b3055b9821b59f9515a3c30828` | [#2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) in progress; build/tests/lint/APK upload passed, emulator setup running | A07/A33 physical acceptance; combined Study review with #96 |
+| #90 | Guided Study Path and compact Study UX | `122e6f07f05ac261a9cebb6eff93f2a818450bf6` | [#2018](https://github.com/sudo-love-me/FORMA/actions/runs/53143253721) passed on this exact docs-inclusive head | A07/A33 physical acceptance; combined Study review with #96 |
 | #93 | Isolated llama.cpp Android prototype | `e296640999f0585ea3f0259bc30f593694cd8aa7` | [#2006](https://github.com/sudo-love-me/FORMA/actions/runs/53140599959) passed | A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance |
 | #96 | App-wide motion system | `ef2d671206ed9213ffe8449661ce966ab0502792` | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | A07 compact-layout retest, A33 acceptance; integration with #90/#97 |
 | #97 | Optional SAF default output directory | `49a09c7f153ab56c4c934737112eb21300f0ec99` | [#2012](https://github.com/sudo-love-me/FORMA/actions/runs/53141859647) passed | A07/A33 SAF provider, permission revocation and output verification; integration with #96 |
