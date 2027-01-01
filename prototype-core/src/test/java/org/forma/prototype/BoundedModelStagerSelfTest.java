@@ -23,6 +23,7 @@ public final class BoundedModelStagerSelfTest {
             invalidLimitsAreRejected();
             closedEngineRejectsLateStatePublication();
             nativeOperationSubmissionIsOrderedBeforeClose();
+            generationCancellationCannotBeClearedDuringWorkerStartup();
             System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -187,6 +188,30 @@ public final class BoundedModelStagerSelfTest {
             releaseBlocker.countDown();
             executor.shutdownNow();
         }
+    }
+
+    private static void generationCancellationCannotBeClearedDuringWorkerStartup() {
+        NativeCancellationGate cancelledBeforeStart = new NativeCancellationGate();
+        cancelledBeforeStart.requestCancellation();
+        java.util.concurrent.atomic.AtomicBoolean reset = new java.util.concurrent.atomic.AtomicBoolean(false);
+        check(!cancelledBeforeStart.resetBeforeStart(
+                () -> reset.set(true), () -> {}),
+                "a cancelled generation must not reset the native cancellation flag");
+        check(!reset.get(), "native reset must not run after pre-start cancellation");
+
+        NativeCancellationGate cancelledDuringReset = new NativeCancellationGate();
+        java.util.concurrent.atomic.AtomicBoolean nativeCancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        check(!cancelledDuringReset.resetBeforeStart(
+                cancelledDuringReset::requestCancellation,
+                () -> nativeCancelled.set(true)),
+                "cancellation during reset must prevent native generation");
+        check(nativeCancelled.get(), "native cancellation must be reasserted after a racing reset");
+
+        NativeCancellationGate active = new NativeCancellationGate();
+        java.util.concurrent.atomic.AtomicBoolean normalReset = new java.util.concurrent.atomic.AtomicBoolean(false);
+        check(active.resetBeforeStart(() -> normalReset.set(true), () -> {}),
+                "an active generation may start after reset");
+        check(normalReset.get(), "active generation reset must run exactly once");
     }
 
     private static byte[] validModel(int size) {

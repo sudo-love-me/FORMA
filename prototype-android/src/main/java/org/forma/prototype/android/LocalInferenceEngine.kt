@@ -1,5 +1,7 @@
 package org.forma.prototype.android
 
+import org.forma.prototype.NativeCancellationGate
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -41,6 +43,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     private val operationMutex = Mutex()
     private val nativeHandleLock = Any()
     private val mutableState = MutableStateFlow(State.INITIALIZED)
+    private var activeGenerationCancellation: NativeCancellationGate? = null
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     @Volatile private var closed = false
@@ -99,16 +102,26 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         return callbackFlow {
             operationMutex.withLock {
                 checkOpen()
-                check(transitionState(State.READY, State.GENERATING)) {
+                val cancellationGate = NativeCancellationGate()
+                check(transitionState(State.READY, State.GENERATING) {
+                    activeGenerationCancellation = cancellationGate
+                }) {
                     "Load a model before generating a response."
                 }
 
                 var terminalState = State.READY
                 val worker = launch(dispatcher) {
                     try {
-                        synchronized(nativeHandleLock) {
-                            check(!closed) { "Inference engine is closed." }
-                            nativeResetCancellation(handle)
+                        val mayStart = synchronized(nativeHandleLock) {
+                            !closed && cancellationGate.resetBeforeStart(
+                                { nativeResetCancellation(handle) },
+                                { nativeCancel(handle) }
+                            )
+                        }
+                        if (!mayStart) {
+                            terminalState = State.READY
+                            this@callbackFlow.close(GenerationCancelledException())
+                            return@launch
                         }
                         val generatedBytes = ByteArrayOutputStream()
                         var generatedByteCount = 0
@@ -164,11 +177,20 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 }
 
                 try {
-                    awaitClose { requestNativeCancellation() }
+                    awaitClose {
+                        cancellationGate.requestCancellation()
+                        requestNativeCancellation()
+                    }
                 } finally {
                     withContext(NonCancellable) {
+                        cancellationGate.requestCancellation()
                         requestNativeCancellation()
                         worker.join()
+                        synchronized(nativeHandleLock) {
+                            if (activeGenerationCancellation === cancellationGate) {
+                                activeGenerationCancellation = null
+                            }
+                        }
                         transitionState(null, terminalState)
                     }
                 }
@@ -181,6 +203,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             if (closed) return
             val current = mutableState.value
             if (current == State.LOADING || current == State.GENERATING) {
+                activeGenerationCancellation?.requestCancellation()
                 mutableState.value = State.CANCELLING
                 nativeCancel(handle)
             }
