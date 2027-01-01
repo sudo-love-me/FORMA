@@ -286,3 +286,11 @@ The founder cancelled Research Online and general web-search integration while d
 - **Lifecycle:** the prompt is transient and not restored independently from its in-memory continuation. A configuration recreation dismisses the transient prompt rather than showing a stale prompt with no pending save.
 - **Regression tests:** DefaultOutputDirectoryTest verifies the deferred continuation receives the selected folder, and that a configured folder or declined prompt does not defer the save.
 - **Exact-head CI:** pending after this implementation and documentation batch. Physical acceptance ATP-024 must verify selection, skip and cancellation paths on Galaxy A07/A33.
+
+
+## PR #97 — default output folder picker launch failure recovery (1 January 2027)
+
+- **Code-review finding:** The Settings entry point launched the SAF tree picker without exception handling. The first-export prompt had local handling, but a failed launch could leave the pending export continuation unresolved.
+- **Correction:** Both entry points now use one guarded picker-launch helper. Failures are logged without URI/document content, shown through a safe user-facing error, and the pending export resumes through Android's normal save picker when applicable.
+- **Verification:** A fresh exact-head Android CI run is required. Prior run #1996 applies only to the preceding branch head.
+- **Security scope:** No new permission, dependency, network path or storage mode. SAF grants remain user-selected and persisted only through the existing encrypted store.

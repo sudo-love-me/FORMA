@@ -1655,6 +1655,23 @@ private fun FormaWorkspace(
         }
     }
 
+    fun launchDefaultOutputDirectoryPicker(initialUri: Uri?) {
+        try {
+            chooseDefaultOutputDirectory.launch(initialUri)
+        } catch (failure: Exception) {
+            logFormaFileFailure("FORMA_SAF", "Default output folder picker launch", failure)
+            Toast.makeText(
+                context,
+                safeFormaFileError(
+                    failure,
+                    "FORMA could not open the folder picker. Android's normal save picker will be used."
+                ),
+                Toast.LENGTH_LONG
+            ).show()
+            resumePendingCreateDocument()
+        }
+    }
+
     val chooseSafFolder = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
@@ -1990,17 +2007,7 @@ private fun FormaWorkspace(
                             if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
                             else putBoolean("default_output_directory_prompted", true)
                         }
-                        try {
-                            chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
-                        } catch (failure: Exception) {
-                            logFormaFileFailure("FORMA_SAF", "Default output folder picker launch", failure)
-                            Toast.makeText(
-                                context,
-                                safeFormaFileError(failure, "FORMA could not open the folder picker. Android's normal save picker will be used."),
-                                Toast.LENGTH_LONG
-                            ).show()
-                            resumePendingCreateDocument()
-                        }
+                        launchDefaultOutputDirectoryPicker(defaultOutputDirectoryUri)
                     }
                 ) { Text("Choose folder") }
             },
@@ -2958,7 +2965,7 @@ private fun FormaWorkspace(
                 defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
                 defaultOutputDirectoryStored = defaultOutputDirectoryStored,
                 defaultOutputDirectoryReferenceIdentifiable = defaultOutputDirectoryReferenceIdentifiable,
-                onChooseDefaultOutputDirectory = { chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri) },
+                onChooseDefaultOutputDirectory = { launchDefaultOutputDirectoryPicker(defaultOutputDirectoryUri) },
                 onClearDefaultOutputDirectory = {
                     workspaceScope.launch {
                         val cleared = withContext(Dispatchers.IO) {
