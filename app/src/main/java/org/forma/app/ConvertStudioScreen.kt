@@ -127,6 +127,11 @@ internal fun ConvertStudioScreen(
                 Log.w(CONVERT_STUDIO_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
                 status = convertStudioSafeError(failure)
             } finally {
+                // Clear the Compose-held password input after every attempt, including
+                // provider/parser failures. The immutable String passed to PDFBox cannot
+                // be reliably zeroized on the JVM; do not retain it in UI state.
+                passwordInput = ""
+                passwordVisible = false
                 busy = false
             }
         }
