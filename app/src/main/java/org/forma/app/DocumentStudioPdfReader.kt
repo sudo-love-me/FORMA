@@ -110,7 +110,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "Long image exported successfully."
                 } catch (failure: Exception) {
-                    "Long image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                    "Long image export failed. ${safeFormaFileError(failure, "Try a smaller PDF.")}"
                 }
             }
         } else {
@@ -129,7 +129,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "Page images exported successfully."
                 } catch (failure: Exception) {
-                    "Page image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                    "Page image export failed. ${safeFormaFileError(failure, "Try a smaller PDF.")}"
                 }
             }
         } else {
@@ -148,7 +148,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "PDF copy exported successfully."
                 } catch (failure: Exception) {
-                    "PDF export failed. ${failure.message ?: "Choose another destination."}"
+                    "PDF export failed. ${safeFormaFileError(failure, "Choose another destination.")}"
                 }
             }
         } else {
@@ -186,7 +186,7 @@ internal fun DocumentStudioPdfReader(
             pageInput = (pageIndex + 1).toString()
         } catch (failure: Exception) {
             pageBitmap = null
-            errorMessage = failure.message ?: "FORMA could not render this PDF page."
+            errorMessage = safeFormaFileError(failure, "FORMA could not render this PDF page.")
             canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             isLoading = false

@@ -494,7 +494,7 @@ internal fun PageEditingStudioScreen(
                                     val validatedText = try {
                                         validatePageEditingAnnotation(annotation)
                                     } catch (failure: IllegalArgumentException) {
-                                        status = failure.message ?: "Enter valid note text."
+                                        status = "Enter valid note text."
                                         null
                                     }
                                     if (validatedText != null) {
@@ -910,18 +910,8 @@ private fun queryPageEditingDisplayName(context: Context, uri: Uri): String {
     return name.take(255)
 }
 
-private fun pageEditingSafeError(failure: Exception): String {
-    val message = failure.message.orEmpty()
-    return when {
-        failure is SecurityException ->
-            "FORMA could not access this PDF. Choose it again and grant access."
-        message.contains("25 MB", ignoreCase = true) ||
-            message.contains("50 MB", ignoreCase = true) ||
-            message.contains("10,000-page", ignoreCase = true) ||
-            message.contains("valid PDF header", ignoreCase = true) ||
-            message.contains("too small", ignoreCase = true) ->
-            message
-        else ->
-            "FORMA could not safely edit this PDF. Check that it is a valid, readable PDF and try again."
-    }
-}
+private fun pageEditingSafeError(failure: Exception): String =
+    safeFormaFileError(
+        failure,
+        "FORMA could not safely edit this PDF. Check that it is a valid, readable PDF and try again."
+    )

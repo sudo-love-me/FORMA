@@ -189,7 +189,7 @@ internal fun FormaFilesScreen(
             storageTruncated = result.second
         } catch (failure: Exception) {
             storageEntries = emptyList()
-            storageError = failure.message ?: "FORMA could not read this folder."
+            storageError = safeFormaFileError(failure, "FORMA could not read this folder.")
         } finally {
             storageLoading = false
         }

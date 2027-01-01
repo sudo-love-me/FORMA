@@ -815,7 +815,7 @@ private fun PdfReaderScreen(
             pageInput = (pageIndex + 1).toString()
         } catch (error: Exception) {
             pageBitmap = null
-            errorMessage = error.message ?: "FORMA could not render this PDF page."
+            errorMessage = safeFormaFileError(error, "FORMA could not render this PDF page.")
             canReselect = isRecoverableDocumentAccessFailure(error)
         } finally {
             isLoading = false
@@ -1531,7 +1531,7 @@ private fun FormaWorkspace(
                 } catch (error: Exception) {
                     Toast.makeText(
                         context,
-                        error.message ?: "FORMA could not read this text file.",
+                        safeFormaFileError(error, "FORMA could not read this text file."),
                         Toast.LENGTH_LONG
                     ).show()
                 }

@@ -602,7 +602,7 @@ internal fun PdfSignatureStudio(
                     signaturePng = null
                     status = "Signature image imported. Preview it before placing it."
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not import this image."
+                    status = safeFormaFileError(failure, "FORMA could not import this image.")
                 } finally {
                     busy = false
                 }
@@ -646,7 +646,7 @@ internal fun PdfSignatureStudio(
                     }
                     status = "Transparent signature PNG saved and verified. You can reuse it from Import."
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not export the signature PNG."
+                    status = safeFormaFileError(failure, "FORMA could not export the signature PNG.")
                 } finally {
                     pngBytes?.fill(0)
                     busy = false
@@ -715,7 +715,7 @@ internal fun PdfSignatureStudio(
                     hostActivity?.requestedOrientation = originalOrientation
                     onSaved()
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not verify the saved PDF."
+                    status = safeFormaFileError(failure, "FORMA could not verify the saved PDF.")
                 } finally {
                     busy = false
                 }
@@ -842,7 +842,7 @@ internal fun PdfSignatureStudio(
                 status = "This page is rotated. FORMA currently supports signature placement on pages with 0° rotation."
             }
         } catch (failure: Exception) {
-            status = failure.message ?: "FORMA could not preview this PDF page."
+            status = safeFormaFileError(failure, "FORMA could not preview this PDF page.")
             previewBitmap = null
         } finally {
             previewLoading = false
@@ -1147,7 +1147,7 @@ internal fun PdfSignatureStudio(
                                         status = "Review the signature placement before applying it."
                                     }
                                 } catch (failure: Exception) {
-                                    status = failure.message ?: "FORMA could not prepare the signature preview. Review the drawing and try again."
+                                    status = safeFormaFileError(failure, "FORMA could not prepare the signature preview. Review the drawing and try again.")
                                 }
                             },
                             enabled = !busy && when (SignatureMode.valueOf(mode)) {
@@ -1362,7 +1362,7 @@ internal fun PdfSignatureStudio(
                                     outputBytes = result
                                     launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                                 } catch (failure: Exception) {
-                                    status = failure.message ?: "FORMA could not apply the signature."
+                                    status = safeFormaFileError(failure, "FORMA could not apply the signature.")
                                 } finally {
                                     busy = false
                                 }

@@ -199,7 +199,7 @@ internal fun ImageToPdfScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
-                    saveError = failure.message ?: "The storage provider could not save the PDF."
+                    saveError = safeFormaFileError(failure, "The storage provider could not save the PDF.")
                     status = if (outputWritten) {
                         "PDF was saved, but FORMA could not finish updating its library."
                     } else {
@@ -658,7 +658,7 @@ internal fun ImageToPdfScreen(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                status = failure.message ?: "FORMA could not create the PDF."
+                                status = safeFormaFileError(failure, "FORMA could not create the PDF.")
                             } finally {
                                 busy = false
                             }
