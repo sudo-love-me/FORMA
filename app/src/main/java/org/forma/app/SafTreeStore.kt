@@ -33,7 +33,11 @@ internal object SafTreeStore {
     }
 
     private fun decryptStoredTreeUri(context: Context): Uri? {
-        val encrypted = preferences(context).getString(encryptedTreeUriKey, null) ?: return null
+        val encrypted = try {
+            preferences(context).getString(encryptedTreeUriKey, null)
+        } catch (_: Exception) {
+            return null
+        } ?: return null
         val uri = try {
             Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
         } catch (_: Exception) {
@@ -113,8 +117,16 @@ internal object SafTreeStore {
     }
 
     fun clear(context: Context): Boolean {
-        val prefs = preferences(context)
-        val encrypted = prefs.getString(encryptedTreeUriKey, null) ?: return true
+        val prefs = try {
+            preferences(context)
+        } catch (_: Exception) {
+            return false
+        }
+        val encrypted = try {
+            prefs.getString(encryptedTreeUriKey, null)
+        } catch (_: Exception) {
+            return false
+        } ?: return true
         val uri = decryptStoredTreeUri(context)
             ?: return false // Do not clear the only encrypted reference if secure storage is unavailable.
         val removed = try {
