@@ -143,6 +143,7 @@ internal fun PdfSignatureStudio(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
 
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
@@ -1118,7 +1119,7 @@ internal fun PdfSignatureStudio(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 OutlinedButton(
-                                    onClick = { exportSignaturePng.launch(FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory)) },
+                                    onClick = { launchFormaCreateDocument(exportSignaturePng, FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) },
                                     enabled = !busy && strokes.isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -1359,7 +1360,7 @@ internal fun PdfSignatureStudio(
                                         applyVisibleSignature(context, source, image, password, pageIndex, signatureX, signatureY, signatureWidth)
                                     }
                                     outputBytes = result
-                                    savePdf.launch(FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory))
+                                    launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                                 } catch (failure: Exception) {
                                     status = failure.message ?: "FORMA could not apply the signature."
                                 } finally {
