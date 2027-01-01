@@ -151,23 +151,23 @@ Emulator results are not physical-device evidence.
 
 ### Remaining open PRs
 
-| PR | Scope | Latest branch head after main sync | Latest sync CI | Reconciliation |
+| PR | Scope | Current branch head | Latest exact-head CI | Reconciliation |
 |---|---|---|---|---|
-| #90 | Guided Study Path | `5280f21e283f9765360c72566affa0534153d2c2` | #1780 running | Overlaps PR #96 Study screens and PR #97 verification docs. Galaxy A07 acceptance reported; Galaxy A33 not established. |
-| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `dd18ac65eac8f22dc02ba5d133e695e7b024c7d6` before this source-index correction | #1781 running before this docs-only correction; new run required | POC developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. |
-| #93 | Isolated llama.cpp Android prototype | `bc579454af66c474a446cc37e8ec7013178d1651` | #1782 running | Code review found and corrected a close-vs-load lifecycle state race; added regression assertions. Emulator inference passes on prior head. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
-| #94 | Research Online search handoff/source inbox | `7aeea07ecc4de1603ef1b6d725194c044a17ffad` | #1881 running | Canonical bounded ACTION_SEND/text/plain receiver; URI metadata compatibility correction and ATP-030 Chrome Sharesheet physical acceptance added. Exact-head CI pending. |
-| #98 | FORMA AI Unified Home pilot shell | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | #1868 passed | No ACTION_SEND/text/plain receiver is registered in its current manifest; it still overlaps PR #94 in MainActivity/Home integration and requires combined-tree review. |
-| #96 | Selected FORMA motion system | `ba07d5b1b1a9afa8cc044771123929b63676de98` | #1785 running | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
-| #97 | Optional SAF default output directory | `e1cacde274f8e7f2363ebce9950f2d082d133a2c` | Pending lookup after branch sync | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
+| #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | Run ID `52986205932` passed | Overlaps PR #96 in three Study Studio files. Combined progression, accessibility and physical-device acceptance remain outstanding. |
+| #93 | Isolated llama.cpp Android prototype | `16f3efde65806b384cf4f890a3a893b53df498b6` | Run ID `53080735720` in progress | Source-controlled Gradle buildscript lockfile and CI drift check added. OSV and dependency review are running; emulator build/inference verification is pending. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
+| #94 | Research Online search handoff/source inbox | `7aeea07ecc4de1603ef1b6d725194c044a17ffad` | Run ID `53080810291` in progress | Canonical bounded ACTION_SEND/text/plain receiver; URI-metadata compatibility correction, regression tests and ATP-030 Chrome Sharesheet physical acceptance added. |
+| #96 | Selected FORMA motion system | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | Run ID `52986304848` passed | Overlaps PR #90 in Study screens and PR #97 in 11 motion/SAF files. Combined lifecycle, visual and accessibility acceptance remains outstanding. |
+| #97 | Optional SAF default output directory | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | Run ID `53073478159` passed | Overlaps PR #96 in 11 files; combined SAF grant lifecycle and physical-provider acceptance remain outstanding. |
+| #98 | FORMA AI Unified Home pilot shell | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | Run ID `53001021173` passed | Does not register a competing ACTION_SEND/text/plain receiver in its current manifest. Still overlaps PR #94 in MainActivity/Home integration and requires combined-tree review. |
 
 ### Integration and merge gates
 
-- PR #90/#96 require combined Study-screen review; PR #96/#97 require combined review of their 12 shared files and one exact-head CI result.
-- PR #91/#93 require combined Android CI workflow review and exact-head CI. PR #91/#97 share architecture, security/privacy, traceability and verification documents.
-- PR #94 is the only current branch registering the Research Online ACTION_SEND/text/plain receiver. PR #98 does not register a competing Sharesheet receiver in its current manifest, but MainActivity/Home files overlap and require combined-tree review. Browser/provider acceptance remains blocked on ATP-030 physical-device testing; the parser correction is not proof of the original Chrome payload's exact cause.
-- PR #93 and the SAF/motion PRs require consolidated Galaxy A07/A33 physical-device acceptance before their applicable merge gates can close.
-- PR #92 was merged as isolated test-only work. No production AI runtime or retrieval provider was approved by that merge.
+- PR #90/#96 require combined Study-screen review and one integrated CI result.
+- PR #96/#97 require combined review of their 11 shared motion/SAF files, including MainActivity and save/export lifecycle paths, followed by integrated CI and physical-provider acceptance.
+- PR #94/#98 share Home/MainActivity integration files. PR #94 is the only current branch registering the Research Online ACTION_SEND/text/plain receiver; PR #98 does not register a second receiver. Combined-tree review is still required. Chrome page-share and selected-text behavior remain unverified on Galaxy A07/A33; see ATP-030.
+- PR #93 requires exact-head CI for the committed buildscript lockfile drift check plus Galaxy A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance.
+- GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. A skipped prerequisite is not a pass.
+- PR #91 and PR #92 are merged historical work; PR #95 was closed unmerged and replaced by the independent PR #98. No PR may be merged based solely on an individual green workflow while combined integration/device gates remain open.
 
 ### Next planned engineering batch
 
