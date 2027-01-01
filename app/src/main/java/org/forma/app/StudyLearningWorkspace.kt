@@ -969,31 +969,59 @@ internal fun StudyLearningWorkspace(
 private fun rememberStudyMotionEnabled(): Boolean {
     val context = LocalContext.current
     var motionEnabled by remember(context) {
-        mutableStateOf(ValueAnimator.areAnimatorsEnabled())
+        mutableStateOf(readStudyMotionEnabled())
     }
 
     DisposableEffect(context) {
         val resolver = context.contentResolver
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                motionEnabled = ValueAnimator.areAnimatorsEnabled()
+                motionEnabled = readStudyMotionEnabled()
             }
         }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        motionEnabled = ValueAnimator.areAnimatorsEnabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
+        var observerRegistered = false
+
+        try {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
+                false,
+                observer
+            )
+            observerRegistered = true
+            motionEnabled = readStudyMotionEnabled()
+        } catch (_: RuntimeException) {
+            // Motion is optional. If the settings provider is unavailable, render without animation.
+            motionEnabled = false
+            try {
+                resolver.unregisterContentObserver(observer)
+            } catch (_: RuntimeException) {
+                // Cleanup is best-effort and must not prevent Study Studio from opening.
+            }
+        }
+
+        onDispose {
+            if (observerRegistered) {
+                try {
+                    resolver.unregisterContentObserver(observer)
+                } catch (_: RuntimeException) {
+                    // A disappearing settings provider must not crash screen disposal.
+                }
+            }
+        }
     }
 
     return motionEnabled
+}
+
+private fun readStudyMotionEnabled(): Boolean = try {
+    ValueAnimator.areAnimatorsEnabled()
+} catch (_: RuntimeException) {
+    false
 }
 
 private fun selectStudyMode(
