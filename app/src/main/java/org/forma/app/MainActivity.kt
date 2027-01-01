@@ -1011,6 +1011,7 @@ private fun FormaWorkspace(
     var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
     var isResearchOnlineOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
+    var filesImportStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
@@ -1557,24 +1558,22 @@ private fun FormaWorkspace(
                             "event=files_import_partial_failure imported=${result.importedCount} failed=${result.failedCount}"
                         )
                     }
-                    val message = when {
-                        result.importedCount > 0 && result.failedCount == 0 ->
-                            "${result.importedCount} file(s) added to your FORMA library."
-                        result.importedCount > 0 ->
-                            "${result.importedCount} file(s) added. ${result.failedCount} could not be added. Check file access and secure storage, then retry."
-                        else ->
-                            "No files were added. Check the selected file access and secure storage, then try again."
-                    }
+                    filesImportStatus = documentImportStatusMessage(
+                        result.importedCount,
+                        result.failedCount
+                    )
+                    val message = filesImportStatus
+                        ?: "${result.importedCount} file(s) added to your FORMA library."
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    Log.w("FORMA_FILES", "Selected document import failed: ${failure.javaClass.simpleName}")
-                    Toast.makeText(
-                        context,
-                        "FORMA could not import the selected files. Check access and try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    logFormaFileFailure("FORMA_FILES", "Selected document import", failure)
+                    filesImportStatus = safeFormaFileError(
+                        failure,
+                        "FORMA could not import the selected files. Check access and try again."
+                    )
+                    Toast.makeText(context, filesImportStatus, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2831,7 +2830,21 @@ private fun FormaWorkspace(
                     recentFilesExpanded = expanded
                     workspacePreferences.edit().putBoolean("recent_files_expanded", expanded).apply()
                 },
-                onImportDocuments = { if (ensureFileAccess()) importDocuments.launch(arrayOf("*/*")) },
+                onImportDocuments = {
+                    filesImportStatus = null
+                    if (ensureFileAccess()) {
+                        try {
+                            importDocuments.launch(arrayOf("*/*"))
+                        } catch (failure: Exception) {
+                            logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
+                            filesImportStatus = safeFormaFileError(
+                                failure,
+                                "FORMA could not open the Android file picker. Try again."
+                            )
+                        }
+                    }
+                },
+                importStatus = filesImportStatus,
                 hasAllFilesAccess = formaHasAllFilesAccess(context),
                 onOpenStorageFile = { file ->
                     if (formaHasAllFilesAccess(context)) {
@@ -2923,7 +2936,20 @@ private fun FormaWorkspace(
                         }
                     }
                 },
-                onSelectFiles = { if (ensureFileAccess()) importDocuments.launch(arrayOf("*/*")) },
+                onSelectFiles = {
+                    filesImportStatus = null
+                    if (ensureFileAccess()) {
+                        try {
+                            importDocuments.launch(arrayOf("*/*"))
+                        } catch (failure: Exception) {
+                            logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
+                            filesImportStatus = safeFormaFileError(
+                                failure,
+                                "FORMA could not open the Android file picker. Try again."
+                            )
+                        }
+                    }
+                },
                 defaultOutputDirectoryConfigured = defaultOutputDirectoryUri != null,
                 defaultOutputDirectoryStored = defaultOutputDirectoryStored,
                 defaultOutputDirectoryReferenceIdentifiable = defaultOutputDirectoryReferenceIdentifiable,

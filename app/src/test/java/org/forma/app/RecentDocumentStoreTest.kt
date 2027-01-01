@@ -27,6 +27,24 @@ class RecentDocumentStoreTest {
         assertEquals("Report.pdf", document.displayName)
     }
 
+    @Test fun documentImportStatusIsVisibleForPartialOrFailedImports() {
+        assertEquals(
+            "2 file(s) added. 1 could not be added. Check file access and secure storage, then retry.",
+            documentImportStatusMessage(importedCount = 2, failedCount = 1)
+        )
+        assertEquals(
+            "No files were added. Check the selected file access and secure storage, then try again.",
+            documentImportStatusMessage(importedCount = 0, failedCount = 1)
+        )
+        assertEquals(null, documentImportStatusMessage(importedCount = 2, failedCount = 0))
+        assertEquals(null, documentImportStatusMessage(importedCount = 0, failedCount = 0))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun documentImportStatusRejectsNegativeCounts() {
+        documentImportStatusMessage(importedCount = -1, failedCount = 0)
+    }
+
     @Test fun newlyAcquiredGrantIsReleasedOnlyWhenNoReferencesRemain() {
         assertTrue(shouldReleaseNewlyAcquiredDocumentGrant(
             newlyAcquired = true,

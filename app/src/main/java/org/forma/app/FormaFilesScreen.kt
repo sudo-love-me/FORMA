@@ -91,6 +91,7 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onImportDocuments: () -> Unit,
+    importStatus: String?,
     hasAllFilesAccess: Boolean,
     onOpenStorageFile: (File) -> Unit,
     onOpenGallery: () -> Unit,
@@ -264,6 +265,17 @@ internal fun FormaFilesScreen(
                 Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text("FORMA Files", style = MaterialTheme.typography.headlineLarge)
                 Text("Your files, documents and collections in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (!importStatus.isNullOrBlank()) {
+            item {
+                Text(
+                    importStatus,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
 

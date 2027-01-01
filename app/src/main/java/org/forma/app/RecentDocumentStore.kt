@@ -33,6 +33,20 @@ internal data class RecentDocumentImportResult(
     val failedCount: Int
 )
 
+internal fun documentImportStatusMessage(importedCount: Int, failedCount: Int): String? {
+    require(importedCount >= 0 && failedCount >= 0) {
+        "Document import counts cannot be negative."
+    }
+    return when {
+        importedCount == 0 && failedCount == 0 -> null
+        importedCount > 0 && failedCount == 0 -> null
+        importedCount > 0 ->
+            "$importedCount file(s) added. $failedCount could not be added. Check file access and secure storage, then retry."
+        else ->
+            "No files were added. Check the selected file access and secure storage, then try again."
+    }
+}
+
 internal fun shouldReleaseNewlyAcquiredDocumentGrant(
     newlyAcquired: Boolean,
     recentReference: Boolean?,
