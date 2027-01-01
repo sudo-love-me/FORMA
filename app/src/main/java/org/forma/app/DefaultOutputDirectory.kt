@@ -10,7 +10,9 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalFormaDefaultOutputDirectory = staticCompositionLocalOf<Uri?> { null }
-internal val LocalFormaRequestDefaultOutputDirectory = staticCompositionLocalOf<(() -> Boolean)?> { null }
+internal typealias FormaDefaultOutputContinuation = (Uri?) -> Unit
+internal typealias FormaDefaultOutputPromptRequest = (FormaDefaultOutputContinuation) -> Boolean
+internal val LocalFormaRequestDefaultOutputDirectory = staticCompositionLocalOf<FormaDefaultOutputPromptRequest?> { null }
 
 private val createDocumentMimeTypePattern =
     Regex("[A-Za-z0-9!#&^_.+-]+/[A-Za-z0-9!#&^_.+-]+")
@@ -38,16 +40,26 @@ internal fun canModifyStoredDefaultOutputReference(
     encryptedUriReadable: Boolean
 ): Boolean = !hasStoredReference || encryptedUriReadable
 
+internal fun shouldDeferCreateDocumentLaunch(
+    hasDefaultDirectory: Boolean,
+    requestDefaultOutputDirectory: FormaDefaultOutputPromptRequest?,
+    continuation: FormaDefaultOutputContinuation
+): Boolean =
+    !hasDefaultDirectory && requestDefaultOutputDirectory?.invoke(continuation) == true
+
 internal fun launchFormaCreateDocument(
     launcher: androidx.activity.result.ActivityResultLauncher<FormaCreateDocumentRequest>,
     request: FormaCreateDocumentRequest,
     defaultOutputDirectory: Uri?,
-    requestDefaultOutputDirectory: (() -> Boolean)?
+    requestDefaultOutputDirectory: FormaDefaultOutputPromptRequest?
 ) {
-    if (defaultOutputDirectory == null && requestDefaultOutputDirectory?.invoke() == true) {
+    val continuation: FormaDefaultOutputContinuation = { selectedDirectory ->
+        launcher.launch(request.copy(initialDirectory = selectedDirectory))
+    }
+    if (shouldDeferCreateDocumentLaunch(defaultOutputDirectory != null, requestDefaultOutputDirectory, continuation)) {
         return
     }
-    launcher.launch(request)
+    continuation(defaultOutputDirectory)
 }
 
 internal data class FormaCreateDocumentRequest(

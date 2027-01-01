@@ -1042,6 +1042,24 @@ private fun FormaWorkspace(
     var defaultOutputDirectoryReferenceIdentifiable by remember { mutableStateOf(true) }
     var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
     var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
+    var pendingDefaultOutputContinuation by remember {
+        mutableStateOf<FormaDefaultOutputContinuation?>(null)
+    }
+
+    fun resumePendingCreateDocument() {
+        val continuation = pendingDefaultOutputContinuation ?: return
+        pendingDefaultOutputContinuation = null
+        try {
+            continuation(defaultOutputDirectoryUri)
+        } catch (failure: Exception) {
+            logFormaFileFailure("FORMA_SAF", "Deferred save-picker launch", failure)
+            Toast.makeText(
+                context,
+                safeFormaFileError(failure, "FORMA could not open Android's save picker. Your work is still available."),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1591,44 +1609,48 @@ private fun FormaWorkspace(
     ) { uri: Uri? ->
         workspaceScope.launch {
             if (uri == null) {
-                Toast.makeText(context, "No default save folder was selected.", Toast.LENGTH_SHORT).show()
-            } else {
+                Toast.makeText(context, "No default save folder was selected. Android's normal save picker will open.", Toast.LENGTH_SHORT).show()
+                resumePendingCreateDocument()
+                return@launch
+            }
+            try {
                 val saved = withContext(Dispatchers.IO) {
                     DefaultOutputDirectoryStore.save(context, uri)
                 }
-                if (saved) {
-                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.load(context)
-                    }
-                    defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.hasStoredReference(context)
-                    }
-                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
-                    }
+                defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
+                    DefaultOutputDirectoryStore.load(context)
+                }
+                defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
+                    DefaultOutputDirectoryStore.hasStoredReference(context)
+                }
+                defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
+                    DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
+                }
+                if (saved && defaultOutputDirectoryUri != null) {
                     workspacePreferences.edit().putBoolean("default_output_directory_revoked_prompted", false).apply()
-                    Toast.makeText(context, "Default save folder remembered.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Default save folder remembered. Choose the filename and confirm the save.", Toast.LENGTH_SHORT).show()
                 } else {
-                    defaultOutputDirectoryUri = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.load(context)
-                    }
-                    defaultOutputDirectoryStored = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.hasStoredReference(context)
-                    }
-                    defaultOutputDirectoryReferenceIdentifiable = withContext(Dispatchers.IO) {
-                        DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
-                    }
                     Toast.makeText(
                         context,
                         if (defaultOutputDirectoryStored && !defaultOutputDirectoryReferenceIdentifiable) {
-                            "FORMA preserved an existing encrypted folder reference that secure storage could not identify. The normal save picker remains available; replacement and clearing are disabled until the reference can be identified safely."
+                            "FORMA preserved an existing encrypted folder reference that secure storage could not identify. Android's normal save picker will be used."
                         } else {
-                            "FORMA could not securely remember that folder with read and write access. Choose another folder or continue using the normal save picker."
+                            "FORMA could not securely remember that folder. Android's normal save picker will be used."
                         },
                         Toast.LENGTH_LONG
                     ).show()
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                logFormaFileFailure("FORMA_SAF", "Default output folder save", failure)
+                Toast.makeText(
+                    context,
+                    safeFormaFileError(failure, "FORMA could not remember that folder. Android's normal save picker will be used."),
+                    Toast.LENGTH_LONG
+                ).show()
             }
+            resumePendingCreateDocument()
         }
     }
 
@@ -1951,6 +1973,7 @@ private fun FormaWorkspace(
                     if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
                     else putBoolean("default_output_directory_prompted", true)
                 }
+                resumePendingCreateDocument()
             },
             title = { Text("Choose a default save folder?") },
             text = {
@@ -1966,7 +1989,17 @@ private fun FormaWorkspace(
                             if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
                             else putBoolean("default_output_directory_prompted", true)
                         }
-                        chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
+                        try {
+                            chooseDefaultOutputDirectory.launch(defaultOutputDirectoryUri)
+                        } catch (failure: Exception) {
+                            logFormaFileFailure("FORMA_SAF", "Default output folder picker launch", failure)
+                            Toast.makeText(
+                                context,
+                                safeFormaFileError(failure, "FORMA could not open the folder picker. Android's normal save picker will be used."),
+                                Toast.LENGTH_LONG
+                            ).show()
+                            resumePendingCreateDocument()
+                        }
                     }
                 ) { Text("Choose folder") }
             },
@@ -1978,6 +2011,7 @@ private fun FormaWorkspace(
                             if (defaultOutputDirectoryStored) putBoolean("default_output_directory_revoked_prompted", true)
                             else putBoolean("default_output_directory_prompted", true)
                         }
+                        resumePendingCreateDocument()
                     }
                 ) { Text("Not now") }
             }
@@ -2091,9 +2125,12 @@ private fun FormaWorkspace(
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
     val navVisible = primaryDestination != FormaPrimaryDestination.RESEARCH_ONLINE && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
-    val requestDefaultOutputDirectory: () -> Boolean = {
+    val requestDefaultOutputDirectory: FormaDefaultOutputPromptRequest = { continuation ->
         if (!defaultOutputDirectoryLoaded) {
-            Toast.makeText(context, "FORMA is restoring your saved output-folder setting. Try saving again shortly.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "FORMA is still restoring the saved folder setting. This save will use Android's normal picker.", Toast.LENGTH_SHORT).show()
+            false
+        } else if (pendingDefaultOutputContinuation != null) {
+            Toast.makeText(context, "Finish the current save-location choice before starting another export.", Toast.LENGTH_SHORT).show()
             true
         } else if (
             shouldPromptForDefaultOutputDirectory(
@@ -2105,6 +2142,7 @@ private fun FormaWorkspace(
                 workspacePreferences.getBoolean("default_output_directory_revoked_prompted", false)
             )
         ) {
+            pendingDefaultOutputContinuation = continuation
             showDefaultOutputDirectoryPrompt = true
             true
         } else {

@@ -1,6 +1,9 @@
 package org.forma.app
 
+import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultOutputDirectoryTest {
@@ -43,6 +46,38 @@ class DefaultOutputDirectoryTest {
         assertEquals(true, shouldKeepSafTreeReadGrant(false, false, null))
         assertEquals(true, shouldKeepSafTreeReadGrant(false, true, false))
         assertEquals(true, shouldKeepSafTreeReadGrant(false, false, true))
+    }
+
+    @Test
+    fun firstExportSaveWaitsForFolderPromptThenResumesWithSelectedDirectory() {
+        var pending: FormaDefaultOutputContinuation? = null
+        var launchedDirectory: Uri? = null
+        val requestPrompt: FormaDefaultOutputPromptRequest = { continuation ->
+            pending = continuation
+            true
+        }
+        val continuation: FormaDefaultOutputContinuation = { uri ->
+            launchedDirectory = uri
+        }
+
+        assertTrue(shouldDeferCreateDocumentLaunch(false, requestPrompt, continuation))
+        assertEquals(null, launchedDirectory)
+
+        val selected = Uri.parse("content://example.documents/tree/root")
+        pending?.invoke(selected)
+        assertEquals(selected, launchedDirectory)
+    }
+
+    @Test
+    fun createDocumentDoesNotPromptWhenFolderExistsOrPromptIsDeclined() {
+        var prompted = false
+        val prompt: FormaDefaultOutputPromptRequest = {
+            prompted = true
+            true
+        }
+        assertFalse(shouldDeferCreateDocumentLaunch(true, prompt) {})
+        assertFalse(prompted)
+        assertFalse(shouldDeferCreateDocumentLaunch(false, { false }) {})
     }
 
     @Test
