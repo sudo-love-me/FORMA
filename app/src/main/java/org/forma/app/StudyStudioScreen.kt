@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -425,13 +427,20 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                                 androidx.compose.animation.ExitTransition.None
                         }
                     },
-                    label = "study-set-library-detail"
+                    label = "study-set-library-detail",
+                    contentAlignment = Alignment.TopStart,
+                    sizeTransform = null
                 ) { targetSetId ->
                     val displayedSet = sets.firstOrNull { it.id == targetSetId }
                     if (displayedSet == null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("LEARNING WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "LEARNING WORKSPACE",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text("Six ways to study", style = MaterialTheme.typography.titleLarge)
                         Text("Build a study set, then use evidence-based practice methods to strengthen recall and understanding.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val learningMethods = listOf(
@@ -455,7 +464,8 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                                     Text(
                                         title,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         description,
