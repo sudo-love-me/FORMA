@@ -1043,22 +1043,6 @@ private fun FormaWorkspace(
         }
     }
 
-    LaunchedEffect(selectedTab, fileAccessChoice, defaultOutputDirectoryLoaded) {
-        if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
-            showFileAccessDialog = true
-        } else if (
-            selectedTab == WorkspaceTab.FILES &&
-            defaultOutputDirectoryLoaded &&
-            fileAccessChoice != "not_asked" &&
-            fileAccessChoice != "all_files_pending" &&
-            defaultOutputDirectoryUri == null &&
-            (!defaultOutputDirectoryStored || defaultOutputDirectoryReferenceIdentifiable) &&
-            !workspacePreferences.getBoolean("default_output_directory_prompted", false)
-        ) {
-            showDefaultOutputDirectoryPrompt = true
-        }
-    }
-
     LaunchedEffect(showSheetsHome) {
         recoverableWorkbookDraft = if (showSheetsHome) {
             withContext(Dispatchers.IO) { WorkbookDraftStore.loadLatest(context) }
