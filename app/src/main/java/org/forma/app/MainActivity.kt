@@ -1017,6 +1017,14 @@ private fun FormaWorkspace(
     // Gate file-centric workspace actions on an explicit, persisted folder grant.
     // SAF remains scoped to the chosen folder; it is not unrestricted device storage access.
     fun ensureFileAccess(): Boolean {
+        if (!safTreeLoaded) {
+            Toast.makeText(
+                context,
+                "FORMA is restoring file access. Try again in a moment.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return false
+        }
         if (selectedSafTreeUri == null && !formaHasAllFilesAccess(context)) {
             showFileAccessDialog = true
             return false
@@ -1641,7 +1649,9 @@ private fun FormaWorkspace(
                     "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
                     Toast.LENGTH_LONG
                 ).show()
-                openDocument.launch(arrayOf("*/*"))
+                if (ensureFileAccess()) {
+                    openDocument.launch(arrayOf("*/*"))
+                }
             } else {
                 Toast.makeText(
                     context,
@@ -1818,7 +1828,9 @@ private fun FormaWorkspace(
             "The document is no longer available. Select it again to restore access.",
             Toast.LENGTH_LONG
         ).show()
-        openDocument.launch(arrayOf("*/*"))
+        if (ensureFileAccess()) {
+            openDocument.launch(arrayOf("*/*"))
+        }
     }
 
     if (showFileAccessDialog) {
@@ -2460,7 +2472,7 @@ private fun FormaWorkspace(
                         val baseName = noteTitle.trim().ifBlank { "Untitled note" }
                         val fileName = if (baseName.endsWith(".txt", ignoreCase = true)) baseName else "$baseName.txt"
                         if (ensureFileAccess()) launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
-                    } else {
+                    } else if (ensureFileAccess()) {
                         try {
                             val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
                                 ?: throw IllegalStateException("The original file could not be opened for saving.")
