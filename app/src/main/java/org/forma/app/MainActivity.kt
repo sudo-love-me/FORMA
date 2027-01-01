@@ -1488,7 +1488,7 @@ private fun FormaWorkspace(
                         result.importedCount > 0 && result.failedCount == 0 ->
                             "${result.importedCount} file(s) added to your FORMA library."
                         result.importedCount > 0 ->
-                            "${result.importedCount} file(s) added. ${result.failedCount} could not be added; select those files again and retry."
+                            "${result.importedCount} file(s) added. ${result.failedCount} could not be added. Check file access and secure storage, then retry."
                         else ->
                             "No files were added. Check the selected file access and secure storage, then try again."
                     }
