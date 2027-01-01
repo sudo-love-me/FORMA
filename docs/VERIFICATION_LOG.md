@@ -202,3 +202,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Code review corrections:** native-operation submission and cancellation reset are atomic with respect to `close()` under the shared lifecycle lock; a single-thread executor serializes native destruction after submitted work. Model load admission rejects duplicate load attempts while READY/GENERATING.
 - **Not established:** Galaxy A07/A33 physical-device model import, memory/thermal, sustained inference, cancellation/reload and stability acceptance. Emulator inference is not device acceptance.
 - **PR state:** open, draft and unmerged; `main` unchanged.
+
+
+## PR #93 — include Gradle plugin/buildscript verification metadata in OSV coverage (1 January 2027)
+
+- **Finding:** The PR-specific OSV job already scanned both resolved application lockfiles (`app/gradle.lockfile` and `prototype-android/gradle.lockfile`), but did not scan the repository's Gradle dependency-verification metadata. That metadata records resolved Gradle plugin/build-tool artifacts such as Android Gradle Plugin and Kotlin Compose Gradle plugin dependencies.
+- **Correction:** The OSV job now scans three explicit inputs: the FORMA app lockfile, isolated prototype app lockfile, and `gradle/verification-metadata.xml`. OSV-Scanner supports repeated `--lockfile` arguments and the Gradle verification-metadata format. This extends vulnerability matching to the dependency versions represented in that metadata without adding a dependency or changing build resolution.
+- **Workflow commit:** `4f58e557567e1b7bb28b968eb80581f49897c2de` on `ai/llama-android-prototype`.
+- **Verification:** Exact-head Android CI and OSV scan are pending for this commit. Earlier green runs do not verify the expanded scan inputs. The workflow must demonstrate that OSV-Scanner v2.8.1 parses all three files before this coverage is counted.
+- **Coverage limitation:** Gradle verification metadata contains artifacts resolved and verified by Gradle; it is not a complete universal SBOM for every possible configuration or plugin portal metadata. Any dependency not represented in the lockfiles or verification metadata remains outside this scan. No claim of complete SBOM coverage is made.
+- **Scope:** CI/security-only. No application code, dependency versions, model artifacts, runtime selection, permissions, or production AI behavior changed.
