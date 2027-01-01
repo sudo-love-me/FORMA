@@ -558,3 +558,25 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+
+### ATP-034 — Shared motion and reduced-motion behavior
+
+**Purpose:** Verify the app-wide motion provider, immediate interaction behavior when Android animations are disabled, and lifecycle-safe settings observation.
+
+**Test build:** PR #96 exact application-code head `cdd9e49febfe79aa10594bbc9cd9ee20026a3c31`; [Android CI #2003](https://github.com/sudo-love-me/FORMA/actions/runs/53139607000) passed. Download `forma-debug-apk` artifact ID `18402231315` (expires 8 January 2027). Install the debug APK; it is not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33, recording Android/One UI version, display size and font scale.
+
+**Steps:**
+1. With Android animation scales enabled, launch FORMA and navigate between Home, Files, Sheets, Study Studio and PDF. Confirm transitions are brief and do not delay taps, Back or save actions.
+2. In Files, switch List/Grid and open/close a folder. In Study Studio, change study methods and carousel selection. Confirm selection and navigation state remain correct.
+3. Enable Android's Remove animations accessibility setting or set animator, transition and window animation scales to 0 in Developer options. Return to FORMA and repeat the same workflows.
+4. Confirm transitions become immediate, content does not jump/clip, and all actions remain available. Re-enable animation scales and confirm motion returns without restarting FORMA.
+5. Change animation settings while FORMA remains open; confirm the UI responds without duplicate observers, crashes or stale state.
+6. Background and resume FORMA, rotate/recreate the activity where supported, and repeat navigation. Confirm no crash, leaked observer or lost destination.
+7. With TalkBack enabled, traverse carousel items and use Previous/Next custom actions. Confirm the selected item is announced and focus order remains logical.
+
+**Expected:** No motion when platform animation settings disable it; no action is blocked by animation; selection, Back stack, focus and layout remain deterministic; observer is removed when the owning composition is disposed.
+
+**Record:** Device/OS, font scale, animation setting, exact steps, expected/actual result and defects. Mark each device separately; emulator results do not substitute for this test.
