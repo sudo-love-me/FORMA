@@ -204,11 +204,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **PR state:** open, draft and unmerged; `main` unchanged.
 
 
-## PR #93 — include Gradle plugin/buildscript verification metadata in OSV coverage (1 January 2027)
+## PR #93 — Gradle verification-metadata scan assessment (1 January 2027)
 
-- **Finding:** The PR-specific OSV job already scanned both resolved application lockfiles (`app/gradle.lockfile` and `prototype-android/gradle.lockfile`), but did not scan the repository's Gradle dependency-verification metadata. That metadata records resolved Gradle plugin/build-tool artifacts such as Android Gradle Plugin and Kotlin Compose Gradle plugin dependencies.
-- **Correction:** The OSV job now scans three explicit inputs: the FORMA app lockfile, isolated prototype app lockfile, and `gradle/verification-metadata.xml`. OSV-Scanner supports repeated `--lockfile` arguments and the Gradle verification-metadata format. This extends vulnerability matching to the dependency versions represented in that metadata without adding a dependency or changing build resolution.
-- **Workflow commit:** `4f58e557567e1b7bb28b968eb80581f49897c2de` on `ai/llama-android-prototype`.
-- **Verification:** Exact-head Android CI and OSV scan are pending for this commit. Earlier green runs do not verify the expanded scan inputs. The workflow must demonstrate that OSV-Scanner v2.8.1 parses all three files before this coverage is counted.
-- **Coverage limitation:** Gradle verification metadata contains artifacts resolved and verified by Gradle; it is not a complete universal SBOM for every possible configuration or plugin portal metadata. Any dependency not represented in the lockfiles or verification metadata remains outside this scan. No claim of complete SBOM coverage is made.
+- **Initial hypothesis:** Adding `gradle/verification-metadata.xml` to OSV scanning might extend coverage to Gradle plugin/build-tool artifacts not present in the app lockfile.
+- **Observed result:** OSV-Scanner v2.8.1 parsed 430 components from the verification metadata and reported 10 advisories, including versions older than the currently declared AGP/Kotlin plugin versions and versions already constrained to patched levels in the active build. The verification metadata is cumulative and can retain artifacts from earlier resolution states; it is therefore not a reliable current resolved-dependency inventory by itself.
+- **Correction:** The experimental metadata input was removed from the OSV job. The job continues to scan the two actual Gradle lockfiles: `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. Do not suppress the reported advisories or treat the historical metadata findings as confirmed active vulnerabilities without proving the versions are selected in a current configuration.
+- **Experimental workflow commit:** `4f58e557567e1b7bb28b968eb80581f49897c2de` (superseded; failed OSV because the metadata input reported historical vulnerable versions).
+- **Corrective workflow commit:** `32e41870e6606f78ca03e8e25bb923ed7a46d040` on `ai/llama-android-prototype`.
+- **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependency coverage still needs a generated lockfile or SBOM tied to the actual build resolution. `gradle/verification-metadata.xml` must not be used as a substitute unless stale entries can be excluded based on verified current resolution.
+- **Verification:** A fresh exact-head Android CI/OSV run is required for the corrective workflow commit. The experimental scan failure is retained as evidence; earlier green runs do not verify the correction.
 - **Scope:** CI/security-only. No application code, dependency versions, model artifacts, runtime selection, permissions, or production AI behavior changed.
