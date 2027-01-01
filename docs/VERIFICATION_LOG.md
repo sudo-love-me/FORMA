@@ -199,3 +199,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Dependency Review limitation:** prerequisite skipped because repository dependency-graph configuration is not enabled; it is not counted as a pass.
 - **Outstanding:** combined integration with PR #96 and Galaxy A07/A33 SAF provider, persisted-grant, onboarding, export and restore acceptance remain pending. The corrected Unicode scan-boundary regression fixture passed on this exact head.
 - **Governance:** PR remains open and draft; no merge or change to `main`.
+
+
+## PR #97 — unreadable encrypted default-output reference recovery and exact-head verification (1 January 2027)
+
+- **PR:** [#97 — Add optional default output directory using Android SAF](https://github.com/sudo-love-me/FORMA/pull/97).
+- **Exact current head:** `ca7d0e88f27d8516a2366307d8ccb89bfa019dfb` on `feature/default-output-directory` (documentation-only clarification of fail-closed recovery when the encrypted folder URI cannot be decrypted).
+- **Android CI:** [run #1849](https://github.com/sudo-love-me/FORMA/actions/runs/53070952310), ID `53070952310`, passed on this exact head. Android build, JVM tests, lint, emulator instrumentation, install/launch smoke test, dependency vulnerability review and OSV scan passed.
+- **Skipped prerequisite:** GitHub Dependency Review remained skipped because the repository dependency-graph prerequisite is not enabled. This is not counted as a pass; OSV coverage remains limited to `app/gradle.lockfile`.
+- **Scope:** documentation-only. The change clarifies that an unreadable encrypted URI must not be replaced or cleared because FORMA cannot safely identify and reconcile its SAF grant. Normal save pickers remain available.
+- **Outstanding:** combined PR #96/#97 integration verification and Galaxy A07/A33 provider/grant-lifecycle acceptance (ATP-024–ATP-029) remain pending. This CI run does not close those gates.
+- **Governance:** PR #97 remains open and draft. No merge or change to `main` is authorized by this verification.
