@@ -110,3 +110,7 @@ Add these logical components behind FORMA-owned interfaces:
 7. Result review/application: source references where available; generated output remains a suggestion until user accepts it.
 
 The model is not loaded at application startup. Core editing, file access, save/export and recovery remain functional when AI is disabled, the model is unavailable, or the device cannot run it. Specialist OCR/vision/embedding models require separate task, licence, packaging and benchmark decisions.
+
+## Optional default output directory
+
+The document output path uses Android SAF rather than raw filesystem paths. A user may select one directory with a persisted, folder-scoped read/write grant; FORMA encrypts the selected tree URI with the existing Android Keystore metadata key. Supported create-document and backup-restore destination pickers pass that URI to Android as an initial location hint, while the user still confirms the filename or destination in the system picker. Existing-document edits continue to use their original document URI. See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md) for implementation and verification boundaries.

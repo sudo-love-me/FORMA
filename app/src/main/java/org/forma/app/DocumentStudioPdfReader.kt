@@ -3,7 +3,6 @@ package org.forma.app
 import android.content.Context
 import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -84,6 +83,8 @@ internal fun DocumentStudioPdfReader(
     openToolkitOnLaunch: Boolean = false
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -99,7 +100,7 @@ internal fun DocumentStudioPdfReader(
     val exportScope = rememberCoroutineScope()
 
     val saveLongImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("image/jpeg")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -118,7 +119,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePageImages = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -137,7 +138,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePdfCopy = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -236,27 +237,21 @@ internal fun DocumentStudioPdfReader(
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                saveLongImage.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-long.jpg"
-                                )
+                                launchFormaCreateDocument(saveLongImage, FormaCreateDocumentRequest("image/jpeg", "${documentName.substringBeforeLast('.', documentName)}-long.jpg", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Long Image") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePageImages.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-pages.zip"
-                                )
+                                launchFormaCreateDocument(savePageImages, FormaCreateDocumentRequest("application/zip", "${documentName.substringBeforeLast('.', documentName)}-pages.zip", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Images by Page") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePdfCopy.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-copy.pdf"
-                                )
+                                launchFormaCreateDocument(savePdfCopy, FormaCreateDocumentRequest("application/pdf", "${documentName.substringBeforeLast('.', documentName)}-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export as PDF") }

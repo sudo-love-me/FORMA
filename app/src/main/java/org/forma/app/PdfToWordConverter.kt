@@ -40,8 +40,10 @@ internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: Str
     val coroutineContext = currentCoroutineContext()
     coroutineContext.ensureActive()
     val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
+    var stage = "metadata"
     try {
         val sourceName = queryPdfDisplayName(context, uri)
+        stage = "source_read"
         context.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(temporaryPdf).use { output ->
                 val buffer = ByteArray(8192)
@@ -69,7 +71,15 @@ internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: Str
             }
         } ?: error("FORMA could not read the selected PDF.")
         coroutineContext.ensureActive()
+        stage = "pdf_parse_and_text_extract"
         return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        // Diagnostic contains only a fixed processing stage and exception class; never log URI,
+        // display name, document content, or password.
+        Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed at stage=$stage exception=${failure.javaClass.simpleName}")
+        throw failure
     } finally {
         if (temporaryPdf.exists() && !temporaryPdf.delete()) {
             Log.w(PDF_TO_WORD_LOG_TAG, "Temporary source PDF could not be deleted from the app cache.")
@@ -124,15 +134,36 @@ internal suspend fun extractPdfTextFromFile(
     }
 }
 
+internal fun safePdfDisplayName(value: String?): String {
+    val normalized = value
+        ?.filterNot { Character.isISOControl(it) }
+        ?.trim()
+        ?.take(255)
+        ?.takeIf { it.isNotBlank() }
+    return normalized ?: "document.pdf"
+}
+
 private fun queryPdfDisplayName(context: Context, uri: Uri): String {
-    var result = "document.pdf"
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) {
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0) result = cursor.getString(index) ?: result
+    val result = try {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
         }
+    } catch (_: Exception) {
+        // Some SAF providers do not expose metadata reliably. File reading can still proceed.
+        null
     }
-    return result.take(255)
+    return safePdfDisplayName(result)
 }
 
 internal fun pdfToWordOutputName(sourceName: String): String {

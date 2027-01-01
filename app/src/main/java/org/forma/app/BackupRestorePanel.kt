@@ -30,7 +30,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,6 +46,8 @@ internal fun BackupRestorePanel(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var dialogAction by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
@@ -59,7 +63,7 @@ internal fun BackupRestorePanel(
     val uniqueFileReferenceCount = (documents.map { it.uri } + collections.flatMap { it.documentUris }).distinct().size
 
     val createBackup = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.forma.backup")
+        FormaCreateDocumentContract()
     ) { destination ->
         val secret = pendingPassword
         pendingPassword = null
@@ -110,11 +114,14 @@ internal fun BackupRestorePanel(
                         "${if (pendingBackupEncrypted) "Encrypted" else "Unencrypted"} backup created: ${result.backedUp} files and ${collections.size} collections, ${result.bytes / 1_048_576} MB.",
                         Toast.LENGTH_LONG
                     ).show()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
+                    logFormaFileFailure("FormaBackup", "Backup operation", failure)
                     secret?.fill('\u0000')
                     Toast.makeText(
                         context,
-                        failure.message ?: "FORMA could not create the backup.",
+                        safeFormaFileError(failure, "FORMA could not create the backup."),
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
@@ -126,7 +133,7 @@ internal fun BackupRestorePanel(
     }
 
     val chooseDestination = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        FormaOpenDocumentTreeContract()
     ) { destination ->
         val source = restoreSource
         val secret = pendingPassword
@@ -139,11 +146,13 @@ internal fun BackupRestorePanel(
             busy = true
             scope.launch {
                 try {
-                    context.contentResolver.takePersistableUriPermission(
-                        destination,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.takePersistableUriPermission(
+                            destination,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
                     val result = withContext(Dispatchers.IO) {
                         FormaBackupRestore.restoreBackup(context, source, destination, secret)
                     }
@@ -156,15 +165,28 @@ internal fun BackupRestorePanel(
                         "Restored ${result.restored} files and ${result.restoredCollections.size} collections; failed ${result.failedNames.size} files. Check the destination for completed files."
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
+                    logFormaFileFailure("FormaBackup", "Backup operation", failure)
                     secret?.fill('\u0000')
                     Toast.makeText(
                         context,
-                        failure.message ?: "The backup could not be restored. Check the destination folder before retrying.",
+                        safeFormaFileError(failure, "The backup could not be restored. Check the destination folder before retrying."),
                         Toast.LENGTH_LONG
                     ).show()
                 } finally {
                     secret?.fill('\u0000')
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        try {
+                            SafTreeStore.releaseTreeGrantIfUnused(
+                                context.applicationContext,
+                                destination
+                            )
+                        } catch (_: Exception) {
+                            // Retain any grant whose remaining references cannot be verified.
+                        }
+                    }
                     busy = false
                 }
             }
@@ -190,8 +212,11 @@ internal fun BackupRestorePanel(
                     confirmationVisible = false
                     unencryptedAcknowledged = false
                     dialogAction = if (mode == BackupEncryptionMode.ENCRYPTED) "restore" else "restore_unencrypted"
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    Toast.makeText(context, failure.message ?: "FORMA could not identify this backup.", Toast.LENGTH_LONG).show()
+                    logFormaFileFailure("FormaBackup", "Backup identification", failure)
+                    Toast.makeText(context, safeFormaFileError(failure, "FORMA could not identify this backup."), Toast.LENGTH_LONG).show()
                 } finally {
                     busy = false
                 }
@@ -392,9 +417,9 @@ internal fun BackupRestorePanel(
                         }
                         if (isBackup) {
                             pendingBackupEncrypted = encryptedBackup
-                            createBackup.launch("FORMA-backup.forma")
+                            launchFormaCreateDocument(createBackup, FormaCreateDocumentRequest("application/vnd.forma.backup", "FORMA-backup.forma", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } else {
-                            chooseDestination.launch(null)
+                            chooseDestination.launch(defaultOutputDirectory)
                         }
                         password = ""
                         confirmation = ""

@@ -26,4 +26,40 @@ class RecentDocumentStoreTest {
         val document = RecentDocument("content://provider/document/42", "Report.pdf")
         assertEquals("Report.pdf", document.displayName)
     }
+
+    @Test fun newlyAcquiredGrantIsReleasedOnlyWhenNoReferencesRemain() {
+        assertTrue(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = true,
+            recentReference = false,
+            collectionReference = false
+        ))
+        assertFalse(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = false,
+            recentReference = false,
+            collectionReference = false
+        ))
+        assertFalse(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = true,
+            recentReference = true,
+            collectionReference = false
+        ))
+        assertFalse(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = true,
+            recentReference = false,
+            collectionReference = true
+        ))
+    }
+
+    @Test fun unknownEncryptedReferenceStatePreservesNewlyAcquiredGrant() {
+        assertFalse(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = true,
+            recentReference = null,
+            collectionReference = false
+        ))
+        assertFalse(shouldReleaseNewlyAcquiredDocumentGrant(
+            newlyAcquired = true,
+            recentReference = false,
+            collectionReference = null
+        ))
+    }
 }
