@@ -596,13 +596,15 @@ private fun FormaTheme(darkTheme: Boolean, fontScale: Float = 1f, content: @Comp
         onPrimaryContainer = Color(0xFFFFDBCC)
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
-    ) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) darkColors else lightColors,
-            content = content
-        )
+    FormaMotionProvider {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
+        ) {
+            MaterialTheme(
+                colorScheme = if (darkTheme) darkColors else lightColors,
+                content = content
+            )
+        }
     }
 }
 
@@ -611,7 +613,8 @@ private fun FormaSearchPlaceholder(
     text: String,
     animate: Boolean
 ) {
-    if (!animate) {
+    val motionEnabled = rememberFormaMotionEnabled()
+    if (!animate || !motionEnabled) {
         Text(
             text,
             color = MaterialTheme.colorScheme.onSurfaceVariant
