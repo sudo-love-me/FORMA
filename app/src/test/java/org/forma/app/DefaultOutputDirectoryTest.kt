@@ -5,11 +5,9 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
-    fun defaultOutputFolderPromptOccursOnlyOnFirstExplicitExportWithoutAConfiguredFolder() {
-        assertEquals(true, shouldPromptForDefaultOutputDirectory(false, false))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, true))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true))
+    fun defaultOutputFolderIsRequiredBeforeGeneratedFilesCanBeSaved() {
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true))
     }
 
     @Test
