@@ -179,20 +179,21 @@ internal object SafTreeStore {
 
         // Distinguish an absent browser reference from an encrypted reference that
         // cannot currently be read. Unknown state must retain the read grant.
-        val browserReference = try {
+        val browserReference: Boolean? = try {
             val prefs = preferences(context)
             if (!prefs.contains(encryptedTreeUriKey)) {
                 false
             } else {
                 val encrypted = prefs.getString(encryptedTreeUriKey, null)
-                    ?: return
-                val storedUri = try {
-                    Uri.parse(RecentDocumentCrypto.decrypt(encrypted, encryptionPurpose))
-                } catch (_: Exception) {
-                    return
+                val storedUri = encrypted?.let { value ->
+                    try {
+                        Uri.parse(RecentDocumentCrypto.decrypt(value, encryptionPurpose))
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
-                if (!isValidTreeUri(storedUri)) return
-                storedUri == treeUri
+                if (storedUri == null || !isValidTreeUri(storedUri)) null
+                else storedUri == treeUri
             }
         } catch (_: Exception) {
             null
