@@ -449,6 +449,8 @@ object RecentDocumentStore {
             return RecentDocumentImportResult(load(context), 0, failedCount)
         }
 
+        // Migrate any legacy starred metadata before inspecting encrypted references.
+        loadStarred(context)
         val currentDocuments = load(context)
         val importedDocuments = mutableListOf<RecentDocument>()
         val newlyAcquiredGrants = mutableListOf<Pair<Uri, String>>()
