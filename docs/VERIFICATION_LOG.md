@@ -138,3 +138,34 @@ The founder cancelled Research Online and general web-search integration while d
 - **POC limitations:** no publication-date parsing, source freshness scoring, user-facing citation validation, per-request consent UX, local-model synthesis or factuality evaluation.
 - **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
 - **PR state:** open, draft and unmerged; `main` unchanged.
+
+
+## PR #94 — Research Online bounded Sharesheet receiver exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `3c2c38185ba18a8a220a34326be4a6a16dc55eeb`.
+- **Android CI:** [run #1821](https://github.com/sudo-love-me/FORMA/actions/runs/52997130844) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation tests, emulator install/launch smoke test, dependency vulnerability review and OSV dependency scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because the repository dependency-graph prerequisite is not enabled. Skipped is not a pass.
+- **Scope:** single MainActivity `ACTION_SEND` / `text/plain` receiver; bounded EXTRA_TEXT/text-only ClipData validation; URI, stream, nested-intent, malformed Unicode, unsupported control-character, oversized and conflicting-payload rejection; explicit preview/confirmation and session-only inbox.
+- **Not established:** physical browser Sharesheet behavior and provider compatibility on Galaxy A07/A33. Emulator instrumentation confirms target registration, not real browser/provider acceptance.
+- **PR state:** open, draft and unmerged. `main` unchanged.
+
+## PR #94 — browser Sharesheet URI-metadata compatibility exact-head verification (1 January 2027)
+
+- **Exact PR head tested:** `7e3c116f454fd74b976d5d8ea905fc06727c96eb`.
+- **Android CI:** [run ID 53079904889](https://github.com/sudo-love-me/FORMA/actions/runs/53079904889) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation, emulator install/launch smoke test, dependency vulnerability review, and OSV dependency scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled. Skipped is not a pass.
+- **Security scope:** bounded text may be accepted alongside URI metadata in ClipData; URI-only ClipData entries are ignored and bounded EXTRA_TEXT is used only when present. No URI is opened, read, or resolved. Streams, nested intents, top-level data URIs, conflicting text, malformed/oversized text and unsupported controls remain rejected.
+- **Regression coverage:** URI metadata with EXTRA_TEXT; URI-only ClipData with bounded EXTRA_TEXT fallback; URI-only payload without text rejection; existing hostile CharSequence, size, Unicode, and conflicting-payload cases.
+- **Not established:** actual Chrome Sharesheet behavior on Galaxy A07/A33. The original failing Intent was not captured, so the fix is a bounded compatibility correction, not a confirmed root-cause attribution.
+- **PR state:** open, draft and unmerged. `main` unchanged.
+
+## PR #94 — Research Online task-register and physical-test-plan reconciliation exact-head verification (1 January 2027)
+
+- **Exact PR head:** `64e6fbd96186057e4e10bdaf70f92c59b43b3a29` on `feature/research-source-contracts`.
+- **Android CI:** [run #1871](https://github.com/sudo-love-me/FORMA/actions/runs/53080936046) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation, FORMA install/launch smoke test, dependency vulnerability review and OSV scan.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
+- **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
+- **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.

@@ -151,31 +151,48 @@ Emulator results are not physical-device evidence.
 
 ### Remaining open PRs
 
-| PR | Scope | Latest branch head after main sync | Latest sync CI | Reconciliation |
+| PR | Scope | Last verified feature head | Latest exact-head CI | Reconciliation |
 |---|---|---|---|---|
-| #90 | Guided Study Path | `5280f21e283f9765360c72566affa0534153d2c2` | #1780 running | Overlaps PR #96 Study screens and PR #97 verification docs. Galaxy A07 acceptance reported; Galaxy A33 not established. |
-| #91 | Local AI and controlled retrieval architecture; isolated synthetic You.com MCP POC | `dd18ac65eac8f22dc02ba5d133e695e7b024c7d6` before this source-index correction | #1781 running before this docs-only correction; new run required | POC developer-only and synthetic-data-only. Overlaps PR #93 Android CI and PR #97 architecture/security/traceability docs. |
-| #93 | Isolated llama.cpp Android prototype | `bc579454af66c474a446cc37e8ec7013178d1651` | #1782 running | Code review found and corrected a close-vs-load lifecycle state race; added regression assertions. Emulator inference passes on prior head. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
-| #94 | Research Online search handoff/source inbox | `9d03c1169b89edc626d293efcae8754e22f92d11` | #1783 running | Bounded browser-search and explicit selected plain-text import are within the recorded user-controlled direction. Duplicate Sharesheet receiver with PR #95 must be consolidated. |
-| #95 | FORMA AI Unified Home pilot shell | `cbf903eb18e110f99b4ab564a544d768199dfea4` | #1784 running | Contains a second ACTION_SEND/text/plain receiver; overlaps PR #94 in manifest, MainActivity and Home UI. Accepted content is currently temporary/in-memory and is not connected to PR #94's session inbox. |
-| #96 | Selected FORMA motion system | `ba07d5b1b1a9afa8cc044771123929b63676de98` | #1785 running | Overlaps PR #97 in 12 files and PR #90 in Study screens. Physical visual/accessibility acceptance remains outstanding. |
-| #97 | Optional SAF default output directory | `e1cacde274f8e7f2363ebce9950f2d082d133a2c` | Pending lookup after branch sync | Overlaps PR #96 in 12 files; combined integration and Galaxy A07/A33 SAF acceptance remain outstanding. |
+| #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | Run ID `52986205932` passed | Overlaps PR #96 in three Study Studio files. Combined progression, accessibility and physical-device acceptance remain outstanding. |
+| #93 | Isolated llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | Run #1872 (`53082092387`) passed | Source-controlled Gradle buildscript lockfile matched current resolution; all three lockfiles scanned. Android/prototype build, tests, lint, emulator and offline inference passed. GitHub Dependency Review prerequisite skipped. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
+| #94 | Research Online search handoff/source inbox | `03659a094a3d81dfc58453b8a62e8193c13e18b1` | Run #1876 (`53084658283`) passed | Canonical bounded ACTION_SEND/text/plain receiver; URI-metadata compatibility correction, regression tests and ATP-030 Chrome Sharesheet physical acceptance added. This exact head also includes the latest six-PR reconciliation. Chrome Sharesheet physical acceptance remains outstanding. |
+| #96 | Selected FORMA motion system | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | Run ID `52986304848` passed | Overlaps PR #90 in Study screens and PR #97 in 11 motion/SAF files. Combined lifecycle, visual and accessibility acceptance remains outstanding. |
+| #97 | Optional SAF default output directory | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | Run ID `53073478159` passed | Overlaps PR #96 in 11 files; combined SAF grant lifecycle and physical-provider acceptance remain outstanding. |
+| #98 | FORMA AI Unified Home pilot shell | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | Run ID `53001021173` passed | Does not register a competing ACTION_SEND/text/plain receiver in its current manifest. Still overlaps PR #94 in MainActivity/Home integration and requires combined-tree review. |
 
 ### Integration and merge gates
 
-- PR #90/#96 require combined Study-screen review; PR #96/#97 require combined review of their 12 shared files and one exact-head CI result.
-- PR #91/#93 require combined Android CI workflow review and exact-head CI. PR #91/#97 share architecture, security/privacy, traceability and verification documents.
-- PR #94/#95 require one canonical Android Sharesheet receiver. PR #95's dedicated import Activity currently confirms and discards content in its own memory; it does not deliver the accepted source to PR #94's Research Online session inbox. The implementation must not be treated as end-to-end complete until this routing is resolved.
-- PR #93 and the SAF/motion PRs require consolidated Galaxy A07/A33 physical-device acceptance before their applicable merge gates can close.
-- PR #92 was merged as isolated test-only work. No production AI runtime or retrieval provider was approved by that merge.
+- PR #90/#96 require combined Study-screen review and one integrated CI result. PR #90's `StudyLearningWorkspace` currently owns a separate `rememberStudyMotionEnabled` ContentObserver, while PR #96 adds the shared `FormaMotionProvider`/`rememberFormaMotionEnabled` policy. The combined implementation should consume the shared provider rather than retain duplicate observers, and must verify observer cleanup plus reduced-motion behavior across guided stages and study methods.
+- PR #96/#97 require combined review of their 11 shared motion/SAF files, including MainActivity and save/export lifecycle paths, followed by integrated CI and physical-provider acceptance.
+- PR #94/#98 share Home/MainActivity integration files. PR #94 is the only current branch registering the Research Online ACTION_SEND/text/plain receiver; PR #98 does not register a second receiver. Both PR branches now contain the same pure `FormaPrimaryDestination` resolver and regression tests. The resolver gives Research Online priority over FORMA AI Home and restores AI Home when Research Online closes. Each standalone branch currently supplies only its own destination flag; the combined implementation must pass both live flags to the shared resolver, preserve Research Online → AI Home Back order, and add a combined-tree test for share arrival while AI Home is open. Standalone PR CI does not verify this combined wiring. Chrome page-share and selected-text behavior remain unverified on Galaxy A07/A33; see ATP-030.
+- PR #93 requires exact-head CI for the committed buildscript lockfile drift check plus Galaxy A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance.
+- GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. A skipped prerequisite is not a pass.
+- PR #91 and PR #92 are merged historical work; PR #95 was closed unmerged and replaced by the independent PR #98. No PR may be merged based solely on an individual green workflow while combined integration/device gates remain open.
 
 ### Next planned engineering batch
 
 The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Complete PR #90/#96/#97 integration and acceptance first, then start a fresh Sheets branch from updated `main`. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
 
-### P0 governance blockers
+#### Exact-head CI reconciliation — 1 January 2027
+
+The following open draft PR heads were refreshed and their latest returned Android CI workflow runs completed successfully. Each run includes successful Android build/test/emulator smoke test, OSV scan and dependency vulnerability review; the optional GitHub Dependency Review prerequisite was skipped for all six because repository dependency-graph configuration is unavailable. The skipped prerequisite is not counted as a pass.
+
+| PR | Exact head | Android CI run |
+|---|---|---|
+| #90 | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | [#1793](https://github.com/sudo-love-me/FORMA/actions/runs/52986205932) |
+| #93 | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | [#1872](https://github.com/sudo-love-me/FORMA/actions/runs/53082092387) |
+| #94 | `03659a094a3d81dfc58453b8a62e8193c13e18b1` | [#1876](https://github.com/sudo-love-me/FORMA/actions/runs/53084658283) |
+| #96 | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | [#1796](https://github.com/sudo-love-me/FORMA/actions/runs/52986304848) |
+| #97 | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | [#1850](https://github.com/sudo-love-me/FORMA/actions/runs/53073478159) |
+| #98 | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | [#1838](https://github.com/sudo-love-me/FORMA/actions/runs/53001021173) |
+
+This is independent-branch CI evidence only. It does not constitute combined-tree integration, physical-device acceptance, or merge authorization. All six PRs remain open and draft.
+
+PR #94 has a newer documentation-only task-register follow-up after its last verified feature head; the current exact commit and workflow state are recorded in the PR description. The prior passing run is not carried forward as verification for that newer commit.
+
+## P0 governance blockers
 
 - The active `Protect main` ruleset #30490710 currently requires zero approving reviews and conversation resolution, but has no required CI status contexts. The GitHub connection can read the ruleset but does not expose a ruleset-write action.
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
-- Resolved-dependency/SBOM coverage for Gradle plugins and buildscript dependencies outside `app/gradle.lockfile` remains incomplete.
+- The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1872 (exact head `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
 - Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
