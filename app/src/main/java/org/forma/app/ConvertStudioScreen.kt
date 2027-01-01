@@ -167,6 +167,9 @@ internal fun ConvertStudioScreen(
                 Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider did not allow a persistent read grant.")
             } catch (failure: IllegalArgumentException) {
                 Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider returned an invalid permission grant.")
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FormaConvert", "Persist selected PDF grant", failure)
+                // Continue with the temporary picker grant for this analysis session.
             }
             analysis = null
             output = null

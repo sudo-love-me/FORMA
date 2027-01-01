@@ -478,6 +478,10 @@ object RecentDocumentStore {
                 } catch (_: IllegalArgumentException) {
                     failedCount++
                     continue
+                } catch (failure: RuntimeException) {
+                    logFormaFileFailure("FormaFiles", "Persist selected document grant", failure)
+                    failedCount++
+                    continue
                 }
             }
 
@@ -537,6 +541,8 @@ object RecentDocumentStore {
             // Android or the provider may already have revoked the grant.
         } catch (_: IllegalArgumentException) {
             // The provider may no longer recognize the URI.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FormaFiles", "Release unreferenced document grant", failure)
         }
     }
 
@@ -557,6 +563,8 @@ object RecentDocumentStore {
                 // The encrypted recent entry is removed even if the provider has revoked access.
             } catch (_: IllegalArgumentException) {
                 // The URI may no longer have a persisted grant.
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FormaFiles", "Release removed document grant", failure)
             }
         }
         // Tree grants are released by the caller after recent and collection references are updated.
