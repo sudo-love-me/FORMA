@@ -486,11 +486,14 @@ internal fun FormaAiHomeScreen(onClose: () -> Unit) {
                         title = { Text("Search outside FORMA?") },
                         text = {
                             Text(
-                                "FORMA will open the Android search chooser with your query. " +
+                                text = "FORMA will open the Android search chooser with your query. " +
                                     "The search app or provider you select may receive and retain the query, " +
                                     "your IP address and other data under its own policies. FORMA does not " +
                                     "send your documents or notes. Your internet provider may charge for data. " +
-                                    "Continue only if this query contains no private or sensitive information."
+                                    "Continue only if this query contains no private or sensitive information.",
+                                modifier = Modifier
+                                    .heightIn(max = 240.dp)
+                                    .verticalScroll(rememberScrollState())
                             )
                         },
                         confirmButton = {
