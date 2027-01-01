@@ -1974,7 +1974,14 @@ private fun FormaWorkspace(
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
     val navVisible = !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
-    CompositionLocalProvider(LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri) {
+    CompositionLocalProvider(
+        LocalFormaDefaultOutputDirectory provides defaultOutputDirectoryUri,
+        LocalFormaRequestDefaultOutputDirectory provides {
+            if (!workspacePreferences.getBoolean("default_output_directory_prompted", false)) {
+                showDefaultOutputDirectoryPrompt = true
+            }
+        }
+    ) {
     Scaffold(
         topBar = {
             if (!isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
