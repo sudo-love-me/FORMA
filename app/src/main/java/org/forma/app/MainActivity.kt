@@ -1483,22 +1483,31 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris: List<Uri> ->
         if (selectedUris.isNotEmpty()) {
-            try {
-                selectedUris.forEach { selectedUri ->
-                    RecentDocumentStore.remember(context, selectedUri)
+            workspaceScope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        RecentDocumentStore.rememberSelected(context, selectedUris)
+                    }
+                    recentDocuments = result.documents
+                    val message = when {
+                        result.importedCount > 0 && result.failedCount == 0 ->
+                            "${result.importedCount} file(s) added to your FORMA library."
+                        result.importedCount > 0 ->
+                            "${result.importedCount} file(s) added. ${result.failedCount} could not be added; select those files again and retry."
+                        else ->
+                            "No files were added. Check the selected file access and secure storage, then try again."
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w("FORMA_FILES", "Selected document import failed: ${failure.javaClass.simpleName}")
+                    Toast.makeText(
+                        context,
+                        "FORMA could not import the selected files. Check access and try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
-                recentDocuments = RecentDocumentStore.load(context)
-                Toast.makeText(
-                    context,
-                    "${selectedUris.size} file(s) added to your FORMA library.",
-                    Toast.LENGTH_LONG
-                ).show()
-            } catch (failure: Exception) {
-                Toast.makeText(
-                    context,
-                    failure.message ?: "FORMA could not import the selected files.",
-                    Toast.LENGTH_LONG
-                ).show()
             }
         }
     }
