@@ -995,7 +995,6 @@ private fun FormaWorkspace(
     var defaultOutputDirectoryReferenceIdentifiable by remember { mutableStateOf(true) }
     var defaultOutputDirectoryLoaded by remember { mutableStateOf(false) }
     var showDefaultOutputDirectoryPrompt by rememberSaveable { mutableStateOf(false) }
-    var pendingDefaultOutputPromptAfterSaf by rememberSaveable { mutableStateOf(false) }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1064,18 +1063,14 @@ private fun FormaWorkspace(
         }
     }
 
-    LaunchedEffect(defaultOutputDirectoryLoaded, pendingDefaultOutputPromptAfterSaf) {
-        if (
-            defaultOutputDirectoryLoaded &&
-            pendingDefaultOutputPromptAfterSaf &&
-            defaultOutputDirectoryUri == null &&
-            defaultOutputDirectoryReferenceIdentifiable &&
-            !workspacePreferences.getBoolean("default_output_directory_prompted", false)
-        ) {
-            showDefaultOutputDirectoryPrompt = true
-        }
-        if (defaultOutputDirectoryLoaded && pendingDefaultOutputPromptAfterSaf) {
-            pendingDefaultOutputPromptAfterSaf = false
+    LaunchedEffect(safTreeLoaded, pendingFilesTabOpen, selectedSafTreeUri) {
+        if (!safTreeLoaded || !pendingFilesTabOpen) return@LaunchedEffect
+
+        if (selectedSafTreeUri != null || formaHasAllFilesAccess(context)) {
+            selectedTab = WorkspaceTab.FILES
+            pendingFilesTabOpen = false
+        } else {
+            showFileAccessDialog = true
         }
     }
 
@@ -1598,7 +1593,6 @@ private fun FormaWorkspace(
                         selectedTab = WorkspaceTab.FILES
                         pendingFilesTabOpen = false
                     }
-                    pendingDefaultOutputPromptAfterSaf = true
                     Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
                 } else {
                     pendingFilesTabOpen = false
@@ -2250,10 +2244,12 @@ private fun FormaWorkspace(
                                                     interactionSource = pressState.interactionSource,
                                                     indication = LocalIndication.current
                                                 ) {
-                                                    if (tab == WorkspaceTab.FILES && selectedSafTreeUri == null) {
+                                                    if (tab == WorkspaceTab.FILES) {
+                                                        // Wait for persisted SAF grants to restore before
+                                                        // deciding whether the user needs the folder picker.
                                                         pendingFilesTabOpen = true
-                                                        showFileAccessDialog = true
                                                     } else {
+                                                        pendingFilesTabOpen = false
                                                         selectedTab = tab
                                                     }
                                                 }
