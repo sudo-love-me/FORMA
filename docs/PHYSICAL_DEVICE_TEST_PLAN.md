@@ -6,7 +6,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**Current Guided Study Path test build (1 January 2027):** PR #90 exact head `a5748f540b9c778fa860f12425be025f82402257`; Android CI [run #1974](https://github.com/sudo-love-me/FORMA/actions/runs/53128274883) passed on this exact SHA. Use the `forma-debug-apk` artifact (ID `18398275170`) from that run. Verify the downloaded APK SHA-256 before installation and record it with the exact commit, device model and Android build. This is a debug acceptance build, not a production-signed release. Guided Study Path physical-device acceptance remains Not Run.
 
 ## 1. Authority and references
 
@@ -529,3 +529,29 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+
+### ATP-035 — Guided Study Path and Study Studio compact workflow
+
+**Purpose:** Verify the six-stage guided path, Study Studio interaction, bounded local progress and compact-screen accessibility.
+
+**Test build:** PR #90 exact application-code head `8ed0c2e2103401b3055b9821b59f9515a3c30828`; [Android CI #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed. Download `forma-debug-apk` artifact ID `18403295604` (expires 15 January 2027). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Record OS/One UI version and font scale.
+
+**Steps:**
+1. Open Study Studio and enter Guided Study Path. Confirm all six stages are visible, ordered and readable without horizontal clipping.
+2. Select each stage in turn. Confirm the active stage and progress indicator update, and Back returns to the expected Study Studio destination.
+3. Use Prepare and Understand with a local study set. Confirm the source set remains unchanged.
+4. Use Practice and Recall. Confirm prompts and answer controls remain responsive and invalid/empty answers do not advance progress.
+5. Use Review on due cards. Grade known/unknown answers and confirm scheduling changes are bounded and persisted only through the existing encrypted Study Studio store.
+6. Use Retain when due cards exist and verify the empty state when none are due.
+7. Start, pause, resume and finish the focus timer. Background/resume and rotate; confirm no duplicate timer or stale countdown.
+8. Open Study Set A, type an unsaved flashcard question and answer, then return to the set list and open Study Set B. Confirm both draft fields are empty and no text from A appears in B. Return to A and confirm the abandoned draft is not restored. Repeat by selecting All study sets before opening B.
+9. Set font scale to 1.3x and 1.5x. Verify full-width stage rows remain readable and controls do not overlap.
+10. Enable TalkBack and traverse the six stages and study controls. Verify accessible names, logical focus and touch targets.
+11. Disable network and repeat the workflow; no account/network dependency or document upload should occur.
+
+**Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
+
+**Record:** Device/OS, font scale, network state, exact step, expected/actual result and defect IDs. Mark A07 and A33 separately.

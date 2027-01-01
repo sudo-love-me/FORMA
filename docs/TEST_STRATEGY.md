@@ -34,7 +34,8 @@
 9. For Scan Studio, verify camera permission gating, multi-page capture/review/delete, PDF bounds, cancellation, destination failure, SHA-256 read-back verification and retention of unsaved captures.
 10. For Convert Studio and Page Editing Studio, verify selectable-text-only extraction, TXT/DOCX output validity, page separators, selected-page note placement, bounded input/output and source preservation on cancellation/failure.
 11. For Study Studio, verify encrypted persistence/recovery, timer deadline pause/resume/expiry behavior, Leitner scheduling, accessibility semantics, reduced motion and process-restart boundaries.
-12. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
+12. For the Guided Study Path, verify all six stage actions, direct navigation to the intended method, learner-confirmed progression, completion/restart, progress reset when changing study sets, and continued access to individual method selectors.
+13. Verify offline operation and ensure no document-content network transfer occurs without explicit user action and disclosure.
 
 ## Current physical test devices
 
@@ -62,3 +63,13 @@ Use the test report template in the master engineering standard and record resul
 ## Current physical-device plan
 
 See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33 and A07 cases remain Not Run until physically executed; CI and emulator outcomes must be recorded separately.
+
+
+## Study Studio regression coverage — flashcard draft ownership
+
+- Create two synthetic study sets with distinct IDs.
+- Enter an unsaved question/answer draft in set A; switch to set B and assert both fields are empty.
+- Switch back to set A and assert the abandoned draft is not carried over.
+- Return to the set list and assert the draft is cleared.
+- Save a card successfully and assert the draft clears only after persistence succeeds.
+- Confirm drafts are not written to plaintext preferences, logs or saved-state bundles.
