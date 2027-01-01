@@ -40,7 +40,7 @@ The following exact-head CI records are historical evidence for the listed PRs, 
 | #75 | Password-protected PDF signing | #1211 | Historical pass |
 | #76 | PDF password visibility controls | #1216 | Historical pass |
 | #77 | Signature font and password auto-hide hardening | #1225 | Historical pass |
-| #87 | Scan, Convert, Page Editing and Study Studio foundations | run #1414 | Merged; physical acceptance remains incomplete |
+| #87 | Scan, Convert and Page Editing Studios | run #1414 | Merged; physical acceptance remains incomplete |
 | #89 | Consolidated governance/source baseline | run #1773 | Merged |
 | #91 | Local AI and controlled online retrieval architecture | run #1789 | Merged; production AI remains unapproved |
 | #92 | Offline local-AI benchmark harness | run #1775 | Merged |
