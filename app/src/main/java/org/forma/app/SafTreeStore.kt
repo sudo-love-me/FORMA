@@ -111,7 +111,7 @@ internal object SafTreeStore {
                 return false
             } catch (failure: RuntimeException) {
                 logFormaFileFailure("FORMA_SAF", "Persist selected tree grant", failure)
-                releaseNewlyAcquiredReadGrant(context, uri)
+                releaseReadGrant(context, uri)
                 return false
             }
         }
@@ -119,7 +119,7 @@ internal object SafTreeStore {
         val encrypted = try {
             RecentDocumentCrypto.encrypt(uri.toString(), encryptionPurpose)
         } catch (_: Exception) {
-            if (acquiredNewGrant) releaseNewlyAcquiredReadGrant(context, uri)
+            if (acquiredNewGrant) releaseReadGrant(context, uri)
             return false
         }
 
@@ -128,7 +128,7 @@ internal object SafTreeStore {
         } catch (_: Exception) {
             false
         }
-        if (!saved && acquiredNewGrant) releaseNewlyAcquiredReadGrant(context, uri)
+        if (!saved && acquiredNewGrant) releaseReadGrant(context, uri)
         if (saved && previousUri != null && previousUri != uri) {
             try {
                 releaseTreeGrantIfUnused(context, previousUri)
@@ -221,7 +221,8 @@ internal object SafTreeStore {
             releaseWriteGrant(context, treeUri)
             return
         }
-        releaseGrant(context, treeUri)
+        releaseWriteGrant(context, treeUri)
+        releaseReadGrant(context, treeUri)
     }
 
     private fun isValidTreeUri(uri: Uri): Boolean {
@@ -255,7 +256,7 @@ internal object SafTreeStore {
         }
     }
 
-    private fun releaseNewlyAcquiredReadGrant(context: Context, uri: Uri) {
+    private fun releaseReadGrant(context: Context, uri: Uri) {
         val permission = try {
             context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         } catch (_: Exception) {
