@@ -84,6 +84,7 @@ internal fun DocumentStudioPdfReader(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -236,21 +237,21 @@ internal fun DocumentStudioPdfReader(
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                saveLongImage.launch(FormaCreateDocumentRequest("image/jpeg", "${documentName.substringBeforeLast('.', documentName)}-long.jpg", defaultOutputDirectory))
+                                launchFormaCreateDocument(saveLongImage, FormaCreateDocumentRequest("image/jpeg", "${documentName.substringBeforeLast('.', documentName)}-long.jpg", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Long Image") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePageImages.launch(FormaCreateDocumentRequest("application/zip", "${documentName.substringBeforeLast('.', documentName)}-pages.zip", defaultOutputDirectory))
+                                launchFormaCreateDocument(savePageImages, FormaCreateDocumentRequest("application/zip", "${documentName.substringBeforeLast('.', documentName)}-pages.zip", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Images by Page") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePdfCopy.launch(FormaCreateDocumentRequest("application/pdf", "${documentName.substringBeforeLast('.', documentName)}-copy.pdf", defaultOutputDirectory))
+                                launchFormaCreateDocument(savePdfCopy, FormaCreateDocumentRequest("application/pdf", "${documentName.substringBeforeLast('.', documentName)}-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export as PDF") }
