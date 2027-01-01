@@ -371,10 +371,27 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Scan app and prototype Gradle dependency lockfiles
+      - name: Set up JDK for Gradle buildscript resolution
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle for buildscript dependency locking
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
+
+      - name: Generate and inspect the resolved Gradle buildscript lockfile
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --write-locks buildEnvironment
+          test -s buildscript-gradle.lockfile
+          cat buildscript-gradle.lockfile
+
+      - name: Scan app, prototype, and Gradle buildscript lockfiles
         uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
         with:
           scan-args: |-
             --lockfile=./app/gradle.lockfile
             --lockfile=./prototype-android/gradle.lockfile
+            --lockfile=./buildscript-gradle.lockfile
             --format=table
