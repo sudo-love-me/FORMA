@@ -1,11 +1,6 @@
 package org.forma.app
 
 import android.content.Context
-import android.animation.ValueAnimator
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -37,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -99,7 +92,7 @@ internal fun StudyLearningWorkspace(
     var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
-    val motionEnabled = rememberStudyMotionEnabled()
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -964,103 +957,6 @@ internal fun StudyLearningWorkspace(
             }
         }
     }
-}
-
-@Composable
-private fun rememberStudyMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    var motionEnabled by remember(context) {
-        mutableStateOf(readStudyMotionEnabled(context))
-    }
-
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                motionEnabled = readStudyMotionEnabled(context)
-            }
-        }
-        var observerRegistered = false
-
-        try {
-            resolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-                false,
-                observer
-            )
-            resolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-                false,
-                observer
-            )
-            resolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
-                false,
-                observer
-            )
-            observerRegistered = true
-            motionEnabled = readStudyMotionEnabled(context)
-        } catch (_: RuntimeException) {
-            // Motion is optional. If the settings provider is unavailable, render without animation.
-            motionEnabled = false
-            try {
-                resolver.unregisterContentObserver(observer)
-            } catch (_: RuntimeException) {
-                // Cleanup is best-effort and must not prevent Study Studio from opening.
-            }
-        }
-
-        onDispose {
-            if (observerRegistered) {
-                try {
-                    resolver.unregisterContentObserver(observer)
-                } catch (_: RuntimeException) {
-                    // A disappearing settings provider must not crash screen disposal.
-                }
-            }
-        }
-    }
-
-    return motionEnabled
-}
-
-internal fun isStudyMotionEnabled(
-    platformAnimatorsEnabled: Boolean,
-    animatorDurationScale: Float,
-    transitionAnimationScale: Float,
-    windowAnimationScale: Float
-): Boolean {
-    return platformAnimatorsEnabled &&
-        animatorDurationScale.isFinite() && animatorDurationScale > 0f &&
-        transitionAnimationScale.isFinite() && transitionAnimationScale > 0f &&
-        windowAnimationScale.isFinite() && windowAnimationScale > 0f
-}
-
-private fun readStudyMotionEnabled(context: Context): Boolean = try {
-    val resolver = context.contentResolver
-    val animatorScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.ANIMATOR_DURATION_SCALE,
-        1f
-    )
-    val transitionScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.TRANSITION_ANIMATION_SCALE,
-        1f
-    )
-    val windowScale = Settings.Global.getFloat(
-        resolver,
-        Settings.Global.WINDOW_ANIMATION_SCALE,
-        1f
-    )
-    isStudyMotionEnabled(
-        platformAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled(),
-        animatorDurationScale = animatorScale,
-        transitionAnimationScale = transitionScale,
-        windowAnimationScale = windowScale
-    )
-} catch (_: RuntimeException) {
-    false
 }
 
 private fun selectStudyMode(
