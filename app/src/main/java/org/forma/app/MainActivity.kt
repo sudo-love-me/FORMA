@@ -1569,11 +1569,12 @@ private fun FormaWorkspace(
                     throw cancelled
                 } catch (failure: Exception) {
                     logFormaFileFailure("FORMA_FILES", "Selected document import", failure)
-                    filesImportStatus = safeFormaFileError(
+                    val importError = safeFormaFileError(
                         failure,
                         "FORMA could not import the selected files. Check access and try again."
                     )
-                    Toast.makeText(context, filesImportStatus, Toast.LENGTH_LONG).show()
+                    filesImportStatus = importError
+                    Toast.makeText(context, importError, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2837,10 +2838,12 @@ private fun FormaWorkspace(
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
                             logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
-                            filesImportStatus = safeFormaFileError(
+                            val importError = safeFormaFileError(
                                 failure,
                                 "FORMA could not open the Android file picker. Try again."
                             )
+                            filesImportStatus = importError
+                            Toast.makeText(context, importError, Toast.LENGTH_LONG).show()
                         }
                     }
                 },
@@ -2943,10 +2946,12 @@ private fun FormaWorkspace(
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
                             logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
-                            filesImportStatus = safeFormaFileError(
+                            val importError = safeFormaFileError(
                                 failure,
                                 "FORMA could not open the Android file picker. Try again."
                             )
+                            filesImportStatus = importError
+                            Toast.makeText(context, importError, Toast.LENGTH_LONG).show()
                         }
                     }
                 },
