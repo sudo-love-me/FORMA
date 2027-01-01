@@ -20,6 +20,11 @@ internal fun isValidCreateDocumentMimeType(value: String): Boolean =
 internal fun missingPersistableGrantFlags(existingFlags: Int, requiredFlags: Int): Int =
     requiredFlags and existingFlags.inv()
 
+internal fun canModifyStoredDefaultOutputReference(
+    hasStoredReference: Boolean,
+    encryptedUriReadable: Boolean
+): Boolean = !hasStoredReference || encryptedUriReadable
+
 internal data class FormaCreateDocumentRequest(
     val mimeType: String,
     val fileName: String,
@@ -256,6 +261,16 @@ internal object DefaultOutputDirectoryStore {
     } catch (_: Exception) {
         true
     }
+
+    /**
+     * Whether a stored reference can be safely replaced or cleared. An unreadable encrypted
+     * reference must remain untouched because its SAF grant cannot be identified for cleanup.
+     */
+    fun canSafelyModifyStoredReference(context: Context): Boolean =
+        canModifyStoredDefaultOutputReference(
+            hasStoredReference = hasStoredReference(context),
+            encryptedUriReadable = decryptStoredUri(context) != null
+        )
 
     internal fun referencesTree(context: Context, uri: Uri): Boolean {
         val encrypted = try {
