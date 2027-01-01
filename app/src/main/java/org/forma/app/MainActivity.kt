@@ -1006,6 +1006,7 @@ private fun FormaWorkspace(
     var galleryOpen by rememberSaveable { mutableStateOf(false) }
     var mediaPermissionRefresh by remember { mutableStateOf(0) }
     var showFileAccessDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingFilesTabOpen by rememberSaveable { mutableStateOf(false) }
     var fileAccessRefresh by remember { mutableStateOf(0) }
     var fileAccessChoice by rememberSaveable {
         mutableStateOf(workspacePreferences.getString("file_access_choice", "not_asked") ?: "not_asked")
@@ -1531,6 +1532,20 @@ private fun FormaWorkspace(
                 val saved = withContext(Dispatchers.IO) { SafTreeStore.save(context, uri) }
                 if (saved) {
                     selectedSafTreeUri = uri
+                    fileAccessChoice = "selected"
+                    workspacePreferences.edit().putString("file_access_choice", "selected").apply()
+                    if (pendingFilesTabOpen) {
+                        selectedTab = WorkspaceTab.FILES
+                        pendingFilesTabOpen = false
+                    }
+                    if (
+                        defaultOutputDirectoryLoaded &&
+                        defaultOutputDirectoryUri == null &&
+                        defaultOutputDirectoryReferenceIdentifiable &&
+                        !workspacePreferences.getBoolean("default_output_directory_prompted", false)
+                    ) {
+                        showDefaultOutputDirectoryPrompt = true
+                    }
                     Toast.makeText(context, "Folder access saved securely.", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(
@@ -1771,66 +1786,36 @@ private fun FormaWorkspace(
         AlertDialog(
             onDismissRequest = {
                 showFileAccessDialog = false
+                pendingFilesTabOpen = false
                 fileAccessChoice = "denied"
                 workspacePreferences.edit().putString("file_access_choice", "denied").apply()
             },
-            title = { Text("Allow FORMA to access files?") },
+            title = { Text("Choose a folder for FORMA Files") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Choose how FORMA may access files on your device.")
-                    Text("All files access", style = MaterialTheme.typography.titleSmall)
-                    Text("Allows broad access to shared storage for file management. Android will ask you to enable this special access in Settings.")
-                    Text("Selected files", style = MaterialTheme.typography.titleSmall)
-                    Text("Choose individual files using Android's system picker. FORMA can access only the files you select.")
-                    Text("Don't allow", style = MaterialTheme.typography.titleSmall)
-                    Text("Continue without granting file access. You can change this later in Settings.")
+                    Text("Android does not provide a general storage permission for ordinary file browsing. Choose a folder in the system picker to grant FORMA scoped access to that folder only.")
+                    Text("FORMA will not receive unrestricted access to your device storage. You can remove this folder access later in Files settings.")
                 }
             },
             confirmButton = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (android.os.Build.VERSION.SDK_INT >= 30) {
-                        Button(
-                            onClick = {
-                                showFileAccessDialog = false
-                                fileAccessChoice = "all_files_pending"
-                                workspacePreferences.edit().putString("file_access_choice", "all_files_pending").apply()
-                                val intent = Intent(
-                                    AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:" + context.packageName)
-                                )
-                                try {
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {
-                                    try {
-                                        context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                                    } catch (_: Exception) {
-                                        fileAccessChoice = "denied"
-                                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
-                                        Toast.makeText(context, "Android file-access settings could not be opened.", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Allow access to all files") }
-                    }
-                    Button(
-                        onClick = {
-                            showFileAccessDialog = false
-                            fileAccessChoice = "selected"
-                            workspacePreferences.edit().putString("file_access_choice", "selected").apply()
-                            importDocuments.launch(arrayOf("*/*"))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Select files") }
-                    TextButton(
-                        onClick = {
-                            showFileAccessDialog = false
-                            fileAccessChoice = "denied"
-                            workspacePreferences.edit().putString("file_access_choice", "denied").apply()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Don't allow") }
-                }
+                Button(
+                    onClick = {
+                        showFileAccessDialog = false
+                        chooseSafFolder.launch(null)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Choose folder") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showFileAccessDialog = false
+                        pendingFilesTabOpen = false
+                        fileAccessChoice = "denied"
+                        workspacePreferences.edit().putString("file_access_choice", "denied").apply()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Not now") }
             },
         )
     }
@@ -2196,7 +2181,14 @@ private fun FormaWorkspace(
                                                 .clickable(
                                                     interactionSource = pressState.interactionSource,
                                                     indication = LocalIndication.current
-                                                ) { selectedTab = tab }
+                                                ) {
+                                                    if (tab == WorkspaceTab.FILES && selectedSafTreeUri == null) {
+                                                        pendingFilesTabOpen = true
+                                                        showFileAccessDialog = true
+                                                    } else {
+                                                        selectedTab = tab
+                                                    }
+                                                }
                                                 .padding(horizontal = 4.dp, vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
