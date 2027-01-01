@@ -1895,10 +1895,10 @@ private fun FormaWorkspace(
         isFormaAiOpen = false
     )
     val destinationKey = when {
+        primaryDestination == FormaPrimaryDestination.RESEARCH_ONLINE -> "research-online"
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
         isStudyStudioOpen -> "study-studio"
-        primaryDestination == FormaPrimaryDestination.RESEARCH_ONLINE -> "research-online"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
         imageUri != null -> "image-viewer"
