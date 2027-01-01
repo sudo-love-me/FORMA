@@ -1070,12 +1070,6 @@ private fun FormaWorkspace(
         }
     }
 
-    LaunchedEffect(selectedTab, fileAccessChoice) {
-        if (selectedTab == WorkspaceTab.FILES && fileAccessChoice == "not_asked") {
-            showFileAccessDialog = true
-        }
-    }
-
     LaunchedEffect(showSheetsHome) {
         recoverableWorkbookDraft = if (showSheetsHome) {
             withContext(Dispatchers.IO) { WorkbookDraftStore.loadLatest(context) }
@@ -2627,7 +2621,15 @@ private fun FormaWorkspace(
                 },
                 onImportDocuments = { importDocuments.launch(arrayOf("*/*")) },
                 hasAllFilesAccess = formaHasAllFilesAccess(context),
-                onOpenStorageFile = { file -> openSharedStorageFile(context, file) },
+                onOpenStorageFile = { file ->
+                    if (formaHasAllFilesAccess(context)) {
+                        openSharedStorageFile(context, file)
+                    } else {
+                        // Request broad storage access only after the user selects an operation
+                        // that actually requires it, never when opening the Files destination.
+                        showFileAccessDialog = true
+                    }
+                },
                 onOpenGallery = { galleryOpen = true }, 
                 onCreateNote = {
                     noteTitle = "Untitled note"
