@@ -47,6 +47,7 @@ internal fun BackupRestorePanel(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var dialogAction by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
@@ -413,7 +414,7 @@ internal fun BackupRestorePanel(
                         }
                         if (isBackup) {
                             pendingBackupEncrypted = encryptedBackup
-                            createBackup.launch(FormaCreateDocumentRequest("application/vnd.forma.backup", "FORMA-backup.forma", defaultOutputDirectory))
+                            launchFormaCreateDocument(createBackup, FormaCreateDocumentRequest("application/vnd.forma.backup", "FORMA-backup.forma", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } else {
                             chooseDestination.launch(defaultOutputDirectory)
                         }
