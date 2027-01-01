@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
+import androidx.core.content.FileProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -56,6 +57,32 @@ class PdfToWordExtractionInstrumentedTest {
             val result = runBlocking { analysePdfForWord(context, Uri.fromFile(fixture)) }
             assertEquals(1, result.pageCount)
             assertEquals("Selected through a document URI", result.pageText.single())
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun analysesPdfThroughContentProviderUri() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val externalCache = context.externalCacheDir
+            ?: throw AssertionError("External app cache is unavailable for the provider fixture.")
+        val fixture = File.createTempFile("forma-pdf-to-word-provider-", ".pdf", externalCache)
+        try {
+            PDDocument().use { document ->
+                addTextPage(document, "Selected through a content provider URI")
+                document.save(fixture)
+            }
+
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.files",
+                fixture
+            )
+            assertEquals("content", uri.scheme)
+            val result = runBlocking { analysePdfForWord(context, uri) }
+            assertEquals(1, result.pageCount)
+            assertEquals("Selected through a content provider URI", result.pageText.single())
         } finally {
             fixture.delete()
         }
