@@ -2337,11 +2337,12 @@ private fun FormaWorkspace(
                 )) },
                 onSave = { workbook ->
                     workspaceScope.launch {
+                        if (!ensureFileAccess()) return@launch
                         try {
                             val bytes = withContext(Dispatchers.IO) { XlsxCodec.export(workbook) }
                             pendingXlsxBytes = bytes
                             pendingWorkbookId = workbook.id
-                            if (ensureFileAccess()) launchFormaCreateDocument(saveXlsx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                            launchFormaCreateDocument(saveXlsx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Toast.makeText(context, "Workbook export failed: " +
                                 (failure.message ?: "Unsupported workbook content."), Toast.LENGTH_LONG).show()
@@ -2406,11 +2407,12 @@ private fun FormaWorkspace(
                     text = docxText.orEmpty(),
                     onTextChange = { docxText = it },
                     onSave = {
+                        if (!ensureFileAccess()) return@DocxEditorScreen
                         try {
                             pendingDocxBytes = createDocxFromPlainText(docxText.orEmpty())
                             val baseName = (docxTitle ?: "Document").substringBeforeLast('.', "Document")
                                 .take(120).ifBlank { "Document" }
-                            if (ensureFileAccess()) launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
+                            launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
                             Toast.makeText(context, failure.message ?: "FORMA could not prepare this Word copy.", Toast.LENGTH_LONG).show()
                         }
