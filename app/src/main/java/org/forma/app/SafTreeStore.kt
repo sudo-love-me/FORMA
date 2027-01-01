@@ -112,7 +112,13 @@ internal object SafTreeStore {
             false
         }
         if (!saved && acquiredNewGrant) releaseGrant(context, uri)
-        if (saved && previousUri != null && previousUri != uri) releaseTreeGrantIfUnused(context, previousUri)
+        if (saved && previousUri != null && previousUri != uri) {
+            try {
+                releaseTreeGrantIfUnused(context, previousUri)
+            } catch (_: Exception) {
+                // Preserve the old grant if reference cleanup cannot be verified.
+            }
+        }
         return saved
     }
 
@@ -135,7 +141,13 @@ internal object SafTreeStore {
             false
         }
         if (!removed) return false
-        if (isValidTreeUri(uri)) releaseTreeGrantIfUnused(context, uri)
+        if (isValidTreeUri(uri)) {
+            try {
+                releaseTreeGrantIfUnused(context, uri)
+            } catch (_: Exception) {
+                // The setting is cleared; retain any grant whose remaining references are uncertain.
+            }
+        }
         return true
     }
 
