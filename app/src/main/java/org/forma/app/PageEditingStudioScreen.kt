@@ -137,6 +137,7 @@ internal fun PageEditingStudioScreen(
 ) {
     val context = LocalContext.current
     val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceBytes by remember { mutableStateOf<ByteArray?>(null) }
     var sourceName by remember { mutableStateOf("FORMA-edited.pdf") }
@@ -555,7 +556,7 @@ internal fun PageEditingStudioScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(onClick = { savePdf.launch(FormaCreateDocumentRequest("application/pdf", pageEditingOutputName(sourceName), defaultOutputDirectory)) }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", pageEditingOutputName(sourceName), defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Export edited PDF")
                             }
                         }
