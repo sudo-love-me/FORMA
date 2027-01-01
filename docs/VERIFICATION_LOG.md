@@ -214,3 +214,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependency coverage still needs a generated lockfile or SBOM tied to the actual build resolution. `gradle/verification-metadata.xml` must not be used as a substitute unless stale entries can be excluded based on verified current resolution.
 - **Verification:** A fresh exact-head Android CI/OSV run is required for the corrective workflow commit. The experimental scan failure is retained as evidence; earlier green runs do not verify the correction.
 - **Scope:** CI/security-only. No application code, dependency versions, model artifacts, runtime selection, permissions, or production AI behavior changed.
+
+
+## PR #93 — corrected OSV lockfile scope exact-head verification (1 January 2027)
+
+- **Exact PR head:** `9d21c723b797b3a485ccbaa003577c8a133b0f52` on `ai/llama-android-prototype`.
+- **Android CI:** [run #1854](https://github.com/sudo-love-me/FORMA/actions/runs/53074380931) completed successfully on this exact head.
+- **Passed:** locked dependency verification, Android/prototype builds, JVM tests, lint, emulator instrumentation, FORMA install/launch, isolated offline llama.cpp inference, dependency vulnerability review, and OSV scanning of both `app/gradle.lockfile` and `prototype-android/gradle.lockfile`.
+- **Dependency Review limitation:** the optional GitHub Dependency Review prerequisite remained skipped because the repository dependency-graph prerequisite is not enabled; it is not counted as a pass.
+- **Remaining P0 gap:** Current resolved Gradle plugin/buildscript dependencies are not yet represented by a generated, source-controlled `buildscript-gradle.lockfile`. The previous experiment using cumulative `gradle/verification-metadata.xml` was reverted because it surfaced historical versions that were not proven to be currently resolved. Do not claim comprehensive dependency coverage.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain not run.
+- **Governance:** PR #93 remains open and draft; no merge or change to `main`. Production runtime/model selection and integration remain unapproved.
