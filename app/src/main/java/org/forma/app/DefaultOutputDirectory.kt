@@ -40,10 +40,10 @@ internal fun canModifyStoredDefaultOutputReference(
     encryptedUriReadable: Boolean
 ): Boolean = !hasStoredReference || encryptedUriReadable
 
-internal fun shouldDeferCreateDocumentLaunch(
+internal fun <T> shouldDeferCreateDocumentLaunch(
     hasDefaultDirectory: Boolean,
-    requestDefaultOutputDirectory: FormaDefaultOutputPromptRequest?,
-    continuation: FormaDefaultOutputContinuation
+    requestDefaultOutputDirectory: (((T?) -> Unit) -> Boolean)?,
+    continuation: (T?) -> Unit
 ): Boolean =
     !hasDefaultDirectory && requestDefaultOutputDirectory?.invoke(continuation) == true
 
