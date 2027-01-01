@@ -73,3 +73,14 @@ The founder previously reported Galaxy A07 success for a browser-share import an
 - Run ATP-026 for external search disclosure/cancel/confirmation and ATP-031 for Study/Work context, theme, font scaling, accessibility and lifecycle behavior.
 - Do not reuse old PR #95 artifacts to claim acceptance for PR #98.
 - Generation remains disabled; no production model/runtime or networked AI behavior is present.
+
+## Mainline integration with Research Online
+
+The AI Home pilot is integrated with the Research Online destination contract introduced by PR #94:
+
+- `resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen)` receives both live destination states.
+- Research Online takes foreground precedence when both states are active.
+- Back closes Research Online first; the preserved AI Home state is then shown. A subsequent Back closes AI Home.
+- Home exposes both destinations without conflating their data flows.
+- Research Online sources are not attached to AI Home context. AI Home Study/Work context is not attached to external search queries.
+- No inference runtime, model, direct network client, cloud fallback or INTERNET permission is introduced by this integration.
