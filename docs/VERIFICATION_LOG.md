@@ -169,3 +169,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #96 — mainline-integrated motion system exact-head verification (1 January 2027)
+
+- **Exact PR head:** `cdd9e49febfe79aa10594bbc9cd9ee20026a3c31`; current main `5698ee5e7cc099a26d50c661311099b81432956f` is the first parent and prior PR #96 head is the second parent.
+- **Android CI:** [run #2003](https://github.com/sudo-love-me/FORMA/actions/runs/53139607000) passed on this exact head.
+- **Passed:** Android build, unit tests, instrumentation/emulator smoke, lint, OSV and dependency-vulnerability review.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18402231315`, expires 8 January 2027. Debug build only; not production-signed.
+- **Physical acceptance:** A07 compact-layout corrections and A33 coverage remain Not Run. Historical A07 results in the motion implementation document are partial only and do not verify this exact head.
+- **Integration:** PR #90 guided-study changes and PR #97 default-output changes remain separate and require a combined-tree review before merge.

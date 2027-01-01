@@ -3,6 +3,8 @@ package org.forma.app
 import android.content.Context
 import androidx.activity.ComponentActivity
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +135,7 @@ fun CsvViewerScreen(uri: Uri, onClose: () -> Unit) {
 @Composable
 fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onReselect: () -> Unit, onDiscard: suspend () -> Boolean) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val draftScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     var rows by remember(uri) { mutableStateOf<List<List<String>>>(emptyList()) }
@@ -380,17 +385,26 @@ fun CsvEditorScreen(uri: Uri, onClose: () -> Unit, onSave: (String) -> Unit, onR
                                 val isSelectedAxis = selectedCell?.let {
                                     it.first == rowIndex || it.second == columnIndex
                                 } == true
-                                val selectionColor = if (isSelectedCell) {
+                                val selectionTargetColor = if (isSelectedCell) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else if (isSelectedAxis) {
                                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 }
+                                val selectionColor by animateColorAsState(
+                                    targetValue = selectionTargetColor,
+                                    animationSpec = tween(
+                                        if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0
+                                    ),
+                                    label = "csv-cell-selection-feedback"
+                                )
                                 OutlinedTextField(
                                     value = cell,
                                     onValueChange = { updateCell(rowIndex, columnIndex, it) },
-                                    modifier = Modifier.width(170.dp).onFocusChanged { focus ->
+                                    modifier = Modifier.width(170.dp)
+                                        .semantics { this.selected = isSelectedCell }
+                                        .onFocusChanged { focus ->
                                         if (focus.isFocused) {
                                             editHistory.endEditGroup()
                                             selectedCell = rowIndex to columnIndex

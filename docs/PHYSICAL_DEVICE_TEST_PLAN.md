@@ -505,6 +505,35 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+### ATP-033 — Files Grid and Study Studio compact visual layout
+
+**Traceability:** FRM-003, FRM-004, FRM-040
+
+1. On each device, open FORMA Files and switch the Recent/Library files view to Grid.
+2. Use at least six disposable files with long names, mixed extensions, and names containing spaces. Inspect every card at normal font size.
+3. Increase Android font size and display size, then inspect the same grid without changing orientation.
+4. Switch repeatedly between Grid and List and verify that names, icons, and actions remain legible and reachable.
+5. Open Study Studio, create a test study set with a long title and multiline notes, then inspect the library, selected-set editor, flashcard controls, and each learning method.
+6. Repeat in landscape if the device and build permit it. Capture redacted screenshots of any overlap, clipping, horizontal overflow, collapsed text, or inaccessible control.
+
+**Expected:** Grid filenames occupy the available card width below the icon/action row and remain readable with a two-line ellipsis at most. Study Studio headings, fields, method selectors, flashcard actions, and status messages do not overlap or become clipped. No control is hidden behind the system bars or keyboard.
+
+**Record:** Device, Android version, display/font scale, orientation, longest test filename, affected screen/control, and redacted screenshot evidence.
+
+### ATP-032 — Study Studio flashcard draft isolation
+
+**Traceability:** FRM-003, FRM-004, FRM-040
+
+1. Open Study Studio and create two disposable study sets, **Set A** and **Set B**.
+2. Open Set A and enter a distinctive unsaved question and answer. Do not add the flashcard.
+3. Return to the study-set list and open Set B.
+4. Confirm both flashcard fields are empty. Enter a different question and answer, then add the flashcard.
+5. Return to Set A and confirm its flashcard draft fields are empty; add a separate test card if desired.
+6. Switch repeatedly between the sets and confirm unsaved text from one set never appears in another.
+
+**Expected:** Unsaved flashcard question/answer drafts are scoped to the selected study set and cleared when changing sets or leaving the detail view. Saved flashcards remain in the set where they were created. No draft text is written to another set accidentally.
+
+**Record:** Device, Android version, app commit, result, and any unexpected draft carry-over. Use synthetic study content only.
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
@@ -529,3 +558,25 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+
+### ATP-034 — Shared motion and reduced-motion behavior
+
+**Purpose:** Verify the app-wide motion provider, immediate interaction behavior when Android animations are disabled, and lifecycle-safe settings observation.
+
+**Test build:** PR #96 exact application-code head `cdd9e49febfe79aa10594bbc9cd9ee20026a3c31`; [Android CI #2003](https://github.com/sudo-love-me/FORMA/actions/runs/53139607000) passed. Download `forma-debug-apk` artifact ID `18402231315` (expires 8 January 2027). Install the debug APK; it is not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33, recording Android/One UI version, display size and font scale.
+
+**Steps:**
+1. With Android animation scales enabled, launch FORMA and navigate between Home, Files, Sheets, Study Studio and PDF. Confirm transitions are brief and do not delay taps, Back or save actions.
+2. In Files, switch List/Grid and open/close a folder. In Study Studio, change study methods and carousel selection. Confirm selection and navigation state remain correct.
+3. Enable Android's Remove animations accessibility setting or set animator, transition and window animation scales to 0 in Developer options. Return to FORMA and repeat the same workflows.
+4. Confirm transitions become immediate, content does not jump/clip, and all actions remain available. Re-enable animation scales and confirm motion returns without restarting FORMA.
+5. Change animation settings while FORMA remains open; confirm the UI responds without duplicate observers, crashes or stale state.
+6. Background and resume FORMA, rotate/recreate the activity where supported, and repeat navigation. Confirm no crash, leaked observer or lost destination.
+7. With TalkBack enabled, traverse carousel items and use Previous/Next custom actions. Confirm the selected item is announced and focus order remains logical.
+
+**Expected:** No motion when platform animation settings disable it; no action is blocked by animation; selection, Back stack, focus and layout remain deterministic; observer is removed when the owning composition is disposed.
+
+**Record:** Device/OS, font scale, animation setting, exact steps, expected/actual result and defects. Mark each device separately; emulator results do not substitute for this test.

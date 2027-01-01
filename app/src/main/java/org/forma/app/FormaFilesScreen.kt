@@ -38,6 +38,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
@@ -116,6 +118,7 @@ internal fun FormaFilesScreen(
     var addToCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCollectionDocuments by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val storageRoot = remember { Environment.getExternalStorageDirectory().canonicalFile }
     var currentStorageDirectory by remember(hasAllFilesAccess) { mutableStateOf(storageRoot) }
@@ -359,7 +362,48 @@ internal fun FormaFilesScreen(
                         }) { Text("Rename") }
                         TextButton(onClick = { deleteCollectionId = activeCollection.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
-                    Text(activeCollection.name, style = MaterialTheme.typography.headlineSmall)
+                    AnimatedContent(
+                        targetState = activeCollection.id,
+                        transitionSpec = {
+                            if (motionEnabled) {
+                                (fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                                    androidx.compose.animation.slideInVertically(
+                                        tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    ) { height -> height / 10 }) togetherWith
+                                    fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                            } else {
+                                androidx.compose.animation.EnterTransition.None togetherWith
+                                    androidx.compose.animation.ExitTransition.None
+                            }
+                        },
+                        label = "files-collection-detail"
+                    ) { collectionId ->
+                        val displayedCollection = collections.firstOrNull { it.id == collectionId }
+                        if (displayedCollection != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(displayedCollection.name, style = MaterialTheme.typography.headlineSmall)
+                                AnimatedContent(
+                                    targetState = displayedCollection.documentUris.size,
+                                    transitionSpec = {
+                                        if (motionEnabled) {
+                                            fadeIn(tween(FormaMotionPolicy.MICRO_DURATION_MS)) togetherWith
+                                                fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                        } else {
+                                            androidx.compose.animation.EnterTransition.None togetherWith
+                                                androidx.compose.animation.ExitTransition.None
+                                        }
+                                    },
+                                    label = "files-collection-item-count"
+                                ) { itemCount ->
+                                    Text(
+                                        itemCount.toString() + (if (itemCount == 1) " item" else " items"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Text("Files in this collection are references. Removing them here never deletes the original file.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = {
                         pendingCollectionDocuments = activeCollection.documentNames
@@ -375,15 +419,35 @@ internal fun FormaFilesScreen(
                 }
             }
             items(collectionDocuments, key = { it.uri }) { document ->
-                FormaFilesDocumentCard(
-                    document = document,
-                    isStarred = document.uri in starredDocuments,
-                    onOpen = { onOpenRecent(document) },
-                    onShare = { onShareDocument(document) },
-                    onToggleStar = { onToggleStar(document) },
-                    onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
-                    removeLabel = "Remove from collection"
-                )
+                Box(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.SHORT_DURATION_MS)
+                        } else {
+                            null
+                        },
+                        placementSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.SHORT_DURATION_MS)
+                        } else {
+                            null
+                        },
+                        fadeOutSpec = if (motionEnabled) {
+                            tween(durationMillis = FormaMotionPolicy.MICRO_DURATION_MS)
+                        } else {
+                            null
+                        }
+                    )
+                ) {
+                    FormaFilesDocumentCard(
+                        document = document,
+                        isStarred = document.uri in starredDocuments,
+                        onOpen = { onOpenRecent(document) },
+                        onShare = { onShareDocument(document) },
+                        onToggleStar = { onToggleStar(document) },
+                        onRemove = { onRemoveDocumentFromCollection(activeCollection.id, document.uri) },
+                        removeLabel = "Remove from collection"
+                    )
+                }
             }
         }
 
@@ -480,14 +544,14 @@ internal fun FormaFilesScreen(
             item {
                 val storageCornerRadius by animateDpAsState(
                     targetValue = if (storageExpanded) 22.dp else 28.dp,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
                     label = "device-storage-corner-radius"
                 )
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize(
-                            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                            animationSpec = tween(durationMillis = if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0, easing = FastOutSlowInEasing),
                             alignment = Alignment.TopCenter
                         ),
                     shape = RoundedCornerShape(storageCornerRadius),
@@ -612,14 +676,14 @@ internal fun FormaFilesScreen(
                                     AnimatedContent(
                                         targetState = visibleStorageEntries,
                                         transitionSpec = {
-                                            (fadeIn(animationSpec = tween(180)) +
+                                            (fadeIn(animationSpec = tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0)) +
                                                 slideInHorizontally(
-                                                    animationSpec = tween(220),
+                                                    animationSpec = tween(if (motionEnabled) FormaMotionPolicy.STANDARD_DURATION_MS else 0),
                                                     initialOffsetX = { fullWidth -> fullWidth / 8 }
                                                 )) togetherWith
-                                                (fadeOut(animationSpec = tween(120)) +
+                                                (fadeOut(animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0)) +
                                                     slideOutHorizontally(
-                                                        animationSpec = tween(180),
+                                                        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0),
                                                         targetOffsetX = { fullWidth -> -fullWidth / 8 }
                                                     ))
                                         },
@@ -724,7 +788,23 @@ internal fun FormaFilesScreen(
                         Text("${filteredDocuments.size} matching files", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { sortByName = !sortByName }) { Text(if (sortByName) "Name ↑" else "Recent ↓") }
-                    TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) { Text(if (recentFilesGrid) "List" else "Grid") }
+                    TextButton(onClick = { onRecentFilesGridChange(!recentFilesGrid) }) {
+                        AnimatedContent(
+                            targetState = recentFilesGrid,
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    fadeIn(tween(FormaMotionPolicy.MICRO_DURATION_MS)) togetherWith
+                                        fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None togetherWith
+                                        androidx.compose.animation.ExitTransition.None
+                                }
+                            },
+                            label = "files-view-toggle-label"
+                        ) { gridView ->
+                            Text(if (gridView) "List" else "Grid")
+                        }
+                    }
                     if (recentFilesExpanded) {
                         TextButton(onClick = { onRecentFilesExpandedChange(false) }) { Text("Hide") }
                     }
@@ -744,38 +824,83 @@ internal fun FormaFilesScreen(
                 }
             } else if (recentFilesExpanded) {
                 if (recentFilesGrid) {
-                    items(filteredDocuments.chunked(2), key = { row -> row.first().uri }) { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { document ->
-                                FormaFilesDocumentCard(
-                                    document = document,
-                                    modifier = Modifier.weight(1f),
-                                    isStarred = document.uri in starredDocuments,
-                                    onOpen = { onOpenRecent(document) },
-                                    onShare = { onShareDocument(document) },
-                                    onToggleStar = { onToggleStar(document) },
-                                    onRemove = { onRemoveRecent(document) },
-                                    onAddToCollection = { id ->
-                                        onAddDocumentToCollection(id, document.uri, document.displayName)
-                                    },
-                                    collections = collections
+                    items(filteredDocuments.chunked(2), key = { row -> "grid-" + row.first().uri }) { row ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = recentFilesGrid,
+                            enter = if (motionEnabled) {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                ) + androidx.compose.animation.expandVertically(
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)
                                 )
+                            } else {
+                                androidx.compose.animation.EnterTransition.None
+                            },
+                            exit = if (motionEnabled) {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) + androidx.compose.animation.shrinkVertically(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.ExitTransition.None
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { document ->
+                                    FormaFilesDocumentCard(
+                                        document = document,
+                                        modifier = Modifier.weight(1f),
+                                        isGrid = true,
+                                        isStarred = document.uri in starredDocuments,
+                                        onOpen = { onOpenRecent(document) },
+                                        onShare = { onShareDocument(document) },
+                                        onToggleStar = { onToggleStar(document) },
+                                        onRemove = { onRemoveRecent(document) },
+                                        onAddToCollection = { id ->
+                                            onAddDocumentToCollection(id, document.uri, document.displayName)
+                                        },
+                                        collections = collections
+                                    )
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 } else {
-                    items(filteredDocuments, key = { it.uri }) { document ->
-                        FormaFilesDocumentCard(
-                            document = document,
-                            isStarred = document.uri in starredDocuments,
-                            onOpen = { onOpenRecent(document) },
-                            onShare = { onShareDocument(document) },
-                            onToggleStar = { onToggleStar(document) },
-                            onRemove = { onRemoveRecent(document) },
-                            onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri, document.displayName) },
-                            collections = collections
-                        )
+                    items(filteredDocuments, key = { "list-" + it.uri }) { document ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !recentFilesGrid,
+                            enter = if (motionEnabled) {
+                                androidx.compose.animation.fadeIn(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                ) + androidx.compose.animation.expandVertically(
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.EnterTransition.None
+                            },
+                            exit = if (motionEnabled) {
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                ) + androidx.compose.animation.shrinkVertically(
+                                    animationSpec = tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                )
+                            } else {
+                                androidx.compose.animation.ExitTransition.None
+                            }
+                        ) {
+                            FormaFilesDocumentCard(
+                                document = document,
+                                isStarred = document.uri in starredDocuments,
+                                onOpen = { onOpenRecent(document) },
+                                onShare = { onShareDocument(document) },
+                                onToggleStar = { onToggleStar(document) },
+                                onRemove = { onRemoveRecent(document) },
+                                onAddToCollection = { id -> onAddDocumentToCollection(id, document.uri, document.displayName) },
+                                collections = collections
+                            )
+                        }
                     }
                 }
             } else {
@@ -955,6 +1080,7 @@ private fun QuickAccessCard(
 private fun FormaFilesDocumentCard(
     document: RecentDocument,
     modifier: Modifier = Modifier,
+    isGrid: Boolean = false,
     isStarred: Boolean,
     onOpen: () -> Unit,
     onShare: () -> Unit,
@@ -975,13 +1101,85 @@ private fun FormaFilesDocumentCard(
         "CSV", "XLS", "XLSX" -> "SPREADSHEET"
         else -> if (extension.isBlank()) "FILE" else "$extension FILE"
     }
+    var gridActionsExpanded by remember(document.uri) { mutableStateOf(false) }
+    var gridCollectionChoicesExpanded by remember(document.uri) { mutableStateOf(false) }
     Card(
         modifier = modifier.fillMaxWidth().clickable(onClick = onOpen),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        if (isGrid) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        Modifier.size(38.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            FormaSvgIcon("description", typeLabel, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        IconButton(onClick = { gridActionsExpanded = true }) {
+                            FormaSvgIcon("more_vert", "File actions", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(
+                            expanded = gridActionsExpanded,
+                            onDismissRequest = { gridActionsExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Open") },
+                                onClick = { gridActionsExpanded = false; onOpen() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share") },
+                                onClick = { gridActionsExpanded = false; onShare() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (isStarred) "Remove star" else "Star file") },
+                                onClick = { gridActionsExpanded = false; onToggleStar() }
+                            )
+                            if (onAddToCollection != null && collections.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Organize") },
+                                    onClick = {
+                                        gridActionsExpanded = false
+                                        gridCollectionChoicesExpanded = true
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(removeLabel) },
+                                onClick = { gridActionsExpanded = false; onRemove() }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    document.displayName,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    typeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Box(contentAlignment = Alignment.Center) {
                         FormaSvgIcon("description", typeLabel, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1029,7 +1227,30 @@ private fun FormaFilesDocumentCard(
                 }
                 TextButton(onClick = onRemove) { Text(removeLabel, color = MaterialTheme.colorScheme.error) }
             }
+            }
         }
+    }
+    if (isGrid && gridCollectionChoicesExpanded && onAddToCollection != null) {
+        AlertDialog(
+            onDismissRequest = { gridCollectionChoicesExpanded = false },
+            title = { Text("Add to collection") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    collections.forEach { collection ->
+                        TextButton(
+                            onClick = {
+                                onAddToCollection(collection.id)
+                                gridCollectionChoicesExpanded = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(collection.name) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { gridCollectionChoicesExpanded = false }) { Text("Close") }
+            }
+        )
     }
 }
 

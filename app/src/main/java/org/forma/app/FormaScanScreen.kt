@@ -167,6 +167,7 @@ internal fun FormaCameraCaptureScreen(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val activity = context.findActivity()
     val scope = rememberCoroutineScope()
     val pages = remember { mutableStateListOf<FormaScanPage>() }
@@ -575,7 +576,40 @@ internal fun FormaCameraCaptureScreen(
                     ) { Text("Create PDF · ${pages.size} pages") }
                 }
             }
-            Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Text(
+                        "Capture or save operation in progress…",
+                        color = Color.LightGray,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            FormaMotionStatusText(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

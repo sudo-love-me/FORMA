@@ -66,6 +66,7 @@ internal fun FormaScanScreen(
     onCaptureChanged: (Boolean) -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val motionEnabled = rememberFormaMotionEnabled()
 
     BackHandler(enabled = !isCapturing && selectedSection != ScanStudioSection.TOOLKIT) {
         onSectionSelected(ScanStudioSection.TOOLKIT)
@@ -85,7 +86,8 @@ internal fun FormaScanScreen(
             targetState = selectedSection,
             modifier = Modifier.weight(1f),
             transitionSpec = {
-                fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                fadeIn(tween(if (motionEnabled) FormaMotionPolicy.SHORT_DURATION_MS else 0)) togetherWith
+                    fadeOut(tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0))
             },
             label = "scan-studio-section"
         ) { section ->
@@ -471,14 +473,15 @@ private fun ScanNavigationIcon(
     onClick: () -> Unit,
     selected: Boolean
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val background by animateColorAsState(
         targetValue = if (selected) Color.White else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
         label = "scan-nav-background-" + description
     )
     val tint by animateColorAsState(
         targetValue = if (selected) Color(0xFF263D55) else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(180),
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
         label = "scan-nav-icon-tint-" + description
     )
     Box(

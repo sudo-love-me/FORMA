@@ -2,6 +2,8 @@ package org.forma.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -9,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -38,10 +41,21 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun FormaExportPdfPreview() {
+    val motionEnabled = rememberFormaMotionEnabled()
     AnimatedVisibility(
         visible = true,
-        enter = fadeIn() + scaleIn(initialScale = 0.97f),
-        exit = fadeOut() + scaleOut(targetScale = 0.97f)
+        enter = if (motionEnabled) {
+            fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                scaleIn(tween(FormaMotionPolicy.SHORT_DURATION_MS), initialScale = 0.97f)
+        } else {
+            EnterTransition.None
+        },
+        exit = if (motionEnabled) {
+            fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                scaleOut(tween(FormaMotionPolicy.MICRO_DURATION_MS), targetScale = 0.97f)
+        } else {
+            ExitTransition.None
+        }
     ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,7 +66,13 @@ internal fun FormaExportPdfPreview() {
             }
         }
         Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (motionEnabled) {
+                    Modifier.animateContentSize(tween(FormaMotionPolicy.STANDARD_DURATION_MS))
+                } else {
+                    Modifier
+                }
+            ),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
         ) {
@@ -115,6 +135,7 @@ private fun FormaExportDetail(icon: String, label: String) {
 
 @Composable
 internal fun FormaSlidePreview(title: String, body: String, index: Int, count: Int) {
+    val motionEnabled = rememberFormaMotionEnabled()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FormaSvgIcon("slideshow", "Presentation preview", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
@@ -124,13 +145,27 @@ internal fun FormaSlidePreview(title: String, body: String, index: Int, count: I
             }
         }
         Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (motionEnabled) {
+                    Modifier.animateContentSize(tween(FormaMotionPolicy.STANDARD_DURATION_MS))
+                } else {
+                    Modifier
+                }
+            ),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF20243A))
         ) {
             AnimatedContent(
                 targetState = Triple(title, body, index),
-                transitionSpec = { fadeIn() togetherWith fadeOut() using SizeTransform(clip = false) },
+                transitionSpec = {
+                    if (motionEnabled) {
+                        fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) togetherWith
+                            fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS)) using
+                            SizeTransform(clip = false)
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                },
                 label = "slide-preview"
             ) { target ->
                 Column(

@@ -142,6 +142,7 @@ internal fun PdfSignatureStudio(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val scope = rememberCoroutineScope()
 
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
@@ -1244,15 +1245,37 @@ internal fun PdfSignatureStudio(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = premiumNavy)
                     Text("Working locally…", color = premiumMuted)
                 }
             }
-            status?.let {
-                Text(it, color = if (it.contains("could not", true) || it.contains("failed", true)) MaterialTheme.colorScheme.error else premiumMuted, style = MaterialTheme.typography.bodySmall)
-            }
+            FormaMotionStatusText(
+                text = status,
+                color = if (status?.contains("could not", true) == true || status?.contains("failed", true) == true) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    premiumMuted
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 

@@ -9,6 +9,9 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -54,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -136,6 +141,7 @@ internal fun PageEditingStudioScreen(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     val scope = rememberCoroutineScope()
     var sourceBytes by remember { mutableStateOf<ByteArray?>(null) }
     var sourceName by remember { mutableStateOf("FORMA-edited.pdf") }
@@ -362,25 +368,39 @@ internal fun PageEditingStudioScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (currentPreview != null) {
-                            BoxWithConstraints(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(max = 560.dp)
-                                    .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = true,
+                                enter = if (motionEnabled) {
+                                    androidx.compose.animation.fadeIn(
+                                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    ) + androidx.compose.animation.scaleIn(
+                                        initialScale = 0.99f,
+                                        animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                    )
+                                } else {
+                                    androidx.compose.animation.EnterTransition.None
+                                }
                             ) {
-                                Image(
-                                    bitmap = currentPreview.asImageBitmap(),
-                                    contentDescription = "Preview of PDF page " + (selectedPage + 1),
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                PageEditingNotePreviewOverlay(
-                                    visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
-                                    text = annotation,
-                                    modifier = Modifier.align(Alignment.BottomStart)
-                                        .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
-                                )
+                                BoxWithConstraints(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(max = 560.dp)
+                                        .aspectRatio(currentPreview.width.toFloat() / currentPreview.height.toFloat())
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                ) {
+                                    Image(
+                                        bitmap = currentPreview.asImageBitmap(),
+                                        contentDescription = "Preview of PDF page " + (selectedPage + 1),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    PageEditingNotePreviewOverlay(
+                                        visible = showNotePreview && annotation.isNotBlank() && !noteAppliedForCurrentPage,
+                                        text = annotation,
+                                        modifier = Modifier.align(Alignment.BottomStart)
+                                            .padding(start = maxWidth * 0.06f, bottom = maxHeight * 0.03f)
+                                    )
+                                }
                             }
                         } else {
                             Box(Modifier.fillMaxWidth().heightIn(min = 220.dp), contentAlignment = Alignment.Center) {
@@ -432,6 +452,7 @@ internal fun PageEditingStudioScreen(
                                 bytes = thumbnailSource,
                                 pageIndex = pageIndex,
                                 selected = pageIndex == selectedPage,
+                                motionEnabled = motionEnabled,
                                 enabled = !busy,
                                 onClick = { selectPage(pageIndex, thumbnailSource) }
                             )
@@ -562,13 +583,33 @@ internal fun PageEditingStudioScreen(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator()
                     Text("Working locally…", color = MaterialTheme.colorScheme.primary)
                 }
             }
-            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            FormaMotionStatusText(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text("Original document protected · Local-first workflow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -583,11 +624,22 @@ private fun PageEditingNotePreviewOverlay(
     text: String,
     modifier: Modifier = Modifier
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { it / 3 },
-        exit = fadeOut() + slideOutVertically { it / 3 }
+        enter = if (motionEnabled) {
+            fadeIn(androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)) +
+                slideInVertically(androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)) { it / 3 }
+        } else {
+            androidx.compose.animation.EnterTransition.None
+        },
+        exit = if (motionEnabled) {
+            fadeOut(androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)) +
+                slideOutVertically(androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)) { it / 3 }
+        } else {
+            androidx.compose.animation.ExitTransition.None
+        }
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
@@ -608,10 +660,27 @@ private fun PageEditingThumbnail(
     bytes: ByteArray,
     pageIndex: Int,
     selected: Boolean,
+    motionEnabled: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "page-editing-selection-border-width"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "page-editing-selection-border-color"
+    )
+    val selectionBackground by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "page-editing-selection-background"
+    )
     var thumbnail by remember(bytes, pageIndex) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(bytes, pageIndex) {
         try {
@@ -632,16 +701,13 @@ private fun PageEditingThumbnail(
         modifier = Modifier.width(72.dp)
             .clip(RoundedCornerShape(11.dp))
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                width = borderWidth,
+                color = borderColor,
                 shape = RoundedCornerShape(11.dp)
             )
+            .semantics { this.selected = selected }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(11.dp)
-            )
+            .background(selectionBackground, RoundedCornerShape(11.dp))
             .padding(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)

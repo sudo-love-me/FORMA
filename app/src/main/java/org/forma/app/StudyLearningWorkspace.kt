@@ -1,10 +1,5 @@
 package org.forma.app
 
-import android.animation.ValueAnimator
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -44,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -57,8 +51,8 @@ private enum class StudyMode(val title: String, val description: String) {
     FOCUS("Focus timer", "Protect time for uninterrupted study")
 }
 
-private const val STUDY_SCREEN_TRANSITION_MS = 220
-private const val STUDY_REVEAL_TRANSITION_MS = 180
+private const val STUDY_SCREEN_TRANSITION_MS = FormaMotionPolicy.STANDARD_DURATION_MS
+private const val STUDY_REVEAL_TRANSITION_MS = FormaMotionPolicy.SHORT_DURATION_MS
 
 @Composable
 internal fun StudyLearningWorkspace(
@@ -94,7 +88,7 @@ internal fun StudyLearningWorkspace(
     var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
-    val motionEnabled = rememberStudyMotionEnabled()
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -179,41 +173,34 @@ internal fun StudyLearningWorkspace(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudyMode.values().toList().chunked(2).forEach { rowModes ->
-                    Row(
+                StudyMode.values().forEach { item ->
+                    FilterChip(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowModes.forEach { item ->
-                            FilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = mode == item,
-                                onClick = {
-                                    selectStudyMode(
-                                        selected = item,
-                                        onModeSelected = { mode = it },
-                                        onPracticeReset = {
-                                            queue = StudyLearningEngine.allCardsInterleaved(
-                                                allSets,
-                                                System.currentTimeMillis()
-                                            )
-                                            questionIndex = 0
-                                            answer = ""
-                                            answerRevealed = false
-                                            correct = 0
-                                            completed = 0
-                                            practiceSeconds = 15 * 60
-                                            practiceTimerRunning = false
-                                            practiceTimerDeadlineElapsedRealtime = 0L
-                                            practiceStarted = false
-                                        }
+                        selected = mode == item,
+                        onClick = {
+                            selectStudyMode(
+                                selected = item,
+                                onModeSelected = { mode = it },
+                                onPracticeReset = {
+                                    queue = StudyLearningEngine.allCardsInterleaved(
+                                        allSets,
+                                        System.currentTimeMillis()
                                     )
-                                },
-                                label = { Text(item.title) },
-                                enabled = !isBusy
+                                    questionIndex = 0
+                                    answer = ""
+                                    answerRevealed = false
+                                    correct = 0
+                                    completed = 0
+                                    practiceSeconds = 15 * 60
+                                    practiceTimerRunning = false
+                                    practiceTimerDeadlineElapsedRealtime = 0L
+                                    practiceStarted = false
+                                }
                             )
-                        }
-                    }
+                        },
+                        label = { Text(item.title) },
+                        enabled = !isBusy
+                    )
                 }
             }
 
@@ -792,24 +779,32 @@ internal fun StudyLearningWorkspace(
                                 title = if (breakMode) "Take a deliberate break" else "Protect your focus",
                                 description = "Choose a block, start when ready, and pause whenever you need."
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
                                     Triple("25 min", 25 * 60, false),
                                     Triple("45 min", 45 * 60, false),
                                     Triple("5 min break", 5 * 60, true),
                                     Triple("15 min break", 15 * 60, true)
-                                ).forEach { option ->
-                                    FilterChip(
-                                        selected = focusLength == option.second && breakMode == option.third,
-                                        onClick = {
-                                            timerDeadlineElapsedRealtime = 0L
-                                            breakMode = option.third
-                                            focusLength = option.second
-                                            secondsLeft = option.second
-                                        },
-                                        enabled = !timerRunning && !isBusy,
-                                        label = { Text(option.first) }
-                                    )
+                                ).chunked(2).forEach { optionRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                modifier = Modifier.weight(1f),
+                                                selected = focusLength == option.second && breakMode == option.third,
+                                                onClick = {
+                                                    timerDeadlineElapsedRealtime = 0L
+                                                    breakMode = option.third
+                                                    focusLength = option.second
+                                                    secondsLeft = option.second
+                                                },
+                                                enabled = !timerRunning && !isBusy,
+                                                label = { Text(option.first) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             Card(colors = CardDefaults.cardColors(
@@ -884,37 +879,6 @@ internal fun StudyLearningWorkspace(
             }
         }
     }
-}
-
-@Composable
-private fun rememberStudyMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    var motionEnabled by remember(context) {
-        mutableStateOf(ValueAnimator.areAnimatorsEnabled())
-    }
-
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                motionEnabled = ValueAnimator.areAnimatorsEnabled()
-            }
-        }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        motionEnabled = ValueAnimator.areAnimatorsEnabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-
-    return motionEnabled
 }
 
 private fun selectStudyMode(

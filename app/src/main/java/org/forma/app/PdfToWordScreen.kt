@@ -72,6 +72,7 @@ internal fun PdfToWordScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var sourceName by remember { mutableStateOf<String?>(null) }
@@ -251,9 +252,9 @@ internal fun PdfToWordScreen(
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
                         else FormaSvgIcon("description", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text(
-                            status ?: "Working…",
-                            Modifier.weight(1f),
+                        FormaMotionStatusText(
+                            text = status ?: "Working…",
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -456,10 +457,18 @@ internal fun PdfToWordScreen(
         Dialog(onDismissRequest = { settingsOpen = false }) {
             AnimatedVisibility(
                 visibleState = settingsTransition,
-                enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.94f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
-                    scaleOut(targetScale = 0.96f, animationSpec = tween(160, easing = FastOutSlowInEasing))
+                enter = if (motionEnabled) {
+                    fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.94f, animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing))
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing))
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
             ) {
                 Card(
                     Modifier.fillMaxWidth().heightIn(max = 500.dp),

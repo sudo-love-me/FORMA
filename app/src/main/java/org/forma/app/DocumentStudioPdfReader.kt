@@ -18,6 +18,9 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.ParcelFileDescriptor
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +87,7 @@ internal fun DocumentStudioPdfReader(
     openToolkitOnLaunch: Boolean = false
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -219,13 +223,11 @@ internal fun DocumentStudioPdfReader(
             TextButton(onClick = { fileToolkitOpen = true }) { Text("File Toolkit") }
         }
 
-        exportStatus?.let { message ->
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        FormaMotionStatusText(
+            text = exportStatus,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
 
         if (fileToolkitOpen) {
             AlertDialog(
@@ -297,12 +299,33 @@ internal fun DocumentStudioPdfReader(
                             Button(onClick = onReselect) { Text("Choose this file again") }
                         }
                     }
-                    pageBitmap != null -> Image(
-                        bitmap = pageBitmap!!.asImageBitmap(),
-                        contentDescription = "PDF page ${pageIndex + 1}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
+                    pageBitmap != null -> androidx.compose.animation.AnimatedVisibility(
+                        visible = pageBitmap != null,
+                        enter = if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) + androidx.compose.animation.scaleIn(
+                                initialScale = 0.99f,
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                        },
+                        exit = if (motionEnabled) {
+                            androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.ExitTransition.None
+                        }
+                    ) {
+                        Image(
+                            bitmap = pageBitmap!!.asImageBitmap(),
+                            contentDescription = "PDF page ${pageIndex + 1}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             }
         }
@@ -375,6 +398,7 @@ internal fun DocumentStudioPdfReader(
                         uri = uri,
                         pageIndex = index,
                         selected = index == pageIndex,
+                        motionEnabled = motionEnabled,
                         onClick = { pageIndex = index }
                     )
                 }
@@ -388,9 +412,20 @@ private fun DocumentStudioPageThumbnail(
     uri: Uri,
     pageIndex: Int,
     selected: Boolean,
+    motionEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "pdf-page-selection-border-width"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+        label = "pdf-page-selection-border-color"
+    )
     var thumbnail by remember(uri, pageIndex) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(uri, pageIndex) { mutableStateOf(false) }
 
@@ -421,8 +456,8 @@ private fun DocumentStudioPageThumbnail(
         modifier = Modifier
             .width(76.dp)
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                width = borderWidth,
+                color = borderColor,
                 shape = RoundedCornerShape(10.dp)
             )
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
