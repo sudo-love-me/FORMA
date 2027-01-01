@@ -5,11 +5,12 @@ import org.junit.Test
 
 class DefaultOutputDirectoryTest {
     @Test
-    fun defaultOutputFolderPromptWaitsForRestorationAndFailsOpenForUnreadableReference() {
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, false, true))
-        assertEquals(true, shouldPromptForDefaultOutputDirectory(true, false, true))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true, true))
-        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, false))
+    fun optionalDefaultOutputFolderPromptWaitsForRestorationAndCanBeSkippedOnce() {
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(false, false, true, false))
+        assertEquals(true, shouldPromptForDefaultOutputDirectory(true, false, true, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, true, true))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, true, true, false))
+        assertEquals(false, shouldPromptForDefaultOutputDirectory(true, false, false, false))
     }
 
     @Test
