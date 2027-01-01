@@ -1009,6 +1009,7 @@ private fun FormaWorkspace(
     var activeToolName by rememberSaveable { mutableStateOf<String?>(null) }
     var isStudyStudioOpen by rememberSaveable { mutableStateOf(false) }
     var isResearchOnlineOpen by rememberSaveable { mutableStateOf(false) }
+    var isFormaAiOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
@@ -1115,24 +1116,27 @@ private fun FormaWorkspace(
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || isResearchOnlineOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
+    val hasOpenWorkspace = showFileAccessDialog || showSheetsHome || isStudyStudioOpen || isResearchOnlineOpen || isFormaAiOpen || activeToolName != null || pdfUri != null || imageUri != null || docxText != null || csvUri != null ||
         isCreatingSheets || isCreatingPresentation || isCreatingNote || showDocsTutorial || galleryOpen || selectedTab != WorkspaceTab.HOME
     BackHandler(enabled = hasOpenWorkspace && !isStudyStudioOpen) {
-        when {
-            isResearchOnlineOpen -> isResearchOnlineOpen = false
-            isStudyStudioOpen -> isStudyStudioOpen = false
-            activeToolName != null -> activeToolName = null
-            isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
-            showSheetsHome -> showSheetsHome = false
-            showDocsTutorial -> showDocsTutorial = false
-            galleryOpen -> galleryOpen = false
-            pdfUri != null -> { pdfUri = null; openPdfToolkitOnLaunch = false }
-            imageUri != null -> imageUri = null
-            docxText != null -> { if (docxEditing) docxEditing = false else { docxText = null; docxTitle = null } }
-            csvUri != null -> csvUri = null
-            isCreatingPresentation -> isCreatingPresentation = false
-            isCreatingNote -> isCreatingNote = false
-            selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
+        when (resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen)) {
+            FormaPrimaryDestination.RESEARCH_ONLINE -> isResearchOnlineOpen = false
+            FormaPrimaryDestination.AI_HOME -> isFormaAiOpen = false
+            null -> when {
+                isStudyStudioOpen -> isStudyStudioOpen = false
+                activeToolName != null -> activeToolName = null
+                isCreatingSheets -> { isCreatingSheets = false; sheetsWorkbook = null; showSheetsHome = true }
+                showSheetsHome -> showSheetsHome = false
+                showDocsTutorial -> showDocsTutorial = false
+                galleryOpen -> galleryOpen = false
+                pdfUri != null -> { pdfUri = null; openPdfToolkitOnLaunch = false }
+                imageUri != null -> imageUri = null
+                docxText != null -> { if (docxEditing) docxEditing = false else { docxText = null; docxTitle = null } }
+                csvUri != null -> csvUri = null
+                isCreatingPresentation -> isCreatingPresentation = false
+                isCreatingNote -> isCreatingNote = false
+                selectedTab != WorkspaceTab.HOME -> selectedTab = WorkspaceTab.HOME
+            }
         }
     }
 
@@ -1892,12 +1896,13 @@ private fun FormaWorkspace(
 
     val primaryDestination = resolveFormaPrimaryDestination(
         isResearchOnlineOpen = isResearchOnlineOpen,
-        isFormaAiOpen = false
+        isFormaAiOpen = isFormaAiOpen
     )
     val destinationKey = when {
         primaryDestination == FormaPrimaryDestination.RESEARCH_ONLINE -> "research-online"
         showSheetsHome -> "sheets-home"
         isCreatingSheets -> "sheets-editor"
+        primaryDestination == FormaPrimaryDestination.AI_HOME -> "forma-ai-home"
         isStudyStudioOpen -> "study-studio"
         activeToolName != null -> "document-tool:$activeToolName"
         pdfUri != null -> "pdf-reader"
@@ -1914,11 +1919,11 @@ private fun FormaWorkspace(
     val destinationTransition = rememberFormaDestinationTransition(destinationKey)
 
     val isViewingExternalDocument = pdfUri != null || imageUri != null || docxText != null || csvUri != null || isCreatingNote
-    val navVisible = primaryDestination != FormaPrimaryDestination.RESEARCH_ONLINE && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
+    val navVisible = primaryDestination == null && !isStudyStudioOpen && activeToolName == null && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && !galleryOpen && !isViewingExternalDocument && !isImeVisible && !(selectedTab == WorkspaceTab.SCAN && isScanCapturing)
 
     Scaffold(
         topBar = {
-            if (primaryDestination != FormaPrimaryDestination.RESEARCH_ONLINE && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
+            if (primaryDestination == null && !isStudyStudioOpen && !isCreatingSheets && !isCreatingPresentation && !showSheetsHome && activeToolName == null && selectedTab != WorkspaceTab.SCAN) {
                 if (selectedTab == WorkspaceTab.HOME || selectedTab == WorkspaceTab.FILES) {
                     Box(
                         modifier = Modifier
@@ -2230,6 +2235,8 @@ private fun FormaWorkspace(
                 },
                 onClose = { isResearchOnlineOpen = false }
             )
+        } else if (primaryDestination == FormaPrimaryDestination.AI_HOME) {
+            FormaAiHomeScreen(onClose = { isFormaAiOpen = false })
         } else if (isStudyStudioOpen) {
             StudyStudioScreen(onClose = { isStudyStudioOpen = false })
         } else if (activeToolName != null) {
@@ -2448,7 +2455,8 @@ private fun FormaWorkspace(
                 onShareDocument = { shareDocument.launch(arrayOf("*/*")) },
                 onOpenDiscover = { selectedTab = WorkspaceTab.CREATE },
                 onOpenStudyStudio = { isStudyStudioOpen = true },
-                onOpenResearchOnline = { isResearchOnlineOpen = true }
+                onOpenResearchOnline = { isResearchOnlineOpen = true },
+                onOpenFormaAi = { isFormaAiOpen = true }
             )
             WorkspaceTab.SCAN -> FormaScanScreen(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
