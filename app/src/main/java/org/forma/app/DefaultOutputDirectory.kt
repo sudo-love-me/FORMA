@@ -119,6 +119,7 @@ internal class FormaCreateDocumentContract :
 }
 
 internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
+    // A provider result must identify a document path, not just a content authority.
     val value = uri.toString()
     if (value.isBlank() || value.length > 8_192 || value.any { Character.isISOControl(it) }) {
         return false
