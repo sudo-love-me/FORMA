@@ -10,7 +10,8 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
+import java.io.BufferedInputStream
+import java.io.InputStream
 import java.io.IOException
 import java.io.Writer
 import java.security.MessageDigest
@@ -43,54 +44,31 @@ internal data class PdfToWordAnalysis(
     val pageText: List<String>
 )
 
-internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
-    val coroutineContext = currentCoroutineContext()
-    coroutineContext.ensureActive()
-    val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
+internal suspend fun analysePdfForWord(
+    context: Context,
+    uri: Uri,
+    password: String = ""
+): PdfToWordAnalysis = withContext(Dispatchers.IO) {
     var stage = "metadata"
     try {
         val sourceName = queryPdfDisplayName(context, uri)
         stage = "source_read"
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(temporaryPdf).use { output ->
-                val buffer = ByteArray(8192)
-                var total = 0L
-                val headerBytes = ByteArray(1024)
-                var headerCount = 0
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (headerCount < headerBytes.size) {
-                        val copied = minOf(count, headerBytes.size - headerCount)
-                        System.arraycopy(buffer, 0, headerBytes, headerCount, copied)
-                        headerCount += copied
-                    }
-                    total += count
-                    require(total <= PDF_TO_WORD_MAX_SOURCE_BYTES) { "PDFs larger than 15 MB are not supported yet." }
-                    output.write(buffer, 0, count)
-                }
-                val header = String(headerBytes, 0, headerCount, Charsets.US_ASCII)
-                require(total >= 5L && header.contains("%PDF-")) {
-                    "The selected file does not have a valid PDF header."
-                }
-                output.fd.sync()
-            }
-        } ?: error("FORMA could not read the selected PDF.")
-        coroutineContext.ensureActive()
-        stage = "pdf_parse_and_text_extract"
-        return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException("FORMA could not read the selected PDF.")
+        input.use { source ->
+            stage = "pdf_parse_and_text_extract"
+            extractPdfTextFromInputStream(
+                context,
+                BoundedInputStream(source, PDF_TO_WORD_MAX_SOURCE_BYTES),
+                sourceName,
+                password
+            )
+        }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (failure: Exception) {
-        // Diagnostic contains only a fixed processing stage and exception class; never log URI,
-        // display name, document content, or password.
         Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed at stage=$stage exception=${failure.javaClass.simpleName}")
         throw failure
-    } finally {
-        if (temporaryPdf.exists() && !temporaryPdf.delete()) {
-            Log.w(PDF_TO_WORD_LOG_TAG, "Temporary source PDF could not be deleted from the app cache.")
-        }
     }
 }
 
@@ -99,14 +77,45 @@ internal suspend fun extractPdfTextFromFile(
     pdfFile: File,
     sourceName: String,
     password: String = ""
+): PdfToWordAnalysis = withContext(Dispatchers.IO) {
+    require(pdfFile.isFile) { "The selected PDF is missing." }
+    pdfFile.inputStream().use { source ->
+        extractPdfTextFromInputStream(
+            context,
+            BoundedInputStream(source, PDF_TO_WORD_MAX_SOURCE_BYTES),
+            sourceName,
+            password
+        )
+    }
+}
+
+private suspend fun extractPdfTextFromInputStream(
+    context: Context,
+    source: InputStream,
+    sourceName: String,
+    password: String
 ): PdfToWordAnalysis {
     val coroutineContext = currentCoroutineContext()
     coroutineContext.ensureActive()
     PDFBoxResourceLoader.init(context.applicationContext)
+    val buffered = BufferedInputStream(source)
+    buffered.mark(5)
+    val header = ByteArray(5)
+    var headerBytes = 0
+    while (headerBytes < header.size) {
+        val count = buffered.read(header, headerBytes, header.size - headerBytes)
+        if (count < 0) break
+        headerBytes += count
+    }
+    require(headerBytes == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+        "The selected file does not have a valid PDF header."
+    }
+    buffered.reset()
+
     PDDocument.load(
-        pdfFile,
+        buffered,
         password,
-        MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
+        MemoryUsageSetting.setupMainMemoryOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES)
     ).use { document ->
         coroutineContext.ensureActive()
         val pageCount = document.numberOfPages

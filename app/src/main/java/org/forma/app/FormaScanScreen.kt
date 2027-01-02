@@ -74,10 +74,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.IOException
-import java.io.OutputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -95,77 +93,6 @@ private const val SCAN_PAGE_CRYPTO_PURPOSE = "scan-page-v1"
 private const val SCAN_PDF_CRYPTO_PURPOSE = "scan-pdf-v1"
 
 private class ScanLimitException(message: String) : IOException(message)
-
-internal class LimitedOutputStream(
-    output: OutputStream,
-    private val maximumBytes: Long
-) : FilterOutputStream(output) {
-    private var bytesWritten = 0L
-    private var failed = false
-    private var closed = false
-
-    init {
-        require(maximumBytes >= 0L) { "Output size limit cannot be negative." }
-    }
-
-    override fun write(value: Int) {
-        ensureWritable(1L)
-        try {
-            out.write(value)
-            bytesWritten++
-        } catch (failure: Exception) {
-            failed = true
-            throw failure
-        }
-    }
-
-    override fun write(buffer: ByteArray, offset: Int, length: Int) {
-        if (offset < 0 || length < 0 || offset > buffer.size || length > buffer.size - offset) {
-            throw IndexOutOfBoundsException("Invalid output buffer range.")
-        }
-        ensureWritable(length.toLong())
-        try {
-            out.write(buffer, offset, length)
-            bytesWritten += length
-        } catch (failure: Exception) {
-            failed = true
-            throw failure
-        }
-    }
-
-    override fun flush() {
-        ensureOpen()
-        try {
-            out.flush()
-        } catch (failure: Exception) {
-            failed = true
-            throw failure
-        }
-    }
-
-    override fun close() {
-        if (closed) return
-        closed = true
-        try {
-            out.close()
-        } catch (failure: Exception) {
-            failed = true
-            throw failure
-        }
-    }
-
-    private fun ensureWritable(additionalBytes: Long) {
-        ensureOpen()
-        if (additionalBytes > maximumBytes - bytesWritten) {
-            throw IOException("The generated document exceeds the configured output limit.")
-        }
-    }
-
-    private fun ensureOpen() {
-        if (closed) throw IOException("The output stream is closed.")
-        if (failed) throw IOException("The output stream cannot be reused after a write failure.")
-    }
-}
 
 private suspend fun sha256File(file: File): ByteArray {
     require(file.isFile) { "The generated PDF is missing." }
