@@ -277,7 +277,8 @@ No new feature branch is planned before first-release acceptance. The next step 
 ## Update data preservation and animation — implementation follow-up — 2 January 2027
 
 - [x] Retain legacy Text draft data when encryption, decryption or preference commit fails.
-- [x] Retain legacy CSV, Slides and last-document-reference recovery data until encrypted replacements are committed and read-back verified.
+- [x] Retain legacy CSV, Slides, recent-file and starred metadata until encrypted replacements are committed and read-back verified.
+- [x] Prevent new recent/starred writes from overwriting unreadable encrypted metadata or un-migrated legacy sources.
 - [x] Add regression tests for the migration-source deletion policy.
 - [x] Implement segmented Download / Verify / Ready progress phases using real download bytes only.
 - [x] Respect Android's animator setting by removing animated progress transitions and indeterminate spinner motion when animations are disabled.

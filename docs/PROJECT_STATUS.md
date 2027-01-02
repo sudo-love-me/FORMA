@@ -205,7 +205,7 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 
 ## Draft preservation and update progress hardening — 2 January 2027
 
-- TextDraftStore and EditorDraftStore legacy migration now retain original recovery values when encryption, persistence or read-back verification fails. Legacy keys are removed only after encrypted replacement commit and successful read-back/decryption.
+- TextDraftStore, EditorDraftStore and RecentDocumentStore legacy migration now retain original recovery values when encryption, persistence or read-back verification fails. Recent/starred writes refuse to overwrite unreadable existing encrypted metadata. Legacy keys are removed only after encrypted replacement commit and successful read-back/decryption.
 - Added DraftMigrationPolicyTest for failed write, failed verification and successful migration decisions. These pure policy tests do not replace Android Keystore/SharedPreferences failure-injection tests.
 - FormaUpdateScreen now has Download / Verify / Ready phases. Download fill is driven by actual received bytes and eased between callbacks; Verify is a separate indeterminate phase with no fabricated percentage. The UI omits spinner animation when Android's animator setting is disabled.
 - Android's system installer owns install progress and user confirmation.
