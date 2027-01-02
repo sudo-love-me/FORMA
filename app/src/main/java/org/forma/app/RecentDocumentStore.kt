@@ -13,6 +13,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -188,7 +189,7 @@ internal object RecentDocumentCrypto {
             val cipher = Cipher.getInstance(transformation)
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
             cipher.updateAAD(aad(purpose))
-            return CipherInputStream(input, cipher)
+            return BoundedInputStream(CipherInputStream(input, cipher), maximumPlaintextBytes)
         } catch (failure: Exception) {
             try {
                 input.close()
@@ -196,6 +197,55 @@ internal object RecentDocumentCrypto {
                 failure.addSuppressed(closeFailure)
             }
             throw failure
+        }
+    }
+
+    private class BoundedInputStream(
+        input: InputStream,
+        private val maximumBytes: Long
+    ) : FilterInputStream(input) {
+        private var bytesRead = 0L
+
+        override fun read(): Int {
+            if (bytesRead >= maximumBytes) {
+                val extra = super.read()
+                if (extra < 0) return -1
+                throw IOException("The decrypted temporary file exceeds its size limit.")
+            }
+            val value = super.read()
+            if (value >= 0) bytesRead++
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (offset < 0 || length < 0 || offset > buffer.size || length > buffer.size - offset) {
+                throw IndexOutOfBoundsException("Invalid input buffer range.")
+            }
+            if (length == 0) return 0
+            val remaining = maximumBytes - bytesRead
+            if (remaining <= 0L) {
+                val extra = super.read()
+                if (extra < 0) return -1
+                throw IOException("The decrypted temporary file exceeds its size limit.")
+            }
+            val boundedLength = minOf(length.toLong(), remaining).toInt()
+            val count = super.read(buffer, offset, boundedLength)
+            if (count > 0) bytesRead += count.toLong()
+            return count
+        }
+
+        override fun skip(byteCount: Long): Long {
+            if (byteCount <= 0L) return 0L
+            val buffer = ByteArray(8 * 1024)
+            var skipped = 0L
+            while (skipped < byteCount) {
+                val requested = minOf(buffer.size.toLong(), byteCount - skipped).toInt()
+                val count = read(buffer, 0, requested)
+                if (count < 0) break
+                if (count == 0) continue
+                skipped += count.toLong()
+            }
+            return skipped
         }
     }
 
