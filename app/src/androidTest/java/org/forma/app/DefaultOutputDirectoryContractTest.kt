@@ -52,7 +52,10 @@ class DefaultOutputDirectoryContractTest {
         }
         val result = FormaOpenMultipleDocumentsContract().parseResult(
             android.app.Activity.RESULT_OK,
-            Intent().setData(first).setClipData(clip)
+            Intent().apply {
+                data = first
+                clipData = clip
+            }
         )
 
         assertEquals(listOf(first, second), result)
