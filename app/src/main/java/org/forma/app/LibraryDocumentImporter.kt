@@ -232,6 +232,12 @@ internal object LibraryDocumentImporter {
         }
     }
 
+    internal fun discardUnusedDestination(context: Context, destinationUri: Uri) {
+        if (isValidCreateDocumentResultUri(destinationUri)) {
+            deleteIncompleteDestination(context, destinationUri)
+        }
+    }
+
     private fun deleteIncompleteDestination(context: Context, destinationUri: Uri) {
         try {
             DocumentsContract.deleteDocument(context.contentResolver, destinationUri)
