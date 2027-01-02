@@ -14,6 +14,10 @@ public final class NativeCancellationGate {
         cancellationRequested.set(true);
     }
 
+    public boolean isCancellationRequested() {
+        return cancellationRequested.get();
+    }
+
     /**
      * Resets the native flag only when not already cancelled, then reasserts native
      * cancellation if a request arrived while the reset action was running.

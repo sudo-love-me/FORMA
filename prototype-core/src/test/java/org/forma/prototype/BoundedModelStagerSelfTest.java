@@ -194,6 +194,8 @@ public final class BoundedModelStagerSelfTest {
     private static void generationCancellationCannotBeClearedDuringWorkerStartup() {
         NativeCancellationGate cancelledBeforeStart = new NativeCancellationGate();
         cancelledBeforeStart.requestCancellation();
+        check(cancelledBeforeStart.isCancellationRequested(),
+                "load cancellation gate exposes a pending cancellation request");
         java.util.concurrent.atomic.AtomicBoolean reset = new java.util.concurrent.atomic.AtomicBoolean(false);
         check(!cancelledBeforeStart.resetBeforeStart(
                 () -> reset.set(true), () -> {}),

@@ -79,15 +79,24 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         }) { "Inference engine is closed or its state changed." }
         try {
             val result = runCancellableNative(cancellationGate) { nativeLoad(handle, canonicalPath) }
-            if (result == RESULT_CANCELLED) throw ModelLoadCancelledException()
+            if (result == RESULT_CANCELLED || cancellationGate.isCancellationRequested()) {
+                throw ModelLoadCancelledException()
+            }
             if (result != RESULT_OK) throw NativeInferenceException(result)
-            check(transitionState(null, State.READY) {
+            check(transitionState(State.LOADING, State.READY) {
+                if (cancellationGate.isCancellationRequested()) throw ModelLoadCancelledException()
                 qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
             }) { "Inference engine closed while the model was loading." }
         } catch (failure: Throwable) {
             val safelyCancelled = failure is CancellationException ||
                 failure is ModelLoadCancelledException
-            transitionState(null, if (safelyCancelled) State.INITIALIZED else State.ERROR)
+            val cleanupSucceeded = if (failure is ModelLoadCancelledException) {
+                unloadNativeSafely()
+            } else {
+                true
+            }
+            transitionState(null, if (safelyCancelled && cleanupSucceeded) State.INITIALIZED else State.ERROR)
+            if (!cleanupSucceeded) throw NativeInferenceException(RESULT_CLEANUP_FAILED)
             throw failure
         } finally {
             synchronized(nativeHandleLock) {
