@@ -56,16 +56,42 @@ jobs:
         # remains unavailable to pull-request workflows and requires a separate approved process.
         run: ./gradlew --no-daemon --dependency-verification strict assembleDebug :app:assembleRelease testDebugUnitTest lintDebug :app:lintRelease :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug
 
+      - name: Generate debug APK SHA-256
+        run: |
+          set -euo pipefail
+          APK_DIRECTORY="app/build/outputs/apk/debug"
+          test -s "$APK_DIRECTORY/app-debug.apk"
+          (
+            cd "$APK_DIRECTORY"
+            sha256sum app-debug.apk > app-debug.apk.sha256
+            sha256sum --check app-debug.apk.sha256
+          )
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
         with:
           name: forma-debug-apk
           path: |
-            app/build/outputs/apk/debug/*.apk
-            prototype-android/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Test and generate dependency SBOM and license inventory
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/tests -p 'test_*.py'
+          python3 tools/generate_dependency_inventory.py --root . --gradle-cache "$HOME/.gradle/caches/modules-2/files-2.1" --output-dir build/reports/forma-dependency-inventory --commit-sha "$GITHUB_SHA"
+
+      - name: Upload dependency SBOM and license inventory
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: forma-dependency-inventory
+          path: build/reports/forma-dependency-inventory/*
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Install Android emulator components
         run: |

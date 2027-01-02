@@ -67,7 +67,7 @@ Before device testing, complete and record:
 - Confirm FileProvider remains non-exported and URI grants are issued only for the selected file. Review the broad external-path mapping together with actual grant call sites.
 - Verify no app-owned network transfer of document content, filenames, prompts or extracted text. The regular app has no INTERNET permission at this baseline; external browser handoffs are distinct from in-app network access.
 - Complete hostile-file and malformed-input review for PDF, DOCX/XLSX, CSV, images and model files. Record untested parser cases and resource ceilings.
-- Complete dependency, licence and attribution review for the exact shipped dependency graph. OSV and vulnerability-review passes are not a substitute for a complete CycloneDX SBOM and licence inventory.
+- Complete dependency, licence and attribution review for the exact shipped dependency graph. CI now generates a CycloneDX component inventory and POM-derived license report; unresolved and artifact-only regular-app entries still require manual review. OSV and Dependency Review passes are not a substitute for that review.
 - Record residual risks. No penetration test, formal security certification or complete cryptographic audit is claimed.
 
 ## Gate 4 — Physical-device acceptance
@@ -80,7 +80,8 @@ Complete the applicable scenarios in `docs/PHYSICAL_DEVICE_TEST_PLAN.md` on both
 - SAF source picker, destination picker, default output folder, Library import copy/read-back, grant persistence/revocation and provider errors.
 - Recent files, collections, sharing and permission recovery.
 - PDF reader, conversion, signing, password retry/remasking and output reopen.
-- Sheets/XLSX and CSV import, edit, save/export, recovery and unsupported content.
+- Full Sheets/XLSX editing is outside the six-module 1.0.0 core scope and is not a release blocker unless it is exposed or marketed as a supported feature. Shared CSV/parser paths still require corruption and boundary checks.
+- Study Studio / Guided Study Path (ATP-021/035), PDF-to-Word / Convert Studio / Page Editing / Image-to-PDF (ATP-023), default output directory (ATP-036), Research Online handoff (ATP-038), FORMA AI Preview (ATP-039) and Library import (ATP-040) must be accepted where exposed in the release build.
 - Slides templates, editing and export workflows.
 - CameraX scan, multi-page image-based PDF output and interrupted capture.
 - Gallery permissions on supported Android versions, including partial media access.
@@ -108,14 +109,14 @@ Record the exact APK digest, app commit, device model, Android/security patch le
 
 **Status: Blocked/unresolved under current baseline.**
 
-- No legal distributor or authorized production developer-account representative has been designated.
+- No Android Developer Console account or package registration has been completed. The project remains unincorporated; individual-account eligibility and the public support/privacy identity still require founder confirmation.
 - The project is unincorporated and remains under a zero-spending constraint. Do not create paid accounts, register a legal entity, purchase services or make financial commitments.
-- Choose a distribution channel and verify current publisher registration, identity, app-registration, package/signing and policy requirements for the actual channel. Existing release-security notes are planning information, not proof of current eligibility.
+- GitHub Releases with a signed APK is the founder-selected primary delivery route. Verify Android developer-verification status, package registration, signing identity and sideload installation requirements for the Philippines immediately before public distribution. This channel selection does not authorize signing or publication.
 - For Google Play, review All files access and READ_MEDIA_IMAGES/VIDEO declarations. Current official policy references: [All files access](https://support.google.com/googleplay/android-developer/answer/10467955), [Photo and video permissions](https://support.google.com/googleplay/android-developer/answer/16558241). A qualifying file-management use case still requires declaration and review; no approval is assumed.
 - Google Play requires a privacy policy link in the Play Console listing and an accessible privacy policy in the app, even when the app does not collect personal or sensitive data. A Data Safety form is required for apps on published testing/production tracks; internal-only testing has a stated exception. See [Google Play User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311). The internal [privacy policy draft](PRIVACY_POLICY_DRAFT.md) is not approved, hosted or suitable for publication; legal developer name, privacy contact, effective date, public URL and in-app access remain unresolved.
 - No public support contact or privacy/security reporting address is configured. Define these before public distribution; do not invent contact details.
-- Android developer verification is expanding globally during 2027. Review the current [Android developer verification](https://developer.android.com/developer-verification) requirements for the Philippines and the chosen distribution method. The official documentation describes a limited-distribution account for up to 50 devices without government ID or a registration fee. This may suit a small private pilot but is not a public store launch. No account has been created and no package has been registered.
-- Complete store listing assets, app content declarations, content rating, data-safety statements, permission declarations and third-party notices for the exact distribution artifact. Do not claim certifications or legal status that does not exist.
+- Android developer verification is expanding globally during 2027. Direct sideloads are outside the initial selected-market store rollout but are included in the planned global expansion. The free limited-distribution account has no fee/no government ID and is capped at 50 devices; the full distribution account has a $25 fee. The exact Philippines enforcement status must be rechecked before publication. No account or package registration has been completed, and no fee or identity submission is authorized.
+- For GitHub distribution, prepare release notes, supported-format/limitation disclosures, install/uninstall guidance, APK checksum, source provenance and third-party notices. Google Play listing assets, content rating and Data Safety submissions are not current tasks unless the founder later selects Play.
 - Confirm all third-party notices and distribution obligations for the exact shipped dependencies and bundled assets.
 
 ## Gate 7 — Founder acceptance and release authorization
@@ -150,13 +151,12 @@ Update this checklist only with verified evidence. Keep the exact current PR hea
 
 - Android developer verification is expanding globally during 2027. Review the current [Android developer verification documentation](https://developer.android.com/developer-verification) for the Philippines and the selected distribution route before publishing.
 - The current official documentation describes a limited-distribution account for up to 50 devices without government ID or a registration fee. This may suit a small private pilot but is not equivalent to a public release. No account has been created and no package has been registered.
-- The distribution channel remains a founder decision. Do not create an account, submit identity documents, register a legal entity or incur a fee without explicit authorization.
+- GitHub APK delivery is selected. The remaining distribution decision is whether to use the free 50-device limited-distribution path for a private pilot or authorize the $25 full distribution account if broad public installability requires it. Do not create an account, submit identity documents or incur a fee without explicit authorization.
 
 ### Pre-device engineering status
 
-- Application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` passed exact-head Android CI run #2095.
-- The workflow compiled both the debug and unsigned regular-app release variants, passed debug/release lint, unit and instrumentation tests, emulator install/launch, offline prototype inference, OSV and Dependency Review.
-- The release variant is unsigned. The CI debug artifact is for acceptance testing only.
+- Application-code head `81d14e1232eeed0970ba8ff21472e13ec6b2a603` passed exact-head Android CI run #2109, including dependency verification, debug and unsigned-release builds, JVM unit tests, lint, emulator instrumentation, app install/launch, OSV, Dependency Review and isolated offline-prototype inference.
+- The release variant remains unsigned. The CI debug artifact is for acceptance testing only; physical-device acceptance is still Not Run.
 - The next required validation is physical-device acceptance on Galaxy A07 and Galaxy A33. Founder-owned product scope, distribution, privacy contact, signing custody and release authorization remain after device acceptance.
 
 
@@ -166,4 +166,14 @@ Update this checklist only with verified evidence. Keep the exact current PR hea
 - **Founder-selected first-release scope:** FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. Existing excluded modules are preserved but are not part of the 1.0.0 feature commitment unless the founder changes scope.
 - **Primary distribution:** signed APK through GitHub Releases. This is the selected distribution route for planning; it is not authorization to create signing credentials, publish, tag or distribute. Google Play-specific permission declarations and Play Console submission are not current release tasks unless the founder later selects Play distribution.
 - **Detailed plan:** [FORMA 1.0.0 Release Plan](RELEASE_PLAN_1.0.0.md).
-- **Current integration candidate:** PR #100 head `144ffec13f1517ac5f7869b9ebf48860d1c33526`; exact-head CI #2098 was still in progress when recorded. Physical acceptance on Galaxy A07/A33 remains Not Run.
+- **Current integration candidate at this update:** PR #100 is preparing RC.1 on `integration/forma-pre-device-2027-01-02`. The next commit sets versionName `1.0.0-rc.1` / versionCode `1000001`, adds APK checksum generation and a lockfile-derived SBOM/license report. Its own exact-head CI must pass before device testing. Physical acceptance on Galaxy A07/A33 remains Not Run.
+
+
+## Current RC.1 engineering update — 2 January 2027
+
+- PR #100 remains open and draft; main remains unchanged.
+- Candidate metadata: versionName 1.0.0-rc.1, versionCode 1000001, application ID org.forma.app, minSdk 26 and targetSdk 36.
+- Run #2109 passed on prior code head 81d14e1232eeed0970ba8ff21472e13ec6b2a603. The new RC.1/checksum/SBOM commit requires its own exact-head CI pass.
+- The regular app manifest has no INTERNET permission, disables Android Auto Backup and declares a non-exported FileProvider. The optional shared-storage FileProvider mapping is broad by design; the reviewed call site requires All files access, canonicalizes the selected path under shared storage and grants read access only to the selected file.
+- Physical acceptance on Galaxy A07 and A33 remains Not Run.
+- Founder-controlled gates remain: production signing-key custody; Android developer-verification account/registration and any fee; public privacy/support contact; final acceptance of limitations. No release approval is requested.

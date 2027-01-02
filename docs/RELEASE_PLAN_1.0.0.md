@@ -164,3 +164,30 @@ Before release, if these workflows remain exposed in the final release build, ex
 - **FORMA Files library import:** ATP-040. Verify the source remains unchanged, destination selection is explicit, read-back verification completes and cancellation/provider failures are visible.
 
 If a supporting workflow is not part of the release build, record that limitation and ensure its entry points do not falsely imply an available or complete feature. These supporting workflows do not expand the six-module core list by themselves.
+
+
+## Android package identity and candidate versioning
+
+The regular Android application package is **org.forma.app**. The current internal acceptance candidate is **1.0.0-rc.1** with Android versionCode **1000001**. The current Gradle compatibility declarations are minSdk **26** and targetSdk **36**; these are build constraints, not proof that every device/OS combination is supported.
+
+Use a monotonically increasing versionCode: 1.0.0-rc.1 = 1000001; 1.0.0-rc.2 = 1000002; 1.0.0 = 1000100; 1.0.1 = 1000200; 1.1.0 = 1010000. This reserves values for release candidates before the corresponding stable version. Do not reuse or decrease a published versionCode. RC.1 is a debug-signed acceptance candidate only; it is not production-signed, tagged or published. The CI debug keystore is runner-generated, so different CI runs may not share a signing certificate. Clean-install testing is valid for RC.1; production upgrade/migration testing remains open until a founder-controlled production signing key is configured.
+
+## Android developer verification and GitHub APK distribution
+
+GitHub Releases remains the selected primary delivery route, but it does not guarantee frictionless installation on certified Android devices. Android's official developer-verification guidance describes an initial selected-market rollout and a global expansion during 2027. Direct sideloading is outside the initial participating-store phase, but is included in the planned global expansion. The exact enforcement status for the Philippines must be checked immediately before publication; the current public guidance does not establish a precise Philippines enforcement date.
+
+The official Android Developer Console guidance lists a no-fee limited-distribution account without government ID, capped at 50 devices, and a full distribution account with a $25 fee. The limited route may fit a small private pilot but is not broad public distribution. No account has been created, no package registration completed, and no fee or identity submission is authorized. If broad public installability requires the full account, that cost and identity-registration step requires founder authorization before release. See [Android developer verification](https://developer.android.com/developer-verification) and [Android Developer Console account guidance](https://support.google.com/android-developer-console/answer/16561738).
+
+## Supporting and preview workflows
+
+The six core modules remain the release scope. Other user-visible workflows must not be silently presented as fully supported if their implementation or acceptance evidence does not support that claim. If exposed in the release build, include Study Studio/Guided Study Path (ATP-021/035); PDF-to-Word, Convert Studio, Page Editing Studio and Image-to-PDF (ATP-023); default output directory (ATP-036); Research Online external handoff (ATP-038); FORMA AI Preview (ATP-039); and Library import (ATP-040) in acceptance. FORMA AI must remain clearly identified as a preview with generation not configured; Research Online must disclose that the user-selected query is handed to an external search/browser app. Sheets, Image Studio and Vector Studio remain outside the six-module 1.0.0 core commitment.
+
+Signature Studio provides visual signature placement and supported signed-PDF export. It is not a certificate-backed cryptographic digital-signature service or an identity-verification service.
+
+## Build artifact provenance
+
+The Android CI workflow creates a SHA-256 checksum beside the regular app's app-debug.apk and uploads only that APK and its checksum as forma-debug-apk. The separate FORMA Local AI Prototype APK is not included in the regular app artifact. CI also emits a CycloneDX component inventory and a POM-derived license report from committed Gradle lockfiles and the local Gradle cache. The SBOM does not represent dependency relationships or bundled assets; unknown and artifact-only license entries require manual review. Bundled notices are listed in docs/THIRD_PARTY_NOTICES.md.
+
+## Local data recovery limitation
+
+The regular app manifest disables Android Auto Backup. FORMA does not promise restoration of app-private drafts, recent-file metadata or preferences after uninstall, device loss or app-data clearing. Important user documents should be saved to a user-selected storage location and backed up separately. FORMA does not claim secure deletion of storage-provider data.

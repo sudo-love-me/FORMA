@@ -15,7 +15,9 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Build rule:** For the integrated pre-device acceptance suite, download only the `forma-debug-apk` artifact from the latest successful Android CI run whose `head_sha` matches current PR #100 `head_sha`. For an isolated PR #97 test, use only the latest successful artifact from the exact current PR #97 head. Verify and record APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts or the superseded PR #100 run #2095 artifact. This is a debug acceptance build, not a production-signed release.
+**Build rule:** For the integrated pre-device acceptance suite, download only the `forma-debug-apk` artifact from the latest successful Android CI run whose `head_sha` matches current PR #100 `head_sha`. The artifact contains only app-debug.apk and app-debug.apk.sha256; do not install the separate prototype APK. Verify and record the checksum, exact commit, app version, device model, Android build and provider. Do not use historical PR #87 artifacts or superseded PR #100 artifacts. This is a debug acceptance build, not a production-signed release.
+
+**Debug-signing limitation:** GitHub-hosted runners use a runner-generated Android debug keystore. Different CI runs may therefore have different debug certificates, and an APK from a later run may not install as an in-place update over an earlier CI debug build. Use a clean test installation. Before uninstalling an existing FORMA build, save any user-created documents to user-selected storage and confirm no app-private drafts are needed; uninstalling clears app-private data. Production upgrade/migration testing remains Not Run until a founder-controlled production signing key is configured.
 
 ## 1. Authority and references
 
