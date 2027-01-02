@@ -248,7 +248,6 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         operation: () -> Int
     ): Int = suspendCancellableCoroutine { continuation ->
         val operationSucceeded = java.util.concurrent.atomic.AtomicBoolean(false)
-        val shouldRun = java.util.concurrent.atomic.AtomicBoolean(true)
         try {
             // The gate prevents a cancellation requested while LOADING is queued from
             // being erased by the native reset immediately before JNI starts.
@@ -256,15 +255,19 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 nativeHandleLock,
                 { closed },
                 executor,
-                {
-                    shouldRun.set(cancellationGate.resetBeforeStart(
-                        { nativeResetCancellation(handle) },
-                        { nativeCancel(handle) }
-                    ))
-                }
+                { }
             ) {
                 try {
-                    val result = if (shouldRun.get()) operation() else RESULT_CANCELLED
+                    // Reset only on the single native worker, immediately before the load.
+                    // Resetting from the submitting thread could clear cancellation while a
+                    // previously cancelled native call is still unwinding on this executor.
+                    val mayStart = synchronized(nativeHandleLock) {
+                        !closed && cancellationGate.resetBeforeStart(
+                            { nativeResetCancellation(handle) },
+                            { nativeCancel(handle) }
+                        )
+                    }
+                    val result = if (mayStart) operation() else RESULT_CANCELLED
                     if (result == RESULT_OK) {
                         operationSucceeded.set(true)
                     }
