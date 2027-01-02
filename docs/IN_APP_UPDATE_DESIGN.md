@@ -14,7 +14,7 @@ The official Settings entry is **Check for Updates**, placed immediately above *
 - Installed FORMA version and version code; latest stable version when available.
 - Clear states: not checked, checking, up to date, update available, downloading, verifying, awaiting Android confirmation, or safe error.
 - Publisher-provided release notes, including **What's New**, **What's Current**, and **What's Fixed** where supplied. Do not invent release claims.
-- Animated **Check for Updates** button, **Update Now** action, download progress, retry path and last-checked timestamp.
+- Animated **Check for Updates** button, **Update Now** action, truthful download progress, explicit **Cancel download** / **Cancel verification** controls, retry path and last-checked timestamp.
 - **Automatic update checks** toggle, ON by default. Manual checks remain available when disabled.
 
 ## Workflow
@@ -51,7 +51,7 @@ Every stable GitHub Release must have a matching tag/version name and monotonica
 - Manual check animates and reports no-release/update/error without opening a browser.
 - Auto-check preference persists and disables automatic checks when OFF.
 - Stable-only release comparison and accurate changelog display.
-- Bounded cancellable private APK download with progress.
+- Bounded private APK download with actual-byte progress, explicit cancellation during download/verification, safe partial-file cleanup and retry.
 - Digest, package, version and signer checks enforced before installer launch.
 - Direct Android installer handoff and permission recovery.
 - Offline failures do not block local work.
@@ -95,3 +95,11 @@ The segmented Download → Verify → Ready indicator reports real byte progress
 ## Reduced-motion integration correction — 2 January 2027
 
 The update screen now uses the shared `rememberFormaMotionEnabled()` policy rather than reading only `ValueAnimator.areAnimatorsEnabled()` once on composition. This keeps Download progress interpolation and verification indicators consistent with the app-wide policy and responds to live changes in all three observed Android animation scales. The existing `FormaMotionSpecTest` covers disabled, zero, negative, non-finite and positive scale values; the updater screen still requires physical reduced-motion acceptance on Galaxy A07 and A33.
+
+
+## Explicit cancellation control — 3 January 2027
+
+The update screen now exposes **Cancel download** during APK transfer and **Cancel verification** while integrity/package/version/signer checks are running. Cancellation is routed through the download coroutine; the repository's cancellation-aware stream path removes the incomplete temporary APK and does not start Android's installer. Cancellation feedback explicitly states that no update was installed and existing app/files remain unchanged. This is an implementation change; exact-head CI and physical interruption/cancellation acceptance remain required.
+
+**Last modified:** 2027-01-03 00:16 +08:00
+**Modification log:** 2027-01-03 00:16 +08:00 — documented explicit updater cancellation controls and acceptance behavior.
