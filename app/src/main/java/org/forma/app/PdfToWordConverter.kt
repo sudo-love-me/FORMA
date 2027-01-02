@@ -281,7 +281,7 @@ internal fun estimatePdfToWordDocumentXmlBytes(pageText: List<String>, keepPageB
                         0x22, 0x27 -> 6L // &quot; and &apos;
                         0x9 -> 1L
                         0xA, 0xD -> 1L
-                        in 0x20..0x7E -> 1L
+                        in 0x20..0x7F -> 1L
                         in 0x80..0x7FF -> 2L
                         in 0x800..0xD7FF, in 0xE000..0xFFFD -> 3L
                         in 0x10000..0x10FFFF -> 4L

@@ -69,6 +69,13 @@ class PdfToWordConversionTest {
 
 
     @Test
+    fun estimatesXmlBytesForEveryValidSingleByteAsciiCharacter() {
+        val emptyDocument = estimatePdfToWordDocumentXmlBytes(listOf(""), keepPageBreaks = false)
+        val delCharacterDocument = estimatePdfToWordDocumentXmlBytes(listOf("\u007f"), keepPageBreaks = false)
+        assertEquals(emptyDocument + 1L, delCharacterDocument)
+    }
+
+    @Test
     fun rejectsNewlineHeavyTextBeforeDocxParagraphExpansion() {
         val text = "\n".repeat(200_000)
         val estimatedBytes = estimatePdfToWordDocumentXmlBytes(listOf(text), keepPageBreaks = true)
