@@ -466,3 +466,19 @@ The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new c
 - Exact-head Android CI run [#2147](https://github.com/sudo-love-me/FORMA/actions/runs/53287475658) is pending for that correction commit. No pass is claimed.
 - The full update assurance case is [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md).
 - ATP-041 and ATP-042 remain Not Run on Galaxy A07/A33. Production same-signer upgrade evidence remains unavailable.
+
+
+## Hardware-backed capability probe isolation — 3 January 2027 00:16 +08:00
+
+- **Application-code commits:** `97d0b076d68bc4b338cd10a5c466976c8cfaefcc` (dedicated temporary probe alias) and `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59` (instrumentation regression test).
+- **Changed files:** `app/src/main/java/org/forma/app/RecentDocumentStore.kt`; `app/src/androidTest/java/org/forma/app/ScanTempFileCryptoInstrumentedTest.kt`.
+- **Correction:** `isHardwareBackedKeyAvailable()` now uses `forma_hardware_capability_probe_v1`, checks hardware backing, and deletes the temporary alias in `finally`. It no longer calls `getOrCreateKey()` and therefore does not create or modify the production app-data key as a side effect of capability probing.
+- **Regression test:** `hardwareCapabilityProbeDoesNotLeaveKeystoreAliasBehind` asserts the probe alias is absent before and after the probe.
+- **Exact-head CI:** [Android CI #2185](https://github.com/sudo-love-me/FORMA/actions/runs/53314274915) — **Passed** on exact PR head `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`.
+- **Passed jobs:** Dependency vulnerability review; OSV dependency vulnerability scan; build, test and emulator smoke test. The build/test job reports successful dependency lock verification, debug and unsigned release builds, JVM tests, lint, Android instrumentation tests, emulator boot/install/launch and offline llama.cpp inference.
+- **Skipped:** the conditional Dependency Review prerequisite guard was skipped by its configured condition. The actual Dependency Review job ran and passed. Skipped is not counted as a pass.
+- **Artifacts:** instrumentation reports ID `18471684199`; debug APK ID `18472604887`; launch diagnostics ID `18473161394`; dependency inventory ID `18473231196`; buildscript lockfile ID `18470974372`. The artifacts were listed but not downloaded or independently inspected in this entry.
+- **Physical-device status:** Not Run on Galaxy A07 and Galaxy A33. CI/emulator execution is not physical-device acceptance. ATP-041/042 remain Not Run; same-signer controlled update APKs and protected production signing credentials remain outstanding.
+- **Governance:** PR #100 remains open/draft. No merge, main-branch modification, production signing, release tag or publication was performed.
+
+**Last modified:** 2027-01-03 00:16 +08:00
