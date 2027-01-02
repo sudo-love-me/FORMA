@@ -1019,6 +1019,15 @@ private fun FormaWorkspace(
     var pendingLibraryImportCopiedBytes by remember { mutableStateOf(0L) }
     var pendingLibraryImportFailedCount by remember { mutableStateOf(0) }
     var pendingLibraryImportActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingLibraryImportActive, filesImportStatus) {
+        LibraryImportStatus.recoveryMessage(
+            importActive = pendingLibraryImportActive,
+            currentStatus = filesImportStatus
+        )?.let { recoveredStatus ->
+            filesImportStatus = recoveredStatus
+        }
+    }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
@@ -1597,7 +1606,7 @@ private fun FormaWorkspace(
                     finishLibraryImport(cancelledByUser = false)
                 } else {
                     workspaceScope.launch {
-                        filesImportStatus = "Copying the selected document to your chosen destination."
+                        filesImportStatus = LibraryImportStatus.COPYING_DOCUMENT
                         try {
                             val remainingBatchBytes =
                                 LibraryDocumentImporter.MAX_BATCH_BYTES - pendingLibraryImportCopiedBytes
@@ -1637,8 +1646,7 @@ private fun FormaWorkspace(
         } else if (destinationUri != null) {
             // The Activity may have been recreated while Android's picker was open.
             // The URI may refer to an existing user document, so never delete it here.
-            filesImportStatus =
-                "Import was interrupted before copying. FORMA left the selected destination untouched; reselect the source and retry."
+            filesImportStatus = LibraryImportStatus.INTERRUPTED
             Toast.makeText(context, filesImportStatus, Toast.LENGTH_LONG).show()
         }
     }
@@ -1661,7 +1669,7 @@ private fun FormaWorkspace(
                     defaultOutputDirectoryUri,
                     minOf(LibraryDocumentImporter.MAX_DOCUMENT_BYTES, remainingBatchBytes)
                 )
-                filesImportStatus = "Choose where to save a copy of the selected document."
+                filesImportStatus = LibraryImportStatus.CHOOSING_DOCUMENT_DESTINATION
                 importDestinationLauncher.launch(request)
                 break
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -1751,7 +1759,7 @@ private fun FormaWorkspace(
             filesImportStatus = "No supported documents were selected."
             return
         }
-        filesImportStatus = "Choose where to save a copy of each selected document."
+        filesImportStatus = LibraryImportStatus.CHOOSING_BATCH_DESTINATIONS
         workspaceScope.launch {
             launchNextLibraryImportDestination?.invoke()
         }

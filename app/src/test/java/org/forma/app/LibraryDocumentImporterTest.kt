@@ -1,6 +1,7 @@
 package org.forma.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -93,5 +94,34 @@ class LibraryDocumentImporterTest {
         assertEquals(250L * 1024L * 1024L, LibraryDocumentImporter.MAX_DOCUMENT_BYTES)
         assertEquals(500L * 1024L * 1024L, LibraryDocumentImporter.MAX_BATCH_BYTES)
         assertEquals(30L * 1_000L, LibraryDocumentImporter.METADATA_QUERY_TIMEOUT_MILLIS)
+    }
+    @Test
+    fun interruptedImportStatusIsRecoveredWithoutOverwritingCompletedStatus() {
+        assertEquals(
+            LibraryImportStatus.INTERRUPTED,
+            LibraryImportStatus.recoveryMessage(
+                importActive = false,
+                currentStatus = LibraryImportStatus.CHOOSING_BATCH_DESTINATIONS
+            )
+        )
+        assertEquals(
+            LibraryImportStatus.INTERRUPTED,
+            LibraryImportStatus.recoveryMessage(
+                importActive = false,
+                currentStatus = LibraryImportStatus.COPYING_DOCUMENT
+            )
+        )
+        assertNull(
+            LibraryImportStatus.recoveryMessage(
+                importActive = true,
+                currentStatus = LibraryImportStatus.COPYING_DOCUMENT
+            )
+        )
+        assertNull(
+            LibraryImportStatus.recoveryMessage(
+                importActive = false,
+                currentStatus = "2 files copied to your FORMA library."
+            )
+        )
     }
 }
