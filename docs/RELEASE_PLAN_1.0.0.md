@@ -1,0 +1,153 @@
+# FORMA 1.0.0 — First Release Recommendation and Release Gate
+
+**Document status:** Engineering recommendation and release-planning baseline; not a release authorization  
+**Prepared:** 2 January 2027  
+**Repository:** [sudo-love-me/FORMA](https://github.com/sudo-love-me/FORMA)  
+**Current integration PR:** [#100 — Integrate Study, Motion, SAF, Local Inference, and FORMA AI](https://github.com/sudo-love-me/FORMA/pull/100)  
+**Current PR head at preparation:** `bd0ba0d52ee1fa323b0d5ec3ba60707ae75aaf84`  
+**Base:** `main` at `5698ee5e7cc099a26d50c661311099b81432956f`
+
+> This document recommends a release-versioning and readiness approach. It does not declare FORMA production-ready, approve a release, authorize a merge, or change the approved product scope. The current integration PR remains open and draft.
+
+## 1. Recommendation
+
+Use **FORMA 1.0.0** as the first public stable release version, but publish it only after all release gates in this document are satisfied and the founder explicitly authorizes publication.
+
+Use the following sequence:
+
+| Version | Purpose | Release condition |
+|---|---|---|
+| `1.0.0-rc.1` | First internal release candidate | Created only after the integrated candidate passes applicable automated checks and is ready for physical-device acceptance |
+| `1.0.0-rc.2` | Corrected candidate, if required | Used only when RC.1 testing finds defects requiring a new candidate |
+| `1.0.0` | First public stable release | Only after physical-device acceptance, release-gate closure and explicit founder release approval |
+| `1.0.1` | First patch release | Backward-compatible defect/security fixes after 1.0.0 |
+| `1.1.0` | Minor feature release | Compatible feature additions after the first stable release |
+
+A version label is not evidence of readiness. Do not tag or describe a build as stable merely because its version is `1.0.0`.
+
+## 2. First-release product scope
+
+The founder-selected first-release scope is limited to these six modules:
+
+1. **FORMA Files** — local file access, browsing and organization within supported Android storage-provider permissions.
+2. **FORMA Scan** — document capture and supported scan-to-file/PDF workflows.
+3. **FORMA PDF** — supported PDF opening, reading and documented processing/export workflows.
+4. **FORMA Slides** — presentation creation/opening, templates and preservation of user work.
+5. **FORMA Docs** — supported document creation/editing and save/reopen workflows.
+6. **Signature Studio** — signature creation/selection, placement and supported signed-PDF export.
+
+Other modules and roadmap capabilities are not part of the 1.0.0 feature commitment unless the founder explicitly changes scope. Existing implementation must be preserved; exclusion from the first release is not a decision to delete or abandon that work.
+
+The first release must describe only the formats, operations and workflows actually implemented and verified. Do not imply full Microsoft Office compatibility, complete PDF editing/OCR, or parity with specialist office applications unless evidence supports those claims.
+
+## 3. Distribution recommendation
+
+**Primary distribution: signed Android APK published through GitHub Releases.**
+
+Before publication:
+- Use a production release signing key protected outside the repository and outside application source code.
+- Keep signing credentials out of Git, CI logs, build artifacts and public documentation.
+- Define a controlled signing procedure and recovery/backup custody for the signing key.
+- Build the release artifact from the exact approved tag/commit.
+- Publish SHA-256 checksums and identify the source commit and build workflow.
+- Preserve build provenance and the corresponding CI evidence.
+- Do not publish debug or unsigned APKs as production releases.
+
+GitHub APK distribution is the selected primary route; it does not by itself establish device compatibility, universal safety, or successful installation on every Android device. Google Play is not the primary distribution route in this recommendation.
+
+## 4. Required end-to-end workflows
+
+A module is not release-ready merely because its screen or controls exist. The user must be able to complete its documented tasks reliably, preserve work, and recover safely from expected failures.
+
+| Workflow | Minimum release evidence |
+|---|---|
+| Docs | Create/open supported document, edit, save, close, reopen and verify content preservation |
+| Slides | Create/open presentation, use supported templates, edit, save, close/reopen and verify content preservation |
+| Files | Request Android system file/folder access at the relevant user action; browse/select supported items; import/copy or open as documented; preserve the original source; handle cancellation and revoked grants |
+| Scan | Capture pages, review/reorder/remove as supported, create output, save to the chosen destination and reopen it |
+| PDF | Open supported PDFs, navigate/read, perform each claimed processing/export action, save output and reopen it; fail safely on malformed, oversized or unsupported files |
+| Signature Studio | Create/select signature, place it on a supported PDF, export, reopen and verify the output; test password-protected workflows where claimed |
+| Cross-module | Move between Files, Docs, Slides, Scan, PDF and Signature Studio without losing user work or misrouting files |
+
+Every workflow must cover cancellation, permission denial/revocation, provider errors, low-storage or write failures, process interruption/restart, and safe retry where applicable. Source files must not be silently overwritten or modified by an operation that is intended to create an output copy.
+
+## 5. Automated verification and code-review gate
+
+Before physical-device acceptance:
+- Complete cross-PR integration review; independent green runs on separate feature branches do not prove the combined tree works.
+- Inspect the latest repository state and all release-relevant PRs.
+- Run required CI against the exact documentation-inclusive candidate SHA.
+- Require successful Android build, unit tests, lint, instrumentation tests, emulator install/launch smoke tests, dependency verification, OSV scanning and applicable dependency-review checks.
+- Record skipped checks as skipped, not passed. Resolve any missing supply-chain coverage or document an explicit, justified limitation.
+- Review permissions, SAF grants, URI validation, file size/resource bounds, parser failure behavior, sensitive-data storage, logs, export integrity, cancellation, lifecycle cleanup and dependency licences.
+- Ensure no unresolved critical/high security, privacy, corruption or data-loss defect is hidden by a green build.
+- Update requirement-to-test traceability and the verification log with exact commit SHA and run links.
+
+A CI pass verifies only the checks actually executed on that exact commit. It does not replace physical-device validation or founder acceptance.
+
+## 6. Physical-device acceptance gate
+
+Physical-device acceptance is required on the target devices already identified in the project test plan: Samsung Galaxy A07 and Samsung Galaxy A33.
+
+Test at minimum:
+- Clean install, upgrade/install behavior as applicable, launch and core navigation.
+- First-use file/folder picker permissions, read/write grant behavior, cancellation, persistence, revocation and reselection.
+- Import/open/save/export using representative Android storage providers.
+- Docs and Slides create/edit/save/reopen and interruption recovery.
+- Scan capture, page handling, destination selection and PDF reopen.
+- PDF rendering/navigation and supported processing on representative ordinary, large, malformed and password-protected files.
+- Signature placement/export and reopening of signed outputs.
+- Accessibility semantics, TalkBack, text/display scaling, keyboard behavior, orientation, compact layouts, Light/Dark themes and reduced-motion behavior where applicable.
+- Background/resume, process recreation and low-storage/provider failure recovery.
+
+Record device model, Android version, app version, candidate SHA, test ID, steps, expected and actual result, date/tester and defect references. A test that has not been run must remain Not Run. Emulator success is not a substitute.
+
+## 7. Release package and user-facing documentation
+
+The release package must include:
+- Signed APK and SHA-256 checksum.
+- Exact source tag/commit and build/CI provenance.
+- Release notes with supported capabilities, installation guidance and known limitations.
+- Minimum supported Android version and tested-device/OS information, based on verified compatibility.
+- Third-party dependency and licence inventory, including bundled font notices.
+- Privacy policy and contact details only after the founder has approved the content, publication location and contact route. An internal draft is not a published policy.
+- Clear guidance for file permissions, user-selected storage locations, backups/recovery limitations and reporting defects.
+- A clear distinction between included 1.0.0 modules and excluded roadmap modules.
+
+Do not claim a privacy policy is approved, hosted or accessible in-app until verified.
+
+## 8. Current status at document creation
+
+The repository's live PR listing identified PR #100 as open, draft and unmerged, targeting `main`. Its head was `bd0ba0d52ee1fa323b0d5ec3ba60707ae75aaf84`; its body reported exact-head documentation-inclusive Android CI run #2097 as pending/running at the time of inspection. The earlier application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` had a reported passing run #2095, but that is not a pass for the newer documentation-inclusive head.
+
+The same PR status identified physical-device acceptance as not run and listed founder-owned release/distribution gates including production signing, public privacy contact and package registration. Those items remain release blockers until verified and resolved.
+
+This status is a point-in-time record. Before acting on it, refresh the PR head and exact-head CI. Do not rely on historical run numbers after the branch advances.
+
+## 9. Release decision and authority
+
+The engineering team may prepare, test and document a release candidate autonomously. The following remain founder-controlled decisions:
+- Any change to the six-module first-release scope.
+- Approval of privacy-policy wording and public contact details.
+- Production signing-key custody and release credential arrangements.
+- Final acceptance of physical-device results and known limitations.
+- Authorization to publish/tag the public `1.0.0` release.
+
+**No release approval is requested by this document.** When all technical and physical-device gates are closed, the founder must be shown the exact artifact, commit, test evidence, known limitations and distribution effects before being asked for explicit approval.
+
+## 10. Exit checklist
+
+- [ ] Six-module scope confirmed against actual implementation and documented limitations.
+- [ ] Cross-PR integration complete and reviewed.
+- [ ] All critical workflows pass automated tests and exact-head CI.
+- [ ] No unresolved critical/high security, privacy, data-loss or corruption defect.
+- [ ] Dependency, vulnerability and licence review complete or gaps explicitly dispositioned.
+- [ ] Physical acceptance completed on Galaxy A07 and A33.
+- [ ] Requirement traceability and verification log updated.
+- [ ] Release notes, installation guidance and known limitations prepared.
+- [ ] Privacy policy and public contact approved and published where required.
+- [ ] Production signing and artifact provenance verified.
+- [ ] Signed APK checksum independently verified.
+- [ ] Founder explicitly authorizes public release.
+
+**Release status:** Not approved. This document is a recommendation and readiness plan, not a declaration that FORMA 1.0.0 is ready to ship.
