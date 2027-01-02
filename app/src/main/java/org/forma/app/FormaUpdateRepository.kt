@@ -142,11 +142,13 @@ internal object FormaUpdateRepository {
         }
         val apk = selected ?: throw IOException("Stable release does not contain a supported APK asset.")
         val apkUrl = apk.optString("browser_download_url").trim()
+        val assetName = apk.optString("name").trim()
+        val expectedAssetPath = "/sudo-love-me/FORMA/releases/download/$tag/$assetName"
         val uri = runCatching { Uri.parse(apkUrl) }.getOrNull()
         require(uri?.scheme == "https" && uri.host == "github.com" && uri.userInfo == null &&
             uri.query == null && uri.fragment == null && (uri.port == -1 || uri.port == 443) &&
-            uri.path.orEmpty().startsWith("/sudo-love-me/FORMA/releases/download/")
-        ) { "APK URL is not an approved FORMA GitHub release URL." }
+            uri.path == expectedAssetPath
+        ) { "APK URL does not match the approved repository, release tag and asset." }
         val size = apk.optLong("size", -1L)
         require(size in 1L..MAX_APK_BYTES) { "APK size is missing or outside the supported limit." }
         val digestField = apk.optString("digest").trim()
@@ -181,8 +183,7 @@ internal object FormaUpdateRepository {
             throw IOException("Could not prepare private update storage.")
         }
         if (!directory.isDirectory) throw IOException("Private update storage is unavailable.")
-        directory.listFiles()?.filter { it.isFile && it.name.endsWith(".part") }
-            ?.forEach { if (!it.delete()) android.util.Log.w("FormaUpdater", "Stale partial update cleanup failed.") }
+        cleanupStaleUpdateArtifacts(directory)
 
         val temporary = File.createTempFile("forma-update-", ".part", directory)
         var currentUrl = URL(release.apkUrl)
@@ -269,6 +270,21 @@ internal object FormaUpdateRepository {
             throw failure
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    internal fun cleanupStaleUpdateArtifacts(directory: File) {
+        if (!directory.exists()) return
+        if (!directory.isDirectory) throw IOException("Private update storage is unavailable.")
+        val entries = directory.listFiles()
+            ?: throw IOException("Could not inspect private update storage.")
+        entries.filter { entry ->
+            entry.isFile && entry.name.startsWith("forma-update-") &&
+                (entry.name.endsWith(".part") || entry.name.endsWith(".apk"))
+        }.forEach { staleArtifact ->
+            if (!staleArtifact.delete()) {
+                throw IOException("Could not remove a stale updater artifact.")
+            }
         }
     }
 
