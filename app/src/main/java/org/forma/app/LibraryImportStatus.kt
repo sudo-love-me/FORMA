@@ -9,7 +9,7 @@ internal object LibraryImportStatus {
     const val COPYING_DOCUMENT =
         "Copying the selected document to your chosen destination."
     const val INTERRUPTED =
-        "Import was interrupted. FORMA did not modify or delete the selected destination; reselect the source and retry."
+        "Import was interrupted. The source was not modified. The selected destination may contain a partial copy; review it before retrying."
 
     fun recoveryMessage(importActive: Boolean, currentStatus: String?): String? {
         if (importActive) return null
