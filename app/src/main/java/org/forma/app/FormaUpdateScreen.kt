@@ -209,15 +209,15 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                             Text("Download",
                                 color = if (!isVerifying && !hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (!isVerifying && downloadedApk == null) FontWeight.SemiBold else FontWeight.Normal)
+                                fontWeight = if (!isVerifying && !hasVerifiedDownload) FontWeight.SemiBold else FontWeight.Normal)
                             Text("Verify",
                                 color = if (isVerifying || hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isVerifying || downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
+                                fontWeight = if (isVerifying || hasVerifiedDownload) FontWeight.SemiBold else FontWeight.Normal)
                             Text("Ready",
                                 color = if (hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
+                                fontWeight = if (hasVerifiedDownload) FontWeight.SemiBold else FontWeight.Normal)
                         }
                         when {
                             isVerifying -> {
