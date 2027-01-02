@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runInterruptible
@@ -319,6 +320,7 @@ internal fun FormaGalleryScreen(
             } catch (_: SecurityException) {
                 error = "Gallery access changed. Grant access again to continue."
             } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
                 rethrowIfFormaCancellation(failure)
                 error = "FORMA could not read your gallery. Check permission and try again."
             } finally {
