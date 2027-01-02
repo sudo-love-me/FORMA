@@ -4,7 +4,7 @@
 **Prepared:** 2 January 2027  
 **Repository:** [sudo-love-me/FORMA](https://github.com/sudo-love-me/FORMA)  
 **Current integration PR:** [#100 — Integrate Study, Motion, SAF, Local Inference, and FORMA AI](https://github.com/sudo-love-me/FORMA/pull/100)  
-**Current PR head at preparation:** `bd0ba0d52ee1fa323b0d5ec3ba60707ae75aaf84`  
+**PR #100 head at the previous verification snapshot:** `7d41a32fb1d0a40868fa4379349ed485917f8383` (run #2111 passed on this head; any later commit requires fresh exact-head CI)  
 **Base:** `main` at `5698ee5e7cc099a26d50c661311099b81432956f`
 
 > This document recommends a release-versioning and readiness approach. It does not declare FORMA production-ready, approve a release, authorize a merge, or change the approved product scope. The current integration PR remains open and draft.
@@ -118,11 +118,11 @@ Do not claim a privacy policy is approved, hosted or accessible in-app until ver
 
 ## 8. Current status at document creation
 
-The repository's live PR listing identified PR #100 as open, draft and unmerged, targeting `main`. Its head was `bd0ba0d52ee1fa323b0d5ec3ba60707ae75aaf84`; its body reported exact-head documentation-inclusive Android CI run #2097 as pending/running at the time of inspection. The earlier application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` had a reported passing run #2095, but that is not a pass for the newer documentation-inclusive head.
+At the latest verification snapshot, PR #100 remained open, draft and unmerged on `integration/forma-pre-device-2027-01-02`, targeting `main`, with head `7d41a32fb1d0a40868fa4379349ed485917f8383`. Android CI [run #2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on that exact PR head. It completed strict dependency verification, debug and unsigned release builds, unit tests, lint, dependency inventory generation, APK checksum generation, emulator boot, Android instrumentation, app install/launch, offline prototype inference, OSV and the actual Dependency Review job. The separate conditional Dependency Review prerequisite guard was skipped and is not the vulnerability review job.
 
-The same PR status identified physical-device acceptance as not run and listed founder-owned release/distribution gates including production signing, public privacy contact and package registration. Those items remain release blockers until verified and resolved.
+The internal candidate metadata is `1.0.0-rc.1` (versionCode `1000001`, application ID `org.forma.app`). The candidate is debug-signed for acceptance only, not production-signed. The generated SBOM and license report were manually inspected; the regular-app runtime license disposition is recorded in [DEPENDENCY_LICENSE_REVIEW.md](DEPENDENCY_LICENSE_REVIEW.md). Physical-device acceptance on Galaxy A07 and A33 remains Not Run. Production signing, developer verification/package registration, public privacy contact and publication remain release gates.
 
-This status is a point-in-time record. Before acting on it, refresh the PR head and exact-head CI. Do not rely on historical run numbers after the branch advances.
+This status is a point-in-time record. The follow-up documentation commit itself advances the PR head, so run #2111 must not be treated as verification of that later head. Refresh the current PR head and require a new exact-head CI pass before device acceptance.
 
 ## 9. Release decision and authority
 
