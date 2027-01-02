@@ -812,3 +812,17 @@ Record device model, Android build, provider/package, app commit, exact output t
 - A migration failure preserves the only recoverable source and reports the failure rather than presenting an empty replacement.
 
 **Current status:** Not Run. Record Galaxy A07 and A33 separately. This test requires a controlled same-signer prior and target APK; debug-to-production signer transitions are invalid.
+
+## Update and data-preservation acceptance supplement
+
+Use [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) as the canonical acceptance contract. For ATP-041 and ATP-042, additionally verify:
+
+- Candidate and installed APK share the same controlled signing identity; a CI debug signer is not acceptable evidence for production signer continuity.
+- Candidate package is org.forma.app and versionCode is strictly greater than the installed version.
+- The APK digest, package, version and signing certificate are verified before FileProvider/installer handoff.
+- Download progress reflects actual bytes; Verify has no fabricated percentage; Android owns install progress.
+- Hash representative SAF files before/after and verify open/edit/save, collections, starred/recent state, settings and recoverable drafts.
+- Exercise cancellation, interrupted network, permission denial, installer cancellation, skipped-version update and reduced-motion behavior.
+- Never uninstall or clear app data as part of these tests. Stop on signer mismatch.
+
+**Current status:** ATP-041 and ATP-042 remain Not Run on Galaxy A07 and Galaxy A33. Production same-signer testing is blocked until protected production signing credentials and a controlled prior/target APK pair exist.

@@ -441,3 +441,11 @@ The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new c
 - **CI:** exact-head Android CI is pending for the current code candidate. Superseded/cancelled runs are not passes. Record the final docs-inclusive run and SHA after it completes.
 - **Runtime limitation:** no stable GitHub Release/APK or protected production signing identity currently exists. The updater fails closed if release digest metadata is absent or the downloaded APK signing identity differs from the installed app. A debug-signed install cannot upgrade to a production-signed APK.
 - **Physical acceptance:** ATP-041 is pending on Galaxy A07 and A33. The full APK installer/update path cannot be accepted until a test APK signed with the same protected identity as the installed candidate is available.
+
+## Assurance case documentation record — 2 January 2027
+
+- Canonical update/security/data-preservation baseline: [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md).
+- Supporting documents: [IN_APP_UPDATE_DESIGN.md](IN_APP_UPDATE_DESIGN.md) and [UPDATE_DATA_PRESERVATION.md](UPDATE_DATA_PRESERVATION.md).
+- Latest documentation commit at time of this entry: 7a4c0e1f1b9348c28d7666146b5cfebb47381d05 on integration/forma-pre-device-2027-01-02.
+- A new exact-head Android CI result has not yet been returned for this documentation commit. Prior runs on older SHAs do not verify it.
+- ATP-041/042 remain Not Run on Galaxy A07/A33; same-signer production update evidence is not yet available.

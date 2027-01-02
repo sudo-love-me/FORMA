@@ -287,3 +287,13 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [ ] Add Android instrumentation tests with Keystore and SharedPreferences failure injection for actual draft migration paths.
 - [ ] Pass exact-head CI and inspect the exact run.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 using controlled same-signer APKs.
+
+## Update assurance documentation
+
+- [x] Consolidate in-app update, security, data-preservation, migration, threat, test and release requirements into docs/UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md.
+- [x] Cross-link the approved update design and preservation policy to the canonical assurance case.
+- [x] Add update-specific acceptance supplement and evidence semantics to traceability and physical-device documentation.
+- [ ] Run and inspect exact-head CI for the final docs-inclusive PR #100 SHA.
+- [ ] Add Android instrumentation failure injection for Keystore and SharedPreferences migration failures.
+- [ ] Complete ATP-041 and ATP-042 on Galaxy A07/A33 using controlled same-signer APKs.
+- [ ] Complete production signing custody, release workflow and founder release approval gates.

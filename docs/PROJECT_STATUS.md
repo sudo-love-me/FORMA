@@ -210,3 +210,9 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - FormaUpdateScreen now has Download / Verify / Ready phases. Download fill is driven by actual received bytes and eased between callbacks; Verify is a separate indeterminate phase with no fabricated percentage. The UI omits spinner animation when Android's animator setting is disabled.
 - Android's system installer owns install progress and user confirmation.
 - Exact-head CI for this code/documentation batch is pending. ATP-041 and ATP-042 remain Not Run on Galaxy A07/A33.
+
+## Update assurance documentation — 2 January 2027
+
+The canonical [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) now consolidates update UX, release trust boundary, bounded download, APK integrity and signer checks, segmented progress animation, persistence architecture, safe migrations, threat/failure analysis, automated test matrix, physical acceptance and release gates.
+
+Latest docs commit: 7a4c0e1f1b9348c28d7666146b5cfebb47381d05 on PR #100. Exact-head CI for this commit is not yet evidenced. ATP-041/042 remain Not Run on Galaxy A07/A33. Production signing and controlled same-signer upgrade are outstanding.
