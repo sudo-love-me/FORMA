@@ -3105,8 +3105,8 @@ private fun FormaWorkspace(
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        // The system picker grants access to each selected document;
-                        // importing does not require the separate Files folder grant.
+                        // The first SAF picker grants read access to each source. A second save picker
+                        // asks for the destination; FORMA copies the source and never moves it.
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
@@ -3223,8 +3223,8 @@ private fun FormaWorkspace(
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        // OpenMultipleDocuments grants access to each user-selected document.
-                        // A persistent folder-tree grant is not required for this import flow.
+                        // The first SAF picker grants read access to each source. A second save picker
+                        // asks for the destination; FORMA copies the source and never moves it.
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
