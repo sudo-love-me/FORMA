@@ -102,16 +102,14 @@ object TextDraftStore {
         try {
             validate(draft)
             val ciphertext = RecentDocumentCrypto.encrypt(encode(draft), PURPOSE)
-            if (!prefs.edit()
-                    .putString(ENCRYPTED_DRAFT, ciphertext)
-                    .remove(LEGACY_TITLE)
-                    .remove(LEGACY_BODY)
-                    .remove(LEGACY_HEADING)
-                    .remove(LEGACY_SAVE_LABEL)
-                    .remove(LEGACY_URI)
-                    .commit()
-            ) {
-                // Failed commit preserves the previous encrypted and/or legacy recovery values.
+            val committed = prefs.edit().putString(ENCRYPTED_DRAFT, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(ENCRYPTED_DRAFT, null)
+                    ?: throw IllegalStateException("Encrypted draft was not committed.")
+                decode(RecentDocumentCrypto.decrypt(stored, PURPOSE)) == draft
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                removeLegacyPlaintext(prefs)
             }
         } catch (_: Exception) {
             // Do not delete legacy recovery values when encryption or persistence fails.

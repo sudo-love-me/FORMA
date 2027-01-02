@@ -82,15 +82,26 @@ object EditorDraftStore {
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, csvPurpose(documentUri))
             val encryptedUri = RecentDocumentCrypto.encrypt(documentUri, LAST_CSV_URI_PURPOSE)
+            val encryptedKey = csvEncryptedKey(documentUri)
             val committed = prefs.edit()
-                .putString(csvEncryptedKey(documentUri), ciphertext)
+                .putString(encryptedKey, ciphertext)
                 .putString(LAST_CSV_URI_KEY, encryptedUri)
-                .remove(LEGACY_LAST_CSV_URI_KEY)
-                .remove(legacyKey!!)
                 .commit()
-            // Legacy-key removal is part of the same successful atomic preference commit.
-            // If encryption or commit fails, the prior recoverable values remain untouched.
-            committed
+            val readBackVerified = committed && runCatching {
+                val storedDraft = prefs.getString(encryptedKey, null)
+                    ?: throw IllegalStateException("Encrypted CSV draft was not committed.")
+                val storedUri = prefs.getString(LAST_CSV_URI_KEY, null)
+                    ?: throw IllegalStateException("Encrypted document reference was not committed.")
+                RecentDocumentCrypto.decrypt(storedDraft, csvPurpose(documentUri)) == content &&
+                    RecentDocumentCrypto.decrypt(storedUri, LAST_CSV_URI_PURPOSE) == documentUri
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit()
+                    .remove(LEGACY_LAST_CSV_URI_KEY)
+                    .remove(legacyKey!!)
+                    .commit()
+            }
+            committed && readBackVerified
         } catch (_: Exception) {
             false
         }
@@ -202,12 +213,16 @@ object EditorDraftStore {
             val prefs = preferences(context)
             validateContent(content)
             val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
-            val committed = prefs.edit()
-                .putString(PRESENTATION_KEY, ciphertext)
-                .remove(LEGACY_PRESENTATION_KEY)
-                .commit()
-            // Legacy-key removal is part of the same successful atomic commit.
-            committed
+            val committed = prefs.edit().putString(PRESENTATION_KEY, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(PRESENTATION_KEY, null)
+                    ?: throw IllegalStateException("Encrypted presentation draft was not committed.")
+                RecentDocumentCrypto.decrypt(stored, PRESENTATION_PURPOSE) == content
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            }
+            committed && readBackVerified
         } catch (_: Exception) {
             false
         }

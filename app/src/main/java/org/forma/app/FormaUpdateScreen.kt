@@ -200,37 +200,50 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                     }
                     Text(if (isDownloading) "Downloading…" else "Update Now")
                 }
-                if (isDownloading) {
+                if (isDownloading || downloadedApk != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Download",
-                                color = if (!isVerifying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (!isVerifying && downloadedApk == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold)
+                                fontWeight = if (!isVerifying && downloadedApk == null) FontWeight.SemiBold else FontWeight.Normal)
                             Text("Verify",
-                                color = if (isVerifying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isVerifying || downloadedApk != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isVerifying) FontWeight.SemiBold else FontWeight.Normal)
-                            Text("Ready", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall)
+                                fontWeight = if (isVerifying || downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
+                            Text("Ready",
+                                color = if (downloadedApk != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
                         }
-                        if (isVerifying) {
-                            if (animationsEnabled) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            } else {
-                                Text("Verifying integrity and signing identity…",
+                        when {
+                            isVerifying -> {
+                                if (animationsEnabled) {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                } else {
+                                    Text("Verifying integrity and signing identity…",
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            downloadedApk != null -> {
+                                LinearProgressIndicator(
+                                    progress = { 1f },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("Verified APK ready to install",
                                     style = MaterialTheme.typography.bodySmall)
                             }
-                        } else {
-                            LinearProgressIndicator(
-                                progress = { animatedDownloadProgress },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text("${(downloadProgress * 100f).toInt()}% downloaded",
-                                style = MaterialTheme.typography.bodySmall)
+                            else -> {
+                                LinearProgressIndicator(
+                                    progress = { animatedDownloadProgress },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("${(downloadProgress * 100f).toInt()}% downloaded",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
