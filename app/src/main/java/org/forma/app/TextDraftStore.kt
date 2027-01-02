@@ -90,7 +90,7 @@ object TextDraftStore {
         if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
             removeLegacyPlaintext(prefs)
         }
-        legacyDraft
+        return legacyDraft
     }
 
     fun save(context: Context, draft: TextDraft) {

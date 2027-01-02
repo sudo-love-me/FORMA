@@ -70,7 +70,7 @@ object EditorDraftStore {
         if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
             prefs.edit().remove(legacyKey).commit()
         }
-        legacyContent
+        return legacyContent
     }
 
     /** Blocking storage operation. UI code should use [saveCsvAsync]. */
@@ -140,7 +140,7 @@ object EditorDraftStore {
         if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
             prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
         }
-        legacy
+        return legacy
     }
 
     /** Blocking storage operation. UI code should use [clearCsvAsync]. */
@@ -204,7 +204,7 @@ object EditorDraftStore {
         if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
             prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
         }
-        legacy
+        return legacy
     }
 
     /** Blocking storage operation. UI code should use [savePresentationAsync]. */
