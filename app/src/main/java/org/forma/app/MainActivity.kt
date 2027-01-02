@@ -1063,6 +1063,11 @@ private fun FormaWorkspace(
     var isFormaAiOpen by rememberSaveable { mutableStateOf(false) }
     var recentDocuments by remember { mutableStateOf(RecentDocumentStore.load(context)) }
     var filesImportStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingLibraryImportUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingLibraryImportIndex by remember { mutableStateOf(0) }
+    var pendingLibraryImportCopiedCount by remember { mutableStateOf(0) }
+    var pendingLibraryImportFailedCount by remember { mutableStateOf(0) }
+    var pendingLibraryImportActive by remember { mutableStateOf(false) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
@@ -1116,6 +1121,29 @@ private fun FormaWorkspace(
             ).show()
         }
     }
+    fun finishLibraryImport(cancelledByUser: Boolean) {
+        val copied = pendingLibraryImportCopiedCount
+        val remaining = if (cancelledByUser) {
+            (pendingLibraryImportUris.size - pendingLibraryImportIndex).coerceAtLeast(0)
+        } else {
+            0
+        }
+        val failed = pendingLibraryImportFailedCount + remaining
+        val message = when {
+            cancelledByUser && copied == 0 -> "Import cancelled. No files were copied."
+            cancelledByUser -> "Import cancelled. $copied file(s) copied; $failed not copied."
+            failed > 0 -> "$copied file(s) copied. $failed could not be copied."
+            else -> "$copied file(s) copied to your FORMA library."
+        }
+        filesImportStatus = message
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        pendingLibraryImportActive = false
+        pendingLibraryImportUris = emptyList()
+        pendingLibraryImportIndex = 0
+        pendingLibraryImportCopiedCount = 0
+        pendingLibraryImportFailedCount = 0
+    }
+
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1623,43 +1651,122 @@ private fun FormaWorkspace(
         }
     }
 
-    val importDocuments = rememberLauncherForActivityResult(
-        contract = FormaOpenMultipleDocumentsContract()
-    ) { selectedUris: List<Uri> ->
-        if (selectedUris.isNotEmpty()) {
-            workspaceScope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) {
-                        RecentDocumentStore.rememberSelected(context, selectedUris)
+    var launchNextLibraryImportDestination: (suspend () -> Unit)? = null
+
+    val importDestinationLauncher = rememberLauncherForActivityResult(
+        contract = FormaCreateDocumentContract()
+    ) { destinationUri: Uri? ->
+        if (pendingLibraryImportActive) {
+            if (destinationUri == null) {
+                finishLibraryImport(cancelledByUser = true)
+            } else {
+                val sourceUri = pendingLibraryImportUris.getOrNull(pendingLibraryImportIndex)
+                if (sourceUri == null) {
+                    finishLibraryImport(cancelledByUser = false)
+                } else {
+                    workspaceScope.launch {
+                        filesImportStatus = "Copying the selected document to your chosen destination."
+                        try {
+                            val result = LibraryDocumentImporter.copyAndRemember(
+                                context,
+                                sourceUri,
+                                destinationUri
+                            )
+                            recentDocuments = result.documents
+                            pendingLibraryImportCopiedCount += result.importedCount
+                            pendingLibraryImportFailedCount += result.failedCount
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            rethrowIfFormaCancellation(failure)
+                            logFormaFileFailure("FORMA_FILES", "Copy selected document", failure)
+                            pendingLibraryImportFailedCount += 1
+                            filesImportStatus = safeFormaFileError(
+                                failure,
+                                "FORMA could not copy the selected document. Check access and available storage, then try again."
+                            )
+                        }
+
+                        pendingLibraryImportIndex += 1
+                        if (pendingLibraryImportIndex < pendingLibraryImportUris.size) {
+                            launchNextLibraryImportDestination?.invoke()
+                        } else {
+                            finishLibraryImport(cancelledByUser = false)
+                        }
                     }
-                    recentDocuments = result.documents
-                    if (result.failedCount > 0) {
-                        Log.w(
-                            "FORMA_FILES",
-                            "event=files_import_partial_failure imported=${result.importedCount} failed=${result.failedCount}"
-                        )
-                    }
-                    filesImportStatus = documentImportStatusMessage(
-                        result.importedCount,
-                        result.failedCount
-                    )
-                    val message = filesImportStatus
-                        ?: "${result.importedCount} file(s) added to your FORMA library."
-                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                    logFormaFileFailure("FORMA_FILES", "Selected document import", failure)
-                    val importError = safeFormaFileError(
-                        failure,
-                        "FORMA could not import the selected files. Check access and try again."
-                    )
-                    filesImportStatus = importError
-                    Toast.makeText(context, importError, Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    launchNextLibraryImportDestination = {
+        while (
+            pendingLibraryImportActive &&
+            pendingLibraryImportIndex < pendingLibraryImportUris.size
+        ) {
+            val sourceUri = pendingLibraryImportUris[pendingLibraryImportIndex]
+            try {
+                val request = withContext(Dispatchers.IO) {
+                    LibraryDocumentImporter.destinationRequest(
+                        context,
+                        sourceUri,
+                        defaultOutputDirectoryUri
+                    )
+                }
+                filesImportStatus = "Choose where to save a copy of the selected document."
+                importDestinationLauncher.launch(request)
+                break
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
+                logFormaFileFailure("FORMA_FILES", "Prepare document destination", failure)
+                pendingLibraryImportFailedCount += 1
+                pendingLibraryImportIndex += 1
+                filesImportStatus = safeFormaFileError(
+                    failure,
+                    "FORMA could not prepare the selected document for copying."
+                )
+            }
+        }
+        if (
+            pendingLibraryImportActive &&
+            pendingLibraryImportIndex >= pendingLibraryImportUris.size
+        ) {
+            finishLibraryImport(cancelledByUser = false)
+        }
+    }
+
+    fun startLibraryImport(selectedUris: List<Uri>) {
+        if (pendingLibraryImportActive) {
+            Toast.makeText(
+                context,
+                "Finish the current file import before starting another.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val bounded = selectedUris.take(LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
+        pendingLibraryImportUris = bounded
+        pendingLibraryImportIndex = 0
+        pendingLibraryImportCopiedCount = 0
+        pendingLibraryImportFailedCount =
+            (selectedUris.size - bounded.size).coerceAtLeast(0)
+        pendingLibraryImportActive = bounded.isNotEmpty()
+        if (bounded.isEmpty()) {
+            filesImportStatus = "No supported documents were selected."
+            return
+        }
+        filesImportStatus = "Choose where to save a copy of each selected document."
+        workspaceScope.launch {
+            launchNextLibraryImportDestination?.invoke()
+        }
+    }
+
+    val importDocuments = rememberLauncherForActivityResult(
+        contract = FormaOpenMultipleDocumentsContract()
+    ) { selectedUris: List<Uri> ->
+        if (selectedUris.isNotEmpty()) startLibraryImport(selectedUris)
     }
 
     val galleryPermission = rememberLauncherForActivityResult(

@@ -835,7 +835,7 @@ internal fun FormaFilesScreen(
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             FormaSvgIcon("folder_open", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(if (quickView == "STARRED") "No starred files yet" else if (recentDocuments.isEmpty()) "Your Document Library is empty" else "No matching files", style = MaterialTheme.typography.titleMedium)
-                            Text(if (recentDocuments.isEmpty()) "Import a document or create a new text document. FORMA only sees files you select." else "Try another category or search term.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (recentDocuments.isEmpty()) "Choose a document, then choose where to save a copy. The original file is left unchanged." else "Try another category or search term.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (recentDocuments.isEmpty()) Button(onClick = onImportDocuments) { Text("Import your first file") }
                         }
                     }
