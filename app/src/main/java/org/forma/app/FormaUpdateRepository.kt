@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -45,7 +46,7 @@ internal object FormaUpdateRepository {
 
     fun installedVersion(context: Context): FormaInstalledVersion {
         val info = packageInfo(context.packageManager, context.packageName, includeSigners = false)
-        return FormaInstalledVersion(info.versionName ?: "Unknown", info.longVersionCode)
+        return FormaInstalledVersion(info.versionName ?: "Unknown", PackageInfoCompat.getLongVersionCode(info))
     }
 
     suspend fun fetchLatestStableRelease(context: Context): FormaUpdateRelease? =
@@ -171,6 +172,7 @@ internal object FormaUpdateRepository {
             }
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
+            var lastReportedBytes = 0L
             connection.inputStream.use { input ->
                 temporary.outputStream().buffered().use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
@@ -185,7 +187,10 @@ internal object FormaUpdateRepository {
                         }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
-                        onProgress(downloaded, release.apkSizeBytes)
+                        if (downloaded - lastReportedBytes >= 1024L * 1024L || downloaded == release.apkSizeBytes) {
+                            lastReportedBytes = downloaded
+                            onProgress(downloaded, release.apkSizeBytes)
+                        }
                     }
                 }
             }
@@ -262,7 +267,7 @@ internal object FormaUpdateRepository {
             throw IOException("Downloaded APK belongs to a different application.")
         }
         val installed = packageInfo(context.packageManager, context.packageName, includeSigners = true)
-        if (archive.longVersionCode <= installed.longVersionCode) {
+        if (PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) {
             throw IOException("Downloaded APK version code is not newer than installed version.")
         }
         val installedSigners = signerDigests(installed)
