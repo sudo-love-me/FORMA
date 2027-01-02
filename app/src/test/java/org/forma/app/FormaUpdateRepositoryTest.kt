@@ -3,6 +3,8 @@ package org.forma.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.io.File
+import java.nio.file.Files
 import org.junit.Test
 
 class FormaUpdateRepositoryTest {
@@ -36,6 +38,28 @@ class FormaUpdateRepositoryTest {
 
     @Test fun unstructuredReleaseNotesAreNotInventedOrRewritten() {
         assertTrue(parseFormaReleaseNotes("General maintenance and stability improvements.").isEmpty())
+    }
+
+    @Test
+    fun staleUpdaterArtifactsAreRemovedWithoutTouchingUnrelatedCacheFiles() {
+        val directory = Files.createTempDirectory("forma-updater-cache-test").toFile()
+        try {
+            val partial = File(directory, "forma-update-old.part").apply { writeText("partial") }
+            val cachedApk = File(directory, "forma-update-1.0.0.apk").apply { writeText("verified") }
+            val unrelatedDocument = File(directory, "user-document.pdf").apply { writeText("keep") }
+            val unrelatedUpdaterNote = File(directory, "forma-update-notes.txt").apply { writeText("keep") }
+            val nestedDirectory = File(directory, "forma-update-folder").apply { mkdir() }
+
+            FormaUpdateRepository.cleanupStaleUpdateArtifacts(directory)
+
+            assertFalse(partial.exists())
+            assertFalse(cachedApk.exists())
+            assertTrue(unrelatedDocument.isFile)
+            assertTrue(unrelatedUpdaterNote.isFile)
+            assertTrue(nestedDirectory.isDirectory)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test fun sha256ComparisonRequiresValidHexAndExactValue() {
