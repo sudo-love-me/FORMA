@@ -109,7 +109,6 @@ class ScanTempFileCryptoInstrumentedTest {
 
     @Test
     fun malformedEncryptedPageIsRejectedWithoutCreatingPdf(): Unit {
-        runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val malformed = File.createTempFile("forma-scan-malformed-", ".jpg.enc", context.cacheDir)
         try {
@@ -121,7 +120,6 @@ class ScanTempFileCryptoInstrumentedTest {
             }
         } finally {
             malformed.delete()
-        }
         }
     }
 
