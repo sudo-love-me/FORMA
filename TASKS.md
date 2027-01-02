@@ -195,3 +195,16 @@ No new feature branch is planned before first-release acceptance. The next step 
 - **Product boundary:** local inference remains an isolated prototype; production runtime/model selection and production AI integration are not approved. AI Home generation remains disabled.
 - **Release blockers:** v1 scope, distribution channel, public privacy policy/contact, store permission declarations (if Play is chosen), package registration, production signing and support/store materials remain unresolved.
 - **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged. No merge, close, ready-for-review transition or main modification was performed.
+
+
+## First-release recommendation and live candidate — 2 January 2027
+
+- **Recommended public version:** FORMA 1.0.0, conditional on all release gates and explicit founder authorization. Prepare 1.0.0-rc.1 only after integrated automated checks are green and the candidate is ready for physical acceptance; create rc.2 only if fixes require another candidate.
+- **Approved v1 feature scope:** FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. Other existing modules remain preserved but are not 1.0.0 feature commitments unless the founder changes scope.
+- **Primary distribution route:** signed APK through GitHub Releases. No signing credential creation, tag, publication or distribution is authorized by the recommendation.
+- **Release plan:** `docs/RELEASE_PLAN_1.0.0.md`; detailed gate status remains in `docs/RELEASE_READINESS.md`.
+- **PR #100 current head:** `144ffec13f1517ac5f7869b9ebf48860d1c33526` on `integration/forma-pre-device-2027-01-02`; `main` baseline remains `5698ee5e7cc099a26d50c661311099b81432956f`.
+- **Exact-head CI #2098:** in progress when recorded. OSV and actual dependency-vulnerability review jobs passed; Android build/test/emulator job was still running. No full-run pass is claimed.
+- **Next engineering priority:** finish exact-head CI, reconcile release scope against actual module navigation/build outputs, close supported-workflow and security/reliability defects, refresh traceability/release gates and prepare the candidate artifact for physical acceptance.
+- **Physical acceptance:** Galaxy A07/A33 remains Not Run; only the founder can perform the physical-device checks. Do not request release approval before this phase is complete.
+- **Governance:** keep PR #100 open/draft and do not merge or change `main` without explicit authorization.
