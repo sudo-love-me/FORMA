@@ -166,3 +166,19 @@ The implementation enforces a maximum of 10 selected documents, 250 MiB per file
 FORMA intentionally does not automatically delete a failed destination: a generic SAF provider cannot reliably prove that a returned URI is a newly created disposable file. A partial or complete-but-unindexed destination may remain and is surfaced as a failure/interruption; the user must inspect it before retrying. No secure-deletion claim is made. Only destination read permission is retained by the encrypted Library reference. Diagnostic logging excludes filenames, content, full URIs and provider exception messages.
 
 **Residual verification:** provider-specific partial-write, permission-persistence, process-recreation and OEM behavior remain unverified until ATP-040 is completed on Galaxy A07 and A33. This is a scoped code control, not a complete security audit.
+
+
+## Pre-device provider I/O and cancellation review — 2 January 2027
+
+- Gallery MediaStore queries and thumbnail reads register coroutine cancellation with Android `CancellationSignal`; cancellation is not swallowed as an ordinary provider error.
+- SAF document metadata, open/read, recent-file, share and save operations are dispatched away from the Android main thread. Blocking reads use `runInterruptible` where applicable.
+- Text and XLSX import byte streams use `readBoundedDocumentBytes`, which rejects over-limit data before appending, handles zero-length provider reads, checks integer overflow and stops on thread interruption.
+- Regression tests: `FormaProviderCancellationTest` and `BoundedDocumentInputTest`; combined PR #100 exact-head run #2095 passed the tests, instrumentation, emulator launch and unsigned release build/lint.
+- This does not establish every provider's cancellation behavior or guarantee atomic writes for every SAF provider. Galaxy A07/A33 slow-provider, process-recreation, permission-revocation and output-integrity tests remain required.
+
+## Distribution permission and privacy-policy review
+
+- The regular app manifest declares CAMERA, scoped media permissions (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`), legacy `READ_EXTERNAL_STORAGE` capped at API 32, and optional `MANAGE_EXTERNAL_STORAGE`.
+- The scoped SAF picker/import path does not require broad storage access. `MANAGE_EXTERNAL_STORAGE` supports the optional full Device Storage browser. The custom Gallery uses MediaStore; Play distribution requires a declaration explaining why the system Photo Picker is insufficient. All files access and media permission approval must not be assumed.
+- The current regular app manifest does not declare INTERNET. This is evidence that the app has no direct Android network permission in this build, not a claim that external document providers, browsers or share targets cannot transmit user-selected content under their own policies.
+- An internal privacy policy draft is maintained in `docs/PRIVACY_POLICY_DRAFT.md`. It is not approved, hosted or accessible in-app and must not be presented as a published policy. Developer contact, public URL, legal review and any Play Data Safety declaration remain release gates.

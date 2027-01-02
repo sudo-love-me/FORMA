@@ -2,12 +2,15 @@
 
 ## Current combined debug build for pre-device acceptance — 2 January 2027
 
-- **Integration PR:** #100, application-code head 9e2e6f8fcc753f76810d462a64944a98bf91b9c9.
-- **Exact-head Android CI:** run #2084 passed Android build, JVM tests, lint, prototype-core verification, emulator instrumentation, FORMA install/launch, and real offline llama.cpp inference.
-- **Debug artifact:** forma-debug-apk, artifact ID 18452708797, produced by run #2084. The workflow uploads both app/build/outputs/apk/debug/*.apk and prototype-android/build/outputs/apk/debug/*.apk into this artifact.
-- **Artifact link:** https://github.com/sudo-love-me/FORMA/actions/runs/53265750375
-- Use the FORMA app APK for app scenarios and prototype-android-debug.apk for the isolated local-inference scenario.
-- This is a debug build, not production-signed. Older per-PR artifacts referenced in historical sections are superseded for this combined acceptance pass.
+- **Integration PR:** #100, application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`.
+- **Exact-head Android CI:** [run #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed debug/unsigned release builds, debug/release lint, unit tests, instrumentation, FORMA emulator install/launch and offline prototype inference.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, produced by run #2095; expires 16 January 2027.
+- **Artifact ZIP SHA-256:** `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`.
+- **Regular FORMA APK SHA-256:** `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`.
+- **Separate prototype APK SHA-256:** `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`. This prototype is experimental and is not the regular FORMA app.
+- **Artifact link:** https://github.com/sudo-love-me/FORMA/actions/runs/53269849597
+- Install `app-debug.apk` for regular FORMA scenarios. Only install the separate prototype APK if prototype device evaluation is explicitly included.
+- This is a debug build, not production-signed. It is suitable for acceptance testing only.
 - **Target devices:** Samsung Galaxy A07 and Samsung Galaxy A33. Emulator success is not physical-device acceptance.
 
 
@@ -47,7 +50,7 @@ Copy this block into the test report for each device/build:
 | Date and local time | |
 | Result summary | Pass / Fail / Blocked / Not Applicable |
 | Defect links | |
-| Evidence location | Redacted screenshots/logs; no private document content |
+| Evidence location | Written results and redacted log excerpt only if needed; no screenshots required |
 
 Run the same applicable scenarios on both devices. Record differences rather than assuming the phones behave identically.
 
@@ -67,38 +70,16 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 6. Confirm the source files are backed up and note their names and sizes so that source preservation can be checked.
 7. Record whether each test provider is local device storage or a cloud-backed document provider. Cloud provider availability can depend on its own app/account and is not evidence of FORMA uploading content.
 
-## 3.1 Current debug APK and ADB installation
+## 3.1 Install the current debug APK using Android's interface
 
-The current PR #87 debug APK is available as the `forma-debug-apk` artifact from [successful exact-head Android CI run #1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681). The artifact was built from PR head `0e68d783512fd5b545bcf82d37de5c85a66f0895` (application code from `bcc978cd2842afc46608bbbf1e19ee9490d59dc1` plus documentation-only reconciliation). Verify the downloaded APK filename and record its version/version code from Android app details. This is a debug artifact, not a production-signed release APK.
+1. Open the [successful exact-head PR #100 CI run #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) and download the `forma-debug-apk` artifact.
+2. Verify the ZIP SHA-256 is `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. If it differs, stop and obtain the artifact from the exact run.
+3. Extract the ZIP with the phone's file manager or a computer. Install only `app-debug.apk` for regular FORMA testing; `prototype-android-debug.apk` is a separate experimental app.
+4. Open `app-debug.apk` from Downloads or the file manager. If Android asks, allow **Install unknown apps** only for the app used to open the APK, install FORMA, then disable that permission again.
+5. If Android reports a signature/package conflict, do not uninstall an existing FORMA installation until any data you need has been exported or backed up. CI debug signing is not a stable production identity; a clean install may be required.
+6. Record the APK SHA-256, device model and Android version in the test record. No ADB, PowerShell or source-code changes are required for these tests.
 
-1. Open the workflow run and download the `forma-debug-apk` artifact.
-2. Extract the ZIP and locate `app-debug.apk`.
-3. Connect one test device at a time where possible. If more than one device/emulator is connected, always pass the exact device serial with `-s`.
-
-Windows PowerShell example:
-
-```powershell
-$adb = "C:\platform-tools\adb.exe"
-& $adb devices -l
-
-# Replace this with the exact serial shown by adb devices -l.
-$serial = "<DEVICE_SERIAL>"
-$apk = ".\app-debug.apk"
-
-& $adb -s $serial install -r $apk
-if ($LASTEXITCODE -ne 0) {
-    throw "APK installation failed for device $serial"
-}
-
-& $adb -s $serial shell monkey -p org.forma.app 1
-if ($LASTEXITCODE -ne 0) {
-    throw "FORMA launch failed for device $serial"
-}
-```
-
-This is a CI debug artifact for acceptance testing, not a production-signed release APK. Do not distribute it as a release build. Keep the APK source run, commit SHA, device serial, Android version and test report together.
-
-For diagnostic capture, clear the target device's log buffer immediately before reproducing a defect, then export only the relevant time window. Review and redact logs before sharing; never upload raw logs that may contain personal information or other apps' data.
+No screenshots are required. Report each scenario as Pass, Fail, Blocked or Not Run, with the step number and exact visible error text where applicable.
 
 ## 4. Result rules
 
@@ -108,7 +89,7 @@ For diagnostic capture, clear the target device's log buffer immediately before 
 - **Not Applicable — not implemented:** The feature is not present in the tested build. Do not count this as a pass.
 - **Not Run:** The scenario was not attempted.
 
-For every Fail or Blocked result, record the exact step, expected result, observed result, device, app version, and a redacted screenshot or log where useful. Do not include document contents, account details, tokens, or other sensitive information.
+For every Fail or Blocked result, record the exact step, expected result, observed result, device, app version and exact visible error text. A redacted log excerpt may be added only if needed; screenshots are not required. Do not include document contents, account details, tokens, or other sensitive information.
 
 ## 5. Physical-device scenarios
 

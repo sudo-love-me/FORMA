@@ -103,10 +103,10 @@ Qwen3 0.6B Q4_K_M is currently a **prototype/CI baseline fixture only**. It is n
 
 The repository includes the checked-in Gradle Wrapper. After installing JDK 17, Android SDK 36, the required NDK and CMake versions declared by the CI workflow, clone the repository and run the platform-appropriate wrapper commands from the project root:
 
-- Linux/macOS: `./gradlew --dependency-verification strict assembleDebug testDebugUnitTest lintDebug :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
-- Windows: `gradlew.bat --dependency-verification strict assembleDebug testDebugUnitTest lintDebug :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
+- Linux/macOS: `./gradlew --dependency-verification strict assembleDebug :app:assembleRelease testDebugUnitTest lintDebug :app:lintRelease :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
+- Windows: `gradlew.bat --dependency-verification strict assembleDebug :app:assembleRelease testDebugUnitTest lintDebug :app:lintRelease :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
 
-The Android instrumentation suite additionally requires a configured Android emulator or connected device and is run by CI with `connectedDebugAndroidTest`.
+The regular app's release variant is compiled and linted unsigned by CI; this is a build check only, not a signed release. The Android instrumentation suite additionally requires a configured Android emulator or connected device and is run by CI with `connectedDebugAndroidTest`.
 
 The wrapper downloads the pinned Gradle binary distribution and verifies it against the official SHA-256 checksum. CI also validates the checked-in wrapper JAR, strict dependency verification, the app/prototype builds, tests, lint, emulator instrumentation, launch behavior and offline prototype inference. See [Android app foundation](ANDROID_APP_FOUNDATION.md) and [release readiness](RELEASE_READINESS.md).
 
