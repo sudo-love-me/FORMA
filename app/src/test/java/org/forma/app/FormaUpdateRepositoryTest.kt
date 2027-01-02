@@ -22,6 +22,7 @@ class FormaUpdateRepositoryTest {
         assertFalse(FormaUpdateRepository.isValidStableVersion("1.0.0-rc.1"))
         assertFalse(FormaUpdateRepository.isValidStableVersion("v1.0.0"))
         assertFalse(FormaUpdateRepository.isValidStableVersion("01.0.0"))
+        assertFalse(FormaUpdateRepository.isValidStableVersion("9999999999.0.0"))
     }
 
     @Test fun sha256ComparisonRequiresValidHexAndExactValue() {

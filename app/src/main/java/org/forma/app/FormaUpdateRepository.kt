@@ -111,8 +111,9 @@ internal object FormaUpdateRepository {
         val apkUrl = apk.optString("browser_download_url").trim()
         val uri = runCatching { Uri.parse(apkUrl) }.getOrNull()
         require(uri?.scheme == "https" && uri.host == "github.com" &&
-            uri.path.orEmpty().contains("/releases/download/")
-        ) { "APK URL is not an approved GitHub release URL." }
+            (uri.port == -1 || uri.port == 443) &&
+            uri.path.orEmpty().startsWith("/sudo-love-me/FORMA/releases/download/")
+        ) { "APK URL is not an approved FORMA GitHub release URL." }
         val size = apk.optLong("size", -1L)
         require(size in 1L..MAX_APK_BYTES) { "APK size is missing or outside the supported limit." }
         val digestField = apk.optString("digest").trim()
@@ -255,7 +256,7 @@ internal object FormaUpdateRepository {
     }
 
     internal fun isValidStableVersion(version: String): Boolean =
-        Regex("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$").matches(version)
+        Regex("^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$").matches(version)
 
     internal fun compareStableVersions(first: String, second: String): Int {
         require(isValidStableVersion(first)) { "Invalid first stable version." }

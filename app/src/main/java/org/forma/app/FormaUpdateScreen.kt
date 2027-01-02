@@ -59,6 +59,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
     suspend fun checkForUpdates() {
         if (isChecking || isDownloading) return
         isChecking = true
+        latestRelease = null
         errorMessage = null
         status = "Checking for the latest version…"
         try {
