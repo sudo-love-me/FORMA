@@ -140,6 +140,23 @@ The POC is a Node.js developer tool under `tools/youcom-mcp-poc/`, not Android a
 
 You.com's public Search documentation says Zero Data Retention is available through an enterprise agreement; the default retention behavior of the keyless free profile is not specified there. Its AUP requires developer safeguards and end-user terms/monitoring/enforcement when the service is exposed to end users, and restricts substantial Search Content retention or reuse. These are blockers for any end-user or production proposal pending written clarification and legal/privacy review.
 
+## Optional default output folder
+
+- The default output folder is selected explicitly through Android SAF and is limited to that tree URI; no unrestricted storage permission is added.
+- FORMA requires and verifies the persisted read/write grant returned by Android before passing the folder as an initial location to supported create-document dialogs.
+- The tree URI is encrypted with the existing purpose-bound Android Keystore AES-GCM metadata key. It is not stored as a plaintext path and is not logged.
+- The user still confirms each filename and destination. Existing source documents are not moved, and edits to an existing document continue to use that document's selected URI.
+- Missing/revoked grants are not used as initial locations; the normal Android save picker remains available. Shared SAF grants are retained while either the read-only browser or default-output setting still references them. Write access is downgraded to read-only when non-output features still reference the tree. Backup Restore reconciles its temporary destination grant after completion/cancellation, preserving write access only when the destination remains the configured default output folder.
+- See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md). Provider-specific behaviour and permission revocation require physical-device validation.
+
+
+## Safe file-operation errors and diagnostics
+
+- User-facing file, document-provider and backup errors must not display raw exception messages. Provider exceptions can contain private filenames, content URIs, filesystem paths or account/provider details.
+- FORMA uses bounded, authored fallback messages and only exposes a generic permission or I/O explanation for those exception classes.
+- Diagnostic logging uses a fixed operation label and exception class only. Do not log exception messages, stack traces, document URIs, filenames, document contents, passwords or backup secrets.
+- Regression coverage: `FormaSafeFileErrorTest` verifies that provider URIs and local paths are not included in user-facing error text.
+
 ## Library import destination-copy security boundary
 
 Library import treats SAF URIs, provider metadata, stream behavior and provider errors as untrusted. The source is opened read-only and is never moved, overwritten or deleted. FORMA writes only to the destination the user selects through Android's Create Document picker. A destination is registered in encrypted recent-file metadata only after bounded copy and destination read-back verification by byte count and SHA-256.

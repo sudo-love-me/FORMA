@@ -1,138 +1,126 @@
-# FORMA — Project Status
+# FORMA — Current Project Status
 
-**Snapshot:** 2 January 2027  
-**Repository:** `sudo-love-me/FORMA`  
-**Main baseline at snapshot:** `5698ee5e7cc099a26d50c661311099b81432956f`  
-**Governance:** One founder/maintainer; founder retains final product and merge authority.
+**Status date:** 2 January 2027  
+**Current main commit:** `5698ee5e7cc099a26d50c661311099b81432956f`  
+**Latest main CI:** #1969 — passed on this exact SHA  
+**Project model:** Public Apache-2.0 Android productivity application  
+**Maintainer:** One founder and repository owner; no second human reviewer  
+**Legal status:** Unincorporated project; nonprofit-oriented intention only  
+**Release status:** No production signing, store distribution or production release  
+**Cost status:** Zero-spending constraint
 
-## 1. Executive status
+## Merged and exact-head verified
 
-FORMA remains an Android-first, Kotlin + Jetpack Compose, local-first productivity application. Main contains the merged Docs/Sheets/Slides/PDF/Files/Scan/Signature foundations and the Research Online source-intake handoff. Open draft PRs #90/#93/#96/#97/#98 cover Study, local inference prototype evaluation, Motion, SAF/default output and AI Home; #99 reconciles project documentation and #100 contains the combined pre-device integration candidate.
+| PR | Work | Exact-head run | Result |
+|---|---|---:|---|
+| #60 | Android CI security hardening | #1012 | Passed |
+| #63 | PDF preview resource hardening | #1062 | Passed |
+| #62 | Encrypted asynchronous editor drafts and presentation recovery | #1135 | Passed |
+| #66 | Strict UTF-8 CSV parsing, bounded processing and formula-injection mitigation | #1143 | Passed |
+| #69 | FORMA Sheets foundation and XLSX import/export | #1148 | Passed, including Android instrumentation tests |
+| #70 | Read-only SAF folder browsing | #1154 | Passed, including Android instrumentation tests |
+| #72 | Strict recent-document URI validation and display-name sanitization | #1190 | Passed, including unit tests, lint, emulator instrumentation and OSV |
+| #73 | Licensed Signature Studio script fonts | #1202 | Passed, including OSV and instrumentation |
+| #75 | Password-protected PDF signing | #1211 | Passed |
+| #76 | PDF password visibility toggle | #1216 | Passed |
+| #77 | Distinct bundled Cursive font, font instrumentation, packaged licence notice and background auto-mask | #1225 | Passed, including OSV and instrumentation |
+| #56 | Isolated GridCraft Android build workflow | POC #10; Android CI #803 | Passed; evaluation only |
 
-Main Android CI [run #1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) passed build, unit tests, lint and emulator smoke on the exact main baseline above. OSV, dependency-vulnerability review and GitHub Dependency Review were skipped on that push. These skipped checks are not passes.
+PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge run #1166 attempt 2 passed. PR #56 merge commit is `f99e520322168e0ddb3d37c89d64d981664b4380`; post-merge main run #1222 passed build, tests, lint, emulator and app launch. OSV and Dependency Review were skipped on that push. PR #72 merge commit is `698ef0b9e808715442c87196963cad96e55ae178`; post-merge run #1196 passed build, unit tests, lint, emulator boot, instrumentation tests and emulator launch. PR #73 exact-head run #1202 passed; PR #75 run #1211 passed; PR #76 run #1216 passed. PR #77 merge commit is `1f74ee1804e106596c65169dae230da3e737bc25`; exact-head run #1225 passed dependency verification, build, unit tests, lint, instrumentation tests, emulator boot and app launch, plus OSV. Post-merge main run #1226 passed build, unit tests, lint, emulator boot, instrumentation and app launch. OSV and Dependency Review were skipped on this push; the exact-head PR #77 OSV scan passed.
 
-No production release, signing setup, store distribution, production office engine, production AI runtime/model, cloud collaboration or production document-processing service is established.
+## Current open draft PR verification
 
-## 2. Governance, legal and spending
-
-- Repository owner `sudo-love-me` is the sole current product decision-maker and maintainer.
-- AI review is supplementary and is not independent human review.
-- FORMA remains an unincorporated open-source project. Nonprofit-oriented intent is not legal status; no SEC registration, BIR tax exemption, charitable/donee status, corporate membership or trustee structure is claimed.
-- Current project constraint remains zero spending. No paid service, registration, developer account, fundraising, filing or financial commitment is authorized.
-- Project-owned code is Apache-2.0; third-party components retain their own licences and notices.
-- No production signing, release or distribution identity is established.
-
-## 3. Merged implementation and historical verification
-
-The following exact-head CI records are historical evidence for the listed PRs, not proof of current main or physical-device acceptance.
-
-| PR | Scope | Exact-head CI evidence | Status |
+| PR | Scope | Current head / exact-head CI | State |
 |---|---|---|---|
-| #60 | Android CI dependency/security hardening | run #1012 | Historical pass recorded in verification baseline |
-| #62 | Encrypted asynchronous editor drafts | #1135 | Historical pass |
-| #63 | PDF preview resource bounds | #1062 | Historical pass |
-| #66 | CSV hardening and draft recovery | #1143 | Historical pass |
-| #69 | FORMA Sheets foundation | #1148 | Historical pass |
-| #70 | Read-only SAF folder browser | #1154 | Historical pass |
-| #72 | Strict recent-document URI validation | #1190 | Historical pass |
-| #71 | Solo-maintainer governance documentation | #1201 | Historical pass |
-| #73 | Licensed Signature Studio fonts | #1202 | Historical pass |
-| #75 | Password-protected PDF signing | #1211 | Historical pass |
-| #76 | PDF password visibility controls | #1216 | Historical pass |
-| #77 | Signature font and password auto-hide hardening | #1225 | Historical pass |
-| #87 | Scan, Convert and Page Editing Studios | run #1414 | Merged; physical acceptance remains incomplete |
-| #89 | Consolidated governance/source baseline | run #1773 | Merged |
-| #91 | Local AI and controlled online retrieval architecture | run #1789 | Merged; production AI remains unapproved |
-| #92 | Offline local-AI benchmark harness | run #1775 | Merged |
-| #94 | Research Online search handoff and source inbox | run #1885; main [#1969](https://github.com/sudo-love-me/FORMA/actions/runs/53125399535) | Squash-merged; canonical `ACTION_SEND`/`text/plain` intake is on main |
+| #90 | Guided Study Path | 122e6f07f05ac261a9cebb6eff93f2a818450bf6 — run #2018 passed | Open / Draft |
+| #93 | Isolated llama.cpp Android prototype | 119966cec40a48fb4abcc8e3e807d5b66df2e747 — run #2043 passed | Open / Draft |
+| #96 | Selected FORMA motion system | ef2d671206ed9213ffe8449661ce966ab0502792 — run #2007 passed | Open / Draft |
+| #97 | SAF default output directory and Library import | 1a330b707c81ba8dce1fa255ec3f364f313416f9 — run #2085 passed on attempt 2 | Open / Draft |
+| #98 | FORMA AI Unified Home pilot shell | bffbaa015f07e607882276f2ff37f0a32fde1570 — run #2009 passed | Open / Draft |
+| #99 | Live project-status documentation | 1a7995c5a37fbb967bf73cb6b5f8836ca66b4f86 — run #2046 passed | Open / Draft |
+| #100 | Combined Study/Motion/SAF/local-inference/AI Home integration | 6a01008486ed9999a638b31cbdb146820b0a92e4 — run #2086 passed | Open / Draft |
 
-Older run IDs #1012–#1225 are retained from the consolidated assurance record. Links for those historical runs should be resolved from the repository Actions history before being used as external evidence; they are not current-head verification.
+PR #94 Research Online is merged into main. PR #87 Study Studio is also merged; its historical device acceptance remains in ATP-021–ATP-023. All current feature/integration PRs remain draft and unmerged.
 
-## 4. Current open feature PRs
+## Active work and repository reconciliation
 
-| PR | Scope | Current head | Exact-head CI | Outstanding |
-|---|---|---|---|---|
-| #90 | Guided Study Path and compact Study UX | `122e6f07f05ac261a9cebb6eff93f2a818450bf6` | [#2018](https://github.com/sudo-love-me/FORMA/actions/runs/53143253721) passed on this exact docs-inclusive head | A07/A33 physical acceptance; combined Study review with #96 |
-| #93 | Isolated llama.cpp Android prototype | `e296640999f0585ea3f0259bc30f593694cd8aa7` | [#2006](https://github.com/sudo-love-me/FORMA/actions/runs/53140599959) passed | A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance |
-| #96 | App-wide motion system | `ef2d671206ed9213ffe8449661ce966ab0502792` | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | A07 compact-layout retest, A33 acceptance; integration with #90/#97 |
-| #97 | SAF default output directory and Library import destination-copy | `1a330b707c81ba8dce1fa255ec3f364f313416f9` | [#2085](https://github.com/sudo-love-me/FORMA/actions/runs/53266502873) running on docs-inclusive head; code head `680b7f0162083597dc4baf8b2ac22b52d80676c3` passed #2083 | A07/A33 SAF provider, permission revocation, output and import-copy acceptance |
-| #98 | FORMA AI Unified Home pilot shell | `bffbaa015f07e607882276f2ff37f0a32fde1570` | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | A07/A33 accessibility, font-scale, lifecycle and external chooser acceptance |
+- PR #71 — merged documentation reconciliation. Exact-head run #1201 passed build, unit tests, lint, emulator boot, instrumentation, app launch and OSV.
+- PR #55 — closed; its GridCraft evaluation and ADR are consolidated in PR #71.
+- PR #56 — merged as an isolated, read-only GridCraft Android build workflow. POC run #10 and Android CI #803 passed. It does not integrate GridCraft into FORMA or approve production adoption.
+- PR #77 — merged; it adds Satisfy for distinct Cursive rendering, packaged font attribution, actual typeface instrumentation coverage and password auto-hide on background.
+- PR #74 — closed as superseded by PR #78. Its six-file snapshot predates PRs #75–#77 and the PR #56 merge; none of that stale snapshot was merged.
+- PR #28 — closed as stale. Its Files workspace/write-operation proposal is deferred; PR #70 supplies the current read-only SAF baseline. Any future write capability needs a separate explicit write-grant design and current-main review.
+- PR #11 — closed as stale. Its reusable editor-header component may be reconsidered on a fresh current-main branch, but its older CSV/presentation screen changes were not merged.
+- PR #10 — closed; its creation-centre proposal is superseded by the current Discover destination and its supported Create workflows.
+- PR #22/#23 — closed; the UX audit and design system are consolidated into PR #71.
+- PR #65 and #68 — closed; stale SAF branches superseded by merged PR #70.
+- PR #58 — closed and superseded by PR #71.
+- PR #67 — closed without merge; Sheets implementation is represented by merged PR #69.
+- PR #52 — closed as superseded by PR #69.
+- PR #48 — closed as superseded by PR #66.
+- PR #46 — closed as duplicate; presentation templates are already represented on main.
+- PR #29 — closed after its PDF Document Studio plan, requirements baseline and ADR-0009 were incorporated into PR #71.
 
-All feature branches and the combined integration candidate are reconciled with the main baseline. PR #100 run #2084 passed on exact head `9e2e6f8fcc753f76810d462a64944a98bf91b9c9`. PR #97 code head passed run #2083; its documentation-inclusive head is running #2085. GitHub Dependency Graph is enabled and the actual dependency-vulnerability review jobs passed; only the separate conditional prerequisite guards were skipped.
+## Branch protection and supply-chain status
 
-## 5. Integration and code-review findings
+The active `Protect main` ruleset (ID `30490710`) has zero required approvals, latest-push approval disabled, conversation resolution enabled, pull requests required, and branch lifecycle protections enabled. This matches the single-founder/no-second-reviewer governance model.
 
-- PR #90 now consumes the shared motion policy/provider used by #96; the Study-local duplicate `ContentObserver` was removed.
-- PR #90 uses full-width Study mode and Guided Study Path stage rows for compact screens.
-- PR #90 bug review found unsaved flashcard question/answer drafts could cross between study sets. Drafts now carry an owning set ID, clear on set change/exit and have regression tests.
-- PR #96 preserves PR #94 Research Online behavior in its current-main merge. Research Online ATP-030 remains unique; motion compact-layout test is ATP-033 and reduced-motion test is ATP-034.
-- PR #97's first CI attempt failed only because ADB reported the emulator offline during final install/launch. Retry attempt 2 passed; docs-inclusive run #2012 also passed.
-- PR #93's native cancellation-start race was fixed with a bounded cancellation gate and regression tests. It remains an isolated evaluation prototype.
-- PR #98 generation remains disabled. Context is transient, bounded and local; external search receives only a user-approved query.
-- PR #90/#96 and PR #96/#97 integration is present in draft PR #100 and passed combined exact-head run #2084. Physical motion, accessibility, SAF-provider and grant-lifecycle acceptance remains.
+**Required CI status checks are still not configured in the ruleset.** The owner must add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**. Until then, CI is manually checked on the exact PR head and is not an enforced merge gate.
 
-## 6. Product/module status and limitations
+The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. OSV scans `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the source-controlled `buildscript-gradle.lockfile`. Android CI regenerates the root buildscript lockfile from current Gradle resolution and compares it byte-for-byte with the committed file, failing on drift. Exact-head run #1868 passed this verification and all Android/prototype build, test, lint, emulator and offline inference checks. This covers the resolved root buildscript classpath represented by that lockfile; it does not make the skipped GitHub Dependency Review job a pass or establish physical-device acceptance.
 
-| Module/area | Current truthful status |
-|---|---|
-| FORMA Docs | Editing foundation/prototype; no production DOCX compatibility guarantee |
-| FORMA Sheets | Workbook home/editor, bounded formulas, XLSX import/export foundation and encrypted recovery; not Excel Mobile parity |
-| FORMA Slides | Sample templates, preview/use flow and recovery foundation; not a production PPTX engine |
-| FORMA PDF | Native PDF preview/reader, bounded rendering and page navigation; advanced editing incomplete |
-| FORMA Scan | CameraX multi-page scanner exists; physical-device acceptance remains |
-| FORMA Files | SAF picker and read-only folder browsing; provider/device validation remains |
-| Signature Studio | Typed/drawn signatures and protected-PDF workflows exist; full physical-device acceptance remains |
-| Image Studio | Image preview foundation; full editing/export not established |
-| Vector Studio | Not implemented |
-| Research Online | Local bounded source intake and explicit external search handoff merged in PR #94 |
-| Local AI | llama.cpp isolated prototype under PR #93; no production runtime/model |
-| AI Home | Pilot shell under PR #98; generation disabled |
-| Default output directory | Optional SAF directory feature under PR #97; not merged |
-| Library import | Two-stage SAF source/destination copy, bounded and read-back verified, under PR #97/#100; physical provider acceptance pending |
+## Product scope and limitations
 
-No full DOCX/XLSX/PPTX/ODF compatibility guarantee, production office engine, advanced PDF editor, full raster/vector editor, cloud collaboration, production AI runtime or production release is claimed.
+- FORMA Sheets provides a workbook home/editor baseline, multi-sheet model, bounded formula engine/function catalogue, formatting controls, XLSX import/export, encrypted recovery and export read-back verification.
+- Sheets is **not** full Excel Mobile parity. Data validation, merged cells, pivot tables, slicers, charts and several advanced OOXML features remain unimplemented; unsupported content is rejected rather than silently discarded.
+- CSV uses strict UTF-8 decoding, bounded processing and spreadsheet formula-injection mitigation.
+- PDF preview applies input-size, page-count and bitmap-memory bounds.
+- Signature Studio supports password-protected PDF signing, masked/revealable password entry with background auto-mask, and distinct locally bundled Cursive and Dancing Script typefaces. Preview and export use the same typeface mapping; passwords are not persisted in signing drafts or logs.
+- Study Studio is merged in PR #87 as an offline/manual learning workspace: active recall, blank-page testing, Leitner spaced repetition, interleaved timed practice tests, Feynman explanations, concept maps/flow previews, and focus/break timers. Study content and learning progress are stored as AES-GCM ciphertext using the existing hardware-backed Android Keystore helper. The v1 study codec remains readable through a v2 migration path. Exact-head Android CI run #1395 passed on application commit `bcc978cd2842afc46608bbbf1e19ee9490d59dc1`; physical-device Keystore/UI acceptance remains outstanding. No AI generation, cloud sync, accounts, OCR or automatic document import are included.
+- Study Studio's learning workspace uses FORMA semantic Material 3 tokens, a compact two-column selector, contextual descriptions and coordinated method transitions. Study library load failures now offer a safe retry; tappable study-set/flashcard surfaces expose button semantics, are disabled during persistence, and save/error feedback uses accessibility live regions. Removal wording now describes logical removal from the encrypted library without claiming secure erasure of storage remnants or backups. Study method and reveal transitions observe Android animator/transition scale settings and disable motion when system animations are disabled. Timer countdowns expose descriptive remaining-time semantics to screen readers. Persistence entry points reject overlapping saves before launching I/O, and load retries prevent duplicate concurrent reads. Blank-page recall compares the learner response with reference notes; Feynman shows saved/unsaved state and optional source-note comparison; reference visibility is isolated by mode. Concept-map preview and validation share one strict parser. Both focus and practice timers use monotonic elapsed-realtime deadlines to avoid cumulative countdown drift, recalculate remaining time when paused or leaving their mode, and retain in-memory-only semantics. Timed practice controls disable after expiry. No new learning method, cloud processing, AI generation or product scope is introduced. Android CI run #1395 passed on application commit `bcc978cd2842afc46608bbbf1e19ee9490d59dc1`; physical-device motion/accessibility acceptance remains outstanding.
+- SAF folder browsing is read-only, uses persisted read grants and exact tree/document URI validation, and is merged. Real provider and permission-revocation behavior still requires physical-device testing.
 
-## 7. Security, supply chain and repository controls
+## Physical-device validation
 
-- Current active ruleset: **#30490710**. It requires `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan / osv-scan`, with strict/up-to-date enforcement. It requires PRs and resolved review threads and retains deletion/non-fast-forward/update protections. The available GitHub integration can read the ruleset but cannot modify repository ruleset settings.
-- GitHub Dependency Graph is enabled. PR #97 exact-head CI #2028 passed the dependency-vulnerability review job; the separate prerequisite guard was skipped by its expected condition.
-- OSV scans the app, prototype and source-controlled Gradle buildscript/plugin classpath lockfiles; dependency-vulnerability review passes with the repository Dependency Graph enabled. Full CycloneDX SBOM generation and complete licence inventory remain incomplete.
-- Root Gradle buildscript dependency locking and verification are included in PR #93; keep lockfiles and drift checks.
-- No API keys, model secrets, signing keys or production credentials are added to the client.
-- No new INTERNET permission or production network path is approved by these PRs.
-- Do not merge by bypassing status checks or branch protection. Repository-administration settings require owner action.
+Samsung Galaxy A33 and Samsung Galaxy A07 acceptance tests remain **Not Run**. CI and emulator results are not physical-device evidence. The physical-device test plan is `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 
-## 8. Physical-device acceptance
+## Legal and distribution boundaries
 
-The assurance baseline records no complete physical-device acceptance on Galaxy A07 or Galaxy A33.
+FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. Nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising, paid service, production signing setup or production release has been initiated or authorized.
 
-- PR #96 has historical partial A07 results (35/48 checks) and subsequent compact-layout corrections; those corrections have not been retested. A33 remains Not Run.
-- PR #90 ATP-035 covers Guided Study Path, local study workflows, timer lifecycle, compact layout, font scaling, TalkBack and flashcard draft isolation.
-- PR #93 ATP-024 covers model staging/import, offline inference, cancellation/reload, memory, thermal behavior and stability.
-- PR #96 ATP-033/034 cover Files/Study compact layout, shared motion, reduced-motion settings, lifecycle observer cleanup and TalkBack carousel navigation.
-- PR #97 ATP-036 covers SAF default folder persistence, export routing, revoked grants, fallback, source preservation and TalkBack.
-- PR #98 ATP-026/031 cover Research Online/AI Home navigation, local context selection, external chooser, accessibility and lifecycle.
 
-Emulator CI does not replace physical-device, provider, OEM, accessibility or user-acceptance evidence.
+## Draft default output directory feature
 
-## 9. Next engineering priority
+Draft PR #97 on the isolated feature/default-output-directory branch implements the founder-approved optional SAF default output folder. Supported create-document dialogs and the backup-restore destination picker use Android's initial-location hint while retaining the user's filename/destination confirmation. The selected tree URI is encrypted with the existing Keystore-backed metadata helper and uses a scoped read/write grant. Settings can replace or clear it; missing grants fall back to the normal Android picker. This feature is separate from motion PR #96. Android CI #1716 passed against application-code SHA 0b65e1f66cca23329576e12f110af4d90429d9ba. Galaxy A07/A33 physical-device validation remains pending; no provider-wide compatibility claim is made.
 
-After the open Study/motion/SAF branches are reconciled and physical acceptance is recorded, the next proposed high-value batch is **FORMA Sheets data validation and validation UI**. Do not start until PR #96/#97 SAF and export integration is reviewed; `FormaSheetsScreen.kt` is not currently changed by both PRs. Unsupported workbook features must continue to fail explicitly; do not claim Excel Mobile parity.
 
-## 10. Release and legal status
+## PR #97 first-export continuation correction — 1 January 2027
 
-- No production signing configuration, protected release key custody, store distribution or production release is established.
-- No legal entity or nonprofit/tax-exempt status is established.
-- Zero-spending constraint remains active.
-- Release readiness requires exact-candidate CI, security/dependency review, physical-device coverage, accessibility and compatibility evidence, known limitations, artifact provenance and founder acceptance.
+- The initiating generated-file save is now retained while the optional default-folder prompt is shown. Selecting a folder resumes that same save in Android's create-document picker with the selected folder as the initial location when supported.
+- Not now, folder-picker cancellation, or folder-grant persistence failure resumes the same export using Android's normal save picker. The user does not need to tap Export a second time.
+- If folder preferences are still loading, the normal save picker opens instead of silently dropping the action.
+- The prompt and pending continuation share transient composition lifecycle. A configuration recreation dismisses the transient prompt rather than restoring a dialog without a resumable callback.
+- Exact-head CI after this correction and the documentation update is required; physical ATP-024–ATP-029 remain Not Run.
 
+
+## PR #90 — Guided Study Path exact-head verification and mainline reconciliation (1 January 2027)
+
+- **Feature branch:** `feature/study-guided-learning-path`.
+- **Pre-sync exact head:** `a5748f540b9c778fa860f12425be025f82402257`.
+- **Android CI:** [run #1974](https://github.com/sudo-love-me/FORMA/actions/runs/53128274883) passed on the exact pre-sync head. Android build/test/emulator smoke, dependency vulnerability review and OSV scan passed. The optional GitHub Dependency Review prerequisite was skipped because repository Dependency Graph configuration is not enabled; skipped is not passed.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18398275170`; verify APK SHA-256 before device installation.
+- **Implementation:** six-stage guided learning path over existing Study Studio methods; learner-confirmed progression; session-only progress reset by study-set key; no new persistence, permissions, network, AI generation or dependencies. The Study motion settings observer now fails closed and guards registration/disposal failures.
+- **Tests:** stage order, action metadata, one-step progression, idempotent completion and invalid progress boundaries are covered in `StudyStudioCodecTest`.
+- **Integration:** the branch has been synchronized with current main `5698ee5e7cc099a26d50c661311099b81432956f` using a two-parent merge commit, preserving its original history. The only shared file with the mainline Research Online merge was the physical-device test plan; the mainline ATP-030 Research Online procedure was retained, and the Guided Study build header was updated. The PR remains open and draft.
+- **Not established:** the synchronized merge commit has not yet completed exact-head CI. Physical-device acceptance on Galaxy A33 and A07 remains Not Run. PR #90 also shares Study Studio screens with PR #96; the combined motion-provider integration must be reviewed and tested before merge.
 ## Current pre-device integration status — 2 January 2027
 
 - **Main baseline:** 5698ee5e7cc099a26d50c661311099b81432956f; no integration commit has been made to main.
-- **Combined PR:** #100, branch integration/forma-pre-device-2027-01-02, exact application-code head 9e2e6f8fcc753f76810d462a64944a98bf91b9c9.
+- **Combined PR:** #100, branch integration/forma-pre-device-2027-01-02, verified application-code head 9e2e6f8fcc753f76810d462a64944a98bf91b9c9.
 - **Exact-head CI:** [run #2084](https://github.com/sudo-love-me/FORMA/actions/runs/53265750375) passed Android/prototype build, JVM/prototype tests, lint, emulator instrumentation, app install/launch, real offline llama.cpp inference, OSV and dependency-vulnerability review.
-- **PR #97:** code head 680b7f0162083597dc4baf8b2ac22b52d80676c3 passed run #2083. Documentation-inclusive head 1a330b707c81ba8dce1fa255ec3f364f313416f9 is being verified by run #2085.
-- **Artifact:** forma-debug-apk ID 18452708797 from run #2084; contains app-debug.apk and prototype-android-debug.apk. ZIP SHA-256 f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605; debug only; expires 16 January 2027.
-- **Physical acceptance:** Galaxy A07 and A33 tests remain Not Run. ATP-021–ATP-040 cover Study, Scan, Convert, SAF, Motion, local inference, Research Online, AI Home and Library import.
+- **Documentation-inclusive PR #100 head:** 6a01008486ed9999a638b31cbdb146820b0a92e4; exact-head CI [#2086](https://github.com/sudo-love-me/FORMA/actions/runs/53266811486) passed.
+- **PR #97:** documentation-inclusive head 1a330b707c81ba8dce1fa255ec3f364f313416f9 passed exact-head run #2085 on rerun attempt 2. The first attempt failed at emulator launch due ADB-offline infrastructure; the rerun passed.
+- **Artifact:** forma-debug-apk ID 18452708797 from run #2084; ZIP SHA-256 f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605. Contains app-debug.apk and prototype-android-debug.apk. Debug only; not production-signed.
+- **Physical acceptance:** Galaxy A07 and A33 tests remain Not Run. ATP-021–ATP-040 cover the integrated feature set.
 - **Product boundaries:** local inference is an isolated prototype; production runtime/model selection remains unapproved. AI Home generation remains disabled. No production network path, signing or release is approved.
-- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged. No merge, close, ready-for-review transition or main modification was performed.
+- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 and PR #87 are merged. Main remains unchanged.

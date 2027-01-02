@@ -63,6 +63,59 @@ Use the test report template in the master engineering standard and record resul
 
 See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33 and A07 cases remain Not Run until physically executed; CI and emulator outcomes must be recorded separately.
 
+
+## Default output directory coverage
+
+- Unit-test output title sanitization, control-character removal, empty-name fallback and maximum title length.
+- Instrument the custom create-document contract: correct action/category/MIME/title, no initial URI without a configured folder, cancellation parsing, result URI parsing and malformed MIME rejection.
+- Verify SAF grant acquisition requires read and write flags, verifies the persisted grant, rolls back only newly acquired flags on failure, and preserves grants referenced by the in-app SAF browser or recent documents/collections.
+- Verify settings replacement/clear, stale-reference handling, Android grant revocation, normal-picker fallback, write-grant downgrade when only read-only references remain, and cancellation-safe cleanup of temporary Backup Restore destination grants.
+- Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
+
+- Verify the first-export prompt defers exactly the initiating save action: selecting a folder resumes it with the selected initial directory; Not now, folder-picker cancellation and grant failure resume it with the normal picker; a still-loading preference falls back to the normal picker rather than dropping the action. The transient prompt and continuation share lifecycle so rotation cannot restore a dialog without its pending callback.
+
+
+## Coroutine cancellation in file workflows
+
+- Compose effects and launched file operations must rethrow `CancellationException`; do not convert cancellation into a normal file/provider error or continue UI-side completion work.
+- Cover SAF state restoration, image preview loading, and asynchronous DOCX/XLSX export paths with cancellation-aware exception handling.
+- Unit-test the shared cancellation guard: cancellation is rethrown unchanged, while an ordinary I/O failure remains eligible for safe user-facing error handling.
+
+
+## Study Studio regression coverage — flashcard draft ownership
+
+- Create two synthetic study sets with distinct IDs.
+- Enter an unsaved question/answer draft in set A; switch to set B and assert both fields are empty.
+- Switch back to set A and assert the abandoned draft is not carried over.
+- Return to the set list and assert the draft is cleared.
+- Save a card successfully and assert the draft clears only after persistence succeeds.
+- Confirm drafts are not written to plaintext preferences, logs or saved-state bundles.
+## Motion and reduced-motion integration coverage
+
+- Verify the shared motion policy is used by Home, Study Studio and other integrated destinations; do not reintroduce screen-local observers.
+- Unit-test motion preference mapping and reduced-motion policy. On device, test enabled/disabled transitions, Android system animation scale, TalkBack, font scaling and configuration changes.
+- Combined PR #100 exact-head run #2044 passed build, JVM tests, lint and emulator instrumentation. Physical OEM acceptance remains outstanding.
+
+## Research Online and FORMA AI Home combined navigation coverage
+
+- The shared resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen) policy is the single source for destination identity and rendering.
+- Test the sequence: AI Home open → accepted Research Online share → Research Online foreground → Back/close → AI Home restored.
+- Test both destinations active, Research Online alone, AI Home alone and neither open. Preserve Research Online → AI Home Back order.
+- Verify Android Sharesheet exposes one canonical plain-text receiver; malformed/oversized payloads remain rejected and unreviewed source text is never passed to inference.
+- Unit tests cover the combined resolver sequence; emulator integration passed in PR #100 run #2044. Chrome Sharesheet and external search chooser acceptance remain physical-device checks.
+
+## Local inference prototype coverage
+
+- Verify bounded staging, metadata limits, symlink/regular-file handling, atomic publication, cancellation before worker start, cancellation after reset, cancellation during native load/generation and cleanup.
+- Confirm inference works with network disabled and that no cloud fallback, credentials, source text or model contents are logged.
+- PR #93 run #2043 and combined PR #100 run #2044 passed real offline inference. Physical import, sustained operation, cancellation/reload, memory, thermal and stability tests remain outstanding.
+
+## FORMA AI Home pilot coverage
+
+- Verify bounded text import rejects malformed, oversized and unsupported content before retaining it.
+- Confirm Study context remains local, transient note text is not persisted, and external search requires explicit user confirmation after disclosure.
+- Verify Back navigation restores the prior destination and activity recreation does not resurrect stale transient content.
+- Emulator and automated coverage passed in PR #100 run #2044; OEM lifecycle, chooser, accessibility and font-scaling checks remain physical-device work.
 ## Library import destination-copy coverage
 
 - Verify the user-initiated SAF source picker requests only document read access, uses a bounded unique selection, and handles cancellation without creating a destination.
