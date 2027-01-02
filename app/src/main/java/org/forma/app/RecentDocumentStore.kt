@@ -440,6 +440,7 @@ object RecentDocumentStore {
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val current = loadStarred(context)
+        if (!canReplaceStarredMetadata(context)) return current
         if (starred && uri !in current && current.size >= maximumStarredDocuments) return current
         val updated = current.toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
@@ -751,7 +752,7 @@ object RecentDocumentStore {
     }
 
     private fun save(context: Context, documents: List<RecentDocument>): Boolean {
-        if (documents.size > maximumRecentDocuments) return false
+        if (documents.size > maximumRecentDocuments || !canReplaceRecentMetadata(context)) return false
         return try {
             val array = JSONArray()
             documents.forEach { item ->
@@ -780,6 +781,36 @@ object RecentDocumentStore {
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Refuse to replace metadata when an older source remains or an existing authenticated
+     * payload cannot be decrypted and parsed. A failed read must never turn a later add/star
+     * action into an overwrite of the only recoverable metadata.
+     */
+    private fun canReplaceStarredMetadata(context: Context): Boolean {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyStarredKey)) return false
+        val encrypted = prefs.getString(encryptedStarredKey, null) ?: return true
+        return runCatching {
+            val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+            require(serialized.toByteArray(Charsets.UTF_8).size <= maximumMetadataBytes)
+            decodeStringSet(serialized)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun canReplaceRecentMetadata(context: Context): Boolean {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey)) return false
+        val encrypted = prefs.getString(encryptedDocumentsKey, null) ?: return true
+        return runCatching {
+            val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+            require(serialized.toByteArray(Charsets.UTF_8).size <= maximumMetadataBytes)
+            val array = JSONArray(serialized)
+            require(array.length() <= maximumRecentDocuments)
+            true
+        }.getOrDefault(false)
     }
 
     private fun encodeStringSet(values: Set<String>): String {
