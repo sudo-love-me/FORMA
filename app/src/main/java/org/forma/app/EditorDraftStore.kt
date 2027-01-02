@@ -288,8 +288,12 @@ object EditorDraftStore {
                 require(isValidUri(uri))
                 val content = prefs.getString(legacyKey, null) ?: throw IllegalStateException()
                 validateContent(content)
-                val encrypted = RecentDocumentCrypto.encrypt(content, csvPurpose(uri))
                 val encryptedKey = csvEncryptedKey(uri)
+                // Do not replace an existing encrypted value from a legacy migration pass.
+                // loadCsv owns validation/cleanup for an existing ciphertext; overwriting it
+                // here could destroy the only recoverable encrypted copy.
+                if (prefs.contains(encryptedKey)) return@forEach
+                val encrypted = RecentDocumentCrypto.encrypt(content, csvPurpose(uri))
                 val committed = prefs.edit().putString(encryptedKey, encrypted).commit()
                 val readBackVerified = committed && runCatching {
                     val stored = prefs.getString(encryptedKey, null)
