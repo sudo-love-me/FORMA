@@ -38,6 +38,15 @@ class DefaultOutputDirectoryContractTest {
         assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
         assertTrue(intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true)
         assertEquals("text/plain", intent.type)
+        assertTrue(
+            (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+        )
+        assertTrue(
+            (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
+        )
+        assertTrue(
+            (intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
+        )
         assertEquals(".._QuarterlyReport.txt", intent.getStringExtra(Intent.EXTRA_TITLE))
         assertNull(intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI))
     }
@@ -67,6 +76,12 @@ class DefaultOutputDirectoryContractTest {
         )
         assertTrue(
             (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
+        )
+        assertTrue(
+            (intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
+        )
+        assertTrue(
+            (intent.flags and Intent.FLAG_GRANT_PREFIX_URI_PERMISSION) != 0
         )
         assertNull(intent.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI))
     }
