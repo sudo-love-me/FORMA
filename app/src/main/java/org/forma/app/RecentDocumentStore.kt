@@ -9,11 +9,20 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyInfo
 import android.util.Base64
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -66,6 +75,8 @@ internal object RecentDocumentCrypto {
     private const val maximumPlaintextBytes = 12 * 1024 * 1024
     private const val maximumEncodedPayloadCharacters = 16_800_000
     private const val authenticationTagBytes = tagLengthBits / 8
+    private const val streamPayloadVersion = 1
+    private const val streamHeaderBytes = 1 + ivLengthBytes
     private val lock = Any()
 
     fun encrypt(plainText: String, purpose: String): String = synchronized(lock) {
@@ -110,6 +121,103 @@ internal object RecentDocumentCrypto {
             throw GeneralSecurityException("Stored secure data exceeds the supported plaintext size limit.")
         }
         String(plaintext, Charsets.UTF_8)
+    }
+
+    /**
+     * Creates an authenticated-encryption stream for sensitive temporary files.
+     * The file header contains only a format version and the random GCM IV.
+     * Callers must bound plaintext writes and close the stream to persist the GCM tag.
+     */
+    internal fun createEncryptedOutputStream(file: File, purpose: String): OutputStream =
+        synchronized(lock) {
+            require(purpose.isNotBlank()) { "Encrypted file purpose is required." }
+            val output = FileOutputStream(file, false)
+            try {
+                val cipher = Cipher.getInstance(transformation)
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+                cipher.updateAAD(aad(purpose))
+                val iv = cipher.iv
+                if (iv.size != ivLengthBytes) {
+                    throw GeneralSecurityException("The secure file encryption IV has an unsupported size.")
+                }
+                output.write(streamPayloadVersion)
+                output.write(iv)
+                CipherOutputStream(output, cipher)
+            } catch (failure: Exception) {
+                try {
+                    output.close()
+                } catch (closeFailure: Exception) {
+                    failure.addSuppressed(closeFailure)
+                }
+                if (file.exists() && !file.delete()) {
+                    failure.addSuppressed(IOException("Could not remove an incomplete encrypted file."))
+                }
+                throw failure
+            }
+        }
+
+    /**
+     * Opens a bounded authenticated-encryption stream. Consumers must read to EOF before
+     * trusting decoded content; GCM verifies its authentication tag only at stream completion.
+     */
+    internal fun openDecryptedInputStream(
+        file: File,
+        purpose: String,
+        maximumPlaintextBytes: Long
+    ): InputStream {
+        require(purpose.isNotBlank()) { "Encrypted file purpose is required." }
+        require(maximumPlaintextBytes > 0L) { "Encrypted file size limit must be positive." }
+        if (maximumPlaintextBytes > Long.MAX_VALUE - streamHeaderBytes - authenticationTagBytes) {
+            throw GeneralSecurityException("The encrypted file size limit is invalid.")
+        }
+        val minimumFileBytes = streamHeaderBytes.toLong() + authenticationTagBytes + 1L
+        val maximumFileBytes = streamHeaderBytes.toLong() + maximumPlaintextBytes + authenticationTagBytes
+        if (!file.isFile || file.length() !in minimumFileBytes..maximumFileBytes) {
+            throw GeneralSecurityException("The encrypted temporary file is missing, empty, or outside its size limit.")
+        }
+
+        val input = FileInputStream(file)
+        try {
+            val dataInput = DataInputStream(input)
+            val version = dataInput.readUnsignedByte()
+            if (version != streamPayloadVersion) {
+                throw GeneralSecurityException("The encrypted temporary file has an unsupported format.")
+            }
+            val iv = ByteArray(ivLengthBytes)
+            dataInput.readFully(iv)
+            val cipher = Cipher.getInstance(transformation)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
+            cipher.updateAAD(aad(purpose))
+            return CipherInputStream(input, cipher)
+        } catch (failure: Exception) {
+            try {
+                input.close()
+            } catch (closeFailure: Exception) {
+                failure.addSuppressed(closeFailure)
+            }
+            throw failure
+        }
+    }
+
+    /** Reads the complete stream so AES-GCM authentication is verified before accepting the file. */
+    internal fun verifyEncryptedFile(file: File, purpose: String, maximumPlaintextBytes: Long): Long {
+        var totalBytes = 0L
+        openDecryptedInputStream(file, purpose, maximumPlaintextBytes).use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                totalBytes += count
+                if (totalBytes > maximumPlaintextBytes) {
+                    throw GeneralSecurityException("The decrypted temporary file exceeds its size limit.")
+                }
+            }
+        }
+        if (totalBytes == 0L) {
+            throw GeneralSecurityException("The encrypted temporary file contains no content.")
+        }
+        return totalBytes
     }
 
     private fun getOrCreateKey(): SecretKey {
