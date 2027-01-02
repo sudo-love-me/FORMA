@@ -74,15 +74,46 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [saveCsvAsync]. */
-    fun saveCsv(context: Context, documentUri: String, content: String): Boolean {
+    fun saveCsv(context: Context, documentUri: String, content: String): Boolean =
+        saveCsv(
+            preferences(context),
+            documentUri,
+            content,
+            RecentDocumentCrypto::encrypt,
+            RecentDocumentCrypto::decrypt
+        )
+
+    /** Injectable storage/crypto boundary for deterministic failure-path verification. */
+    internal fun saveCsv(
+        prefs: android.content.SharedPreferences,
+        documentUri: String,
+        content: String,
+        encrypt: (String, String) -> String,
+        decrypt: (String, String) -> String
+    ): Boolean {
         val legacyKey = if (isValidUri(documentUri)) legacyCsvKey(documentUri) else null
         return try {
-            val prefs = preferences(context)
             require(isValidUri(documentUri)) { "CSV recovery reference is invalid." }
             validateContent(content)
-            val ciphertext = RecentDocumentCrypto.encrypt(content, csvPurpose(documentUri))
-            val encryptedUri = RecentDocumentCrypto.encrypt(documentUri, LAST_CSV_URI_PURPOSE)
             val encryptedKey = csvEncryptedKey(documentUri)
+            val canReplaceDraft = DraftMigrationPolicy.canReplaceEncryptedValue(
+                prefs.contains(encryptedKey),
+                prefs.getString(encryptedKey, null)
+            ) { value ->
+                validateContent(decrypt(value, csvPurpose(documentUri)))
+                true
+            }
+            val canReplaceLastUri = DraftMigrationPolicy.canReplaceEncryptedValue(
+                prefs.contains(LAST_CSV_URI_KEY),
+                prefs.getString(LAST_CSV_URI_KEY, null)
+            ) { value ->
+                require(isValidUri(decrypt(value, LAST_CSV_URI_PURPOSE)))
+                true
+            }
+            if (!canReplaceDraft || !canReplaceLastUri) return false
+
+            val ciphertext = encrypt(content, csvPurpose(documentUri))
+            val encryptedUri = encrypt(documentUri, LAST_CSV_URI_PURPOSE)
             val committed = prefs.edit()
                 .putString(encryptedKey, ciphertext)
                 .putString(LAST_CSV_URI_KEY, encryptedUri)
@@ -92,8 +123,8 @@ object EditorDraftStore {
                     ?: throw IllegalStateException("Encrypted CSV draft was not committed.")
                 val storedUri = prefs.getString(LAST_CSV_URI_KEY, null)
                     ?: throw IllegalStateException("Encrypted document reference was not committed.")
-                RecentDocumentCrypto.decrypt(storedDraft, csvPurpose(documentUri)) == content &&
-                    RecentDocumentCrypto.decrypt(storedUri, LAST_CSV_URI_PURPOSE) == documentUri
+                decrypt(storedDraft, csvPurpose(documentUri)) == content &&
+                    decrypt(storedUri, LAST_CSV_URI_PURPOSE) == documentUri
             }.getOrDefault(false)
             if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
                 prefs.edit()
@@ -208,16 +239,38 @@ object EditorDraftStore {
     }
 
     /** Blocking storage operation. UI code should use [savePresentationAsync]. */
-    fun savePresentation(context: Context, content: String): Boolean {
+    fun savePresentation(context: Context, content: String): Boolean =
+        savePresentation(
+            preferences(context),
+            content,
+            RecentDocumentCrypto::encrypt,
+            RecentDocumentCrypto::decrypt
+        )
+
+    /** Injectable storage/crypto boundary for deterministic failure-path verification. */
+    internal fun savePresentation(
+        prefs: android.content.SharedPreferences,
+        content: String,
+        encrypt: (String, String) -> String,
+        decrypt: (String, String) -> String
+    ): Boolean {
         return try {
-            val prefs = preferences(context)
             validateContent(content)
-            val ciphertext = RecentDocumentCrypto.encrypt(content, PRESENTATION_PURPOSE)
+            val canReplace = DraftMigrationPolicy.canReplaceEncryptedValue(
+                prefs.contains(PRESENTATION_KEY),
+                prefs.getString(PRESENTATION_KEY, null)
+            ) { value ->
+                validateContent(decrypt(value, PRESENTATION_PURPOSE))
+                true
+            }
+            if (!canReplace) return false
+
+            val ciphertext = encrypt(content, PRESENTATION_PURPOSE)
             val committed = prefs.edit().putString(PRESENTATION_KEY, ciphertext).commit()
             val readBackVerified = committed && runCatching {
                 val stored = prefs.getString(PRESENTATION_KEY, null)
                     ?: throw IllegalStateException("Encrypted presentation draft was not committed.")
-                RecentDocumentCrypto.decrypt(stored, PRESENTATION_PURPOSE) == content
+                decrypt(stored, PRESENTATION_PURPOSE) == content
             }.getOrDefault(false)
             if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
                 prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
