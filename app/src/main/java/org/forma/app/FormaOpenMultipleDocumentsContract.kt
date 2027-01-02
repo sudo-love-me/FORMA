@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.result.contract.ActivityResultContract
 import java.util.LinkedHashSet
 
@@ -47,7 +48,7 @@ internal class FormaOpenMultipleDocumentsContract :
 
         val selected = LinkedHashSet<Uri>()
         intent.data?.let { uri ->
-            if (RecentDocumentStore.isValidDocumentUri(uri.toString())) selected.add(uri)
+            if (RecentDocumentStore.isValidDocumentUri(uri.toString()) && !DocumentsContract.isTreeUri(uri)) selected.add(uri)
         }
 
         val clipData = intent.clipData
@@ -55,7 +56,7 @@ internal class FormaOpenMultipleDocumentsContract :
             val count = minOf(clipData.itemCount, MAX_SELECTED_DOCUMENTS)
             for (index in 0 until count) {
                 val uri = clipData.getItemAt(index).uri ?: continue
-                if (RecentDocumentStore.isValidDocumentUri(uri.toString())) {
+                if (RecentDocumentStore.isValidDocumentUri(uri.toString()) && !DocumentsContract.isTreeUri(uri)) {
                     selected.add(uri)
                 }
             }

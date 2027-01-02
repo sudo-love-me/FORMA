@@ -147,7 +147,8 @@ internal fun isValidCreateDocumentResultUri(uri: Uri): Boolean {
     }
     return uri.scheme.equals("content", ignoreCase = true) &&
         !uri.authority.isNullOrBlank() &&
-        !uri.path.isNullOrBlank()
+        !uri.path.isNullOrBlank() &&
+        !DocumentsContract.isTreeUri(uri)
 }
 
 internal fun sanitizeCreateDocumentTitle(value: String): String {
