@@ -1,7 +1,6 @@
 package org.forma.app
 
 import android.content.ActivityNotFoundException
-import android.animation.ValueAnimator
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
@@ -48,7 +47,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animationsEnabled = rememberFormaMotionEnabled()
     val installed = remember { FormaUpdateRepository.installedVersion(context) }
     var automaticChecks by remember { mutableStateOf(preferences.getBoolean(KEY_AUTO_CHECK, true)) }
     var latestRelease by remember { mutableStateOf<FormaUpdateRelease?>(null) }
