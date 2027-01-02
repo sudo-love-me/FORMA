@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Date
@@ -54,6 +55,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
     var checkedAt by remember { mutableStateOf(preferences.getLong(KEY_LAST_CHECKED, 0L)) }
     var isChecking by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var isVerifying by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     val animatedDownloadProgress by animateFloatAsState(
@@ -153,7 +155,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                 Button(
                     onClick = {
                         val selectedRelease = release ?: return@Button
-                        scope.launch {
+                        downloadJob = scope.launch {
                             isDownloading = true
                             downloadProgress = 0f
                             isVerifying = false
@@ -166,21 +168,27 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                                     release = selectedRelease,
                                     onProgress = { downloaded, total ->
                                         scope.launch {
-                                            downloadProgress = if (total > 0L)
-                                                (downloaded.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                                            else 0f
+                                            if (downloadJob?.isActive == true) {
+                                                downloadProgress = if (total > 0L)
+                                                    (downloaded.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                                else 0f
+                                            }
                                         }
                                     },
                                     onVerifying = {
                                         scope.launch {
-                                            isVerifying = true
-                                            status = "Verifying APK integrity and signing identity…"
+                                            if (downloadJob?.isActive == true) {
+                                                isVerifying = true
+                                                status = "Verifying APK integrity and signing identity…"
+                                            }
                                         }
                                     }
                                 )
                                 downloadedApk = apk
                                 status = "APK verified. Android installation confirmation is next."
                             } catch (cancelled: CancellationException) {
+                                errorMessage = null
+                                status = "Download cancelled. No update was installed; your existing app and files are unchanged."
                                 throw cancelled
                             } catch (failure: Exception) {
                                 errorMessage = "The update could not be verified or downloaded. No installation was started."
@@ -188,6 +196,8 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                                 android.util.Log.w("FormaUpdater", "APK update failed: " + failure.javaClass.simpleName)
                             } finally {
                                 isDownloading = false
+                                isVerifying = false
+                                downloadJob = null
                             }
                         }
                     },
@@ -243,6 +253,15 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                                 )
                                 Text("${(downloadProgress * 100f).toInt()}% downloaded",
                                     style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (isDownloading) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { downloadJob?.cancel() },
+                                enabled = downloadJob?.isActive == true,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Cancel download")
                             }
                         }
                     }
