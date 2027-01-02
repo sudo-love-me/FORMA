@@ -316,7 +316,7 @@ internal object FormaUpdateRepository {
 
     private fun verifyApkIdentity(context: Context, apk: File) {
         val archive = context.packageManager.getPackageArchiveInfo(
-            apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES
+            apk.absolutePath, signingInfoFlag()
         ) ?: throw IOException("Android could not inspect the downloaded APK.")
         if (archive.packageName != PACKAGE_NAME || archive.packageName != context.packageName) {
             throw IOException("Downloaded APK belongs to a different application.")
@@ -332,9 +332,17 @@ internal object FormaUpdateRepository {
         }
     }
 
+    private fun signingInfoFlag(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
     @Suppress("DEPRECATION")
     private fun packageInfo(manager: PackageManager, packageName: String, includeSigners: Boolean): PackageInfo {
-        val flags = if (includeSigners) PackageManager.GET_SIGNING_CERTIFICATES else 0
+        val flags = if (includeSigners) signingInfoFlag() else 0
         return manager.getPackageInfo(packageName, flags)
     }
 
