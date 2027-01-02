@@ -1,15 +1,17 @@
-# Live engineering status — 2 January 2027
+# Live engineering status — 3 January 2027
 
-- **Repository / PR:** sudo-love-me/FORMA, PR [#100](https://github.com/sudo-love-me/FORMA/pull/100), open and draft; branch integration/forma-pre-device-2027-01-02, base main.
-- **Exact current PR head:** f6399055f1aed8b20b89ec7579c7bfeaa40050c1. Base SHA remains 5698ee5e7cc099a26d50c661311099b81432956f. This section supersedes earlier SHA/status snapshots below.
-- **Draft overwrite protection:** TextDraftStore and EditorDraftStore now validate existing encrypted values before replacement. Unreadable, malformed or unauthenticatable ciphertext blocks later autosave/write; empty text autosave cannot clear an unreadable encrypted draft.
-- **Migration hardening:** injectable production load/save boundaries now support deterministic regression coverage for direct legacy-to-current text, CSV and presentation migration, failed encryption, failed read-back verification and no plaintext fallback when encrypted data is unreadable.
-- **Failure-path tests authored:** JVM policy tests cover absent, valid, corrupt, blank and throwing values. Android instrumentation tests inject crypto/Keystore read and write failures plus SharedPreferences commit failures; they assert retained encrypted/legacy sources. Tests are committed but do not count as passed until CI completes.
-- **Updater hardening retained:** exact HTTPS repository/tag/asset URL binding, scoped cleanup of updater-owned temporary APK artifacts, verified APK overwrite prevention, segmented Download → Verify → Ready UI and shared reduced-motion policy.
-- **Exact-head CI:** Android CI [#2178](https://github.com/sudo-love-me/FORMA/actions/runs/53294215498) is pending on this exact head. Run #2177 targeted the preceding commit and is not evidence for the current head. No full exact-head CI pass is claimed.
-- **Physical acceptance:** ATP-041 (updater) and ATP-042 (data preservation) remain Not Run on Galaxy A07 and Galaxy A33. Controlled same-signer update APKs and protected production signing custody remain outstanding.
-- **Release status:** no production signing key, production-signed APK, release tag or public release exists. PR remains draft; no merge, ready-for-review transition or main-branch modification has occurred.
+- **Repository / PR:** sudo-love-me/FORMA, PR [#100](https://github.com/sudo-love-me/FORMA/pull/100), open and draft; branch `integration/forma-pre-device-2027-01-02`, base `main`.
+- **Exact current PR head:** `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`. Base SHA: `5698ee5e7cc099a26d50c661311099b81432956f`. PR remains mergeable; no merge or main-branch change occurred.
+- **Hardware-backed capability probe:** the diagnostic now uses a dedicated temporary Android Keystore alias and deletes it in a `finally` block. It no longer creates or modifies the production app-data encryption key merely to test hardware-backed availability.
+- **Regression coverage:** Android instrumentation test asserts the dedicated probe alias is absent before and after the capability check. The test itself requires physical/emulator Android Keystore execution; CI evidence is recorded below.
+- **Exact-head CI:** Android CI [#2185](https://github.com/sudo-love-me/FORMA/actions/runs/53314274915) passed on this exact head. Dependency vulnerability review, OSV scan, debug/unsigned-release build and lint, JVM tests, Android instrumentation, emulator app install/launch and offline prototype inference all completed successfully.
+- **CI artifacts:** `forma-android-instrumentation-reports` ID `18471684199`; `forma-debug-apk` ID `18472604887`; `forma-launch-diagnostics` ID `18473161394`; `forma-dependency-inventory` ID `18473231196`; `forma-buildscript-gradle-lockfile` ID `18470974372`. Artifact ZIP contents and individual APK digest have not been independently inspected in this status update.
+- **Physical acceptance:** ATP-041 (updater) and ATP-042 (data preservation), plus other device scenarios in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`, remain Not Run on Galaxy A07 and Galaxy A33. Emulator results are not physical-device evidence.
+- **Release status:** PR remains draft and unmerged. Production signing credentials, same-signer controlled update pair, production-signed APK, release tag and public release remain unavailable/not authorized. No release action was taken.
+- **Next safe stage:** continue source review and evidence reconciliation; stop before any merge, production signing, publication or device test claim.
 
+**Last updated:** 2027-01-03 00:16 +08:00  
+**Modification log:** 2027-01-03 00:16 +08:00 — refreshed exact PR head and CI evidence; recorded Keystore probe hardening and remaining physical/release gates.
 ---
 
 # FORMA — Current Project Status
