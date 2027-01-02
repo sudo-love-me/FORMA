@@ -192,7 +192,7 @@ internal object FormaUpdateRepository {
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
             var lastReportedBytes = 0L
-            connection.inputStream.use { input ->
+            activeConnection.inputStream.use { input ->
                 temporary.outputStream().buffered().use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
