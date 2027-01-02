@@ -1,3 +1,12 @@
+# Current verification boundary — 2 January 2027
+
+- **PR #100 exact head:** d1f106d526136f91904740260259e61f471cecd9 on integration/forma-pre-device-2027-01-02; base main remains 5698ee5e7cc099a26d50c661311099b81432956f.
+- **New automated coverage authored:** DraftMigrationPolicyTest now covers absent/valid/corrupt/blank/throwing ciphertext validation. DraftStoreFailureInstrumentedTest exercises TextDraftStore and EditorDraftStore production save paths with injected crypto read failures and a failing SharedPreferences commit; it also checks that empty text autosave cannot clear an unreadable encrypted draft.
+- **Verification state:** tests have been committed but are not yet reported as passing. Android CI #2159 was associated with superseded SHA 25e254926a62a952b45ef2c8be1f1a3efd3da7e2 and was still in its build/test/emulator job when superseded. It is not evidence for this head. A workflow run for d1f106d526136f91904740260259e61f471cecd9 has not yet appeared in the queried PR/push run lists.
+- **Release acceptance:** ATP-041/042 remain Not Run on Galaxy A07/A33. Same-signer controlled update APKs and production signing custody remain outstanding.
+
+---
+
 
 
 ## PR #97 — Android instrumentation contract correction (2 January 2027)
