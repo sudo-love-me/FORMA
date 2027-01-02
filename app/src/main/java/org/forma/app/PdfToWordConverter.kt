@@ -252,9 +252,6 @@ internal fun estimatePdfToWordDocumentXmlBytes(pageText: List<String>, keepPageB
         } catch (overflow: ArithmeticException) {
             throw IllegalArgumentException("The Word document exceeds the supported output size.", overflow)
         }
-        require(totalBytes <= PDF_TO_WORD_MAX_OUTPUT_BYTES.toLong()) {
-            "The Word document exceeds the 10 MB output limit."
-        }
     }
 
     pageText.forEachIndexed { pageIndex, page ->
