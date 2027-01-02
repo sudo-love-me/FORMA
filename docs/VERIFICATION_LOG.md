@@ -169,3 +169,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** optional GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; skipped is not a pass.
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
+
+
+## PR #97 — SAF default output directory corrected task register and exact-head verification (2 January 2027)
+
+- **Exact PR head:** `c8b674186e49e69bb0b74c8db3c1c551011534fb`.
+- **Android CI:** [run #2028](https://github.com/sudo-love-me/FORMA/actions/runs/53249599315) completed successfully on this exact head.
+- **Passed:** Android build, JVM tests, Android lint, emulator instrumentation, emulator install/launch smoke test, OSV dependency scan and dependency-vulnerability review.
+- **Dependency Review condition:** the separate prerequisite-guard job was skipped by its configured condition; the dependency-vulnerability review job itself passed. The GitHub repository Dependency Graph is enabled.
+- **Documentation correction:** restored the complete outstanding-work register after a prior documentation commit had unintentionally replaced the 198-line task register with a short diagnostic note. The restored register preserves existing task content and records the exact-head CI evidence.
+- **Governance:** active ruleset #30490710 now requires `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan / osv-scan`; strict/up-to-date status enforcement is enabled. The ruleset is active and protects `main`.
+- **Outstanding:** PR #96/#97 combined integration review and Galaxy A07/A33 physical-device SAF acceptance. PR #97 remains open and draft; `main` is unchanged.

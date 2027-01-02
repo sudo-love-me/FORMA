@@ -1,6 +1,6 @@
 # FORMA — Outstanding Work Register
 
-**Status date:** 1 January 2027  
+**Status date:** 2 January 2027  
 **Source of truth:** Current `main`, live PR heads and exact workflow runs.  
 **Maintainer model:** One founder and sole maintainer. No second human reviewer.  
 **Cost constraint:** Zero-spending project phase. No paid services or legal filings are authorized.
@@ -27,18 +27,17 @@
 
 ## P0 — repository security and governance
 
-- [ ] Add required GitHub Actions status checks to active ruleset #30490710:
+- [x] Configure required GitHub Actions status checks in active ruleset #30490710:
   - `Build, test, and emulator smoke test`
-  - `OSV dependency vulnerability scan`
-- [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
+  - `OSV dependency vulnerability scan / osv-scan`
+- [x] Enable GitHub Dependency Graph; PR #97 CI #2028 confirms the dependency-vulnerability review job passes.
 - [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
 - [x] Strict recent-document URI authority/path/control-character validation and display-name sanitization merged in PR #72.
 - [x] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main` (PR #60 and subsequent CI).
 - [x] Include Satisfy Apache-2.0 licence and copyright attribution in source and packaged app licence notices (PR #77).
-- [ ] Configure required CI status checks in the ruleset; no required status contexts are currently enforced.
 - [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
-The ruleset already has zero required approvals, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. Only the required CI contexts remain unconfigured. The connected GitHub integration can read rulesets but does not expose a ruleset-write operation.
+The active ruleset requires both named GitHub Actions status contexts, enforces strict/up-to-date status checks, requires PRs and resolved review threads, and protects against branch deletion, non-fast-forward updates and unauthorized updates. It retains zero required approvals and a repository-admin bypass actor limited to pull-request bypass mode. The founder configured the required checks through GitHub settings; the integration can verify but not edit rulesets.
 
 ## P1 — SAF folder browser
 
@@ -149,10 +148,10 @@ Emulator results are not physical-device evidence.
 | #90 | Guided Study Path and compact Study UX | `122e6f07f05ac261a9cebb6eff93f2a818450bf6` | [#2018](https://github.com/sudo-love-me/FORMA/actions/runs/53143253721) passed on this exact docs-inclusive head | Shared motion policy/provider integrated; duplicate Study observer removed; full-width mode/stage rows; flashcard draft ownership regression fixed. Physical A07/A33 acceptance and combined-tree review with #96 remain. |
 | #93 | Isolated llama.cpp Android prototype | `e296640999f0585ea3f0259bc30f593694cd8aa7` | [#2006](https://github.com/sudo-love-me/FORMA/actions/runs/53140599959) passed | Current-main merge and native cancellation-start race fix verified. ATP-024 A07/A33 model import, inference, cancellation/reload, memory, thermal and stability tests remain. Prototype only; no production runtime/model approval. |
 | #96 | App-wide FORMA motion system | `ef2d671206ed9213ffe8449661ce966ab0502792` | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | Current-main merge preserves PR #94. ATP-033/034 cover compact layout, reduced motion, lifecycle and TalkBack; A07 retest and A33 acceptance remain. Integration with #90/#97 remains. |
-| #97 | Optional SAF default output directory | `49a09c7f153ab56c4c934737112eb21300f0ec99` | [#2012](https://github.com/sudo-love-me/FORMA/actions/runs/53141859647) passed | Current-main merge, guarded folder-picker failure recovery and ATP-036 recorded. Initial #2005 failure was ADB emulator offline; retry attempt 2 passed. A07/A33 SAF provider/grant acceptance and integration with #96 remain. |
+| #97 | Optional SAF default output directory | `c8b674186e49e69bb0b74c8db3c1c551011534fb` | [#2028](https://github.com/sudo-love-me/FORMA/actions/runs/53249599315) passed on this exact head | SAF picker/import contract regression corrected; full task register restored; build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency-vulnerability review passed. A07/A33 SAF provider/grant acceptance and combined integration review with #96 remain. |
 | #98 | FORMA AI Unified Home pilot shell | `bffbaa015f07e607882276f2ff37f0a32fde1570` | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | Research Online/AI destination arbitration and exact artifact traceability verified. ATP-031/026 physical accessibility, font-scale, lifecycle and chooser acceptance remain. Generation stays disabled; no production AI runtime/network path. |
 
-All five feature branches are reconciled with current main. CI passes apply only to the exact heads shown. GitHub Dependency Review was skipped because the repository dependency-graph prerequisite is not enabled; skipped is not a pass. Emulator results do not substitute for physical-device acceptance.
+All five feature branches are reconciled with current main. CI passes apply only to the exact heads shown. The repository Dependency Graph is enabled; PR #97's dependency-vulnerability review job passed in run #2028. Its separate prerequisite guard was skipped by condition and is not the vulnerability scan. Emulator results do not substitute for physical-device acceptance.
 
 ### Integration and merge gates
 
@@ -169,7 +168,7 @@ The next product engineering priority remains **FORMA Sheets data validation and
 
 ### Governance and supply-chain blockers
 
-- Active repository ruleset **#30490710** has no required CI status contexts configured. The available GitHub integration can inspect rulesets but cannot modify them.
-- GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is not enabled.
+- Active repository ruleset **#30490710** requires `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan / osv-scan`; strict/up-to-date status enforcement is enabled. The available GitHub integration can inspect rulesets but cannot modify them.
+- GitHub Dependency Graph is enabled. The dependency-vulnerability review passed on PR #97 exact-head CI #2028; the separate prerequisite guard is conditionally skipped.
 - Root Gradle buildscript dependency locking and OSV coverage were added in the #93 workstream; full plugin/buildscript/SBOM coverage remains incomplete.
 - Do not bypass branch protections or merge while required enforcement is absent. Repository-administration changes require owner action through GitHub settings.

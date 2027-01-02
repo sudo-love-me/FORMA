@@ -1,6 +1,6 @@
 # FORMA — Project Status
 
-**Snapshot:** 1 January 2027  
+**Snapshot:** 2 January 2027  
 **Repository:** `sudo-love-me/FORMA`  
 **Main baseline at snapshot:** `5698ee5e7cc099a26d50c661311099b81432956f`  
 **Governance:** One founder/maintainer; founder retains final product and merge authority.
@@ -55,7 +55,7 @@ Older run IDs #1012–#1225 are retained from the consolidated assurance record.
 | #90 | Guided Study Path and compact Study UX | `122e6f07f05ac261a9cebb6eff93f2a818450bf6` | [#2018](https://github.com/sudo-love-me/FORMA/actions/runs/53143253721) passed on this exact docs-inclusive head | A07/A33 physical acceptance; combined Study review with #96 |
 | #93 | Isolated llama.cpp Android prototype | `e296640999f0585ea3f0259bc30f593694cd8aa7` | [#2006](https://github.com/sudo-love-me/FORMA/actions/runs/53140599959) passed | A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance |
 | #96 | App-wide motion system | `ef2d671206ed9213ffe8449661ce966ab0502792` | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | A07 compact-layout retest, A33 acceptance; integration with #90/#97 |
-| #97 | Optional SAF default output directory | `49a09c7f153ab56c4c934737112eb21300f0ec99` | [#2012](https://github.com/sudo-love-me/FORMA/actions/runs/53141859647) passed | A07/A33 SAF provider, permission revocation and output verification; integration with #96 |
+| #97 | Optional SAF default output directory | `c8b674186e49e69bb0b74c8db3c1c551011534fb` | [#2028](https://github.com/sudo-love-me/FORMA/actions/runs/53249599315) passed | A07/A33 SAF provider, permission revocation and output verification; integration with #96 |
 | #98 | FORMA AI Unified Home pilot shell | `bffbaa015f07e607882276f2ff37f0a32fde1570` | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | A07/A33 accessibility, font-scale, lifecycle and external chooser acceptance |
 
 All five feature branches are reconciled with the main baseline. Exact-head evidence is recorded in `docs/VERIFICATION_LOG.md` on their respective branches. GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is not enabled.
@@ -93,8 +93,8 @@ No full DOCX/XLSX/PPTX/ODF compatibility guarantee, production office engine, ad
 
 ## 7. Security, supply chain and repository controls
 
-- Current active ruleset: **#30490710**. Inspection found no required CI status contexts configured. The available GitHub integration can read the ruleset but cannot modify repository ruleset settings.
-- GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is not enabled.
+- Current active ruleset: **#30490710**. It requires `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan / osv-scan`, with strict/up-to-date enforcement. It requires PRs and resolved review threads and retains deletion/non-fast-forward/update protections. The available GitHub integration can read the ruleset but cannot modify repository ruleset settings.
+- GitHub Dependency Graph is enabled. PR #97 exact-head CI #2028 passed the dependency-vulnerability review job; the separate prerequisite guard was skipped by its expected condition.
 - OSV and dependency-vulnerability checks cover locked application dependencies in current PR workflows; complete plugin/buildscript/SBOM coverage remains incomplete.
 - Root Gradle buildscript dependency locking and verification are included in PR #93; keep lockfiles and drift checks.
 - No API keys, model secrets, signing keys or production credentials are added to the client.
