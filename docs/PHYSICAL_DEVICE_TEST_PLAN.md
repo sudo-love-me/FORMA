@@ -760,7 +760,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 - FORMA accepts at most 10 files per batch, 500 MB total per batch and 250 MB per file, with a five-minute per-file timeout; it verifies byte count and SHA-256 by reading each destination back.
 - Only verified copies with persisted read access enter the encrypted recent-file index.
 - The original source is never moved, overwritten, deleted or uploaded.
-- Copy failures, cancellation, unavailable providers and storage errors are visible; partial destination cleanup is attempted without hiding the original failure.
+- Copy failures, cancellation, unavailable providers and storage errors are visible. Partial destination files are retained rather than automatically deleted because a generic SAF provider cannot prove that a URI is a newly created disposable file.
 - No URI, filename, document content or provider error message is written to logs.
 
 **Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.

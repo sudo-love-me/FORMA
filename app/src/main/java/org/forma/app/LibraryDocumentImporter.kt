@@ -159,13 +159,13 @@ internal object LibraryDocumentImporter {
         maximumAllowedBytes: Long
     ): LibraryDocumentCopyResult {
         if (!RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) || DocumentsContract.isTreeUri(sourceUri)) {
-        throw IOException("The selected source document is invalid.")
+            throw IOException("The selected source document is invalid.")
         }
         if (!isValidCreateDocumentResultUri(destinationUri)) {
-        throw IOException("The selected destination is invalid.")
+            throw IOException("The selected destination is invalid.")
         }
         if (sourceUri == destinationUri) {
-        throw IOException("The source and destination must be different.")
+            throw IOException("The source and destination must be different.")
         }
 
         val resolver = context.contentResolver
