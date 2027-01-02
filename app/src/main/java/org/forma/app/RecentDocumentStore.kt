@@ -78,6 +78,7 @@ internal object RecentDocumentCrypto {
     private const val authenticationTagBytes = tagLengthBits / 8
     private const val streamPayloadVersion = 1
     private const val streamHeaderBytes = 1 + ivLengthBytes
+    private const val HARDWARE_BACKED_UNAVAILABLE_MESSAGE = "Hardware-backed secure storage is unavailable."
     private val lock = Any()
 
     fun encrypt(plainText: String, purpose: String): String = synchronized(lock) {
@@ -273,6 +274,17 @@ internal object RecentDocumentCrypto {
         return totalBytes
     }
 
+    /**
+     * Reports whether this device can use the app's required hardware-backed key.
+     * Does not provide or permit a software-key fallback.
+     */
+    internal fun isHardwareBackedKeyAvailable(): Boolean = try {
+        getOrCreateKey()
+        true
+    } catch (failure: GeneralSecurityException) {
+        if (failure.message == HARDWARE_BACKED_UNAVAILABLE_MESSAGE) false else throw failure
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { existingKey ->
@@ -300,7 +312,7 @@ internal object RecentDocumentCrypto {
         val keyInfo = factory.getKeySpec(secretKey, KeyInfo::class.java) as? KeyInfo
             ?: throw GeneralSecurityException("Keystore hardware security metadata is unavailable.")
         if (!keyInfo.isInsideSecureHardware) {
-            throw GeneralSecurityException("Hardware-backed secure storage is unavailable.")
+            throw GeneralSecurityException(HARDWARE_BACKED_UNAVAILABLE_MESSAGE)
         }
     }
 

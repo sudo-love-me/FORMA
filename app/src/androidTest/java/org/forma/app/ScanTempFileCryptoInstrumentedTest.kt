@@ -16,6 +16,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -23,6 +25,7 @@ import org.junit.runner.RunWith
 class ScanTempFileCryptoInstrumentedTest {
     @Test
     fun encryptedTemporaryFileRoundTripsAndAuthenticatesPurposeAndContent() {
+        assumeTrue("This test requires hardware-backed Android Keystore support.", RecentDocumentCrypto.isHardwareBackedKeyAvailable())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File.createTempFile("forma-scan-crypto-test-", ".enc", context.cacheDir)
         val purpose = "scan-crypto-test-v1"
@@ -69,6 +72,7 @@ class ScanTempFileCryptoInstrumentedTest {
 
     @Test
     fun scanPdfIsEncryptedAtRestAndContainsEveryCapturedPage() = runBlocking {
+        assumeTrue("This test requires hardware-backed Android Keystore support.", RecentDocumentCrypto.isHardwareBackedKeyAvailable())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val firstPage = createEncryptedJpeg(context.cacheDir, Color.RED)
         val secondPage = createEncryptedJpeg(context.cacheDir, Color.BLUE)
@@ -109,6 +113,7 @@ class ScanTempFileCryptoInstrumentedTest {
 
     @Test
     fun malformedEncryptedPageIsRejectedWithoutCreatingPdf(): Unit {
+        assumeTrue("This test requires hardware-backed Android Keystore support.", RecentDocumentCrypto.isHardwareBackedKeyAvailable())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val malformed = File.createTempFile("forma-scan-malformed-", ".jpg.enc", context.cacheDir)
         try {
@@ -120,6 +125,25 @@ class ScanTempFileCryptoInstrumentedTest {
             }
         } finally {
             malformed.delete()
+        }
+    }
+
+    @Test
+    fun refusesEncryptionWhenHardwareBackedKeystoreIsUnavailable() {
+        assumeFalse(
+            "This negative-path test is only applicable when hardware-backed Keystore is unavailable.",
+            RecentDocumentCrypto.isHardwareBackedKeyAvailable()
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File.createTempFile("forma-scan-no-hardware-", ".enc", context.cacheDir)
+        try {
+            val failure = assertThrows(java.security.GeneralSecurityException::class.java) {
+                RecentDocumentCrypto.createEncryptedOutputStream(file, "scan-no-hardware-test-v1")
+            }
+            assertEquals("Hardware-backed secure storage is unavailable.", failure.message)
+            assertFalse("Incomplete encrypted output must be removed.", file.exists())
+        } finally {
+            file.delete()
         }
     }
 

@@ -373,8 +373,16 @@ class DraftStoreFailureInstrumentedTest {
         }
     }
 
-    private fun testPreferences(suffix: String): SharedPreferences =
-        context.getSharedPreferences("forma_draft_failure_test_$suffix", Context.MODE_PRIVATE)
+    private fun testPreferences(suffix: String): SharedPreferences {
+        val prefs = context.getSharedPreferences(
+            "forma_draft_failure_test_$suffix",
+            Context.MODE_PRIVATE
+        )
+        check(prefs.edit().clear().commit()) {
+            "Could not reset isolated draft-test preferences."
+        }
+        return prefs
+    }
 
     private fun legacyCsvKey(uri: String): String =
         "csv_" + Base64.getUrlEncoder().withoutPadding()

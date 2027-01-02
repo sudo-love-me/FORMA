@@ -8,7 +8,6 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.FileOutputStream
@@ -18,6 +17,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 class PdfTemporaryStorageSecurityInstrumentedTest {
     @Test
     fun imageToPdfIntermediateIsEncryptedAndCanBeOpenedAfterExplicitDecryption() {
+        assumeTrue("This test requires hardware-backed Android Keystore support.", RecentDocumentCrypto.isHardwareBackedKeyAvailable())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val updateCache = File(context.cacheDir, "updates")
         if (!updateCache.exists()) assertTrue("Could not create scoped test cache.", updateCache.mkdirs())
@@ -40,7 +41,7 @@ class PdfTemporaryStorageSecurityInstrumentedTest {
                 assertTrue(sourceBitmap.compress(Bitmap.CompressFormat.JPEG, 85, output))
             }
             val item = ImagePdfItem(
-                uri = FileProvider.getUriForFile(context, context.packageName + ".files", source),
+                uri = Uri.fromFile(source),
                 name = "synthetic.jpg",
                 thumbnail = thumbnail,
                 sourcePixelCount = 160L * 200L
