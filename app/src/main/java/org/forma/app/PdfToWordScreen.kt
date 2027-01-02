@@ -1,5 +1,7 @@
 package org.forma.app
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,6 +98,21 @@ internal fun PdfToWordScreen(
     var passwordInput by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
+    val lifecycleOwner = remember(context) { findPdfToWordLifecycleOwner(context) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // A PDF password is temporary input. Hide it and clear it when FORMA leaves foreground.
+                passwordVisible = false
+                passwordInput = ""
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycleOwner?.lifecycle?.removeObserver(observer)
+        }
+    }
+
     fun analyseSelectedPdf(uri: Uri, password: String = "") {
         busy = true
         status = "Analysing PDF on this device…"
@@ -114,10 +135,13 @@ internal fun PdfToWordScreen(
             } catch (failure: InvalidPasswordException) {
                 selectedPdfUri = uri
                 passwordInput = ""
+                passwordVisible = false
                 passwordPromptOpen = true
                 status = "This PDF is password-protected. Enter its password to continue."
             } catch (failure: Exception) {
                 rethrowIfFormaCancellation(failure)
+                passwordInput = ""
+                passwordVisible = false
                 Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
                 status = pdfToWordSafeError(failure)
             } finally {
@@ -524,4 +548,14 @@ private fun PdfToWordMetric(label: String, value: String, modifier: Modifier = M
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+
+private fun findPdfToWordLifecycleOwner(context: Context): LifecycleOwner? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is LifecycleOwner) return current
+        current = current.baseContext
+    }
+    return current as? LifecycleOwner
 }

@@ -460,12 +460,12 @@ Run on both Samsung Galaxy A33 and Galaxy A07 using synthetic study content only
 4. Repeat with page separators disabled. Confirm page text remains in order without blank page breaks.
 5. Export to DOCX. Reopen the document in a trusted viewer and verify that the text is present and the file is a valid DOCX package.
 6. Use an image-only PDF. Confirm the app does not claim OCR extraction and reports that no selectable text is available.
-7. Test a malformed, unsupported or oversized PDF. Confirm bounded processing, safe error feedback and no source modification.
-8. Open Page Editing Studio with a multi-page PDF. Navigate to a non-first page and add a short supported text note.
-9. Preview the result and save it to a new destination. Reopen the output and confirm the note is on the selected page and the original source remains unchanged.
-10. Cancel export or use a safe failing destination. Confirm no success message is shown and the source remains intact.
-11. Repeat with invalid/overlong note text if the UI permits input. Confirm validation prevents unsupported characters/lengths before export.
-12. Test an encrypted/password-protected PDF and record Unsupported where the current runtime does not support it; do not mark it Pass.
+7. Test malformed, unsupported, oversized and newline-heavy PDFs. Confirm bounded processing, a clear safe error where limits are exceeded, and no source modification or app crash.
+8. Open a password-protected PDF. Confirm the password field is masked by default, wrong-password retry is safe, and correct-password extraction works locally. Toggle Show, background FORMA, then resume; confirm the field is remasked and cleared before another attempt.
+9. Open Page Editing Studio with a multi-page PDF. Navigate to a non-first page and add a short supported text note.
+10. Preview the result and save it to a new destination. Reopen the output and confirm the note is on the selected page and the original source remains unchanged.
+11. Cancel export or use a safe failing destination. Confirm no success message is shown and the source remains intact.
+12. Repeat with invalid/overlong note text if the UI permits input. Confirm validation prevents unsupported characters/lengths before export.
 
 **Expected:** Conversion extracts selectable text only and accurately communicates fidelity limitations. Page Editing adds a bounded page-content text note, not a movable annotation object. Both workflows save a separate output and preserve the source on cancellation/failure.
 
