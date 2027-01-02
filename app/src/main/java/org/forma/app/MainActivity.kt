@@ -4014,7 +4014,7 @@ private fun SettingsContent(
         SettingsCategory(
             "Check for Updates",
             "View the latest version and release notes",
-            "refresh",
+            "rotate_right",
             "updates update version changelog whats new whats current whats fixed download install"
         ),
         SettingsCategory(
