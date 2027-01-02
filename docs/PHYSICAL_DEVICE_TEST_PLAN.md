@@ -505,6 +505,44 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+## ATP-026 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
+
+**Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
+
+**Preconditions**
+- Install the debug APK built from exact application-code head `09d69294abe89ccd851e0b34388cef6e2e13bc30`; Android CI [run #1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) passed. Download `forma-debug-apk` artifact ID `18401675055` (expires 15 January 2027). Debug build only; not production-signed.
+- Record device model/variant and Android version.
+- Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
+
+**Steps**
+1. Open FORMA → AI Unified Home → Research.
+2. Enter the synthetic query and tap **Search online**.
+3. Verify that FORMA displays the disclosure before launching another app. Confirm it explains external query handling, possible provider retention, no automatic attachment of Study/Work context and possible data charges.
+4. Tap **Cancel**. Verify FORMA remains open and no search app is launched.
+5. Tap **Search online** again, then tap **Continue**.
+6. Verify Android displays the system search-app chooser or an available search handler. Select a browser/search app if offered.
+7. Verify the external app receives the entered query and FORMA remains in the background. Do not infer that FORMA can see search results.
+8. If no compatible handler is available, verify FORMA displays its safe fallback message and does not crash.
+9. Repeat with a query containing Unicode characters. Verify it remains intact and no malformed text is sent.
+10. Verify that no selected Study Studio notes or Work document content appears in the external search query.
+
+**Expected**
+- No external app opens before the explicit disclosure confirmation.
+- Cancel performs no handoff.
+- Continue sends only the bounded query using Android `ACTION_WEB_SEARCH`.
+- FORMA does not make a direct network request and has no research-specific `INTERNET` permission.
+- No compatible search handler results in a safe message, not a crash.
+- Query text is not written to logs or persistent app storage.
+
+**Record**
+- Device and Android version.
+- Available chooser targets and selected app.
+- Whether cancel prevented handoff.
+- Whether the selected app received the exact query.
+- Any crash, missing handler, accessibility issue or disclosure text clipping.
+
+**Pass condition:** all expected behavior is observed on each target device. If `ACTION_WEB_SEARCH` is unsupported on a device, record the limitation; do not silently replace it with a hard-coded provider URL or add direct networking.
+
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
@@ -615,3 +653,69 @@ Record device model, Android build, provider/package, app commit, exact output t
 **Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
 
 **Record:** Device/OS, font scale, network state, exact step, expected/actual result and defect IDs. Mark A07 and A33 separately.
+## ATP-031 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
+**Purpose:** Verify the AI pilot shell's honest disabled state, bounded local context selection, visual adaptation and transient-data lifecycle. This test does not validate inference quality because generation is not implemented.
+**Preconditions**
+- Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
+- Prepare one saved Study Studio set containing synthetic, non-sensitive notes.
+- Prepare one small UTF-8 plain-text file with synthetic content in device storage.
+- Record device model/variant, Android version/build, selected theme and font/display scale.
+**Steps**
+1. Open FORMA Home and select **FORMA AI**. Verify Study appears before Work on one Unified Home screen.
+2. Verify the Study and Work task actions are visibly disabled or marked not configured. Confirm no sample/generated answer is presented as real output.
+3. Open Study context selection. Select the prepared study set and verify only its notes are previewed. Clear the selection and verify the preview is removed.
+4. Open Work context selection and choose the prepared local plain-text file through Android's document picker.
+5. Verify the bounded preview matches the synthetic file. Attempt an unsupported MIME type or connected/cloud document provider if one is available; verify it is rejected with safe feedback.
+6. Return to the AI Home and press Back/Close. Reopen it and verify prior transient Work content is not restored.
+7. Repeat in Light and Dark appearance modes.
+8. Increase Android font/display scale. Verify labels, previews, disclosures and buttons remain readable, reachable and non-overlapping.
+9. Enable TalkBack and navigate the AI Home, context selectors, disclosure and Close action. Verify meaningful labels, logical focus order and accessible disabled-state descriptions.
+10. Rotate the device or trigger the supported configuration change, then background and resume FORMA. Verify no crash and no unexpected persistence of selected context.
+11. If safe and available, repeat Work selection with malformed UTF-8, blank text and content above the documented byte/character limits. Verify safe rejection.
+12. Verify the AI Home and context selection do not require network access. Do not use private documents or personal text.
+**Expected**
+- AI Home is a single screen with Study before Work and predictable Back/Close behavior.
+- Study context comes only from an explicitly selected saved Study Studio set.
+- Work context comes only from an explicitly selected supported local `text/plain` provider; content is read with strict UTF-8 and documented size limits.
+- Unsupported providers, MIME types, malformed/blank/oversized content and storage failures fail closed.
+- Selected content is transient in-memory context only; it is not persisted in saved state, preferences, drafts, files or logs.
+- Generation remains honestly unconfigured. No mock output, cloud fallback, network request or model download occurs.
+- Light/dark theme, font scaling, TalkBack and lifecycle transitions do not hide content or controls.
+**Record**
+- Device/Android build, app commit, theme and font/display scale.
+- Supported and rejected provider behavior.
+- Study/Work selection and transient-state observations.
+- Accessibility, clipping, overlap, crash or lifecycle defects.
+- Redacted screenshots only; never include note or document content.
+**Pass condition:** all applicable expected behavior is observed. Provider-specific scenarios unavailable on a device are Blocked/Not Run, not Pass. Emulator results do not replace physical-device acceptance.
+
+### ATP-024 — Isolated local llama.cpp runtime on Galaxy A07
+
+**Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
+
+**Current test build:** PR #93 exact current-main-integrated head `06182162d97a342bf4c7af2b3ffb9c290ac846af`; exact-head Android CI [run #2000](https://github.com/sudo-love-me/FORMA/actions/runs/53139075979) passed. Download the `forma-debug-apk` artifact, ID `18401482452`, and extract `prototype-android-debug.apk` from the ZIP (not the separate `app-debug.apk`). Artifact expires 15 January 2027. Debug build only; not production-signed. Previous PR #93 test artifacts are superseded for this current code path.
+
+**Pinned model fixture:** Qwen3 0.6B Q4_K_M, single-file GGUF, pinned Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`. Download URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf. Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. This is a test/evaluation fixture, not a production model recommendation.
+
+**Preconditions:** Use a Galaxy A07 with adequate free storage for the ~397 MB model and app-private staging. Close other heavy applications. Record the device's Android version/build, available storage and available memory. Do not use private documents or sensitive prompts.
+
+1. Download the `forma-debug-apk` artifact from the exact successful CI run recorded in the PR, extract the APK and install it. If Android reports an update/signature conflict, do not bypass it; report the exact message. This is a debug test build and may require uninstalling a differently signed prototype build, which removes that prototype's app data.
+2. Download the pinned GGUF from the URL above. Keep it as a local file and do not load it yet.
+3. Open the prototype app and explicitly import the downloaded GGUF through the system file picker. Confirm metadata review shows the expected Qwen3 0.6B model identity. Compare the SHA-256 displayed by FORMA with the expected digest above; do not load the model if they differ.
+4. Tap **Load model into memory**. Wait until the loading progress indicator appears. The cancellation control must change to **Cancel model loading** and become enabled. Tap it once. Confirm the app reports that loading was cancelled safely, the model is not shown as loaded, and **Load model into memory** becomes available again. Record cancellation latency. If **Cancel model loading** remains greyed out, do not keep tapping or proceed with this cancellation case; record Fail and report the screen state.
+5. Retry **Load model into memory** once. Confirm the runtime can load the same model after cancellation. Record the successful cold-load duration and any memory-preflight rejection. Do not force bypass memory checks.
+6. After the model is loaded and the prompt field is enabled, type the exact text `Reply with READY.` into the prompt field and tap **Generate offline response**. This is an ordinary test prompt, not a command. Confirm a visible user-facing answer appears and no internal `<think>` reasoning text is displayed. Record time to first visible output and total generation duration.
+7. Ask: `What is today's date and local time?` Confirm the app answers directly from Android's device-local clock and reports that model inference was not needed. Record the device date/time and the displayed answer. If they differ, mark Fail; do not correct the device clock during the test.
+8. Generate a second short synthetic prompt. Confirm the model remains responsive and no previous answer is accidentally presented as the new answer.
+9. Start a longer synthetic generation and press Cancel. Confirm cancellation returns control promptly, no stale output appears, the prompt field becomes unavailable while the model is unloaded, and the Load model button becomes available.
+10. Press Load model into memory again. If preflight rejects the load, record the displayed available/required memory values, close other heavy apps or wait for Android to reclaim memory, and retry once. Do not bypass memory checks or repeatedly retry if the device becomes unstable.
+11. After a successful reload, generate `Reply with READY.` again. Confirm recovery after cancellation.
+12. Press **Unload model from memory**. Confirm the prompt and output are cleared, generation is disabled, and the model can be loaded again without re-importing.
+13. Press **Switch model**, select a second valid single-file GGUF fixture if one is available and approved for this evaluation, and confirm the old model is unloaded before the newly selected model can be loaded. If no second fixture is available, record this step as Blocked — no approved second fixture; do not download an unreviewed model.
+14. If the app rejects the model, generation produces no visible answer, only internal reasoning appears, the device becomes unstable, or the app crashes/restarts, stop testing and report the exact screen/message. Do not repeatedly retry a failure that causes memory pressure or overheating.
+
+**Record:** Device model/variant, Android build/API level, app commit, model SHA-256, available storage/memory before load, cold load time, time to first visible output, total generation time, cancellation latency, available/required memory after cancellation, reload result, unload result, switch-model result, device-clock accuracy, thermal behaviour, and exact outcome. Screenshots must not contain private content. Never include raw logs containing prompts or paths.
+
+**Expected:** The pinned test model loads only after live memory preflight; cancellation during model loading returns the runtime to a reloadable state without retaining a partial native session; recognized current date/time requests are answered deterministically from the device-local clock; synthetic prompts produce visible user-facing output without internal reasoning; generation cancellation, reload, unload and supported model switching are safe. A successful emulator run does not substitute for this physical-device test.
+
+**Status:** Not Run — founder physical-device acceptance required.

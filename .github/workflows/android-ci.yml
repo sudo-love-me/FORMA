@@ -43,7 +43,7 @@ jobs:
       - name: Install Android SDK 36
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
@@ -52,14 +52,16 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Verify locked dependencies, build, tests, and Android lint
-        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug
+        run: ./gradlew --no-daemon --dependency-verification strict assembleDebug testDebugUnitTest lintDebug :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug
 
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
         with:
           name: forma-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            prototype-android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -302,6 +304,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Install and run real offline llama.cpp inference
+        run: |
+          set -euo pipefail
+          MODEL_FILE="$RUNNER_TEMP/qwen3-0.6b-q4_k_m.gguf"
+          MODEL_URL="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf"
+          MODEL_SHA256="b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 600 "$MODEL_URL" --output "$MODEL_FILE"
+          echo "$MODEL_SHA256  $MODEL_FILE" | sha256sum --check --status
+          test -s "$MODEL_FILE"
+
+          adb install prototype-android/build/outputs/apk/debug/prototype-android-debug.apk
+          # Stream the pinned, checksum-verified test artifact directly into the app's
+          # private files directory. Model bytes are never committed or packaged in the APK.
+          adb exec-in run-as org.forma.prototype.android sh -c 'mkdir -p files/prototype-models && cat > files/prototype-models/qwen3-0.6b-q4_k_m.gguf' < "$MODEL_FILE"
+          adb shell run-as org.forma.prototype.android test -s files/prototype-models/qwen3-0.6b-q4_k_m.gguf
+          adb logcat -c
+          adb shell am start -W -n org.forma.prototype.android/.PrototypeActivity \
+            --es forma.prototype.smoke_model_name qwen3-0.6b-q4_k_m.gguf \
+            --es forma.prototype.smoke_prompt "Reply with READY."
+
+          for attempt in $(seq 1 240); do
+            if adb logcat -d -s FORMA_AI_PROTOTYPE:I | grep -F "Offline inference and lifecycle smoke passed;" >/dev/null; then
+              echo "Pinned Apache-2.0 Qwen3 GGUF completed actual offline inference on the emulator."
+              break
+            fi
+            if adb logcat -d -s FORMA_AI_PROTOTYPE:I | grep -F "Offline inference smoke failed" >/dev/null; then
+              echo "Actual offline inference failed."
+              adb logcat -d -s FORMA_AI_PROTOTYPE:I AndroidRuntime:E
+              exit 1
+            fi
+            if [ "$attempt" -eq 240 ]; then
+              echo "Actual offline inference did not complete within the bounded wait."
+              adb logcat -d -s FORMA_AI_PROTOTYPE:I AndroidRuntime:E
+              exit 1
+            fi
+            sleep 2
+          done
+          if adb logcat -d -s AndroidRuntime:E | grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|No implementation found|Fatal signal"; then
+            echo "Prototype native inference crashed."
+            exit 1
+          fi
+
   dependency-review-prerequisite:
     if: github.event_name == 'pull_request' && (vars.FORMA_DEPENDENCY_GRAPH_ENABLED != 'true' || vars.FORMA_DEPENDENCY_REVIEW_ENABLED != 'true')
     name: Dependency review prerequisite
@@ -339,9 +383,53 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Scan Gradle dependency lockfile
+      - name: Set up JDK for Gradle buildscript resolution
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK for buildscript dependency resolution
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4 (Node 24)
+
+      - name: Accept Android SDK licences and install required NDK
+        run: |
+          set -euo pipefail
+          # Process substitution keeps sdkmanager's successful exit status authoritative;
+          # with pipefail, the producer in "yes | sdkmanager" exits on SIGPIPE after
+          # sdkmanager accepts all licences and can falsely fail the step.
+          sdkmanager --licenses < <(yes)
+          sdkmanager "ndk;29.0.13113456"
+
+      - name: Set up Gradle for buildscript dependency locking
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5 (Node 24)
+
+      - name: Verify the committed Gradle buildscript lockfile against current resolution
+        run: |
+          set -euo pipefail
+          test -s buildscript-gradle.lockfile
+          cp buildscript-gradle.lockfile "$RUNNER_TEMP/buildscript-gradle.lockfile.expected"
+          ./gradlew --no-daemon --write-locks buildEnvironment
+          if ! cmp -s "$RUNNER_TEMP/buildscript-gradle.lockfile.expected" buildscript-gradle.lockfile; then
+            echo "Resolved Gradle buildscript dependencies differ from the committed lockfile." >&2
+            diff -u "$RUNNER_TEMP/buildscript-gradle.lockfile.expected" buildscript-gradle.lockfile || true
+            exit 1
+          fi
+          cat buildscript-gradle.lockfile
+
+      - name: Upload generated Gradle buildscript lockfile for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: forma-buildscript-gradle-lockfile
+          path: buildscript-gradle.lockfile
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Scan app, prototype, and Gradle buildscript lockfiles
         uses: google/osv-scanner-action/osv-scanner-action@b7e784d42d6abb3382061ad6219ec31318d506ec # v2.8.1
         with:
           scan-args: |-
             --lockfile=./app/gradle.lockfile
+            --lockfile=./prototype-android/gradle.lockfile
+            --lockfile=./buildscript-gradle.lockfile
             --format=table

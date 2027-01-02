@@ -70,7 +70,7 @@ The active `Protect main` ruleset (ID `30490710`) has zero required approvals, l
 
 **Required CI status checks are still not configured in the ruleset.** The owner must add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**. Until then, CI is manually checked on the exact PR head and is not an enforced merge gate.
 
-The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. OSV currently scans `app/gradle.lockfile`; plugin/buildscript dependencies outside that lockfile need separate resolved-dependency/SBOM coverage.
+The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. OSV scans `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the source-controlled `buildscript-gradle.lockfile`. Android CI regenerates the root buildscript lockfile from current Gradle resolution and compares it byte-for-byte with the committed file, failing on drift. Exact-head run #1868 passed this verification and all Android/prototype build, test, lint, emulator and offline inference checks. This covers the resolved root buildscript classpath represented by that lockfile; it does not make the skipped GitHub Dependency Review job a pass or establish physical-device acceptance.
 
 ## Product scope and limitations
 

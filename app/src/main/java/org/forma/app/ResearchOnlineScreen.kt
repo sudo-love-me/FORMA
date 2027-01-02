@@ -61,7 +61,7 @@ internal fun ResearchOnlineScreen(
             showQueryConfirmation = true
             statusMessage = null
         } catch (failure: IllegalArgumentException) {
-            statusMessage = "Enter a valid research query."
+            statusMessage = failure.message ?: "Enter a valid research query."
         }
     }
 
@@ -80,7 +80,7 @@ internal fun ResearchOnlineScreen(
             pastedText = ""
             statusMessage = "Source added to this session's inbox."
         } catch (failure: IllegalArgumentException) {
-            statusMessage = "The shared source could not be accepted. Review the source and try again."
+            statusMessage = failure.message ?: "The shared source could not be accepted."
         }
     }
 
@@ -228,7 +228,7 @@ internal fun ResearchOnlineScreen(
                             pendingPreview = draft
                             statusMessage = null
                         } catch (failure: IllegalArgumentException) {
-                            statusMessage = "Enter valid source text."
+                            statusMessage = failure.message ?: "Enter valid source text."
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
