@@ -177,3 +177,13 @@ Update this checklist only with verified evidence. Keep the exact current PR hea
 - The regular app manifest has no INTERNET permission, disables Android Auto Backup and declares a non-exported FileProvider. The optional shared-storage FileProvider mapping is broad by design; the reviewed call site requires All files access, canonicalizes the selected path under shared storage and grants read access only to the selected file.
 - Physical acceptance on Galaxy A07 and A33 remains Not Run.
 - Founder-controlled gates remain: production signing-key custody; Android developer-verification account/registration and any fee; public privacy/support contact; final acceptance of limitations. No release approval is requested.
+
+
+## Dependency and RC.1 evidence review — 2 January 2027
+
+- Android CI [run #2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on PR #100 head `7d41a32fb1d0a40868fa4379349ed485917f8383`. The run passed dependency verification, regular-app debug and unsigned release builds, JVM tests, lint, Python inventory tests, APK checksum generation, SBOM/license report generation, emulator boot, Android instrumentation, app install/launch, offline prototype inference, OSV and the actual Dependency Review job. The conditional prerequisite guard was skipped; it is not the vulnerability review job.
+- The 45 Android instrumentation tests in the run's uploaded XML report completed with 0 failures, 0 errors and 0 skipped tests.
+- The RC.1 dependency inventory contains 297 locked components; 127 are regular-app release-runtime components. 125 runtime components declare licenses in POM metadata. The two runtime entries without POM/embedded metadata were manually verified as Apache-2.0 against upstream source licensing. See `docs/DEPENDENCY_LICENSE_REVIEW.md`.
+- The run's debug APK artifact was independently downloaded and its embedded APK SHA-256 verified. It is debug-signed and valid only for acceptance testing, not production distribution.
+- The PR head advances when this documentation reconciliation is committed. Run #2111 therefore verifies the preceding head only; a fresh exact-head CI pass is required for the final documentation-inclusive candidate.
+- Physical-device acceptance remains Not Run on Galaxy A07/A33. No production signing key, official developer account, package registration, privacy contact or public release exists.
