@@ -2948,7 +2948,15 @@ private fun FormaWorkspace(
                 },
                 onSelectFiles = {
                     filesImportStatus = null
-                    if (ensureFileAccess()) {
+                    if (!safTreeLoaded) {
+                        Toast.makeText(
+                            context,
+                            "FORMA is restoring file access. Try again in a moment.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        // OpenMultipleDocuments grants access to each user-selected document.
+                        // A persistent folder-tree grant is not required for this import flow.
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
