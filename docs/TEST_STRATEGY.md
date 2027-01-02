@@ -90,3 +90,29 @@ See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33
 - Return to the set list and assert the draft is cleared.
 - Save a card successfully and assert the draft clears only after persistence succeeds.
 - Confirm drafts are not written to plaintext preferences, logs or saved-state bundles.
+## Motion and reduced-motion integration coverage
+
+- Verify the shared motion policy is used by Home, Study Studio and other integrated destinations; do not reintroduce screen-local observers.
+- Unit-test motion preference mapping and reduced-motion policy. On device, test enabled/disabled transitions, Android system animation scale, TalkBack, font scaling and configuration changes.
+- Combined PR #100 exact-head run #2044 passed build, JVM tests, lint and emulator instrumentation. Physical OEM acceptance remains outstanding.
+
+## Research Online and FORMA AI Home combined navigation coverage
+
+- The shared resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen) policy is the single source for destination identity and rendering.
+- Test the sequence: AI Home open → accepted Research Online share → Research Online foreground → Back/close → AI Home restored.
+- Test both destinations active, Research Online alone, AI Home alone and neither open. Preserve Research Online → AI Home Back order.
+- Verify Android Sharesheet exposes one canonical plain-text receiver; malformed/oversized payloads remain rejected and unreviewed source text is never passed to inference.
+- Unit tests cover the combined resolver sequence; emulator integration passed in PR #100 run #2044. Chrome Sharesheet and external search chooser acceptance remain physical-device checks.
+
+## Local inference prototype coverage
+
+- Verify bounded staging, metadata limits, symlink/regular-file handling, atomic publication, cancellation before worker start, cancellation after reset, cancellation during native load/generation and cleanup.
+- Confirm inference works with network disabled and that no cloud fallback, credentials, source text or model contents are logged.
+- PR #93 run #2043 and combined PR #100 run #2044 passed real offline inference. Physical import, sustained operation, cancellation/reload, memory, thermal and stability tests remain outstanding.
+
+## FORMA AI Home pilot coverage
+
+- Verify bounded text import rejects malformed, oversized and unsupported content before retaining it.
+- Confirm Study context remains local, transient note text is not persisted, and external search requires explicit user confirmation after disclosure.
+- Verify Back navigation restores the prior destination and activity recreation does not resurrect stale transient content.
+- Emulator and automated coverage passed in PR #100 run #2044; OEM lifecycle, chooser, accessibility and font-scaling checks remain physical-device work.

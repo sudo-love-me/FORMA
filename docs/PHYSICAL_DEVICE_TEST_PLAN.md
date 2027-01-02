@@ -1,5 +1,16 @@
 # FORMA Android Physical-Device Acceptance Plan
 
+## Current combined debug build for pre-device acceptance — 2 January 2027
+
+- **Integration PR:** #100, application-code head 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b.
+- **Exact-head Android CI:** run #2044 passed Android build, JVM tests, lint, prototype-core verification, emulator instrumentation, FORMA install/launch, and real offline llama.cpp inference.
+- **Debug artifact:** forma-debug-apk, artifact ID 18450145919, produced by run #2044. The workflow uploads both app/build/outputs/apk/debug/*.apk and prototype-android/build/outputs/apk/debug/*.apk into this artifact.
+- **Artifact link:** https://github.com/sudo-love-me/FORMA/actions/runs/53258085131
+- Use the FORMA app APK for app scenarios and prototype-android-debug.apk for the isolated local-inference scenario.
+- This is a debug build, not production-signed. Older per-PR artifacts referenced in historical sections are superseded for this combined acceptance pass.
+- **Target devices:** Samsung Galaxy A07 and Samsung Galaxy A33. Emulator success is not physical-device acceptance.
+
+
 **Status:** Proposed test procedure; results are not yet recorded.  
 **Applies to:** Samsung Galaxy A33 and Samsung Galaxy A07.  
 **Purpose:** Provide a repeatable, non-programmer-friendly procedure for checking real-device behavior before accepting Android changes or considering a release.
@@ -505,7 +516,7 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
-## ATP-026 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
+## ATP-038 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
 
 **Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
 
@@ -653,7 +664,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 **Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
 
 **Record:** Device/OS, font scale, network state, exact step, expected/actual result and defect IDs. Mark A07 and A33 separately.
-## ATP-031 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
+## ATP-039 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
 **Purpose:** Verify the AI pilot shell's honest disabled state, bounded local context selection, visual adaptation and transient-data lifecycle. This test does not validate inference quality because generation is not implemented.
 **Preconditions**
 - Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
@@ -689,7 +700,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 - Redacted screenshots only; never include note or document content.
 **Pass condition:** all applicable expected behavior is observed. Provider-specific scenarios unavailable on a device are Blocked/Not Run, not Pass. Emulator results do not replace physical-device acceptance.
 
-### ATP-024 — Isolated local llama.cpp runtime on Galaxy A07
+### ATP-037 — Isolated local llama.cpp runtime on Galaxy A07
 
 **Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
 

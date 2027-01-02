@@ -328,3 +328,28 @@ The founder cancelled Research Online and general web-search integration while d
 - **Debug APK artifact:** `forma-debug-apk`, artifact ID `18401482452`, available until 15 January 2027. Use `prototype-android-debug.apk` for ATP-024, not the separate FORMA app APK. Debug build only; not production-signed.
 - **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain Not Run. Emulator inference is not physical-device acceptance.
 - **Governance:** PR #93 remains open/draft; no production runtime/model selection or production integration is approved.
+## PR #100 — full pre-device integration exact-head verification (2 January 2027)
+
+- **Exact integration head:** 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b on integration/forma-pre-device-2027-01-02.
+- **Android CI:** run #2044 completed successfully on this exact head.
+- **Passed:** locked dependency verification; Android and prototype builds; JVM and prototype-core tests; Android lint; emulator instrumentation; FORMA install/launch; real offline llama.cpp inference; OSV scan; dependency vulnerability review.
+- **Skipped:** optional GitHub Dependency Review prerequisite because repository Dependency Graph / opt-in configuration is unavailable. This is not counted as a pass.
+- **Artifact:** forma-debug-apk, artifact ID 18450145919, retention 14 days. Workflow upload paths include both app/build/outputs/apk/debug/*.apk and prototype-android/build/outputs/apk/debug/*.apk. Debug build only; not production-signed.
+- **Included work:** Guided Study Path (#90), local inference prototype (#93), Motion (#96), Default Output Directory / SAF (#97), FORMA AI Home pilot (#98), and Research Online (#94 already merged into main).
+- **Physical-device status:** Galaxy A07/A33 model import, inference performance, cancellation/reload, memory, thermal, file-provider, accessibility, font-scaling, Sharesheet and external-search chooser acceptance remain Not Run. Emulator success does not establish physical-device acceptance.
+- **Governance:** PR #100 remains open/draft; source PRs #90/#93/#96/#97/#98 and documentation PR #99 remain open/draft. No merge, close or main-branch modification was performed.
+
+## PR #93 — native model-load cancellation exact-head verification (2 January 2027)
+
+- **Exact PR head:** 119966cec40a48fb4abcc8e3e807d5b66df2e747.
+- **Android CI:** run #2043 passed on this exact head.
+- **Passed:** prototype/core regression tests, Android build/lint, emulator instrumentation, install/launch and real offline llama.cpp inference, plus OSV and dependency vulnerability review.
+- **Correction:** native cancellation reset now runs on the serialized worker immediately before model load; a queued cancellation cannot be erased. Cancellation is checked before publishing READY and cancelled native resources are unloaded safely.
+- **Physical-device status:** Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remain Not Run.
+
+## PR #97 — SAF picker grant contract exact-head verification (2 January 2027)
+
+- **Exact PR head:** 8018ddcc575efbd267c0d5dc9765683294d5ba97.
+- **Android CI:** run #2036 passed on this exact head.
+- **Correction:** custom ACTION_OPEN_DOCUMENT_TREE and ACTION_CREATE_DOCUMENT intents request persistable URI grants; tree selection also requests prefix access. Instrumentation assertions cover the contract.
+- **Physical-device status:** SAF provider grant persistence, output-folder navigation, cancellation and revocation acceptance remain Not Run on Galaxy A07/A33.

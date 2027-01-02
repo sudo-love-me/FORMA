@@ -1,6 +1,6 @@
 # FORMA — Current Project Status
 
-**Status date:** 1 January 2027  
+**Status date:** 2 January 2027  
 **Current main commit:** `5698ee5e7cc099a26d50c661311099b81432956f`  
 **Latest main CI:** #1969 — passed on this exact SHA  
 **Project model:** Public Apache-2.0 Android productivity application  
@@ -116,3 +116,13 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - **Tests:** stage order, action metadata, one-step progression, idempotent completion and invalid progress boundaries are covered in `StudyStudioCodecTest`.
 - **Integration:** the branch has been synchronized with current main `5698ee5e7cc099a26d50c661311099b81432956f` using a two-parent merge commit, preserving its original history. The only shared file with the mainline Research Online merge was the physical-device test plan; the mainline ATP-030 Research Online procedure was retained, and the Guided Study build header was updated. The PR remains open and draft.
 - **Not established:** the synchronized merge commit has not yet completed exact-head CI. Physical-device acceptance on Galaxy A33 and A07 remains Not Run. PR #90 also shares Study Studio screens with PR #96; the combined motion-provider integration must be reviewed and tested before merge.
+## Full pre-device integration status — 2 January 2027
+
+- **Main baseline:** 5698ee5e7cc099a26d50c661311099b81432956f; main was not modified during this integration work.
+- **Draft integration PR:** #100, branch integration/forma-pre-device-2027-01-02, application-code head 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b.
+- **Exact-head combined CI:** run #2044 passed Android build, JVM tests, lint, prototype/core verification, emulator instrumentation, app install/launch and real offline llama.cpp inference. OSV scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped by repository configuration; it is not counted as a pass.
+- **Integrated feature work:** PR #90 Guided Study Path, PR #93 isolated local inference prototype, PR #96 Motion, PR #97 Default Output Directory/SAF, and PR #98 FORMA AI Home. PR #94 Research Online Sharesheet is already merged into the main baseline and is included in this combined tree.
+- **Current source PR states:** #90, #93, #96, #97, #98 and documentation PR #99 remain open/draft; PR #100 remains open/draft. PR #94 is merged into the main baseline.
+- **Combined debug artifact:** forma-debug-apk, artifact ID 18450145919, from run #2044. It contains the app debug APK and the prototype debug APK. Debug only; not production-signed.
+- **Physical-device status:** Galaxy A07 and Galaxy A33 acceptance remains Not Run. Remaining acceptance cases are listed in docs/PHYSICAL_DEVICE_TEST_PLAN.md; emulator success is not device evidence.
+- **Product boundary:** local inference remains an isolated prototype; production runtime/model selection and production AI integration are not approved. FORMA AI Home remains a pilot shell with local context and explicit external-search handoff, not a cloud or production generation feature.

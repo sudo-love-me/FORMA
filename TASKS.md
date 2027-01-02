@@ -1,6 +1,6 @@
 # FORMA — Outstanding Work Register
 
-**Status date:** 31 December 2026  
+**Status date:** 2 January 2027  
 **Source of truth:** Current `main`, live PR heads and exact workflow runs.  
 **Maintainer model:** One founder and sole maintainer. No second human reviewer.  
 **Cost constraint:** Zero-spending project phase. No paid services or legal filings are authorized.
@@ -162,16 +162,16 @@ Emulator results are not physical-device evidence.
 
 ### Integration and merge gates
 
-- PR #90/#96 require combined Study-screen review and one integrated CI result. PR #90's `StudyLearningWorkspace` currently owns a separate `rememberStudyMotionEnabled` ContentObserver, while PR #96 adds the shared `FormaMotionProvider`/`rememberFormaMotionEnabled` policy. The combined implementation should consume the shared provider rather than retain duplicate observers, and must verify observer cleanup plus reduced-motion behavior across guided stages and study methods.
-- PR #96/#97 require combined review of their 11 shared motion/SAF files, including MainActivity and save/export lifecycle paths, followed by integrated CI and physical-provider acceptance.
-- PR #94/#98 share Home/MainActivity integration files. PR #94 is the only current branch registering the Research Online ACTION_SEND/text/plain receiver; PR #98 does not register a second receiver. Both PR branches now contain the same pure `FormaPrimaryDestination` resolver and regression tests. The resolver gives Research Online priority over FORMA AI Home and restores AI Home when Research Online closes. Each standalone branch currently supplies only its own destination flag; the combined implementation must pass both live flags to the shared resolver, preserve Research Online → AI Home Back order, and add a combined-tree test for share arrival while AI Home is open. Standalone PR CI does not verify this combined wiring. Chrome page-share and selected-text behavior remain unverified on Galaxy A07/A33; see ATP-030.
-- PR #93 requires exact-head CI for the committed buildscript lockfile drift check plus Galaxy A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance.
+- PR #90/#96 Study and Motion integration is complete in draft PR #100. The combined tree uses the shared FormaMotionProvider/rememberFormaMotionEnabled policy; exact-head CI #2044 passed. Galaxy A07/A33 reduced-motion, TalkBack, font-scale and observer-lifecycle acceptance remains outstanding.
+- PR #96/#97 Motion/SAF integration is complete in draft PR #100; exact-head CI #2044 passed. Physical SAF provider and export lifecycle acceptance remains outstanding.
+- PR #94 Research Online is merged into main; PR #98 FORMA AI Home is integrated in draft PR #100. MainActivity passes both live flags to resolveFormaPrimaryDestination, gives Research Online priority and restores AI Home on Back. FormaPrimaryDestinationTest now covers the combined share-arrival/Back sequence; combined CI #2044 passed. Chrome Sharesheet and external-search chooser acceptance remains unverified on Galaxy A07/A33; see ATP-030 and ATP-038–ATP-039.
+- PR #93 exact-head CI #2043 passed on 119966cec40a48fb4abcc8e3e807d5b66df2e747, including real offline inference and native model-load cancellation regression tests. Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remains outstanding (ATP-037).
 - GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. A skipped prerequisite is not a pass.
 - PR #91 and PR #92 are merged historical work; PR #95 was closed unmerged and replaced by the independent PR #98. No PR may be merged based solely on an individual green workflow while combined integration/device gates remain open.
 
 ### Next planned engineering batch
 
-The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Complete PR #90/#96/#97 integration and acceptance first, then start a fresh Sheets branch from updated `main`. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
+The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. PR #100 now contains the pre-device Study/Motion/SAF/AI integration candidate and exact-head CI #2044 passed. Complete Galaxy A07/A33 physical acceptance before starting a fresh Sheets branch from updated main. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
 
 #### Exact-head CI reconciliation — 1 January 2027
 
@@ -196,3 +196,13 @@ PR #94 has a newer documentation-only task-register follow-up after its last ver
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
 - The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1872 (exact head `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
 - Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
+
+## Full pre-device integration reconciliation — 2 January 2027
+
+- Draft PR #100 combines PR #90 Guided Study Path, PR #93 local inference prototype, PR #96 Motion, PR #97 Default Output Directory/SAF and PR #98 FORMA AI Home. PR #94 Research Online is already merged into the main baseline.
+- **Exact integration head:** 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b; **Android CI run #2044 passed**. Build, JVM/prototype tests, lint, emulator instrumentation, install/launch, real offline inference, OSV and dependency vulnerability review passed. Dependency Review prerequisite is skipped, not passed.
+- **PR #93 exact head:** 119966cec40a48fb4abcc8e3e807d5b66df2e747; run #2043 passed, including the native model-load cancellation regression and real offline inference.
+- **PR #97 exact head:** 8018ddcc575efbd267c0d5dc9765683294d5ba97; run #2036 passed, including SAF persistable grant contract tests.
+- **Combined debug artifact:** forma-debug-apk, artifact ID 18450145919, from run #2044. It contains the FORMA app debug APK and prototype debug APK. Debug only; not production-signed.
+- **Remaining:** physical acceptance on Galaxy A07 and A33, including SAF provider/grant lifecycle (ATP-024–ATP-029, ATP-036), Study/motion/accessibility (ATP-021, ATP-034–ATP-035), local inference (ATP-037), Research Online (ATP-030), and FORMA AI Home/external search (ATP-038–ATP-039).
+- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged in main. Main remains unchanged by this integration work. Production local-AI runtime/model selection remains unapproved.
