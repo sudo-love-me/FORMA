@@ -24,6 +24,22 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ScanTempFileCryptoInstrumentedTest {
     @Test
+    fun hardwareCapabilityProbeDoesNotLeaveKeystoreAliasBehind() {
+        val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        assertFalse(
+            "Capability probe alias must not exist before the probe.",
+            keyStore.containsAlias(RecentDocumentCrypto.HARDWARE_BACKED_PROBE_KEY_ALIAS)
+        )
+
+        RecentDocumentCrypto.isHardwareBackedKeyAvailable()
+
+        assertFalse(
+            "Capability probe must remove its temporary Keystore alias.",
+            keyStore.containsAlias(RecentDocumentCrypto.HARDWARE_BACKED_PROBE_KEY_ALIAS)
+        )
+    }
+
+    @Test
     fun encryptedTemporaryFileRoundTripsAndAuthenticatesPurposeAndContent() {
         assumeTrue("This test requires hardware-backed Android Keystore support.", RecentDocumentCrypto.isHardwareBackedKeyAvailable())
         val context = InstrumentationRegistry.getInstrumentation().targetContext
