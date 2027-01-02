@@ -404,7 +404,7 @@ class DraftStoreFailureInstrumentedTest {
 
             override fun putStringSet(
                 key: String,
-                values: Set<String>?
+                values: MutableSet<String>?
             ): SharedPreferences.Editor {
                 delegate.putStringSet(key, values)
                 return this
