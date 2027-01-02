@@ -234,3 +234,16 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [ ] Pass final exact-head CI for the documentation/build-metadata/SBOM batch.
 - [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
 - [ ] Resolve production signing-key custody, Android developer-verification registration/fee, public privacy contact and final release notes before public publication.
+
+
+## RC.1 supply-chain review — 2 January 2027
+
+- [x] Generate CycloneDX 1.6 component inventory and license report in Android CI.
+- [x] Inspect exact-head run #2111 artifacts and independently verify the APK checksum and GitHub artifact ZIP digests.
+- [x] Inspect the Android instrumentation report: 45 tests, 0 failures, 0 errors, 0 skipped.
+- [x] Manually verify the two regular-app runtime dependencies whose license metadata was unresolved by the generator; evidence is recorded in `docs/DEPENDENCY_LICENSE_REVIEW.md`.
+- [x] Refresh official Android developer-verification guidance, including the limited 50-device/no-fee path and Philippines identity-document requirements.
+- [ ] Pass CI on the final documentation-inclusive PR #100 head after this documentation batch.
+- [ ] Inspect the new exact-head SBOM/APK artifacts and confirm their run metadata matches the live PR head.
+- [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
+- [ ] Resolve founder-owned production signing custody, developer registration/distribution path, public privacy contact and final release notes before public publication.
