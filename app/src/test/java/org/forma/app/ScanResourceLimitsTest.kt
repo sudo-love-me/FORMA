@@ -1,5 +1,6 @@
 package org.forma.app
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -11,6 +12,37 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ScanResourceLimitsTest {
+    @Test
+    fun boundedInputStreamAcceptsExactlyTheConfiguredLimit() {
+        val input = BoundedInputStream(ByteArrayInputStream(byteArrayOf(1, 2, 3)), 3L)
+        assertArrayEquals(byteArrayOf(1, 2, 3), input.readBytes())
+        assertEquals(-1, input.read())
+    }
+
+    @Test
+    fun boundedInputStreamRejectsAnExtraByte() {
+        val input = BoundedInputStream(ByteArrayInputStream(byteArrayOf(1, 2, 3)), 2L)
+        assertThrows(IOException::class.java) {
+            input.readBytes()
+        }
+    }
+
+    @Test
+    fun boundedInputStreamCountsSkippedBytesAgainstTheLimit() {
+        val input = BoundedInputStream(ByteArrayInputStream(byteArrayOf(1, 2, 3)), 2L)
+        assertEquals(2L, input.skip(2L))
+        assertThrows(IOException::class.java) {
+            input.read()
+        }
+    }
+
+    @Test
+    fun boundedInputStreamRejectsNegativeOrZeroLimits() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BoundedInputStream(ByteArrayInputStream(byteArrayOf(1)), 0L)
+        }
+    }
+
     @Test
     fun aggregatePixelBudgetAcceptsExactBoundaryAndRejectsOverflow() {
         assertTrue(isWithinScanPixelBudget(23_999_999L, 1L))

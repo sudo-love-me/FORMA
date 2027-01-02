@@ -180,8 +180,10 @@ internal fun ImageToPdfScreen(
                             RecentDocumentCrypto.openDecryptedInputStream(source, IMAGE_PDF_CRYPTO_PURPOSE, IMAGE_PDF_MAX_OUTPUT_BYTES).buffered().use { input ->
                                 val buffer = ByteArray(32 * 1024)
                                 while (true) {
+                                    currentCoroutineContext().ensureActive()
                                     val count = input.read(buffer)
                                     if (count < 0) break
+                                    if (count == 0) continue
                                     target.write(buffer, 0, count)
                                 }
                                 target.flush()
@@ -846,6 +848,7 @@ internal fun createImagePdfFile(
 
     val output = File.createTempFile("forma-image-pdf-", ".pdf.enc", context.cacheDir)
     val document = PdfDocument()
+    var primaryFailure: Throwable? = null
     try {
         items.forEachIndexed { index, item ->
             onProgress(index)
@@ -938,10 +941,29 @@ internal fun createImagePdfFile(
             IMAGE_PDF_MAX_OUTPUT_BYTES
         )
         return output
-    } catch (failure: Exception) {
-        output.delete()
+    } catch (failure: Throwable) {
+        primaryFailure = failure
+        if (output.exists() && !output.delete()) {
+            android.util.Log.w("ImageToPdf", "Failed to remove incomplete encrypted PDF.")
+        }
         throw failure
     } finally {
-        document.close()
+        try {
+            document.close()
+        } catch (closeFailure: Exception) {
+            val originalFailure = primaryFailure
+            if (originalFailure != null) {
+                originalFailure.addSuppressed(closeFailure)
+                android.util.Log.w(
+                    "ImageToPdf",
+                    "PDF document close failed after generation error: " + closeFailure.javaClass.simpleName
+                )
+            } else {
+                if (output.exists() && !output.delete()) {
+                    android.util.Log.w("ImageToPdf", "Failed to remove PDF after document close error.")
+                }
+                throw closeFailure
+            }
+        }
     }
 }
