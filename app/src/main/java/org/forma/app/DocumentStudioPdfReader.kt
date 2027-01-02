@@ -3,7 +3,6 @@ package org.forma.app
 import android.content.Context
 import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -88,6 +87,8 @@ internal fun DocumentStudioPdfReader(
 ) {
     val context = LocalContext.current
     val motionEnabled = rememberFormaMotionEnabled()
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     var documentName by remember(uri) { mutableStateOf("PDF document") }
     var pageIndex by rememberSaveable(uri.toString()) { mutableStateOf(0) }
     var pageCount by remember(uri) { mutableStateOf(0) }
@@ -103,7 +104,7 @@ internal fun DocumentStudioPdfReader(
     val exportScope = rememberCoroutineScope()
 
     val saveLongImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("image/jpeg")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -113,7 +114,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "Long image exported successfully."
                 } catch (failure: Exception) {
-                    "Long image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                    "Long image export failed. ${safeFormaFileError(failure, "Try a smaller PDF.")}"
                 }
             }
         } else {
@@ -122,7 +123,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePageImages = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -132,7 +133,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "Page images exported successfully."
                 } catch (failure: Exception) {
-                    "Page image export failed. ${failure.message ?: "Try a smaller PDF."}"
+                    "Page image export failed. ${safeFormaFileError(failure, "Try a smaller PDF.")}"
                 }
             }
         } else {
@@ -141,7 +142,7 @@ internal fun DocumentStudioPdfReader(
     }
 
     val savePdfCopy = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
+        FormaCreateDocumentContract()
     ) { destination ->
         if (destination != null) {
             exportScope.launch {
@@ -151,7 +152,7 @@ internal fun DocumentStudioPdfReader(
                     }
                     "PDF copy exported successfully."
                 } catch (failure: Exception) {
-                    "PDF export failed. ${failure.message ?: "Choose another destination."}"
+                    "PDF export failed. ${safeFormaFileError(failure, "Choose another destination.")}"
                 }
             }
         } else {
@@ -189,7 +190,7 @@ internal fun DocumentStudioPdfReader(
             pageInput = (pageIndex + 1).toString()
         } catch (failure: Exception) {
             pageBitmap = null
-            errorMessage = failure.message ?: "FORMA could not render this PDF page."
+            errorMessage = safeFormaFileError(failure, "FORMA could not render this PDF page.")
             canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
             isLoading = false
@@ -238,27 +239,21 @@ internal fun DocumentStudioPdfReader(
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                saveLongImage.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-long.jpg"
-                                )
+                                launchFormaCreateDocument(saveLongImage, FormaCreateDocumentRequest("image/jpeg", "${documentName.substringBeforeLast('.', documentName)}-long.jpg", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Long Image") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePageImages.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-pages.zip"
-                                )
+                                launchFormaCreateDocument(savePageImages, FormaCreateDocumentRequest("application/zip", "${documentName.substringBeforeLast('.', documentName)}-pages.zip", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export Images by Page") }
                         TextButton(
                             onClick = {
                                 fileToolkitOpen = false
-                                savePdfCopy.launch(
-                                    "${documentName.substringBeforeLast('.', documentName)}-copy.pdf"
-                                )
+                                launchFormaCreateDocument(savePdfCopy, FormaCreateDocumentRequest("application/pdf", "${documentName.substringBeforeLast('.', documentName)}-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export as PDF") }

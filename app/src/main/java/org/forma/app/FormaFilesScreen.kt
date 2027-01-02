@@ -63,6 +63,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -93,6 +96,7 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onImportDocuments: () -> Unit,
+    importStatus: String?,
     hasAllFilesAccess: Boolean,
     onOpenStorageFile: (File) -> Unit,
     onOpenGallery: () -> Unit,
@@ -192,7 +196,7 @@ internal fun FormaFilesScreen(
             storageTruncated = result.second
         } catch (failure: Exception) {
             storageEntries = emptyList()
-            storageError = failure.message ?: "FORMA could not read this folder."
+            storageError = safeFormaFileError(failure, "FORMA could not read this folder.")
         } finally {
             storageLoading = false
         }
@@ -267,6 +271,20 @@ internal fun FormaFilesScreen(
                 Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text("FORMA Files", style = MaterialTheme.typography.headlineLarge)
                 Text("Your files, documents and collections in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (!importStatus.isNullOrBlank()) {
+            item {
+                Text(
+                    importStatus,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
 

@@ -134,6 +134,8 @@ internal fun ImageToPdfScreen(
 ) {
     val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
@@ -156,7 +158,7 @@ internal fun ImageToPdfScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
 
     val saveDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
+        FormaCreateDocumentContract()
     ) { destination: Uri? ->
         val source = pendingPdf
         if (destination == null || source == null) {
@@ -198,7 +200,7 @@ internal fun ImageToPdfScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
-                    saveError = failure.message ?: "The storage provider could not save the PDF."
+                    saveError = safeFormaFileError(failure, "The storage provider could not save the PDF.")
                     status = if (outputWritten) {
                         "PDF was saved, but FORMA could not finish updating its library."
                     } else {
@@ -661,11 +663,11 @@ internal fun ImageToPdfScreen(
                                 }
                                 pendingPdf = outputFile
                                 status = "PDF ready. Choose where to save it."
-                                saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf")
+                                launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                status = failure.message ?: "FORMA could not create the PDF."
+                                status = safeFormaFileError(failure, "FORMA could not create the PDF.")
                             } finally {
                                 busy = false
                             }
@@ -693,7 +695,7 @@ internal fun ImageToPdfScreen(
                 color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (pendingPdf != null && !busy) {
-                OutlinedButton(onClick = { saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf") }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     FormaSvgIcon("save", null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Save PDF again")

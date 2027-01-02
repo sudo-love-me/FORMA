@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,12 +26,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -72,6 +79,8 @@ internal fun ConvertStudioScreen(
 ) {
     val context = LocalContext.current
     val motionEnabled = rememberFormaMotionEnabled()
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
     var output by remember { mutableStateOf<ConvertStudioOutput?>(null) }
@@ -79,42 +88,103 @@ internal fun ConvertStudioScreen(
     var keepPageBreaks by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    // Keep the selected document URI across activity recreation. If Android recreates
+    // the activity while the picker is open or analysis is running, LaunchedEffect
+    // resumes analysis from the still-valid SAF grant instead of dropping the flow.
+    var selectedPdfUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var analysisRequestId by rememberSaveable { mutableStateOf(0) }
+    var passwordPromptOpen by remember { mutableStateOf(false) }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    fun analyseSelectedPdf(uri: Uri, password: String = "") {
+        busy = true
+        status = "Analysing the PDF locally…"
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    analysePdfForWord(context, uri, password)
+                }
+                analysis = result
+                output = null
+                passwordPromptOpen = false
+                passwordInput = ""
+                passwordVisible = false
+                status = if (result.pagesWithText == result.pageCount) {
+                    "Analysis complete. Review the extracted text before creating an output."
+                } else {
+                    "Some pages contain no selectable text. OCR is not included."
+                }
+            } catch (failure: InvalidPasswordException) {
+                selectedPdfUri = uri.toString()
+                passwordInput = ""
+                passwordVisible = false
+                passwordPromptOpen = true
+                status = "This PDF is password-protected. Enter its password to continue."
+                Log.i(CONVERT_STUDIO_LOG_TAG, "Password-protected PDF requires user input.")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w(CONVERT_STUDIO_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
+                status = convertStudioSafeError(failure)
+            } finally {
+                // Clear the Compose-held password input after every attempt, including
+                // provider/parser failures. The immutable String passed to PDFBox cannot
+                // be reliably zeroized on the JVM; do not retain it in UI state.
+                passwordInput = ""
+                passwordVisible = false
+                busy = false
+            }
+        }
+    }
+
+    // The picker callback only records the result. Analysis is driven from saveable
+    // state so it can restart safely after activity/process recreation.
+    LaunchedEffect(selectedPdfUri, analysis == null, analysisRequestId) {
+        val uriString = selectedPdfUri
+        if (uriString != null && analysis == null && !passwordPromptOpen) {
+            val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+            if (uri == null) {
+                status = "The selected PDF reference is invalid. Choose the file again."
+                selectedPdfUri = null
+            } else {
+                analyseSelectedPdf(uri)
+            }
+        }
+    }
 
     val openPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) {
             status = "No PDF selected. Your files have not been changed."
         } else {
-            busy = true
-            status = "Analysing the PDF locally…"
-            scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) { analysePdfForWord(context, uri) }
-                    analysis = result
-                    output = null
-                    status = if (result.pagesWithText == result.pageCount) {
-                        "Analysis complete. Review the extracted text before creating an output."
-                    } else {
-                        "Some pages contain no selectable text. OCR is not included."
-                    }
-                } catch (failure: InvalidPasswordException) {
-                    status = "This PDF is encrypted. Password-protected PDF support is not currently verified on this device."
-                    Log.i(CONVERT_STUDIO_LOG_TAG, "Encrypted PDF analysis is unsupported by the current runtime.")
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    Log.w(CONVERT_STUDIO_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
-                    status = convertStudioSafeError(failure)
-                } finally {
-                    busy = false
-                }
+            // ACTION_OPEN_DOCUMENT grants a persistable, document-scoped read permission.
+            // Retain only read access so analysis can resume after activity/process recreation.
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (failure: SecurityException) {
+                Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider did not allow a persistent read grant.")
+            } catch (failure: IllegalArgumentException) {
+                Log.w(CONVERT_STUDIO_LOG_TAG, "Selected PDF provider returned an invalid permission grant.")
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FormaConvert", "Persist selected PDF grant", failure)
+                // Continue with the temporary picker grant for this analysis session.
             }
+            analysis = null
+            output = null
+            selectedPdfUri = uri.toString()
+            analysisRequestId++
+            passwordInput = ""
+            passwordVisible = false
         }
     }
 
-    val saveWord = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DOCX_MIME)) { destination ->
+    val saveWord = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
     }
-    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination ->
+    val saveText = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         saveConvertStudioOutput(context, scope, destination, output, { busy = it }, { status = it }, onSaved) { output = null }
     }
 
@@ -172,7 +242,26 @@ internal fun ConvertStudioScreen(
             val report = analysis
             ConvertStudioSectionCard(section = "02", title = "SOURCE ANALYSIS", containerColor = MaterialTheme.colorScheme.surface) {
                 if (report == null) {
-                    Text("PENDING · Choose a source PDF to analyse its selectable text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (selectedPdfUri == null) {
+                            "PENDING · Choose a source PDF to analyse its selectable text."
+                        } else {
+                            "ANALYSIS NOT COMPLETE · Check the status message or retry analysis."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (selectedPdfUri != null && !busy && !passwordPromptOpen) {
+                        OutlinedButton(
+                            onClick = {
+                                val uri = runCatching { Uri.parse(selectedPdfUri.orEmpty()) }.getOrNull()
+                                if (uri != null) {
+                                    analysisRequestId++
+                                } else status = "The selected PDF reference is invalid. Choose the file again."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Retry PDF analysis") }
+                    }
                 } else {
                     Text(report.sourceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -236,10 +325,23 @@ internal fun ConvertStudioScreen(
                     Text("PENDING · Generate an output to review its filename, size and save destination.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(readyOutput.fileName, style = MaterialTheme.typography.titleSmall)
-                    Text("\${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
+                    Text("${readyOutput.bytes.size} bytes generated. The original PDF has not been modified.", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
-                        if (readyOutput.mimeType == DOCX_MIME) saveWord.launch(readyOutput.fileName)
-                        else saveText.launch(readyOutput.fileName)
+                        if (readyOutput.mimeType == DOCX_MIME) {
+                            launchFormaCreateDocument(
+                                saveWord,
+                                FormaCreateDocumentRequest(DOCX_MIME, readyOutput.fileName, defaultOutputDirectory),
+                                defaultOutputDirectory,
+                                requestDefaultOutputDirectory
+                            )
+                        } else {
+                            launchFormaCreateDocument(
+                                saveText,
+                                FormaCreateDocumentRequest("text/plain", readyOutput.fileName, defaultOutputDirectory),
+                                defaultOutputDirectory,
+                                requestDefaultOutputDirectory
+                            )
+                        }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Save separate copy") }
                 }
             }
@@ -273,6 +375,71 @@ internal fun ConvertStudioScreen(
             )
         }
     }
+    if (passwordPromptOpen) {
+        AlertDialog(
+            onDismissRequest = {
+                passwordPromptOpen = false
+                selectedPdfUri = null
+                passwordInput = ""
+                passwordVisible = false
+                status = "Password entry cancelled. The original PDF remains unchanged."
+            },
+            title = { Text("Password-protected PDF") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the PDF password to unlock it for local text extraction. The password is used only for this conversion attempt.")
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { value ->
+                            if (value.length <= 1024) passwordInput = value
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("PDF password") },
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) "Hide" else "Show")
+                            }
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = passwordInput.isNotEmpty() && !busy,
+                    onClick = {
+                        val uri = selectedPdfUri?.let { value ->
+                            runCatching { Uri.parse(value) }.getOrNull()
+                        }
+                        val enteredPassword = passwordInput
+                        passwordVisible = false
+                        if (uri != null) analyseSelectedPdf(uri, enteredPassword)
+                        else {
+                            passwordPromptOpen = false
+                            status = "The selected PDF reference is invalid. Choose the file again."
+                        }
+                    }
+                ) { Text("Unlock PDF") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        passwordPromptOpen = false
+                        selectedPdfUri = null
+                        passwordInput = ""
+                        passwordVisible = false
+                        status = "Password entry cancelled. The original PDF remains unchanged."
+                    }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
 }
 
 @Composable
@@ -424,19 +591,5 @@ internal fun saveAndVerifyConvertStudioOutput(context: Context, destination: Uri
     }
 }
 
-private fun convertStudioSafeError(failure: Exception): String {
-    val message = failure.message.orEmpty()
-    return when {
-        failure is SecurityException ->
-            "FORMA could not access this PDF. Choose it again and grant access."
-        message.contains("No selectable text", ignoreCase = true) ->
-            "No selectable text was found. This may be a scanned PDF; OCR is not included."
-        message.contains("15 MB", ignoreCase = true) ||
-            message.contains("500 pages", ignoreCase = true) ||
-            message.contains("2-million-character", ignoreCase = true) ||
-            message.contains("10 MB", ignoreCase = true) ->
-            message
-        else ->
-            "FORMA could not safely process this PDF. Check that it is a valid, readable PDF and try again."
-    }
-}
+private fun convertStudioSafeError(failure: Exception): String =
+    pdfToWordSafeError(failure)

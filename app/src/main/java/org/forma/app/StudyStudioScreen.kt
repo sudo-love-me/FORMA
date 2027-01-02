@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.animation.togetherWith
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -389,7 +393,11 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Close") }
+                OutlinedButton(
+                    onClick = onClose,
+                    enabled = !isBusy,
+                    modifier = Modifier.semantics { contentDescription = "Back from Study Studio" }
+                ) { Text("← Back") }
             }
             Text(
                 "Manual study sets and flashcards only. No AI generation, account, upload or network processing.",
@@ -422,6 +430,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 ) { targetSetId ->
                     val displayedSet = sets.firstOrNull { it.id == targetSetId }
                     if (displayedSet == null) {
+                        GuidedStudyPathOverview(hasStudySets = sets.isNotEmpty())
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -474,7 +483,16 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("New study set name") },
-                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") }
+                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    )
                 )
                 Button(
                     enabled = !isBusy && newSetTitle.trim().isNotEmpty() && sets.size < StudySetValidator.MAX_SETS,
@@ -534,6 +552,14 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     label = "study-set-detail-title"
                 ) { title ->
                     Text(title, style = MaterialTheme.typography.titleLarge)
+                }
+                if (storageAvailable) {
+                    StudyLearningWorkspace(
+                        selectedSet = selectedSet,
+                        allSets = sets,
+                        isBusy = isBusy,
+                        onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
+                    )
                 }
                 Text("Study notes", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
@@ -670,14 +696,6 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     }
                 }
             }
-            if (selectedSet != null && storageAvailable) {
-                StudyLearningWorkspace(
-                    selectedSet = selectedSet,
-                    allSets = sets,
-                    isBusy = isBusy,
-                    onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
-                )
-            }
             if (storageAvailable) {
                 errorMessage?.let {
                     Text(
@@ -704,3 +722,77 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun GuidedStudyPathOverview(hasStudySets: Boolean) {
+    val stages = StudyPathStage.values()
+
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription =
+                "Guided study path. Six stages: prepare, learn, recall, practise, reflect and retain. " +
+                    if (hasStudySets) "Choose a study set below to begin." else "Create a study set below to begin."
+        },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "GUIDED STUDY PATH",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    "A clear route to lasting recall",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    "Follow six connected stages built around active recall, deliberate practice and spaced repetition.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            stages.forEach { stage ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            stage.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            stage.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Text(
+                if (hasStudySets) {
+                    "Choose a study set below to open its interactive path and track this session."
+                } else {
+                    "Create your first study set below to begin. Your study material stays encrypted on this device."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+

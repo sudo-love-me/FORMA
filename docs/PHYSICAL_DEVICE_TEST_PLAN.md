@@ -6,7 +6,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**PR #97 build rule:** For each physical test, install only the debug APK artifact from the latest successful Android CI run on the exact current PR head. Verify and record the APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
@@ -505,35 +505,6 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
-### ATP-033 — Files Grid and Study Studio compact visual layout
-
-**Traceability:** FRM-003, FRM-004, FRM-040
-
-1. On each device, open FORMA Files and switch the Recent/Library files view to Grid.
-2. Use at least six disposable files with long names, mixed extensions, and names containing spaces. Inspect every card at normal font size.
-3. Increase Android font size and display size, then inspect the same grid without changing orientation.
-4. Switch repeatedly between Grid and List and verify that names, icons, and actions remain legible and reachable.
-5. Open Study Studio, create a test study set with a long title and multiline notes, then inspect the library, selected-set editor, flashcard controls, and each learning method.
-6. Repeat in landscape if the device and build permit it. Capture redacted screenshots of any overlap, clipping, horizontal overflow, collapsed text, or inaccessible control.
-
-**Expected:** Grid filenames occupy the available card width below the icon/action row and remain readable with a two-line ellipsis at most. Study Studio headings, fields, method selectors, flashcard actions, and status messages do not overlap or become clipped. No control is hidden behind the system bars or keyboard.
-
-**Record:** Device, Android version, display/font scale, orientation, longest test filename, affected screen/control, and redacted screenshot evidence.
-
-### ATP-032 — Study Studio flashcard draft isolation
-
-**Traceability:** FRM-003, FRM-004, FRM-040
-
-1. Open Study Studio and create two disposable study sets, **Set A** and **Set B**.
-2. Open Set A and enter a distinctive unsaved question and answer. Do not add the flashcard.
-3. Return to the study-set list and open Set B.
-4. Confirm both flashcard fields are empty. Enter a different question and answer, then add the flashcard.
-5. Return to Set A and confirm its flashcard draft fields are empty; add a separate test card if desired.
-6. Switch repeatedly between the sets and confirm unsaved text from one set never appears in another.
-
-**Expected:** Unsaved flashcard question/answer drafts are scoped to the selected study set and cleared when changing sets or leaving the detail view. Saved flashcards remain in the set where they were created. No draft text is written to another set accidentally.
-
-**Record:** Device, Android version, app commit, result, and any unexpected draft carry-over. Use synthetic study content only.
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
@@ -560,6 +531,45 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
 
 
+## Default output directory — Galaxy A07 and A33
+
+| ID | Test | Steps | Expected result |
+|---|---|---|---|
+| ATP-024 | Optional first-export folder setup | Open Files and browse without opening a file or export action. Then invoke a generated-file export (for example PDF-to-Word). Choose a folder in the optional prompt; repeat with Not now and with cancelling the folder picker. | Ordinary Files navigation shows no permission or output-folder prompt. Choosing a folder resumes the same export automatically in Android's create-document picker. Not now/cancel resumes the same export in the normal save picker without a second tap. No broad storage permission is requested. |
+| ATP-025 | Select and persist folder | From the first-export prompt or Settings → Permissions & Privacy, choose a test folder through Android's SAF picker. Complete the export, then close/reopen FORMA and export another test file. | Folder selection persists with a scoped read/write grant; supported save dialogs start in the selected folder; the user confirms each filename and save. |
+| ATP-026 | Default location for output | Save a text note, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, converted document, edited PDF, signed PDF, signature PNG, PDF Reader export and backup. Also open Backup Restore and select its restore destination. | Supported Android save dialogs and the restore destination picker open at the chosen folder when the provider honours EXTRA_INITIAL_URI. Filename remains editable; user confirms each save. Cancellation preserves source/editor state. |
+| ATP-027 | Change and clear | Change the folder in Settings, save a test copy, then clear the default folder and start another export. | New folder is used after change. After clear, normal Android save picker is used. Existing files are not moved. |
+| ATP-028 | Cleared or unavailable grant | Clear the default folder in FORMA Settings and export a test copy. If the Android/provider UI exposes a safe way to revoke or make the test folder unavailable, repeat without clearing app data. | FORMA does not pass an unverified initial URI; normal save picker remains usable; no crash or loss of source/editor state. |
+| ATP-029 | Shared SAF tree grant | Select the same tree for the default output folder and the in-app read-only SAF browser. Add recent-file/collection references, then change/remove the browser selection and clear/replace the default folder. | Browser and recent-file/collection features retain read access. Write access is retained only while the default output setting references the tree, then downgraded to read-only while other references remain; the full grant is released only when no references remain. |
+
+Record device model, Android build, provider/package, app commit, exact output type and result. Use synthetic files only; do not include folder URI, filenames or document contents in logs/screenshots.
+
+
+### ATP-036 — Default FORMA Output Directory and SAF grant lifecycle
+
+**Purpose:** Verify user-selected default output folder persistence, export routing, permission revocation/recovery and source preservation.
+
+**Test build:** PR #97 exact application-code head `2733f063c7e6227ce7481d7378e3194ad6f294a4`; Android CI [run #2005 attempt 2](https://github.com/sudo-love-me/FORMA/actions/runs/53140113383/attempts/2) passed. Download `forma-debug-apk` artifact ID `18402640063` (expires 15 January 2027). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Test at least the Android DocumentsUI local provider; record provider and OS/One UI version.
+
+**Steps:**
+1. Open FORMA Settings and choose Default Output Directory. Select a local writable folder through Android's SAF folder picker and grant access.
+2. Confirm the setting shows a safe folder label, not a raw URI. Force-stop/reopen FORMA and confirm the selection remains available.
+3. Export representative DOCX, PDF, XLSX, CSV and presentation outputs. Confirm Android's Create Document picker opens in the selected folder where the provider supports an initial URI.
+4. Complete each save, reopen the output and verify content. Confirm success is shown only after the provider write completes; original source files remain unchanged.
+5. On a fresh app profile, start an export and decline/cancel the first default-folder prompt. Confirm the current export continues through the normal Save picker and no default grant is persisted.
+6. Revoke the selected tree permission in Android settings or make the provider unavailable. Start another export; confirm a clear reselect path. Cancel reselect and confirm normal Save picker fallback.
+7. Clear the default folder in Settings. Confirm later exports no longer use the previous initial folder and unrelated recent/browser tree grants remain intact.
+8. Test a read-only or failing provider and low-storage condition. Confirm errors are visible, partial output is not reported as success, and the source remains intact.
+9. Test TalkBack on the setting, prompt, folder picker handoff and clear action. Confirm accessible labels and logical focus.
+10. Repeat offline using a local provider. If a cloud-backed SAF provider is selected, verify that the provider's own transfer/sync behavior is user-initiated and not a silent FORMA fallback.
+
+**Expected:** SAF-only user selection; encrypted app-private URI reference; least-privilege persisted read/write grant; safe revocation recovery; normal Save picker fallback; no source mutation or premature success; no raw URI/document content in logs.
+
+**Record:** Device/OS, provider, folder type, operation, expected/actual result and defect IDs. Mark A07 and A33 separately.
+
+
 ### ATP-034 — Shared motion and reduced-motion behavior
 
 **Purpose:** Verify the app-wide motion provider, immediate interaction behavior when Android animations are disabled, and lifecycle-safe settings observation.
@@ -580,3 +590,28 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Expected:** No motion when platform animation settings disable it; no action is blocked by animation; selection, Back stack, focus and layout remain deterministic; observer is removed when the owning composition is disposed.
 
 **Record:** Device/OS, font scale, animation setting, exact steps, expected/actual result and defects. Mark each device separately; emulator results do not substitute for this test.
+
+### ATP-035 — Guided Study Path and Study Studio compact workflow
+
+**Purpose:** Verify the six-stage guided path, Study Studio interaction, bounded local progress and compact-screen accessibility.
+
+**Test build:** PR #90 exact application-code head `8ed0c2e2103401b3055b9821b59f9515a3c30828`; [Android CI #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed. Download `forma-debug-apk` artifact ID `18403295604` (expires 15 January 2027). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Record OS/One UI version and font scale.
+
+**Steps:**
+1. Open Study Studio and enter Guided Study Path. Confirm all six stages are visible, ordered and readable without horizontal clipping.
+2. Select each stage in turn. Confirm the active stage and progress indicator update, and Back returns to the expected Study Studio destination.
+3. Use Prepare and Understand with a local study set. Confirm the source set remains unchanged.
+4. Use Practice and Recall. Confirm prompts and answer controls remain responsive and invalid/empty answers do not advance progress.
+5. Use Review on due cards. Grade known/unknown answers and confirm scheduling changes are bounded and persisted only through the existing encrypted Study Studio store.
+6. Use Retain when due cards exist and verify the empty state when none are due.
+7. Start, pause, resume and finish the focus timer. Background/resume and rotate; confirm no duplicate timer or stale countdown.
+8. Open Study Set A, type an unsaved flashcard question and answer, then return to the set list and open Study Set B. Confirm both draft fields are empty and no text from A appears in B. Return to A and confirm the abandoned draft is not restored. Repeat by selecting All study sets before opening B.
+9. Set font scale to 1.3x and 1.5x. Verify full-width stage rows remain readable and controls do not overlap.
+10. Enable TalkBack and traverse the six stages and study controls. Verify accessible names, logical focus and touch targets.
+11. Disable network and repeat the workflow; no account/network dependency or document upload should occur.
+
+**Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
+
+**Record:** Device/OS, font scale, network state, exact step, expected/actual result and defect IDs. Mark A07 and A33 separately.

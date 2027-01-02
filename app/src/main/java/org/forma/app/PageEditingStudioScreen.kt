@@ -142,6 +142,8 @@ internal fun PageEditingStudioScreen(
 ) {
     val context = LocalContext.current
     val motionEnabled = rememberFormaMotionEnabled()
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceBytes by remember { mutableStateOf<ByteArray?>(null) }
     var sourceName by remember { mutableStateOf("FORMA-edited.pdf") }
@@ -224,7 +226,7 @@ internal fun PageEditingStudioScreen(
         }
     }
 
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination ->
+    val savePdf = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { destination ->
         val bytes = pendingOutput
         if (destination == null || bytes == null) {
             if (destination == null) status = "Save cancelled. The source PDF remains unchanged."
@@ -513,7 +515,7 @@ internal fun PageEditingStudioScreen(
                                     val validatedText = try {
                                         validatePageEditingAnnotation(annotation)
                                     } catch (failure: IllegalArgumentException) {
-                                        status = failure.message ?: "Enter valid note text."
+                                        status = "Enter valid note text."
                                         null
                                     }
                                     if (validatedText != null) {
@@ -575,7 +577,7 @@ internal fun PageEditingStudioScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(onClick = { savePdf.launch(pageEditingOutputName(sourceName)) }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", pageEditingOutputName(sourceName), defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Export edited PDF")
                             }
                         }
@@ -974,18 +976,8 @@ private fun queryPageEditingDisplayName(context: Context, uri: Uri): String {
     return name.take(255)
 }
 
-private fun pageEditingSafeError(failure: Exception): String {
-    val message = failure.message.orEmpty()
-    return when {
-        failure is SecurityException ->
-            "FORMA could not access this PDF. Choose it again and grant access."
-        message.contains("25 MB", ignoreCase = true) ||
-            message.contains("50 MB", ignoreCase = true) ||
-            message.contains("10,000-page", ignoreCase = true) ||
-            message.contains("valid PDF header", ignoreCase = true) ||
-            message.contains("too small", ignoreCase = true) ->
-            message
-        else ->
-            "FORMA could not safely edit this PDF. Check that it is a valid, readable PDF and try again."
-    }
-}
+private fun pageEditingSafeError(failure: Exception): String =
+    safeFormaFileError(
+        failure,
+        "FORMA could not safely edit this PDF. Check that it is a valid, readable PDF and try again."
+    )

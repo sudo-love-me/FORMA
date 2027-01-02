@@ -1,6 +1,25 @@
-# FORMA — Verification Log
 
-This log distinguishes exact commit verification from historical runs. A queued, skipped or unrun job is never recorded as a pass.
+
+## PR #97 — Android instrumentation contract correction (2 January 2027)
+
+- **Failed exact-head run:** [Android CI #2025](https://github.com/sudo-love-me/FORMA/actions/runs/53246277315), run ID `53246277315`, on commit `abe0214adfbda49ce1121a31f9372566c87d90f9`.
+- **Failing test:** `DefaultOutputDirectoryContractTest.fileImportUsesAndroidSafDocumentPickerWithoutFolderTreeContract`, assertion at line 24. The test expected `CATEGORY_OPENABLE` on AndroidX `OpenMultipleDocuments`; the contract does not guarantee that category. The correct assertions are `ACTION_OPEN_DOCUMENT`, `EXTRA_ALLOW_MULTIPLE=true`, and requested MIME type.
+- **Fix:** commit `69a5a979ba098d2017b5cfb9198244d45c1fda83` updates only the instrumentation contract assertion. The production SAF implementation is unchanged.
+- **Successful exact-head verification:** [Android CI #2026](https://github.com/sudo-love-me/FORMA/actions/runs/53247480649) passed on `69a5a979ba098d2017b5cfb9198244d45c1fda83`.
+- **Passed:** strict dependency verification, Android build, JVM tests, Android lint, emulator boot, instrumentation tests, install/launch smoke, OSV scan and dependency vulnerability review.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled. This is not a pass.
+- **Physical-device status:** ATP-024–ATP-029 remain Not Run on Galaxy A07/A33. Emulator CI does not establish SAF provider behavior on physical devices.
+- **Integration/governance:** PR #96/#97 combined-tree verification and required status-check ruleset configuration remain outstanding. PR #97 remains open and draft; `main` remains unchanged.
+
+
+## PR #97 — SAF grant flags and cancellation propagation follow-up (2 January 2027)
+
+- **Previous exact-head CI:** Android CI [run #2032](https://github.com/sudo-love-me/FORMA/actions/runs/53255444598) passed on `17b6199d8dd8688808e1532aa8076be482ac64ba`. Android build, JVM tests, lint, instrumentation, emulator install/launch smoke, OSV and dependency vulnerability review passed. The separate Dependency Review prerequisite guard was skipped by condition.
+- **SAF correction:** custom `ACTION_OPEN_DOCUMENT_TREE` and `ACTION_CREATE_DOCUMENT` intents request persistable URI grant flags; the directory picker also requests prefix access. Instrumentation assertions cover those contracts.
+- **Follow-up code review:** found that broad `catch (Exception)` handlers could swallow coroutine cancellation during file workflows. Added cancellation rethrow to the 27 handlers in `MainActivity.kt`, plus a shared helper and JVM regression tests.
+- **Current head:** `1201aaaec6c0a2ff1f9023ddfd9feaae6e8a6ed3`. A new exact-head Android CI run is required; run #2032 verifies the prior SAF-only commit, not this cancellation correction.
+- **Outstanding:** combined-tree verification across PR #90/#96/#97 and physical-device acceptance on Galaxy A07/A33. PR remains open and draft; `main` is unchanged.
+
 
 ## Current main — passed
 
@@ -19,12 +38,6 @@ This log distinguishes exact commit verification from historical runs. A queued,
 - **Workflow:** [Android CI run #1196](https://github.com/sudo-love-me/FORMA/actions/runs/52100500305)
 - **Commit:** `698ef0b9e808715442c87196963cad96e55ae178` (PR #72 merge)
 - **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch passed. OSV and Dependency Review were skipped on this push; PR #72's exact-head OSV scan passed.
-
-## Previous main — passed
-
-- **Workflow:** [Android CI run #1166](https://github.com/sudo-love-me/FORMA/actions/runs/52098256826), attempt 2.
-- **Commit:** `04cd27204171b345f3191d5664eeca65855d1905` (PR #70 merge).
-- **Result:** dependency verification, Android build, unit tests, lint, emulator boot, instrumentation tests and emulator launch passed. OSV and Dependency Review were skipped on this push; PR #70's exact-head OSV scan passed separately.
 
 ## Merged PR verification
 
@@ -70,7 +83,6 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Physical-device status:** Galaxy A33 — Not Run; Galaxy A07 — Not Run. ATP-021, ATP-022 and ATP-023 are defined in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`.
 - **No physical-device result is inferred from CI.**
 
-
 ## Historical PR #91 — hybrid online research architecture (superseded)
 
 - **Workflow:** [Android CI run #1489](https://github.com/sudo-love-me/FORMA/actions/runs/52646571271)
@@ -80,7 +92,6 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **Scope:** ADR-0011, hybrid research interaction and provider boundaries, threat scenarios THR-023–THR-027, and architecture/security/roadmap reconciliation. No application code, INTERNET permission, provider, credential, network client or runtime dependency was added.
 - **Physical-device status:** no physical-device test was required for this documentation-only PR. Existing AI/runtime physical-device evaluation remains outstanding.
 - **PR state:** open, draft and unmerged; `main` unchanged.
-
 
 ## Draft PR #91 — latest exact-head verification
 
@@ -101,7 +112,6 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **PR state at verification:** open, draft and unmerged; `main` unchanged.
 - **Follow-up:** this Google Programmable Search Element terms/coverage addendum is a subsequent documentation commit and requires its own exact-head CI run; run #1506 does not verify that later commit.
 
-
 ## Historical provider assessment — keyless search options (superseded; no integration)
 
 - **Scope:** desk review of You.com keyless MCP, Firecrawl keyless MCP and LangSearch free plan against zero-spend, mobile secret handling, end-user terms, retention, source attribution and availability.
@@ -109,11 +119,9 @@ Record Android version, app commit, test case, exact result, logs with PII remov
 - **No implementation:** no provider requests, API keys, accounts, Android INTERNET permission, MCP client or network dependency added.
 - **Verification:** this documentation change requires exact-head Android CI; prior runs do not verify it.
 
-
 ## PR #91 — founder scope reconciliation
 
 The founder cancelled Research Online and general web-search integration while directing that the existing YouTube functionality be retained. The PR is being re-scoped to preserve the local-AI architecture, bundled-model decision, runtime evaluation, and the separate YouTube security boundary. The hybrid-research ADR and provider-feasibility document are removed; architecture, roadmap, security and traceability references are reconciled. Historical CI runs above apply only to their recorded earlier commits. The revised head requires a new exact-head Android CI run; no prior run is carried forward as verification of this change.
-
 
 ## PR #91 — isolated You.com MCP synthetic-data POC (2026-12-30)
 
@@ -126,7 +134,6 @@ The founder cancelled Research Online and general web-search integration while d
 - **Known POC limitation:** publication/update-date parsing, source-date freshness evaluation, user-facing citation records, per-request consent UI and local-model synthesis are not implemented by this POC.
 - **PR state at verification:** open, draft and unmerged; `main` unchanged.
 
-
 ## Draft PR #91 — source-authority hardening and exact-head verification (30 December 2026)
 
 - **Current PR head:** `81bc859f41aee13520d3fce789a7cd82a58ae0d5` on `docs/bundled-local-ai-network-architecture`.
@@ -138,7 +145,6 @@ The founder cancelled Research Online and general web-search integration while d
 - **POC limitations:** no publication-date parsing, source freshness scoring, user-facing citation validation, per-request consent UX, local-model synthesis or factuality evaluation.
 - **Provider limitation:** default free-profile retention and end-user contractual obligations remain unresolved; synthetic-only internal evaluation only.
 - **PR state:** open, draft and unmerged; `main` unchanged.
-
 
 ## PR #94 — Research Online bounded Sharesheet receiver exact-head verification (1 January 2027)
 
@@ -170,6 +176,25 @@ The founder cancelled Research Online and general web-search integration while d
 - **Physical-device status:** ATP-030 Chrome page-share, selected-text share, URL-only share, preview/confirm/cancel and lifecycle checks remain Not Run on Galaxy A07/A33. The original failing Chrome Intent payload was not captured, so the compatibility correction is plausible but not proof of the original failure's exact cause.
 - **Governance:** PR #94 remains open and draft. Shared Home/MainActivity integration with PR #98 and physical-device acceptance remain outstanding; `main` is unchanged.
 
+## PR #90 — Guided Study Path and motion-scale correction exact-head verification (1 January 2027)
+
+- **Exact application-code head:** `bea932b4cc6dd8107f13c2c8123c1b793b2d5156`.
+- **Android CI:** [run #2004](https://github.com/sudo-love-me/FORMA/actions/runs/53139889612) passed on this exact head.
+- **Passed:** Android build, unit tests, instrumentation/emulator smoke, lint, OSV and dependency-vulnerability review.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18400644668`, expires 15 January 2027. Debug build only; not production-signed.
+- **Physical acceptance:** Guided path, Study Studio compact layout, TalkBack, motion settings and A07/A33 provider/device behavior remain Not Run on hardware.
+- **Integration:** PR #96 provides the shared motion provider; PR #90 still has a separate local motion observer/policy. Consolidate these when the combined Study tree is integrated.
+
+## PR #90 — integrated Study UX exact-head verification (1 January 2027)
+
+- **Exact application-code head:** `8ed0c2e2103401b3055b9821b59f9515a3c30828`.
+- **Android CI:** [run #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed on this exact head.
+- **Passed:** dependency verification, Android build, unit tests (including shared motion policy and flashcard draft ownership), lint, instrumentation/emulator smoke and security scans.
+- **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled; not a pass.
+- **Debug APK artifact:** `forma-debug-apk`, ID `18403295604`, expires 15 January 2027. Debug build only; not production-signed.
+- **Code-review corrections:** Study mode selector and Guided Study Path stages use full-width layouts; Study uses the shared app motion provider (no local observer); unsaved flashcard drafts are bound to a study-set ID and cleared on set change/exit.
+- **Physical acceptance:** ATP-035 A07/A33 UI, font-scale, TalkBack, timer and draft-isolation tests remain Not Run.
 
 ## PR #96 — mainline-integrated motion system exact-head verification (1 January 2027)
 
