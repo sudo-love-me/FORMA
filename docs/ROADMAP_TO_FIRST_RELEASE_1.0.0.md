@@ -6,6 +6,7 @@
 **Status:** Engineering execution plan; not a release authorization  
 **Repository:** `sudo-love-me/FORMA`  
 **Working PR:** [#100](https://github.com/sudo-love-me/FORMA/pull/100)  
+**Integrated detailed checklist:** [RELEASE_CHECKLIST_1.0.0.md](RELEASE_CHECKLIST_1.0.0.md)  
 **Target:** First public stable Android release, FORMA 1.0.0
 
 > This roadmap sequences engineering, verification, physical validation and release preparation. It does not authorize merging PR #100, changing `main`, creating production signing credentials, spending money, registering a distribution account, tagging, signing or publishing a release. Those actions remain subject to governance and explicit founder approval.
