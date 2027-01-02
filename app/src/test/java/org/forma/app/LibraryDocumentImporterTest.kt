@@ -89,7 +89,8 @@ class LibraryDocumentImporterTest {
 
     @Test
     fun importBatchAndSizeLimitsAreExplicitlyBounded() {
-        assertEquals(50, LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
+        assertEquals(10, LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
         assertEquals(250L * 1024L * 1024L, LibraryDocumentImporter.MAX_DOCUMENT_BYTES)
+        assertEquals(500L * 1024L * 1024L, LibraryDocumentImporter.MAX_BATCH_BYTES)
     }
 }
