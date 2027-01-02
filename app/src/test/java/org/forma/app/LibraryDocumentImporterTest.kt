@@ -92,5 +92,6 @@ class LibraryDocumentImporterTest {
         assertEquals(10, LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
         assertEquals(250L * 1024L * 1024L, LibraryDocumentImporter.MAX_DOCUMENT_BYTES)
         assertEquals(500L * 1024L * 1024L, LibraryDocumentImporter.MAX_BATCH_BYTES)
+        assertEquals(30L * 1_000L, LibraryDocumentImporter.METADATA_QUERY_TIMEOUT_MILLIS)
     }
 }
