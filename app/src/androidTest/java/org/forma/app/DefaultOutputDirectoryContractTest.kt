@@ -21,7 +21,7 @@ class DefaultOutputDirectoryContractTest {
             .createIntent(context, arrayOf("*/*"))
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
-        assertTrue(intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true)
+        assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
         assertEquals("*/*", intent.type)
     }
 
