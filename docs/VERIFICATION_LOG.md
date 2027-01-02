@@ -385,3 +385,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, expires 16 January 2027. ZIP SHA-256 `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. `app-debug.apk` SHA-256 `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`. `prototype-android-debug.apk` SHA-256 `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`.
 - **Release distinction:** the release variant was compiled and linted unsigned. No production signing key, production signature or release artifact was created.
 - **Physical-device status:** Galaxy A07/A33 acceptance remains Not Run; emulator results do not substitute for OEM/provider acceptance.
+
+
+## PR #100 — FORMA 1.0.0 release plan documentation exact-head verification (2 January 2027)
+
+- **Exact head:** `144ffec13f1517ac5f7869b9ebf48860d1c33526` on `integration/forma-pre-device-2027-01-02`.
+- **Change:** added `docs/RELEASE_PLAN_1.0.0.md`, defining the recommended version sequence, six-module first-release scope, GitHub APK distribution requirements, end-to-end workflow acceptance, security/CI gates, physical-device acceptance and founder-controlled release authority.
+- **Android CI:** [run #2098](https://github.com/sudo-love-me/FORMA/actions/runs/53274584710) was in progress at the time of this entry. The main Android build/test/emulator job had not completed. OSV dependency vulnerability scan and the actual dependency-vulnerability review job had passed. The separate Dependency Review prerequisite job was skipped by its configured condition and is not counted as a pass.
+- **Verification status:** no full exact-head CI pass is claimed until run #2098 completes successfully. This commit is documentation-only; the prior application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` and run #2095 do not verify this later commit.
+- **Physical-device status:** Not Run on Galaxy A07/A33. This documentation change does not constitute physical acceptance.
+- **Governance:** PR #100 remains open/draft; `main` remains unchanged; no release tag, signing or publication was performed.
