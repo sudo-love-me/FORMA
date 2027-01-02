@@ -140,3 +140,13 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - **Physical-device acceptance:** Not Run on Galaxy A07 and Galaxy A33. Emulator/CI is not physical-device evidence.
 - **Release readiness:** no production signing key, signed production APK, release tag or public release exists. Known release gates include device acceptance, exact-head CI, supported workflow acceptance, dependency/licence inventory, privacy/contact publication decisions and artifact provenance.
 - **Governance:** PR #100 remains open and draft. No merge, ready-for-review transition or main modification has occurred.
+
+
+## PDF-to-Word release-readiness review — 2 January 2027
+
+- **Code candidate reviewed:** `70705c5a8191b93d1180c2e676a08ad9cf4ecb12` on PR #100.
+- **Correction implemented:** PDF-to-Word UI coroutine handlers rethrow cancellation rather than swallowing it as an ordinary conversion/save failure.
+- **Resource-bound correction:** DOCX generation estimates uncompressed XML expansion before allocating/splitting paragraphs. Newline-heavy extracted text is rejected before potentially large intermediate allocations; output remains subject to the 10 MiB generated-file cap.
+- **Regression coverage:** actual `saveAndVerifyDocx` is now exercised by the instrumentation test; JVM tests cover bounded writer limits, valid ASCII XML size accounting and newline-driven expansion rejection.
+- **CI:** Android CI #2106 was pending on the code candidate when this record was prepared. Intermediate runs on superseded commits were cancelled by the workflow's same-branch concurrency policy. No full pass is claimed for the final documentation-inclusive head; its own run must complete.
+- **Physical acceptance:** Galaxy A07/A33 remain Not Run. The test plan now requires the debug artifact from the latest successful exact-head run, not the historical #2095 artifact.

@@ -1,18 +1,13 @@
 # FORMA Android Physical-Device Acceptance Plan
 
-## Current combined debug build for pre-device acceptance — 2 January 2027
+## Current artifact selection rule — 2 January 2027
 
-- **Integration PR:** #100, application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`.
-- **Exact-head Android CI:** [run #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed debug/unsigned release builds, debug/release lint, unit tests, instrumentation, FORMA emulator install/launch and offline prototype inference.
-- **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, produced by run #2095; expires 16 January 2027.
-- **Artifact ZIP SHA-256:** `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`.
-- **Regular FORMA APK SHA-256:** `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`.
-- **Separate prototype APK SHA-256:** `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`. This prototype is experimental and is not the regular FORMA app.
-- **Artifact link:** https://github.com/sudo-love-me/FORMA/actions/runs/53269849597
-- Install `app-debug.apk` for regular FORMA scenarios. Only install the separate prototype APK if prototype device evaluation is explicitly included.
-- This is a debug build, not production-signed. It is suitable for acceptance testing only.
+- **Integration PR:** #100, branch `integration/forma-pre-device-2027-01-02`.
+- **Artifact source:** use only the `forma-debug-apk` artifact produced by the latest successful Android CI run for the exact current PR #100 head. Confirm that the run's `head_sha` equals the PR's current `head_sha` before downloading.
+- **Regular FORMA APK:** install the regular app APK (`app-debug.apk`) from the artifact ZIP. The separate prototype APK is not the regular FORMA application and must not be installed for ordinary FORMA acceptance scenarios.
+- **Signing status:** CI debug APK is for acceptance testing only; it is not production-signed and must not be distributed as a stable release.
+- **Historical artifact warning:** run #2095 and its artifact were produced for the earlier application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`. That artifact is superseded and must not be used for current candidate acceptance.
 - **Target devices:** Samsung Galaxy A07 and Samsung Galaxy A33. Emulator success is not physical-device acceptance.
-
 
 **Status:** Proposed test procedure; results are not yet recorded.  
 **Applies to:** Samsung Galaxy A33 and Samsung Galaxy A07.  

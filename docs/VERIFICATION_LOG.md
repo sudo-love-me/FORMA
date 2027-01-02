@@ -395,3 +395,14 @@ The founder cancelled Research Online and general web-search integration while d
 - **Verification status:** no full exact-head CI pass is claimed until run #2098 completes successfully. This commit is documentation-only; the prior application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` and run #2095 do not verify this later commit.
 - **Physical-device status:** Not Run on Galaxy A07/A33. This documentation change does not constitute physical acceptance.
 - **Governance:** PR #100 remains open/draft; `main` remains unchanged; no release tag, signing or publication was performed.
+
+
+## PR #100 — PDF-to-Word cancellation and resource-bound regression batch (2 January 2027)
+
+- **Code candidate SHA:** `70705c5a8191b93d1180c2e676a08ad9cf4ecb12`.
+- **Code changes:** PDF-to-Word UI exception handlers now rethrow coroutine cancellation. DOCX generation pre-estimates uncompressed XML size and rejects paragraph/markup amplification before line splitting and XML allocation. The final 10 MiB output check remains.
+- **JVM tests added:** valid U+007F single-byte XML-size accounting; newline-heavy output expansion rejection; exact and over-limit `PdfToWordBoundedWriter` behavior.
+- **Instrumentation correction:** DOCX save/read-back test now invokes production `saveAndVerifyDocx`, not the unrelated Convert Studio helper.
+- **CI at record time:** [run #2106](https://github.com/sudo-love-me/FORMA/actions/runs/53275406159) was pending on the code candidate. Earlier intermediate runs #2098–#2105 were cancelled/superseded as new commits arrived. Those cancellations are not failures of the current code candidate and are not counted as passes.
+- **Final-head verification:** the documentation reconciliation itself creates a new PR head; only its exact-head Android CI run can verify the final combined candidate. Record the result after completion; do not infer it from run #2106.
+- **Physical-device status:** Not Run on Galaxy A07/A33.

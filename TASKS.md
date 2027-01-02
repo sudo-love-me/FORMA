@@ -208,3 +208,13 @@ No new feature branch is planned before first-release acceptance. The next step 
 - **Next engineering priority:** finish exact-head CI, reconcile release scope against actual module navigation/build outputs, close supported-workflow and security/reliability defects, refresh traceability/release gates and prepare the candidate artifact for physical acceptance.
 - **Physical acceptance:** Galaxy A07/A33 remains Not Run; only the founder can perform the physical-device checks. Do not request release approval before this phase is complete.
 - **Governance:** keep PR #100 open/draft and do not merge or change `main` without explicit authorization.
+
+
+## PDF-to-Word hardening and physical-candidate preparation — 2 January 2027
+
+- [x] Correct PDF-to-Word coroutine cancellation handling in analysis, DOCX save verification and DOCX generation handlers.
+- [x] Add pre-allocation DOCX XML size estimation to reject newline/markup amplification before paragraph splitting and XML StringBuilder allocation.
+- [x] Add JVM regression tests for writer boundaries, XML size estimation and newline-driven output expansion.
+- [x] Change the PDF-to-Word instrumentation test to call the production `saveAndVerifyDocx` implementation.
+- [ ] Verify full Android CI on the final documentation-inclusive PR #100 head; earlier intermediate runs were cancelled when later commits superseded them.
+- [ ] Complete physical acceptance on Galaxy A07 and A33 using the artifact from the latest successful exact-head CI run.

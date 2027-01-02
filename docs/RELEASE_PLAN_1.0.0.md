@@ -151,3 +151,16 @@ The engineering team may prepare, test and document a release candidate autonomo
 - [ ] Founder explicitly authorizes public release.
 
 **Release status:** Not approved. This document is a recommendation and readiness plan, not a declaration that FORMA 1.0.0 is ready to ship.
+
+
+## Additional integrated workflows requiring acceptance
+
+The six named modules above define the first-release core module set. They do not authorize deleting or silently changing other previously requested workflows already present in the integration candidate.
+
+Before release, if these workflows remain exposed in the final release build, execute the corresponding scenarios in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`:
+- **Study Studio and Guided Study Path:** ATP-021 and ATP-035. Treat Study Studio as a separately tracked offline/manual learning workflow, not as an additional seventh core module. Describe it in release notes only to the extent its behavior is implemented and accepted.
+- **PDF-to-Word / Convert Studio:** ATP-023. Disclose selectable-text extraction limitations; scanned/image-only PDFs are not OCR-converted and original layout is not reconstructed.
+- **Default FORMA Output Directory:** ATP-036. Verify first-use prompt, folder grant persistence/revocation, fallback to the normal Save picker and source preservation.
+- **FORMA Files library import:** ATP-040. Verify the source remains unchanged, destination selection is explicit, read-back verification completes and cancellation/provider failures are visible.
+
+If a supporting workflow is not part of the release build, record that limitation and ensure its entry points do not falsely imply an available or complete feature. These supporting workflows do not expand the six-module core list by themselves.
