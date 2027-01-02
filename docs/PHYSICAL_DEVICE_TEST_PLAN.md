@@ -3,10 +3,11 @@
 ## Current artifact selection rule — 2 January 2027
 
 - **Integration PR:** #100, branch `integration/forma-pre-device-2027-01-02`.
-- **Artifact source:** use only the `forma-debug-apk` artifact produced by the latest successful Android CI run for the exact current PR #100 head. Confirm that the run's `head_sha` equals the PR's current `head_sha` before downloading.
-- **Regular FORMA APK:** install the regular app APK (`app-debug.apk`) from the artifact ZIP. The separate prototype APK is not the regular FORMA application and must not be installed for ordinary FORMA acceptance scenarios.
+- **Last verified candidate snapshot:** PR head `7d41a32fb1d0a40868fa4379349ed485917f8383`; Android CI [run #2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on that exact head.
+- **Artifact selection:** use only `forma-debug-apk` from the latest successful Android CI run whose PR `head_sha` exactly matches the live PR #100 head. The branch may advance after this snapshot; if it does, run #2111 and its artifact are historical and must not be used for current acceptance.
+- **Last verified debug artifact:** ID `18457518862`, ZIP SHA-256 `12772402166ac4ff3a6f38b90b959b4ecf7b948be6a4ed3cc6250fa9d3b4ab5c`; regular APK SHA-256 `2972908d447aee30e0d274b6b39b5599115a815fcaf11f54e0e694ce52efcd6e`. Artifact expires 16 January 2027.
+- **Regular FORMA APK:** artifact contains only `app-debug.apk` and `app-debug.apk.sha256`. The separate prototype APK is excluded.
 - **Signing status:** CI debug APK is for acceptance testing only; it is not production-signed and must not be distributed as a stable release.
-- **Historical artifact warning:** run #2095 and its artifact were produced for the earlier application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`. That artifact is superseded and must not be used for current candidate acceptance.
 - **Target devices:** Samsung Galaxy A07 and Samsung Galaxy A33. Emulator success is not physical-device acceptance.
 
 **Status:** Proposed test procedure; results are not yet recorded.  
@@ -69,12 +70,14 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 
 ## 3.1 Install the current debug APK using Android's interface
 
-1. Open the [successful exact-head PR #100 CI run #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) and download the `forma-debug-apk` artifact.
-2. Verify the ZIP SHA-256 is `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. If it differs, stop and obtain the artifact from the exact run.
-3. Extract the ZIP with the phone's file manager or a computer. Install only `app-debug.apk` for regular FORMA testing; `prototype-android-debug.apk` is a separate experimental app.
-4. Open `app-debug.apk` from Downloads or the file manager. If Android asks, allow **Install unknown apps** only for the app used to open the APK, install FORMA, then disable that permission again.
-5. If Android reports a signature/package conflict, do not uninstall an existing FORMA installation until any data you need has been exported or backed up. CI debug signing is not a stable production identity; a clean install may be required.
-6. Record the APK SHA-256, device model and Android version in the test record. No ADB, PowerShell or source-code changes are required for these tests.
+1. Open the live [PR #100 page](https://github.com/sudo-love-me/FORMA/pull/100) and confirm the current head SHA.
+2. Open the latest successful [Android CI workflow run](https://github.com/sudo-love-me/FORMA/actions/workflows/android-ci.yml) whose recorded PR `head_sha` exactly matches that live PR head. Do not use a run that is in progress, cancelled, failed, or tied to an earlier commit.
+3. Download the `forma-debug-apk` artifact from that run. Confirm its artifact metadata identifies the same PR head SHA. Do not use run #2111's artifact if the PR has advanced beyond `7d41a32fb1d0a40868fa4379349ed485917f8383`.
+4. Extract the ZIP with the phone's file manager or a computer. The artifact must contain `app-debug.apk` and `app-debug.apk.sha256`. Verify the APK checksum against the checksum file before installation. If the contents or digest differ, stop.
+5. Install only `app-debug.apk` for regular FORMA testing. The separate local-inference prototype is not part of ordinary FORMA acceptance and is not included in this artifact.
+6. Open `app-debug.apk` from Downloads or the file manager. If Android asks, allow **Install unknown apps** only for the app used to open the APK, install FORMA, then disable that permission again.
+7. If Android reports a signature/package conflict, do not uninstall an existing FORMA installation until any data you need has been exported or backed up. CI debug signing is not a stable production identity; a clean install may be required.
+8. Record the APK SHA-256, exact CI run and PR head SHA, device model and Android version in the test record. No ADB, PowerShell or source-code changes are required for these tests.
 
 No screenshots are required. Report each scenario as Pass, Fail, Blocked or Not Run, with the step number and exact visible error text where applicable.
 
