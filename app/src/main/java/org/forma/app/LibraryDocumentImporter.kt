@@ -28,6 +28,7 @@ internal object LibraryDocumentImporter {
     const val MAX_DOCUMENT_BYTES = 250L * 1024L * 1024L
     const val MAX_BATCH_BYTES = 500L * 1024L * 1024L
     private const val COPY_TIMEOUT_MILLIS = 5L * 60L * 1_000L
+    const val METADATA_QUERY_TIMEOUT_MILLIS = 30L * 1_000L
     private const val BUFFER_SIZE = 8 * 1024
     private const val LOG_TAG = "FORMA_LIBRARY_IMPORT"
     private const val FALLBACK_NAME = "FORMA-imported-document"
@@ -40,13 +41,39 @@ internal object LibraryDocumentImporter {
         val bytesCopied: Long
     )
 
-    fun destinationRequest(
+    suspend fun destinationRequest(
         context: Context,
         sourceUri: Uri,
         initialDirectory: Uri?,
         maximumAllowedBytes: Long = MAX_DOCUMENT_BYTES
     ): FormaCreateDocumentRequest {
-        require(RecentDocumentStore.isValidDocumentUri(sourceUri.toString())) {
+        return try {
+            withTimeout(METADATA_QUERY_TIMEOUT_MILLIS) {
+                runInterruptible(Dispatchers.IO) {
+                    destinationRequestBlocking(
+                        context,
+                        sourceUri,
+                        initialDirectory,
+                        maximumAllowedBytes
+                    )
+                }
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            throw IOException("The selected document provider did not respond in time.", timeout)
+        }
+    }
+
+    private fun destinationRequestBlocking(
+        context: Context,
+        sourceUri: Uri,
+        initialDirectory: Uri?,
+        maximumAllowedBytes: Long
+    ): FormaCreateDocumentRequest {
+        require(
+            RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) &&
+                !DocumentsContract.isTreeUri(sourceUri)
+        ) {
             "The selected source document is invalid."
         }
         require(maximumAllowedBytes in 1L..MAX_DOCUMENT_BYTES) {

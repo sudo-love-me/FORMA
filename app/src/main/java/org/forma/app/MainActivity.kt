@@ -1650,19 +1650,17 @@ private fun FormaWorkspace(
         ) {
             val sourceUri = pendingLibraryImportUris[pendingLibraryImportIndex]
             try {
-                val request = withContext(Dispatchers.IO) {
-                    val remainingBatchBytes =
-                        LibraryDocumentImporter.MAX_BATCH_BYTES - pendingLibraryImportCopiedBytes
-                    if (remainingBatchBytes <= 0L) {
-                        throw java.io.IOException("The import batch size limit has been reached.")
-                    }
-                    LibraryDocumentImporter.destinationRequest(
-                        context,
-                        sourceUri,
-                        defaultOutputDirectoryUri,
-                        minOf(LibraryDocumentImporter.MAX_DOCUMENT_BYTES, remainingBatchBytes)
-                    )
+                val remainingBatchBytes =
+                    LibraryDocumentImporter.MAX_BATCH_BYTES - pendingLibraryImportCopiedBytes
+                if (remainingBatchBytes <= 0L) {
+                    throw java.io.IOException("The import batch size limit has been reached.")
                 }
+                val request = LibraryDocumentImporter.destinationRequest(
+                    context,
+                    sourceUri,
+                    defaultOutputDirectoryUri,
+                    minOf(LibraryDocumentImporter.MAX_DOCUMENT_BYTES, remainingBatchBytes)
+                )
                 filesImportStatus = "Choose where to save a copy of the selected document."
                 importDestinationLauncher.launch(request)
                 break
