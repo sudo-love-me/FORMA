@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.security.MessageDigest
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -129,6 +130,73 @@ class DraftStoreFailureInstrumentedTest {
                 "original-unreadable-ciphertext",
                 prefs.getString("presentation_encrypted_v1", null)
             )
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun failedTextDraftEncryptionRetainsLegacyRecoverySource() {
+        val prefs = testPreferences("text-encryption-failure")
+        try {
+            assertTrue(prefs.edit().putString("body", "legacy recovery text").commit())
+
+            val saved = TextDraftStore.save(
+                prefs,
+                TextDraft("Recovered title", "new body", "Heading", "Save"),
+                encrypt = { _, _ -> throw IllegalStateException("Injected Keystore encrypt failure.") },
+                decrypt = { _, _ -> error("Decrypt must not run when no encrypted value exists.") }
+            )
+
+            assertFalse(saved)
+            assertEquals("legacy recovery text", prefs.getString("body", null))
+            assertFalse(prefs.contains("draft_encrypted_v1"))
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun failedCsvDraftEncryptionRetainsLegacyRecoverySource() {
+        val prefs = testPreferences("csv-encryption-failure")
+        val uri = "content://forma.test/document/legacy-csv"
+        val legacyKey = "csv_" + Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(uri.toByteArray(Charsets.UTF_8))
+        try {
+            assertTrue(prefs.edit().putString(legacyKey, "legacy,csv").commit())
+
+            val saved = EditorDraftStore.saveCsv(
+                prefs,
+                uri,
+                "new,csv",
+                encrypt = { _, _ -> throw IllegalStateException("Injected Keystore encrypt failure.") },
+                decrypt = { _, _ -> error("Decrypt must not run when no encrypted value exists.") }
+            )
+
+            assertFalse(saved)
+            assertEquals("legacy,csv", prefs.getString(legacyKey, null))
+            assertFalse(prefs.contains("csv_encrypted_" + sha256(uri)))
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun failedPresentationDraftEncryptionRetainsLegacyRecoverySource() {
+        val prefs = testPreferences("presentation-encryption-failure")
+        try {
+            assertTrue(prefs.edit().putString("presentation", "legacy presentation").commit())
+
+            val saved = EditorDraftStore.savePresentation(
+                prefs,
+                "new presentation",
+                encrypt = { _, _ -> throw IllegalStateException("Injected Keystore encrypt failure.") },
+                decrypt = { _, _ -> error("Decrypt must not run when no encrypted value exists.") }
+            )
+
+            assertFalse(saved)
+            assertEquals("legacy presentation", prefs.getString("presentation", null))
+            assertFalse(prefs.contains("presentation_encrypted_v1"))
         } finally {
             prefs.edit().clear().commit()
         }
