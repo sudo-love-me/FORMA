@@ -939,11 +939,15 @@ private fun PdfReaderScreen(
     }
 }
 
-private fun openWithInstalledApp(context: Context, document: RecentDocument) {
+private fun openWithInstalledApp(
+    context: Context,
+    document: RecentDocument,
+    mimeType: String
+) {
     val uri = Uri.parse(document.uri)
-    val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+    val safeMimeType = mimeType.takeIf { it.isNotBlank() } ?: "*/*"
     val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mimeType)
+        setDataAndType(uri, safeMimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
@@ -965,19 +969,19 @@ private fun openWithInstalledApp(context: Context, document: RecentDocument) {
     }
 }
 
-private fun shareRecentDocument(context: Context, document: RecentDocument) {
+private fun shareRecentDocument(
+    context: Context,
+    document: RecentDocument,
+    mimeType: String
+) {
+    val uri = Uri.parse(document.uri)
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType.takeIf { it.isNotBlank() } ?: "*/*"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     try {
-        if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-            throw SecurityException("FORMA no longer has permission to access this file.")
-        }
-        val uri = Uri.parse(document.uri)
-        val mimeType = context.contentResolver.getType(uri) ?: "*/*"
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         context.startActivity(Intent.createChooser(shareIntent, "Share ${document.displayName}"))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No compatible app is available to share this file.", Toast.LENGTH_LONG).show()
@@ -1584,86 +1588,80 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            val updated = RecentDocumentStore.remember(context, uri)
-            recentDocuments = updated
-            val mimeType = context.contentResolver.getType(uri).orEmpty()
-            if (mimeType == "application/pdf" || uri.lastPathSegment.orEmpty().endsWith(".pdf", true)) {
-                pdfUri = uri.toString()
-            } else if (mimeType.startsWith("image/")) {
-                imageUri = uri.toString()
-            } else if (mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
-                uri.lastPathSegment.orEmpty().endsWith(".xlsx", true)
-            ) {
-                workspaceScope.launch {
-                    try {
-                        val imported = withContext(Dispatchers.IO) {
-                            val input = context.contentResolver.openInputStream(uri)
-                                ?: throw IllegalStateException("Could not read this workbook.")
-                            val bytes = input.use { stream ->
-                                val output = ByteArrayOutputStream()
-                                val buffer = ByteArray(8192)
-                                var total = 0
-                                while (true) {
-                                    val count = stream.read(buffer)
-                                    if (count < 0) break
-                                    total += count
-                                    require(total <= 25 * 1024 * 1024) { "Workbook exceeds the 25 MB import limit." }
-                                    output.write(buffer, 0, count)
-                                }
-                                output.toByteArray()
-                            }
-                            XlsxCodec.import(bytes, "Imported workbook")
-                        }
-                        sheetsWorkbook = imported
-                        showSheetsHome = false
-                        isCreatingSheets = true
-                    } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                        Toast.makeText(context, "Workbook could not be safely opened: " +
-                            safeFormaFileError(failure, "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
-                    }
-                }
-            } else if (mimeType == "text/csv" || uri.lastPathSegment.orEmpty().endsWith(".csv", true)) {
-                csvUri = uri.toString()
-            } else if (mimeType == "text/plain" || uri.lastPathSegment.orEmpty().endsWith(".txt", true)) {
+            workspaceScope.launch {
                 try {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException("Could not read this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > 1_048_576) {
-                                throw IllegalArgumentException("This text file is larger than FORMA's 1 MB editor limit.")
-                            }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
+                    val (updated, mimeType, displayName) = runInterruptible(Dispatchers.IO) {
+                        require(
+                            uri.scheme.equals("content", ignoreCase = true) &&
+                                !uri.authority.isNullOrBlank() &&
+                                !uri.path.isNullOrBlank()
+                        ) { "The selected document location is invalid." }
+                        val savedDocuments = RecentDocumentStore.remember(context, uri)
+                        val resolvedMimeType = context.contentResolver.getType(uri)
+                            .orEmpty()
+                            .lowercase(java.util.Locale.ROOT)
+                        val safeDisplayName = savedDocuments
+                            .firstOrNull { it.uri == uri.toString() }
+                            ?.displayName
+                            ?: "Selected file"
+                        Triple(savedDocuments, resolvedMimeType, safeDisplayName)
                     }
-                    val displayName = context.contentResolver.query(
-                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    } ?: "Text file"
-                    noteTitle = displayName.substringBeforeLast('.', displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
-                } catch (error: Exception) {
+                    recentDocuments = updated
+                    when {
+                        mimeType == "application/pdf" || displayName.endsWith(".pdf", true) -> {
+                            pdfUri = uri.toString()
+                        }
+                        mimeType.startsWith("image/") -> {
+                            imageUri = uri.toString()
+                        }
+                        mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+                            displayName.endsWith(".xlsx", true) -> {
+                            val imported = runInterruptible(Dispatchers.IO) {
+                                val input = context.contentResolver.openInputStream(uri)
+                                    ?: throw IllegalStateException("Could not read this workbook.")
+                                val bytes = input.use { stream ->
+                                    readBoundedDocumentBytes(stream, 25L * 1024L * 1024L)
+                                }
+                                XlsxCodec.import(bytes, "Imported workbook")
+                            }
+                            sheetsWorkbook = imported
+                            showSheetsHome = false
+                            isCreatingSheets = true
+                        }
+                        mimeType == "text/csv" || displayName.endsWith(".csv", true) -> {
+                            csvUri = uri.toString()
+                        }
+                        mimeType == "text/plain" || displayName.endsWith(".txt", true) -> {
+                            val bytes = runInterruptible(Dispatchers.IO) {
+                                val input = context.contentResolver.openInputStream(uri)
+                                    ?: throw IllegalStateException("Could not read this file.")
+                                input.use { stream ->
+                                    readBoundedDocumentBytes(stream, 1_048_576L)
+                                }
+                            }
+                            noteTitle = displayName.substringBeforeLast('.', displayName)
+                            noteBody = bytes.toString(Charsets.UTF_8)
+                            noteUri = uri.toString()
+                            editorHeading = "Edit text file"
+                            saveButtonLabel = "Save"
+                            isCreatingNote = true
+                        }
+                        else -> {
+                            openWithInstalledApp(
+                                context,
+                                RecentDocument(uri.toString(), displayName),
+                                mimeType
+                            )
+                        }
+                    }
+                } catch (failure: Exception) {
+                    rethrowIfFormaCancellation(failure)
                     Toast.makeText(
                         context,
-                        safeFormaFileError(error, "FORMA could not read this text file."),
+                        safeFormaFileError(failure, "FORMA could not open the selected document."),
                         Toast.LENGTH_LONG
                     ).show()
                 }
-            } else {
-                updated.firstOrNull()?.let { openWithInstalledApp(context, it) }
             }
         }
     }
@@ -1819,18 +1817,26 @@ private fun FormaWorkspace(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val mimeType = context.contentResolver.getType(uri) ?: "*/*"
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = mimeType
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            workspaceScope.launch {
+                try {
+                    val mimeType = runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.getType(uri) ?: "*/*"
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newUri(context.contentResolver, "FORMA file", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
+                } catch (failure: Exception) {
+                    rethrowIfFormaCancellation(failure)
+                    Toast.makeText(
+                        context,
+                        "FORMA could not open the Android share menu. Try another file.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
-                context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
-            } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                Toast.makeText(context, "FORMA could not open the Android share menu. Try another file.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1935,59 +1941,72 @@ private fun FormaWorkspace(
     }
 
     val openRecentDocument: (RecentDocument) -> Unit = { document ->
-        try {
-            val uri = Uri.parse(document.uri)
-            if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
-                throw SecurityException("FORMA no longer has permission to open this file.")
-            }
-            val type = context.contentResolver.getType(uri).orEmpty()
-            when {
-                type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> pdfUri = document.uri
-                type.startsWith("image/") -> imageUri = document.uri
-                type == "text/csv" || document.displayName.endsWith(".csv", true) -> csvUri = document.uri
-                type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
-                    val bytes = input.use { stream ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 1_048_576) { "This text file is larger than FORMA's 1 MB editor limit." }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
+        workspaceScope.launch {
+            try {
+                val uri = Uri.parse(document.uri)
+                val (type, textBytes) = runInterruptible(Dispatchers.IO) {
+                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                        throw SecurityException("FORMA no longer has permission to open this file.")
                     }
-                    noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
-                    noteBody = bytes.toString(Charsets.UTF_8)
-                    noteUri = uri.toString()
-                    editorHeading = "Edit text file"
-                    saveButtonLabel = "Save"
-                    isCreatingNote = true
+                    val resolvedType = context.contentResolver.getType(uri)
+                        .orEmpty()
+                        .lowercase(java.util.Locale.ROOT)
+                    val isCsv = resolvedType == "text/csv" || document.displayName.endsWith(".csv", true)
+                    val bytes = if (
+                        !isCsv &&
+                        (resolvedType == "text/plain" || document.displayName.endsWith(".txt", true))
+                    ) {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: throw java.io.FileNotFoundException("The document provider could not find this file.")
+                        input.use { stream -> readBoundedDocumentBytes(stream, 1_048_576L) }
+                    } else {
+                        null
+                    }
+                    resolvedType to bytes
                 }
-                else -> openWithInstalledApp(context, document)
-            }
-        } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-            if (isRecoverableDocumentAccessFailure(failure)) {
-                recentDocuments = RecentDocumentStore.remove(context, document)
-                Toast.makeText(
-                    context,
-                    "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
-                    Toast.LENGTH_LONG
-                ).show()
-                if (ensureFileAccess()) {
-                    openDocument.launch(arrayOf("*/*"))
+                when {
+                    type == "application/pdf" || document.displayName.endsWith(".pdf", true) -> {
+                        pdfUri = document.uri
+                    }
+                    type.startsWith("image/") -> {
+                        imageUri = document.uri
+                    }
+                    type == "text/csv" || document.displayName.endsWith(".csv", true) -> {
+                        csvUri = document.uri
+                    }
+                    type == "text/plain" || document.displayName.endsWith(".txt", true) -> {
+                        val bytes = textBytes
+                            ?: throw java.io.FileNotFoundException("The document provider could not read this file.")
+                        noteTitle = document.displayName.substringBeforeLast('.', document.displayName)
+                        noteBody = bytes.toString(Charsets.UTF_8)
+                        noteUri = uri.toString()
+                        editorHeading = "Edit text file"
+                        saveButtonLabel = "Save"
+                        isCreatingNote = true
+                    }
+                    else -> openWithInstalledApp(context, document, type)
                 }
-            } else {
-                Toast.makeText(
-                    context,
-                    safeFormaFileError(failure, "FORMA could not open this file."),
-                    Toast.LENGTH_LONG
-                ).show()
+            } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
+                if (isRecoverableDocumentAccessFailure(failure)) {
+                    recentDocuments = withContext(Dispatchers.IO) {
+                        RecentDocumentStore.remove(context, document)
+                    }
+                    Toast.makeText(
+                        context,
+                        "FORMA can no longer access ${document.displayName}. Select the file again to restore access.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    if (ensureFileAccess()) {
+                        openDocument.launch(arrayOf("*/*"))
+                    }
+                } else {
+                    Toast.makeText(
+                        context,
+                        safeFormaFileError(failure, "FORMA could not open this file."),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -3230,7 +3249,28 @@ private fun FormaWorkspace(
                     isCreatingNote = true
                 },
                 onOpenRecent = { document -> if (ensureFileAccess()) openRecentDocument(document) },
-                onShareDocument = { document -> if (ensureFileAccess()) shareRecentDocument(context, document) },
+                onShareDocument = { document ->
+                    if (ensureFileAccess()) {
+                        workspaceScope.launch {
+                            try {
+                                val mimeType = runInterruptible(Dispatchers.IO) {
+                                    if (!RecentDocumentStore.hasReadAccess(context, document.uri)) {
+                                        throw SecurityException("FORMA no longer has permission to share this file.")
+                                    }
+                                    context.contentResolver.getType(Uri.parse(document.uri)) ?: "*/*"
+                                }
+                                shareRecentDocument(context, document, mimeType)
+                            } catch (failure: Exception) {
+                                rethrowIfFormaCancellation(failure)
+                                Toast.makeText(
+                                    context,
+                                    safeFormaFileError(failure, "FORMA could not share this file."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
                 onRemoveRecent = { document ->
                     recentDocuments = RecentDocumentStore.remove(context, document)
                     formaCollections.forEach { collection ->
