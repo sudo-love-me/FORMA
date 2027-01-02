@@ -756,7 +756,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 **Expected**
 - The first SAF picker requests read plus persistable permission; no broad storage permission is requested.
 - A destination picker follows source selection. The user chooses the copy location and confirms each destination.
-- FORMA copies with a 250 MB per-file bound and a five-minute operation timeout, then verifies byte count and SHA-256 by reading the destination back.
+- FORMA accepts at most 10 files per batch, 500 MB total per batch and 250 MB per file, with a five-minute per-file timeout; it verifies byte count and SHA-256 by reading each destination back.
 - Only verified copies with persisted read access enter the encrypted recent-file index.
 - The original source is never moved, overwritten, deleted or uploaded.
 - Copy failures, cancellation, unavailable providers and storage errors are visible; partial destination cleanup is attempted without hiding the original failure.

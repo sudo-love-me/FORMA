@@ -1066,6 +1066,7 @@ private fun FormaWorkspace(
     var pendingLibraryImportUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingLibraryImportIndex by remember { mutableStateOf(0) }
     var pendingLibraryImportCopiedCount by remember { mutableStateOf(0) }
+    var pendingLibraryImportCopiedBytes by remember { mutableStateOf(0L) }
     var pendingLibraryImportFailedCount by remember { mutableStateOf(0) }
     var pendingLibraryImportActive by remember { mutableStateOf(false) }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
@@ -1141,6 +1142,7 @@ private fun FormaWorkspace(
         pendingLibraryImportUris = emptyList()
         pendingLibraryImportIndex = 0
         pendingLibraryImportCopiedCount = 0
+        pendingLibraryImportCopiedBytes = 0L
         pendingLibraryImportFailedCount = 0
     }
 
@@ -1667,14 +1669,20 @@ private fun FormaWorkspace(
                     workspaceScope.launch {
                         filesImportStatus = "Copying the selected document to your chosen destination."
                         try {
+                            val remainingBatchBytes =
+                                LibraryDocumentImporter.MAX_BATCH_BYTES - pendingLibraryImportCopiedBytes
+                            if (remainingBatchBytes <= 0L) {
+                                throw java.io.IOException("The import batch size limit has been reached.")
+                            }
                             val result = LibraryDocumentImporter.copyAndRemember(
                                 context,
                                 sourceUri,
-                                destinationUri
+                                destinationUri,
+                                minOf(LibraryDocumentImporter.MAX_DOCUMENT_BYTES, remainingBatchBytes)
                             )
                             recentDocuments = result.documents
-                            pendingLibraryImportCopiedCount += result.importedCount
-                            pendingLibraryImportFailedCount += result.failedCount
+                            pendingLibraryImportCopiedCount += 1
+                            pendingLibraryImportCopiedBytes += result.bytesCopied
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
@@ -1707,10 +1715,16 @@ private fun FormaWorkspace(
             val sourceUri = pendingLibraryImportUris[pendingLibraryImportIndex]
             try {
                 val request = withContext(Dispatchers.IO) {
+                    val remainingBatchBytes =
+                        LibraryDocumentImporter.MAX_BATCH_BYTES - pendingLibraryImportCopiedBytes
+                    if (remainingBatchBytes <= 0L) {
+                        throw java.io.IOException("The import batch size limit has been reached.")
+                    }
                     LibraryDocumentImporter.destinationRequest(
                         context,
                         sourceUri,
-                        defaultOutputDirectoryUri
+                        defaultOutputDirectoryUri,
+                        minOf(LibraryDocumentImporter.MAX_DOCUMENT_BYTES, remainingBatchBytes)
                     )
                 }
                 filesImportStatus = "Choose where to save a copy of the selected document."
