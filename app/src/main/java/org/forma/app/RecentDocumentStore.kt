@@ -330,15 +330,15 @@ object RecentDocumentStore {
             return try {
                 val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
                 if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-                    prefs.edit().remove(legacyStarredKey).commit()
                     return emptySet()
                 }
                 val decoded = decodeStringSet(serialized)
+                // A valid authenticated value is authoritative; only then retire old metadata.
                 prefs.edit().remove(legacyStarredKey).commit()
                 decoded
             } catch (_: Exception) {
-                // Fail closed and discard any legacy plaintext remnants.
-                prefs.edit().remove(legacyStarredKey).commit()
+                // Keep encrypted and legacy records for recovery/diagnosis. Never use plaintext
+                // as a fallback when authenticated decryption or parsing fails.
                 emptySet()
             }
         }
@@ -346,20 +346,21 @@ object RecentDocumentStore {
         val legacy = prefs.getStringSet(legacyStarredKey, null) ?: return emptySet()
         val sanitized = legacy.asSequence().filter(::isValidDocumentUri).take(maximumStarredDocuments).toSet()
         val serialized = encodeStringSet(sanitized)
-        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-            prefs.edit().remove(legacyStarredKey).commit()
-            return emptySet()
-        }
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
         return try {
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
-            val committed = prefs.edit()
-                .putString(encryptedStarredKey, ciphertext)
-                .remove(legacyStarredKey)
-                .commit()
-            if (committed) sanitized else emptySet()
+            val committed = prefs.edit().putString(encryptedStarredKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedStarredKey, null)
+                    ?: throw IllegalStateException("Encrypted starred metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedStarredKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyStarredKey).commit()
+            }
+            if (readBackVerified) sanitized else emptySet()
         } catch (_: Exception) {
-            // Starred entries are reconstructible; remove legacy plaintext if secure migration fails.
-            prefs.edit().remove(legacyStarredKey).commit()
+            // Keep the only legacy source if encryption or persistence fails.
             emptySet()
         }
     }
@@ -447,14 +448,17 @@ object RecentDocumentStore {
         if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return current
         return try {
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
-            if (preferences(context).edit()
-                .putString(encryptedStarredKey, ciphertext)
-                .remove(legacyStarredKey)
-                .commit()) {
-                updated
-            } else {
-                loadStarred(context)
+            val prefs = preferences(context)
+            val committed = prefs.edit().putString(encryptedStarredKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedStarredKey, null)
+                    ?: throw IllegalStateException("Encrypted starred metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedStarredKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyStarredKey).commit()
             }
+            if (readBackVerified) updated else loadStarred(context)
         } catch (_: Exception) {
             loadStarred(context)
         }
@@ -466,33 +470,32 @@ object RecentDocumentStore {
         val serialized = if (encrypted != null) {
             try {
                 val decoded = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
-                prefs.edit().remove(legacyDocumentsKey).commit()
                 if (decoded.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
+                // Authenticated content is usable; only now retire any older plaintext record.
+                prefs.edit().remove(legacyDocumentsKey).commit()
                 decoded
             } catch (_: Exception) {
-                // Authentication or key failure must not cause plaintext fallback.
-                prefs.edit().remove(legacyDocumentsKey).commit()
+                // Authentication or key failure must not cause plaintext fallback. Preserve both
+                // records so a transient Keystore problem cannot destroy the recovery source.
                 return emptyList()
             }
         } else {
             val legacy = prefs.getString(legacyDocumentsKey, null) ?: return emptyList()
-            if (legacy.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-                prefs.edit().remove(legacyDocumentsKey).commit()
-                return emptyList()
-            }
+            if (legacy.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
             try {
                 val ciphertext = RecentDocumentCrypto.encrypt(legacy, encryptedDocumentsKey)
-                if (!prefs.edit()
-                        .putString(encryptedDocumentsKey, ciphertext)
-                        .remove(legacyDocumentsKey)
-                        .commit()
-                ) {
-                    return emptyList()
+                val committed = prefs.edit().putString(encryptedDocumentsKey, ciphertext).commit()
+                val readBackVerified = committed && runCatching {
+                    val stored = prefs.getString(encryptedDocumentsKey, null)
+                        ?: throw IllegalStateException("Encrypted recent metadata was not committed.")
+                    RecentDocumentCrypto.decrypt(stored, encryptedDocumentsKey) == legacy
+                }.getOrDefault(false)
+                if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                    prefs.edit().remove(legacyDocumentsKey).commit()
                 }
-                legacy
+                if (readBackVerified) legacy else return emptyList()
             } catch (_: Exception) {
-                // Recent entries are reconstructible; do not retain plaintext after failed migration.
-                prefs.edit().remove(legacyDocumentsKey).commit()
+                // Retain the only legacy record when secure migration fails.
                 return emptyList()
             }
         }
@@ -525,8 +528,8 @@ object RecentDocumentStore {
             if (validDocuments.size != array.length()) save(context, validDocuments)
             validDocuments
         } catch (_: Exception) {
-            // Remove authenticated but malformed application data; never return partial parsing.
-            prefs.edit().remove(encryptedDocumentsKey).commit()
+            // Preserve authenticated bytes on parse failure for forward-compatible recovery.
+            // Never return partially parsed metadata or fall back to unauthenticated plaintext.
             emptyList()
         }
     }
@@ -763,10 +766,17 @@ object RecentDocumentStore {
             val serialized = array.toString()
             if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedDocumentsKey)
-            preferences(context).edit()
-                .putString(encryptedDocumentsKey, ciphertext)
-                .remove(legacyDocumentsKey)
-                .commit()
+            val prefs = preferences(context)
+            val committed = prefs.edit().putString(encryptedDocumentsKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedDocumentsKey, null)
+                    ?: throw IllegalStateException("Encrypted recent metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedDocumentsKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyDocumentsKey).commit()
+            }
+            readBackVerified
         } catch (_: Exception) {
             false
         }
