@@ -172,3 +172,16 @@ The next product engineering priority remains **FORMA Sheets data validation and
 - GitHub Dependency Graph is enabled. The dependency-vulnerability review passed on PR #97 exact-head CI #2028; the separate prerequisite guard is conditionally skipped.
 - Root Gradle buildscript dependency locking and OSV coverage were added in the #93 workstream; full plugin/buildscript/SBOM coverage remains incomplete.
 - Do not bypass branch protections or merge while required enforcement is absent. Repository-administration changes require owner action through GitHub settings.
+
+## Current full pre-device integration reconciliation — 2 January 2027
+
+**This section supersedes earlier statements that combined integration had not yet been performed.**
+
+- Draft PR #100 combines PR #90 Guided Study Path, PR #93 local inference prototype, PR #96 Motion, PR #97 Default Output Directory/SAF and PR #98 FORMA AI Home. PR #94 Research Online is already merged into the main baseline.
+- **Application-code integration head:** 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b; Android CI run #2044 passed. Build, JVM/prototype tests, lint, emulator instrumentation, install/launch, real offline inference, OSV and dependency vulnerability review passed. Dependency Review prerequisite is skipped, not passed.
+- **Current integration PR head:** 4408da6ce8aea584ac1d69d79ee2e0056a15ee29. It adds the combined Research Online → AI Home Back-sequence regression test, unique physical acceptance IDs, and reconciled traceability/verification documents. Exact-head run #2045 is queued; run #2044 is not verification for this follow-up commit.
+- **PR #93 exact head:** 119966cec40a48fb4abcc8e3e807d5b66df2e747; run #2043 passed, including native model-load cancellation regression tests and real offline inference.
+- **PR #97 exact head:** 8018ddcc575efbd267c0d5dc9765683294d5ba97; run #2036 passed, including SAF persistable grant contract tests.
+- **Combined debug artifact:** forma-debug-apk, artifact ID 18450145919, from run #2044. It contains the FORMA app debug APK and prototype debug APK. Debug only; not production-signed.
+- **Remaining:** physical acceptance on Galaxy A07 and Galaxy A33, including SAF provider/grant lifecycle (ATP-024–ATP-029, ATP-036), Study/motion/accessibility (ATP-021, ATP-034–ATP-035), local inference (ATP-037), Research Online (ATP-030), and FORMA AI Home/external search (ATP-038–ATP-039).
+- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged in main. Main remains unchanged by this integration work. Production local-AI runtime/model selection remains unapproved.

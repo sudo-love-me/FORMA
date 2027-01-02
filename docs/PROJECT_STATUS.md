@@ -124,3 +124,14 @@ After the open Study/motion/SAF branches are reconciled and physical acceptance 
 - No legal entity or nonprofit/tax-exempt status is established.
 - Zero-spending constraint remains active.
 - Release readiness requires exact-candidate CI, security/dependency review, physical-device coverage, accessibility and compatibility evidence, known limitations, artifact provenance and founder acceptance.
+
+## Full pre-device integration status — 2 January 2027
+
+- **Main baseline:** 5698ee5e7cc099a26d50c661311099b81432956f; main was not modified during this integration work.
+- **Draft integration PR:** #100, branch integration/forma-pre-device-2027-01-02, application-code head 102e3cdf8916e35aa9860a01c79160e8d5c3ca4b.
+- **Exact-head combined CI:** run #2044 passed Android build, JVM tests, lint, prototype/core verification, emulator instrumentation, app install/launch and real offline llama.cpp inference. OSV scan and dependency vulnerability review passed. The optional GitHub Dependency Review prerequisite was skipped by repository configuration; it is not counted as a pass.
+- **Integrated feature work:** PR #90 Guided Study Path, PR #93 isolated local inference prototype, PR #96 Motion, PR #97 Default Output Directory/SAF, and PR #98 FORMA AI Home. PR #94 Research Online Sharesheet is already merged into the main baseline and is included in this combined tree.
+- **Current integration follow-up:** PR #100 head 4408da6ce8aea584ac1d69d79ee2e0056a15ee29 adds the combined Research Online → AI Home Back-sequence regression test and documentation/physical-test-plan reconciliation. Exact-head run #2045 is queued; run #2044 verifies the preceding application-code head only.
+- **Combined debug artifact:** forma-debug-apk, artifact ID 18450145919, from run #2044. It contains the app debug APK and the prototype debug APK. Debug only; not production-signed.
+- **Physical-device status:** Galaxy A07 and Galaxy A33 acceptance remains Not Run. Remaining acceptance cases are listed in docs/PHYSICAL_DEVICE_TEST_PLAN.md; emulator success is not device evidence.
+- **Product boundary:** local inference remains an isolated prototype; production runtime/model selection and production AI integration are not approved. FORMA AI Home remains a pilot shell with local context and explicit external-search handoff, not a cloud or production generation feature.
