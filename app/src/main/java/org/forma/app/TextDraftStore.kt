@@ -16,8 +16,8 @@ data class TextDraft(
 
 /**
  * Crash recovery for text drafts. Draft content and document URI are authenticated-encrypted
- * with the hardware-backed Android Keystore key. Plaintext legacy preferences are migrated
- * atomically where possible and discarded if secure migration cannot be completed.
+ * with Android Keystore-protected AES-GCM. Legacy plaintext preferences are removed only
+ * after a replacement ciphertext is committed, read back, decrypted and validated.
  */
 object TextDraftStore {
     private const val PREFERENCES = "forma_text_draft"
@@ -52,8 +52,7 @@ object TextDraftStore {
                 draft.takeIf { it.hasUserContent() }
             } catch (_: Exception) {
                 // Never fall back to plaintext after an authentication or key failure.
-                // Preserve the ciphertext: a transient Keystore error must not destroy it.
-                removeLegacyPlaintext(prefs)
+                // Keep legacy recovery data untouched until the encrypted value is readable.
                 null
             }
         }
@@ -66,31 +65,32 @@ object TextDraftStore {
             saveLabel = prefs.getString(LEGACY_SAVE_LABEL, "Save note") ?: "Save note",
             uri = prefs.getString(LEGACY_URI, null)
         )
-        return try {
+        try {
             validate(legacyDraft)
-            if (!legacyDraft.hasUserContent()) {
-                prefs.edit().clear().commit()
-                null
-            } else {
-                val ciphertext = RecentDocumentCrypto.encrypt(encode(legacyDraft), PURPOSE)
-                val committed = prefs.edit()
-                    .putString(ENCRYPTED_DRAFT, ciphertext)
-                    .remove(LEGACY_TITLE)
-                    .remove(LEGACY_BODY)
-                    .remove(LEGACY_HEADING)
-                    .remove(LEGACY_SAVE_LABEL)
-                    .remove(LEGACY_URI)
-                    .commit()
-                if (committed) legacyDraft else {
-                    prefs.edit().clear().commit()
-                    null
-                }
-            }
         } catch (_: Exception) {
-            // Draft content is sensitive. Do not leave it in plaintext when encryption fails.
-            prefs.edit().clear().commit()
-            null
+            // Preserve malformed legacy data for explicit recovery/diagnosis; do not expose it.
+            return null
         }
+        if (!legacyDraft.hasUserContent()) {
+            removeLegacyPlaintext(prefs)
+            return null
+        }
+        val ciphertext = try {
+            RecentDocumentCrypto.encrypt(encode(legacyDraft), PURPOSE)
+        } catch (_: Exception) {
+            // Keep the only recoverable source if the Keystore is temporarily unavailable.
+            return legacyDraft
+        }
+        val committed = prefs.edit().putString(ENCRYPTED_DRAFT, ciphertext).commit()
+        val readBackVerified = committed && runCatching {
+            val stored = prefs.getString(ENCRYPTED_DRAFT, null)
+                ?: throw IllegalStateException("Encrypted draft was not committed.")
+            decode(RecentDocumentCrypto.decrypt(stored, PURPOSE)) == legacyDraft
+        }.getOrDefault(false)
+        if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+            removeLegacyPlaintext(prefs)
+        }
+        legacyDraft
     }
 
     fun save(context: Context, draft: TextDraft) {
@@ -111,14 +111,10 @@ object TextDraftStore {
                     .remove(LEGACY_URI)
                     .commit()
             ) {
-                // SharedPreferences did not commit the replacement. Keep the previous
-                // encrypted draft intact; remove only any legacy plaintext remnants.
-                removeLegacyPlaintext(prefs)
+                // Failed commit preserves the previous encrypted and/or legacy recovery values.
             }
         } catch (_: Exception) {
-            // Encryption failure must not erase a previously saved encrypted draft.
-            // Legacy plaintext is not retained when secure migration/update fails.
-            removeLegacyPlaintext(prefs)
+            // Do not delete legacy recovery values when encryption or persistence fails.
         }
     }
 

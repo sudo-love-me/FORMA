@@ -13,8 +13,8 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Crash recovery for CSV and slide editors.
- * All persisted document content and document URIs are authenticated-encrypted with the
- * hardware-backed Android Keystore key. Legacy plaintext drafts are migrated or discarded.
+ * All persisted document content and document URIs use authenticated encryption with an
+ * Android Keystore-protected key. Legacy sources are removed only after verified migration.
  */
 object EditorDraftStore {
     // Serialize recovery operations so a delayed autosave cannot race a discard or newer save.
@@ -43,30 +43,34 @@ object EditorDraftStore {
                 prefs.edit().remove(legacyCsvKey(documentUri)).commit()
                 content
             } catch (_: Exception) {
-                // Keep authenticated ciphertext for recovery if the Keystore is temporarily
-                // unavailable. Never fall back to a legacy plaintext draft.
-                prefs.edit().remove(legacyCsvKey(documentUri)).commit()
+                // Preserve both records on authentication/key failure. Never fall back to
+                // plaintext, but retain the legacy source for later recovery or diagnosis.
                 null
             }
         }
 
         val legacyKey = legacyCsvKey(documentUri)
         val legacyContent = prefs.getString(legacyKey, null) ?: return null
-        return try {
+        try {
             validateContent(legacyContent)
-            val ciphertext = RecentDocumentCrypto.encrypt(legacyContent, csvPurpose(documentUri))
-            val committed = prefs.edit()
-                .putString(encryptedKey, ciphertext)
-                .remove(legacyKey)
-                .commit()
-            if (committed) legacyContent else {
-                prefs.edit().remove(legacyKey).commit()
-                null
-            }
         } catch (_: Exception) {
-            prefs.edit().remove(legacyKey).commit()
-            null
+            return null
         }
+        val ciphertext = try {
+            RecentDocumentCrypto.encrypt(legacyContent, csvPurpose(documentUri))
+        } catch (_: Exception) {
+            return legacyContent
+        }
+        val committed = prefs.edit().putString(encryptedKey, ciphertext).commit()
+        val readBackVerified = committed && runCatching {
+            val stored = prefs.getString(encryptedKey, null)
+                ?: throw IllegalStateException("Encrypted CSV draft was not committed.")
+            RecentDocumentCrypto.decrypt(stored, csvPurpose(documentUri)) == legacyContent
+        }.getOrDefault(false)
+        if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+            prefs.edit().remove(legacyKey).commit()
+        }
+        legacyContent
     }
 
     /** Blocking storage operation. UI code should use [saveCsvAsync]. */
@@ -84,22 +88,10 @@ object EditorDraftStore {
                 .remove(LEGACY_LAST_CSV_URI_KEY)
                 .remove(legacyKey!!)
                 .commit()
-            if (!committed) {
-                // Never leave a legacy plaintext draft or URI pointer after a failed secure write.
-                prefs.edit()
-                    .remove(LEGACY_LAST_CSV_URI_KEY)
-                    .remove(legacyKey!!)
-                    .commit()
-            }
+            // Legacy-key removal is part of the same successful atomic preference commit.
+            // If encryption or commit fails, the prior recoverable values remain untouched.
             committed
         } catch (_: Exception) {
-            try {
-                val cleanup = preferences(context).edit().remove(LEGACY_LAST_CSV_URI_KEY)
-                legacyKey?.let(cleanup::remove)
-                cleanup.commit()
-            } catch (_: Exception) {
-                // Preserve the original failure result; never log document content or URI values.
-            }
             false
         }
     }
@@ -110,33 +102,34 @@ object EditorDraftStore {
         if (encrypted != null) {
             migrateLegacyCsvEntries(prefs)
             return try {
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-                RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
+                val decrypted = RecentDocumentCrypto.decrypt(encrypted, LAST_CSV_URI_PURPOSE)
                     .takeIf(::isValidUri)
+                if (decrypted != null) prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                decrypted
             } catch (_: Exception) {
-                // Keep encrypted recovery state, but do not retain a plaintext URI fallback.
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+                // Preserve both records on key/authentication failure; never use plaintext fallback.
                 null
             }
         }
 
         val legacy = prefs.getString(LEGACY_LAST_CSV_URI_KEY, null) ?: return null
-        return try {
-            require(isValidUri(legacy))
-            migrateLegacyCsvEntries(prefs)
-            val ciphertext = RecentDocumentCrypto.encrypt(legacy, LAST_CSV_URI_PURPOSE)
-            if (prefs.edit()
-                    .putString(LAST_CSV_URI_KEY, ciphertext)
-                    .remove(LEGACY_LAST_CSV_URI_KEY)
-                    .commit()
-            ) legacy else {
-                prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-                null
-            }
+        if (!isValidUri(legacy)) return null
+        migrateLegacyCsvEntries(prefs)
+        val ciphertext = try {
+            RecentDocumentCrypto.encrypt(legacy, LAST_CSV_URI_PURPOSE)
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
-            null
+            return null
         }
+        val committed = prefs.edit().putString(LAST_CSV_URI_KEY, ciphertext).commit()
+        val readBackVerified = committed && runCatching {
+            val stored = prefs.getString(LAST_CSV_URI_KEY, null)
+                ?: throw IllegalStateException("Encrypted document reference was not committed.")
+            RecentDocumentCrypto.decrypt(stored, LAST_CSV_URI_PURPOSE) == legacy
+        }.getOrDefault(false)
+        if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+            prefs.edit().remove(LEGACY_LAST_CSV_URI_KEY).commit()
+        }
+        legacy
     }
 
     /** Blocking storage operation. UI code should use [clearCsvAsync]. */
@@ -175,28 +168,32 @@ object EditorDraftStore {
                 prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
                 content
             } catch (_: Exception) {
-                // Preserve encrypted presentation data if decryption temporarily fails.
-                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+                // Preserve both records on authentication/key failure; do not use plaintext fallback.
                 null
             }
         }
 
         val legacy = prefs.getString(LEGACY_PRESENTATION_KEY, null) ?: return null
-        return try {
+        try {
             validateContent(legacy)
-            val ciphertext = RecentDocumentCrypto.encrypt(legacy, PRESENTATION_PURPOSE)
-            if (prefs.edit()
-                    .putString(PRESENTATION_KEY, ciphertext)
-                    .remove(LEGACY_PRESENTATION_KEY)
-                    .commit()
-            ) legacy else {
-                prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
-                null
-            }
         } catch (_: Exception) {
-            prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            null
+            return null
         }
+        val ciphertext = try {
+            RecentDocumentCrypto.encrypt(legacy, PRESENTATION_PURPOSE)
+        } catch (_: Exception) {
+            return legacy
+        }
+        val committed = prefs.edit().putString(PRESENTATION_KEY, ciphertext).commit()
+        val readBackVerified = committed && runCatching {
+            val stored = prefs.getString(PRESENTATION_KEY, null)
+                ?: throw IllegalStateException("Encrypted presentation draft was not committed.")
+            RecentDocumentCrypto.decrypt(stored, PRESENTATION_PURPOSE) == legacy
+        }.getOrDefault(false)
+        if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+            prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+        }
+        legacy
     }
 
     /** Blocking storage operation. UI code should use [savePresentationAsync]. */
@@ -209,14 +206,9 @@ object EditorDraftStore {
                 .putString(PRESENTATION_KEY, ciphertext)
                 .remove(LEGACY_PRESENTATION_KEY)
                 .commit()
-            if (!committed) prefs.edit().remove(LEGACY_PRESENTATION_KEY).commit()
+            // Legacy-key removal is part of the same successful atomic commit.
             committed
         } catch (_: Exception) {
-            try {
-                preferences(context).edit().remove(LEGACY_PRESENTATION_KEY).commit()
-            } catch (_: Exception) {
-                // Preserve the original failure result; never log draft content.
-            }
             false
         }
     }
@@ -282,12 +274,18 @@ object EditorDraftStore {
                 val content = prefs.getString(legacyKey, null) ?: throw IllegalStateException()
                 validateContent(content)
                 val encrypted = RecentDocumentCrypto.encrypt(content, csvPurpose(uri))
-                if (!prefs.edit().putString(csvEncryptedKey(uri), encrypted).remove(legacyKey).commit()) {
+                val encryptedKey = csvEncryptedKey(uri)
+                val committed = prefs.edit().putString(encryptedKey, encrypted).commit()
+                val readBackVerified = committed && runCatching {
+                    val stored = prefs.getString(encryptedKey, null)
+                        ?: throw IllegalStateException("Encrypted CSV draft was not committed.")
+                    RecentDocumentCrypto.decrypt(stored, csvPurpose(uri)) == content
+                }.getOrDefault(false)
+                if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
                     prefs.edit().remove(legacyKey).commit()
                 }
             } catch (_: Exception) {
-                // Legacy plaintext is never retained when it cannot be migrated securely.
-                prefs.edit().remove(legacyKey).commit()
+                // Preserve malformed or un-migrated legacy values for explicit recovery.
             }
         }
     }
