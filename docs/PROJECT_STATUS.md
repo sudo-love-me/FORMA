@@ -192,3 +192,13 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - **Verification:** automated updater unit tests added; exact-head CI and physical acceptance are pending. Do not claim production updater verification yet.
 - **Release blockers:** no stable published APK or protected production signing identity. Production install verification requires a controlled APK signed by the same identity as the installed app.
 - **Physical acceptance:** ATP-041 added for Galaxy A07/A33; Not Run.
+
+## Update data-preservation and animation requirements — 2 January 2027
+
+- Repository inspection found no Room/SQLite database or Android DataStore implementation in the inspected app source tree. Current persistence uses SAF-selected document locations, SharedPreferences (including Keystore-protected encrypted payloads for sensitive metadata/drafts), and temporary app-private cache.
+- Android Auto Backup is disabled by `android:allowBackup="false"`. This does not normally affect a compatible in-place APK update, but app-private data is not promised to restore after uninstall, app-data clearing or device loss.
+- Existing manual Backup & Restore covers documents currently indexed by FORMA's Library and collection organization; it is not a complete device/app-data backup.
+- Data-preservation policy is documented in `docs/UPDATE_DATA_PRESERVATION.md`; ATP-042 covers in-place update preservation on Galaxy A07/A33.
+- Code review found legacy Text/Editor draft migration paths that may remove legacy plaintext recovery values when encryption/decryption or commit fails. This is a data-preservation risk requiring correction and regression tests before release.
+- The current updater has a byte-based download progress bar and checking spinner. A truthful segmented Download → Verify → Ready to install animation with reduced-motion behavior is specified but not yet implemented.
+- **Release status:** these are outstanding engineering gates. No claim of zero data-loss risk or completed device acceptance is made.

@@ -154,3 +154,11 @@ This is an implementation traceability label for the founder-approved update des
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
 | UPDATE-001 | Provide an in-app GitHub stable-release check, version/changelog display, opt-out automatic checking, bounded APK download, integrity/signature verification and Android installer handoff without opening a browser. | MainActivity.kt Settings category; FormaUpdateScreen.kt; FormaUpdateRepository.kt; AndroidManifest.xml; forma_file_paths.xml; docs/IN_APP_UPDATE_DESIGN.md. | FormaUpdateRepositoryTest covers numeric version ordering, prerelease-to-stable ordering, malformed/oversized versions, release-note section parsing and SHA-256 comparison. Exact-head Android CI and physical installer/update acceptance are pending. | Implemented; automated and physical verification pending |
+
+## Update safety and data-preservation implementation traceability
+
+This is an engineering safety label linked to the founder-approved update experience; it does not create a new formal FRM requirement.
+
+| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
+|---|---|---|---|---|
+| UPDATE-SAFE-001 | Preserve user documents, encrypted app metadata, settings and recoverable drafts during a compatible in-place APK update; never uninstall, clear app data or run user-file cleanup. | `docs/UPDATE_DATA_PRESERVATION.md`, `FormaUpdateRepository.kt`, SAF-backed document stores, encrypted draft stores and Android manifest. | ATP-042 requires byte-for-byte document hashes, draft/settings/collection/SAF checks, cancellation and failed-update cases on Galaxy A07/A33. Legacy draft migration failure paths require code hardening and regression tests. | Partially implemented; release-blocking verification and migration hardening pending |

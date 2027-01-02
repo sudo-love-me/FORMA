@@ -61,3 +61,17 @@ Every stable GitHub Release must have a matching tag/version name and monotonica
 ## Release gates
 
 The in-app UI and release check can be exercised before production signing is configured. Production APK installation remains gated on protected production signing identity and a release workflow publishing the APK and integrity metadata. Exact-head CI and physical-device acceptance are required.
+
+## Progress animation and phase behavior
+
+The update path uses a restrained segmented phase indicator:
+
+- **Download:** determinate fill from actual bytes received and validated APK size.
+- **Verify:** separate phase for digest, package, version and signing-certificate checks; no invented percentage.
+- **Ready to install:** verification complete, waiting for the user's explicit Install update action.
+
+Use a subtle animated fill and optional restrained shimmer during real download activity. Never simulate progress while the network is stalled. On failure, identify the failed phase and offer Retry. A partial APK is never installable. Android's system installer owns the actual installation progress and confirmation after handoff.
+
+Respect the Android system animator/reduced-motion setting. When motion is disabled, remove shimmer, spring and morph effects and use immediate/static phase changes. Status text must remain visible and TalkBack-accessible. Avoid decorative 3D, parallax and wave effects in this critical workflow.
+
+The current implementation already displays a checking spinner and a byte-based linear download progress bar. The segmented phase indicator and reduced-motion-specific behavior are additional implementation requirements, not yet claimed as complete.

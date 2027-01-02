@@ -780,3 +780,35 @@ Record device model, Android build, provider/package, app commit, exact output t
 - A debug-signed app is never permitted to install an APK signed by a different production key.
 
 **Current status:** Not Run. End-to-end installation is blocked pending a controlled same-signer test APK and production signing-key custody. Record Galaxy A07 and Galaxy A33 separately, including OS/build, candidate SHA, release tag, installer result and document-preservation result.
+
+## ATP-042 — In-place update data-preservation acceptance (Galaxy A07 / A33)
+
+**Preconditions**
+- Install a prior candidate using a controlled signing identity.
+- Create synthetic test documents in user-selected SAF locations and in the FORMA Library; record their SHA-256 digests.
+- Create a Text draft, Slides draft, CSV/workbook recovery draft and Signature Studio draft where supported.
+- Create a collection, star a document, set the default output directory, and change theme/font/update preferences.
+- Prepare a higher-version APK with the same application ID and exact same signing identity. Never uninstall the prior candidate.
+
+**Steps**
+1. Record installed version name/code, APK digest and signing-certificate fingerprint.
+2. Confirm the test documents open and the draft content is present before update.
+3. Apply the higher-version APK over the installed app through the controlled in-app updater and Android installer.
+4. Reopen FORMA and verify version name/code advanced.
+5. Re-open each test document and compare its bytes/digest with the pre-update record.
+6. Verify recent-file entries, collections, starred state, default output folder and persisted SAF access.
+7. Reopen each recovery draft and compare its content with the pre-update synthetic value.
+8. Verify theme, font scale and automatic-update preference are unchanged.
+9. Repeat from a version that skips at least one intervening release, using the supported migration path.
+10. Repeat failure cases: cancel download, interrupt network, reject digest, reject signer mismatch and cancel Android installation. Verify all pre-existing files and drafts remain unchanged.
+11. Verify update cache cleanup does not touch any user-selected SAF location or app-private durable data.
+12. Repeat with system animations disabled and confirm the updater uses static/reduced-motion progress states.
+
+**Expected**
+- The update is an in-place package replacement; no uninstall, clear-data, reset or user-file cleanup occurs.
+- Every pre-existing synthetic document remains byte-for-byte identical.
+- Recoverable drafts, settings, collection metadata and SAF references remain usable.
+- Rejected/cancelled/failed updates do not alter pre-existing user content.
+- A migration failure preserves the only recoverable source and reports the failure rather than presenting an empty replacement.
+
+**Current status:** Not Run. Record Galaxy A07 and A33 separately. This test requires a controlled same-signer prior and target APK; debug-to-production signer transitions are invalid.
