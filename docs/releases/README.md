@@ -1,6 +1,6 @@
 # FORMA release records
 
-No production release has been created as of 2026-12-25.
+No production release has been created as of 2 January 2027. The current project remains in pre-release engineering; see [First-release readiness](../RELEASE_READINESS.md) for the working gate checklist.
 
 For each release candidate or published release, create a versioned record containing:
 

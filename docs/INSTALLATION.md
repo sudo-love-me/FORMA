@@ -1,6 +1,6 @@
 # Downloading and installing FORMA
 
-**Current release status:** FORMA is an early Android development preview, not a finished productivity suite. There is no Google Play release or production-ready public release yet. The downloadable APK described here is the automated debug build produced by the project's CI workflow.
+**Current release status:** FORMA is in pre-release engineering. There is no Google Play release, production-signed APK/AAB or official production distribution. The downloadable package described here is a temporary CI development artifact, not a production release.
 
 ## Before you begin
 
@@ -9,7 +9,7 @@
 - Enough free storage for the APK and Android's installation process.
 - Access to the public FORMA GitHub repository.
 
-The current build is an early Android prototype. It includes plain-text editing, a read-only PDF reader with page navigation, image preview, limited CSV cell editing with Save As, and a simple slide-outline creator that exports Markdown. It is not a DOCX/XLSX/PPTX editor, a PDF annotation/editor tool, an image editor, a vector editor, or an AI assistant. See [Project status](PROJECT_STATUS.md) for current verification and limitations.
+The current integration candidate contains a unified Kotlin/Jetpack Compose workspace with selected text/DOCX, Sheets/XLSX, Slides, PDF, Scan, Files, Signature Studio and offline/manual Study workflows. It is not a finished office suite: complete DOCX/XLSX/PPTX compatibility, full PDF editing/OCR, full raster/vector editing and production AI generation are not claimed. FORMA AI Home is a pilot shell with generation disabled. The separate FORMA Local AI Prototype is experimental and is not integrated into the regular app. Check [Project status](PROJECT_STATUS.md) and [first-release readiness](RELEASE_READINESS.md) for current limitations and verification.
 
 ## Download the latest available development APK
 
@@ -17,15 +17,13 @@ The current build is an early Android prototype. It includes plain-text editing,
 2. Select the most recent run with a **green check mark** and a successful conclusion. Do not choose a run that is queued, running, cancelled, or failed.
 3. On that run's page, scroll to **Artifacts**.
 4. Download **forma-debug-apk**. GitHub downloads it as a ZIP archive.
-5. Open the ZIP archive on your device or computer and extract the APK file. The file is normally named app-debug.apk.
+5. Open the ZIP archive on your device or computer. It contains `app-debug.apk` for the regular FORMA application and `prototype-android-debug.apk` for the separate experimental local-inference prototype. Extract only the APK you intend to test.
 
 If no successful run or artifact is available, wait for the latest workflow run to finish or use the latest earlier successful run. GitHub Actions artifacts are temporary and the current workflow retains them for **14 days**; they are not permanent releases.
 
-For convenience, a verified successful build containing the CSV editor, CSV unit tests, presentation outline editor, and PDF page-number navigation is [workflow run 51721584313](https://github.com/sudo-love-me/FORMA/actions/runs/51721584313). Its `forma-debug-apk` artifact is available until **8 January 2027**. Use the workflow page above to find a newer successful build.
-
 ## Install on Android
 
-1. Transfer app-debug.apk to your Android device if you downloaded it on a computer.
+1. Transfer the selected APK to your Android device if you downloaded it on a computer. For normal FORMA use, install `app-debug.apk`; do not install the prototype APK as a substitute.
 2. Open the APK using your Downloads app or file manager.
 3. If Android blocks the installation, open the prompt to change the setting for the app you are using (for example, your browser or file manager) and allow **Install unknown apps** for that app.
 4. Return to the APK and tap **Install**.
@@ -36,7 +34,7 @@ Android menu names vary by manufacturer and Android version. The setting is usua
 
 ## Update FORMA
 
-When a newer successful build is available, download its forma-debug-apk artifact and install it. Android normally recognises it as an update when the existing app has the same application ID and signing key. If Android reports a signature or package conflict, do not uninstall blindly if you have data you need; this early scaffold does not yet promise persistent user-data migration. Back up anything important first.
+When a newer successful build is available, download its `forma-debug-apk` artifact and verify its SHA-256 against the run's published artifact digest before installing. CI debug signing credentials are not a production identity and successive hosted-runner artifacts are not guaranteed to share a signing certificate. Android may reject an attempted update because of a signature mismatch. Do not uninstall an existing installation to work around that conflict until any data you need has been exported or backed up; a supported production data-migration guarantee has not been established.
 
 ## Uninstall
 
@@ -103,12 +101,14 @@ Qwen3 0.6B Q4_K_M is currently a **prototype/CI baseline fixture only**. It is n
 
 ## Building from source
 
-The repository includes the official Gradle 9.6.0 Wrapper. After installing a compatible JDK (17) and Android SDK 36, clone the repository and run the platform-appropriate wrapper command from the project root:
+The repository includes the checked-in Gradle Wrapper. After installing JDK 17, Android SDK 36, the required NDK and CMake versions declared by the CI workflow, clone the repository and run the platform-appropriate wrapper commands from the project root:
 
-- Linux/macOS: `./gradlew assembleDebug` and `./gradlew testDebugUnitTest`.
-- Windows: `gradlew.bat assembleDebug` and `gradlew.bat testDebugUnitTest`.
+- Linux/macOS: `./gradlew --dependency-verification strict assembleDebug testDebugUnitTest lintDebug :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
+- Windows: `gradlew.bat --dependency-verification strict assembleDebug testDebugUnitTest lintDebug :prototype-core:verifyPrototypeCore :prototype-core:verifyGgufMetadata :prototype-core:verifyDeviceClockContext :prototype-android:assembleDebug :prototype-android:lintDebug`.
 
-The wrapper downloads the pinned Gradle binary distribution and verifies it against the official SHA-256 checksum. The CI workflow uses the same wrapper commands and Gradle's setup action validates the checked-in wrapper JAR. See [Android app foundation](ANDROID_APP_FOUNDATION.md) for the Android SDK requirements.
+The Android instrumentation suite additionally requires a configured Android emulator or connected device and is run by CI with `connectedDebugAndroidTest`.
+
+The wrapper downloads the pinned Gradle binary distribution and verifies it against the official SHA-256 checksum. CI also validates the checked-in wrapper JAR, strict dependency verification, the app/prototype builds, tests, lint, emulator instrumentation, launch behavior and offline prototype inference. See [Android app foundation](ANDROID_APP_FOUNDATION.md) and [release readiness](RELEASE_READINESS.md).
 
 ## Official project links
 
