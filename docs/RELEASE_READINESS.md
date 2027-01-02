@@ -187,3 +187,13 @@ Update this checklist only with verified evidence. Keep the exact current PR hea
 - The run's debug APK artifact was independently downloaded and its embedded APK SHA-256 verified. It is debug-signed and valid only for acceptance testing, not production distribution.
 - The PR head advances when this documentation reconciliation is committed. Run #2111 therefore verifies the preceding head only; a fresh exact-head CI pass is required for the final documentation-inclusive candidate.
 - Physical-device acceptance remains Not Run on Galaxy A07/A33. No production signing key, official developer account, package registration, privacy contact or public release exists.
+
+
+## Dependency and RC.1 evidence review — 2 January 2027
+
+- Android CI [run #2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on PR #100 head `7d41a32fb1d0a40868fa4379349ed485917f8383`. The run passed strict dependency verification, regular-app debug and unsigned release builds, JVM tests, lint, Python inventory tests, APK checksum generation, SBOM/license report generation, emulator boot, Android instrumentation, app install/launch, offline prototype inference, OSV and the actual Dependency Review job. The conditional prerequisite guard was skipped; it is not the vulnerability review job.
+- The uploaded Android instrumentation XML report contains **45 tests, 0 failures, 0 errors and 0 skipped**.
+- The RC.1 dependency inventory contains 297 locked components; 127 are regular-app release-runtime components. 125 runtime components declare licenses in POM metadata. The two runtime entries without POM/embedded metadata were manually verified as Apache-2.0 against upstream source licensing. See `docs/DEPENDENCY_LICENSE_REVIEW.md`.
+- The run's debug APK artifact was independently downloaded and its embedded APK SHA-256 verified. It is debug-signed and valid only for acceptance testing, not production distribution.
+- The documentation follow-up advanced PR #100 beyond the head verified by run #2111. A new exact-head CI pass is required for the final documentation-inclusive candidate.
+- Physical-device acceptance remains Not Run on Galaxy A07/A33. No production signing key, official developer account, package registration, privacy contact or public release exists.
