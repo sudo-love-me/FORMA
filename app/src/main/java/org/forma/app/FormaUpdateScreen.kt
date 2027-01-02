@@ -261,7 +261,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                                 enabled = downloadJob?.isActive == true,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Cancel download")
+                                Text(if (isVerifying) "Cancel verification" else "Cancel download")
                             }
                         }
                     }
