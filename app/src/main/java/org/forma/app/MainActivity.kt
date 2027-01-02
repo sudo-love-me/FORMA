@@ -4012,6 +4012,12 @@ private fun SettingsContent(
             "backup restore archive encrypted password export import recover files documents"
         ),
         SettingsCategory(
+            "Check for Updates",
+            "View the latest version and release notes",
+            "refresh",
+            "updates update version changelog whats new whats current whats fixed download install"
+        ),
+        SettingsCategory(
             "About FORMA",
             "Version and application information",
             "home",
@@ -4386,6 +4392,11 @@ private fun SettingsContent(
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Visit FORMA on Facebook") }
                         }
+                    }
+                }
+                "Check for Updates" -> {
+                    item {
+                        FormaUpdateScreen(modifier = Modifier.fillMaxWidth())
                     }
                 }
                 "About FORMA" -> {

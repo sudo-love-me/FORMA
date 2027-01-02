@@ -1,0 +1,63 @@
+# FORMA App Update Experience
+
+**Status:** Founder-approved product and interaction design; implementation in progress  
+**Approved:** 2 January 2027  
+**Distribution target:** GitHub-hosted Android APK  
+**Application ID:** `org.forma.app`
+
+## Product decision
+
+The official Settings entry is **Check for Updates**, placed immediately above **About FORMA**. The full experience remains inside FORMA. A browser must not open for release checks, changelog display, or APK download. Android's system package installer is the only required external UI for final installation confirmation.
+
+## Screen requirements
+
+- Installed FORMA version and version code; latest stable version when available.
+- Clear states: not checked, checking, up to date, update available, downloading, verifying, awaiting Android confirmation, or safe error.
+- Publisher-provided release notes, including **What's New**, **What's Current**, and **What's Fixed** where supplied. Do not invent release claims.
+- Animated **Check for Updates** button, **Update Now** action, download progress, retry path and last-checked timestamp.
+- **Automatic update checks** toggle, ON by default. Manual checks remain available when disabled.
+
+## Workflow
+
+1. Open Settings → Check for Updates.
+2. If automatic checks are enabled and the 24-hour interval elapsed, check GitHub Releases. Manual checks are always available.
+3. Query only the fixed FORMA repository's latest published stable release. Drafts and prereleases are excluded.
+4. Validate the release tag, APK asset and SHA-256 digest.
+5. Display installed/latest versions and publisher release notes in-app.
+6. On **Update Now**, download over HTTPS to bounded app-private cache storage with progress.
+7. Verify APK SHA-256, package identifier `org.forma.app`, strictly increasing version code and signing-certificate continuity with the installed application.
+8. Fail closed on missing or invalid metadata, checksum mismatch, package mismatch, version rollback or signing mismatch.
+9. Invoke Android's package installer through a scoped FileProvider URI. If per-source installation permission is disabled, explain and open Android's permission screen, never a browser.
+10. The user confirms installation in Android. FORMA refreshes its version when relaunched/returned.
+
+## Security and reliability
+
+- Fixed HTTPS endpoints; no user-controlled update URLs.
+- Strict timeouts, bounded metadata/APK size, approved redirect hosts and cancellation-aware streaming.
+- App-private cache only; partial file cleanup and no shared-storage APK copies.
+- Never log release bodies, APK contents, credentials, PII or document data.
+- Network failure must not block offline use or local documents.
+- No silent or mandatory installation.
+- Debug signing is not production evidence. Production updates require protected signing credentials.
+
+## Release publishing contract
+
+Every stable GitHub Release must have a matching tag/version name and monotonically increasing version code, one production-signed APK, a SHA-256 asset digest (or independently authenticated manifest), and accurate release notes. Missing integrity metadata blocks installation.
+
+## Acceptance criteria
+
+- Entry immediately above About FORMA and searchable.
+- Actual installed version/version code shown.
+- Manual check animates and reports no-release/update/error without opening a browser.
+- Auto-check preference persists and disables automatic checks when OFF.
+- Stable-only release comparison and accurate changelog display.
+- Bounded cancellable private APK download with progress.
+- Digest, package, version and signer checks enforced before installer launch.
+- Direct Android installer handoff and permission recovery.
+- Offline failures do not block local work.
+- Automated tests cover version comparison, malformed release data, digest, package/signature mismatch, rollback, size bounds, cancellation and recovery.
+- Physical tests cover installer handoff, permission, install/return, network interruption and local-document preservation.
+
+## Release gates
+
+The in-app UI and release check can be exercised before production signing is configured. Production APK installation remains gated on protected production signing identity and a release workflow publishing the APK and integrity metadata. Exact-head CI and physical-device acceptance are required.
