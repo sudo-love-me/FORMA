@@ -104,3 +104,11 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - If folder preferences are still loading, the normal save picker opens instead of silently dropping the action.
 - The prompt and pending continuation share transient composition lifecycle. A configuration recreation dismisses the transient prompt rather than restoring a dialog without a resumable callback.
 - Exact-head CI after this correction and the documentation update is required; physical ATP-024–ATP-029 remain Not Run.
+
+
+## Current verification reconciliation — 2 January 2027
+
+- Current PR head `8018ddcc575efbd267c0d5dc9765683294d5ba97` passed Android CI [#2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404). Build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency vulnerability review passed; the separate Dependency Review prerequisite guard was skipped by condition.
+- The exact-head debug APK is artifact `18447938952` (SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`).
+- Cancellation propagation and SAF persistable-grant contract fixes are included in this exact-head verification.
+- Combined PR #90/#96/#97 integration and Galaxy A07/A33 physical-device acceptance remain outstanding. This PR remains open/draft; no merge or main-branch change has occurred.

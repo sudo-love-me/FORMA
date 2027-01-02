@@ -19,3 +19,15 @@
 - **Follow-up code review:** found that broad `catch (Exception)` handlers could swallow coroutine cancellation during file workflows. Added cancellation rethrow to the 27 handlers in `MainActivity.kt`, plus a shared helper and JVM regression tests.
 - **Current head:** `1201aaaec6c0a2ff1f9023ddfd9feaae6e8a6ed3`. A new exact-head Android CI run is required; run #2032 verifies the prior SAF-only commit, not this cancellation correction.
 - **Outstanding:** combined-tree verification across PR #90/#96/#97 and physical-device acceptance on Galaxy A07/A33. PR remains open and draft; `main` is unchanged.
+
+
+## PR #97 — cancellation-safe file workflow exact-head verification (2 January 2027)
+
+- **Exact PR head:** `8018ddcc575efbd267c0d5dc9765683294d5ba97`.
+- **Android CI:** [run #2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404) completed successfully on this exact SHA.
+- **Passed jobs:** Android build, JVM tests, lint, emulator instrumentation, emulator install/launch smoke, OSV dependency scan, and dependency vulnerability review. Locked dependency verification also passed within the Android build job.
+- **Skipped:** the separate Dependency Review prerequisite guard, due to its configured condition. The actual dependency vulnerability review job passed.
+- **Code scope:** cancellation propagation across file workflows, shared cancellation guard and regression tests, plus persistable SAF grant flags and their instrumentation assertions.
+- **Debug APK:** artifact ID `18447938952`, SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`, expires 16 January 2027.
+- **Not established by CI:** physical SAF provider behavior, grant persistence/revocation, accessibility and end-to-end acceptance on Galaxy A07/A33; combined PR #90/#96/#97 integration remains unverified.
+- **Governance:** PR remains open/draft; no merge or change to main occurred.

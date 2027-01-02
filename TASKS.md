@@ -214,3 +214,14 @@ PR #94 has a newer documentation-only task-register follow-up after its last ver
 - Added a shared cancellation guard and JVM regression tests for cancellation rethrow and ordinary provider-failure handling.
 - The preceding SAF picker-intent fix at `17b6199d8dd8688808e1532aa8076be482ac64ba` passed Android CI run #2032. This later cancellation correction requires a fresh exact-head CI run; no earlier run is counted for it.
 - PR #97 remains open and draft. Combined PR #90/#96/#97 integration and Galaxy A07/A33 physical-device acceptance remain outstanding.
+
+
+## PR #97 — cancellation-safe file workflow exact-head verification (2 January 2027)
+
+- **Current exact PR head:** `8018ddcc575efbd267c0d5dc9765683294d5ba97`.
+- **Android CI:** [run #2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation tests, emulator boot, FORMA install/launch smoke, OSV dependency scan, and dependency vulnerability review.
+- **Dependency Review prerequisite:** the separate prerequisite guard was skipped by its configured condition. The dependency vulnerability review itself passed; the guard skip is not a failed or missing vulnerability scan.
+- **Code review:** the 27 file-workflow exception handlers now rethrow coroutine cancellation; FormaSafeFileErrorTest verifies cancellation identity is preserved and ordinary I/O failures remain ordinary failures. The SAF create-document and directory-picker contracts request persistable grants; the tree picker also requests prefix access, with instrumentation assertions.
+- **Debug APK:** artifact `18447938952` (forma-debug-apk) from run #2036; SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`; expires 16 January 2027. This is a debug build, not a production-signed release.
+- **Remaining:** integrated combined-tree review/CI for PR #90/#96/#97 and Galaxy A07/A33 physical SAF/provider acceptance. PR #97 remains open and draft; main is unchanged.
