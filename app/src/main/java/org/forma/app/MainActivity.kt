@@ -2840,7 +2840,15 @@ private fun FormaWorkspace(
                 },
                 onImportDocuments = {
                     filesImportStatus = null
-                    if (ensureFileAccess()) {
+                    if (!safTreeLoaded) {
+                        Toast.makeText(
+                            context,
+                            "FORMA is restoring file access. Try again in a moment.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        // The system picker grants access to each selected document;
+                        // importing does not require the separate Files folder grant.
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
