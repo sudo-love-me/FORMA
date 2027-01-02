@@ -765,12 +765,13 @@ Record device model, Android build, provider/package, app commit, exact output t
 6. With no stable release available, confirm FORMA reports that no stable release is published and remains usable offline.
 7. With a controlled newer stable release available, confirm installed and latest versions are distinct and the publisher's What's New / What's Current / What's Fixed sections display without invented text.
 8. Tap **Update Now**. Confirm download progress is visible and FORMA remains in the app.
-9. Interrupt the network during download. Confirm the update fails safely, no installer opens, partial data is not offered as an installable APK, and retry is available.
-10. Test a wrong digest, wrong package, non-increasing version code and signing-certificate mismatch. Confirm each is rejected before installer handoff.
-11. With a valid APK and installation permission disabled, tap Install update. Confirm Android's per-source install permission screen opens, not a browser. Return to FORMA and retry.
-12. With permission enabled, tap Install update. Confirm Android's system package installer opens and the user must explicitly confirm.
-13. Complete the controlled update. Confirm FORMA reopens at the higher version and existing local documents, recent-file metadata and settings remain intact.
-14. Repeat with TalkBack and increased font scale. Confirm controls/statuses are announced and remain usable.
+9. During an active APK transfer, tap **Cancel download**. Confirm cancellation returns control, no installer opens, the partial APK is not offered as installable, and retry is available. Repeat during the Verify phase using **Cancel verification**; confirm no APK is marked Ready and no installer opens. Record cancellation latency.
+10. Interrupt the network during download. Confirm the update fails safely, no installer opens, partial data is not offered as an installable APK, and retry is available.
+11. Test a wrong digest, wrong package, non-increasing version code and signing-certificate mismatch. Confirm each is rejected before installer handoff.
+12. With a valid APK and installation permission disabled, tap Install update. Confirm Android's per-source install permission screen opens, not a browser. Return to FORMA and retry.
+13. With permission enabled, tap Install update. Confirm Android's system package installer opens and the user must explicitly confirm.
+14. Complete the controlled update. Confirm FORMA reopens at the higher version and existing local documents, recent-file metadata and settings remain intact.
+15. Repeat with TalkBack and increased font scale. Confirm controls/statuses are announced and remain usable.
 
 **Expected**
 - No browser is opened at any stage.
@@ -826,3 +827,6 @@ Use [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATIO
 - Never uninstall or clear app data as part of these tests. Stop on signer mismatch.
 
 **Current status:** ATP-041 and ATP-042 remain Not Run on Galaxy A07 and Galaxy A33. Production same-signer testing is blocked until protected production signing credentials and a controlled prior/target APK pair exist.
+
+
+**Update test-plan modification log — 2027-01-03 00:16 +08:00:** Added explicit download and verification cancellation acceptance for ATP-041.
