@@ -1,6 +1,7 @@
 package org.forma.app
 
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
 import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +14,17 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DefaultOutputDirectoryContractTest {
+    @Test
+    fun fileImportUsesAndroidSafDocumentPickerWithoutFolderTreeContract() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = ActivityResultContracts.OpenMultipleDocuments()
+            .createIntent(context, arrayOf("*/*"))
+
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true)
+        assertEquals("*/*", intent.type)
+    }
+
     @Test
     fun createDocumentIntentUsesSystemPickerAndSafeTitleWithoutDefaultFolder() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
