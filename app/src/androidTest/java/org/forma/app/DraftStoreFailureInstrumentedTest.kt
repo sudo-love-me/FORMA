@@ -248,8 +248,137 @@ class DraftStoreFailureInstrumentedTest {
         }
     }
 
+    @Test
+    fun legacyTextCsvAndPresentationDraftsMigrateDirectlyToCurrentEncryptedFormat() {
+        val textPrefs = testPreferences("legacy-text-migration")
+        val csvPrefs = testPreferences("legacy-csv-migration")
+        val presentationPrefs = testPreferences("legacy-presentation-migration")
+        val csvUri = "content://forma.test/document/skipped-version-csv"
+        val csvLegacyKey = legacyCsvKey(csvUri)
+        try {
+            assertTrue(
+                textPrefs.edit()
+                    .putString("title", "Legacy note")
+                    .putString("body", "Legacy text body")
+                    .putString("heading", "Legacy heading")
+                    .putString("save_label", "Save note")
+                    .commit()
+            )
+            assertTrue(csvPrefs.edit().putString(csvLegacyKey, "legacy,csv\n1,2").commit())
+            assertTrue(
+                presentationPrefs.edit()
+                    .putString("presentation", "Legacy slide outline")
+                    .commit()
+            )
+
+            val textDraft = TextDraftStore.load(
+                textPrefs,
+                encrypt = { plain, _ -> "cipher:$plain" },
+                decrypt = { encrypted, _ -> encrypted.removePrefix("cipher:") }
+            )
+            val csvDraft = EditorDraftStore.loadCsv(
+                csvPrefs,
+                csvUri,
+                encrypt = { plain, _ -> "cipher:$plain" },
+                decrypt = { encrypted, _ -> encrypted.removePrefix("cipher:") }
+            )
+            val presentationDraft = EditorDraftStore.loadPresentation(
+                presentationPrefs,
+                encrypt = { plain, _ -> "cipher:$plain" },
+                decrypt = { encrypted, _ -> encrypted.removePrefix("cipher:") }
+            )
+
+            assertEquals("Legacy text body", textDraft?.body)
+            assertEquals("legacy,csv\n1,2", csvDraft)
+            assertEquals("Legacy slide outline", presentationDraft)
+            assertTrue(textPrefs.contains("draft_encrypted_v1"))
+            assertTrue(csvPrefs.contains("csv_encrypted_" + sha256(csvUri)))
+            assertTrue(presentationPrefs.contains("presentation_encrypted_v1"))
+            assertFalse(textPrefs.contains("body"))
+            assertFalse(csvPrefs.contains(csvLegacyKey))
+            assertFalse(presentationPrefs.contains("presentation"))
+        } finally {
+            textPrefs.edit().clear().commit()
+            csvPrefs.edit().clear().commit()
+            presentationPrefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun legacyDraftSourcesRemainWhenMigrationReadBackVerificationFails() {
+        val textPrefs = testPreferences("legacy-text-readback-failure")
+        val csvPrefs = testPreferences("legacy-csv-readback-failure")
+        val presentationPrefs = testPreferences("legacy-presentation-readback-failure")
+        val csvUri = "content://forma.test/document/readback-failure"
+        val csvLegacyKey = legacyCsvKey(csvUri)
+        try {
+            assertTrue(textPrefs.edit().putString("body", "legacy text").commit())
+            assertTrue(csvPrefs.edit().putString(csvLegacyKey, "legacy,csv").commit())
+            assertTrue(
+                presentationPrefs.edit().putString("presentation", "legacy presentation").commit()
+            )
+
+            val text = TextDraftStore.load(
+                textPrefs,
+                encrypt = { _, _ -> "ciphertext" },
+                decrypt = { _, _ -> "not-the-original-value" }
+            )
+            val csv = EditorDraftStore.loadCsv(
+                csvPrefs,
+                csvUri,
+                encrypt = { _, _ -> "ciphertext" },
+                decrypt = { _, _ -> "not-the-original-value" }
+            )
+            val presentation = EditorDraftStore.loadPresentation(
+                presentationPrefs,
+                encrypt = { _, _ -> "ciphertext" },
+                decrypt = { _, _ -> "not-the-original-value" }
+            )
+
+            assertEquals("legacy text", text?.body)
+            assertEquals("legacy,csv", csv)
+            assertEquals("legacy presentation", presentation)
+            assertTrue(textPrefs.contains("body"))
+            assertTrue(csvPrefs.contains(csvLegacyKey))
+            assertTrue(presentationPrefs.contains("presentation"))
+        } finally {
+            textPrefs.edit().clear().commit()
+            csvPrefs.edit().clear().commit()
+            presentationPrefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun unreadableEncryptedTextDraftDoesNotFallBackToLegacyPlaintext() {
+        val prefs = testPreferences("encrypted-text-no-fallback")
+        try {
+            assertTrue(
+                prefs.edit()
+                    .putString("draft_encrypted_v1", "unreadable-ciphertext")
+                    .putString("body", "legacy fallback must not be used")
+                    .commit()
+            )
+
+            val loaded = TextDraftStore.load(
+                prefs,
+                encrypt = { _, _ -> error("Encryption must not run.") },
+                decrypt = { _, _ -> throw IllegalStateException("Injected Keystore read failure.") }
+            )
+
+            assertEquals(null, loaded)
+            assertEquals("unreadable-ciphertext", prefs.getString("draft_encrypted_v1", null))
+            assertEquals("legacy fallback must not be used", prefs.getString("body", null))
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
     private fun testPreferences(suffix: String): SharedPreferences =
         context.getSharedPreferences("forma_draft_failure_test_$suffix", Context.MODE_PRIVATE)
+
+    private fun legacyCsvKey(uri: String): String =
+        "csv_" + Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(uri.toByteArray(Charsets.UTF_8))
 
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
