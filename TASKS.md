@@ -160,7 +160,7 @@ All five feature branches are reconciled with current main. CI passes apply only
 - **#93:** Isolated prototype; no production runtime/model decision is implied. Physical model import/inference and resource tests remain.
 - **#98:** Pilot shell only. Study/Work context remains bounded, transient and local; external search receives only a user-approved query.
 - **#94:** Already merged. Preserve its canonical `ACTION_SEND`/`text/plain` Research Online intake and destination resolver; do not recreate a competing receiver.
-- **#99:** This live-status documentation PR remains draft. Its previous exact-head CI #2001 passed before this refresh; a new exact-head run is required.
+- **#99:** Live-status and integration-inventory documentation correction. Exact head `35784ed536fed15977d4de7fe7ffe5f8d5cd914f`; Android CI #2030 passed on this exact head (build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency-vulnerability review). The separate prerequisite guard was skipped by condition. PR remains open and draft.
 
 ### Next engineering batch
 

@@ -188,3 +188,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Current changed-file intersection:** PR #96 and PR #97 share 17 changed paths, not 13. The intersection includes `MainActivity.kt`, `FormaFilesScreen.kt`, document/export screens and SAF-related code.
 - **Correction:** `FormaSheetsScreen.kt` is not in the current PR #96/#97 changed-file intersection. The task register and project status now describe the actual 17-file overlap and do not incorrectly block Sheets work on that file. Sheets work remains sequenced after the real SAF/export integration review.
 - **Scope:** documentation-only correction. This does not resolve or certify combined-branch runtime behavior. PR #96/#97 remain separate open draft PRs; no merge or rebase performed.
+
+
+## PR #99 — exact-head documentation and overlap-inventory verification (2 January 2027)
+
+- **Exact PR head:** `35784ed536fed15977d4de7fe7ffe5f8d5cd914f`.
+- **Android CI:** [run #2030](https://github.com/sudo-love-me/FORMA/actions/runs/53251658778) completed successfully on this exact head.
+- **Passed:** Android build, JVM tests, Android lint, emulator instrumentation, emulator install/launch smoke test, OSV dependency vulnerability scan and dependency-vulnerability review.
+- **Skipped:** separate dependency-review prerequisite guard, by its configured condition. Repository Dependency Graph is enabled.
+- **Scope:** documentation-only correction of the 17-file PR #96/#97 changed-file intersection and removal of the inaccurate shared `FormaSheetsScreen.kt` claim.
+- **PR state:** open, draft and unmerged. `main` unchanged.
