@@ -153,7 +153,7 @@ This is an implementation traceability label for the founder-approved update des
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| UPDATE-001 | Provide an in-app GitHub stable-release check, version/changelog display, opt-out automatic checking, bounded APK download, integrity/signature verification and Android installer handoff without opening a browser. | MainActivity.kt Settings category; FormaUpdateScreen.kt; FormaUpdateRepository.kt; AndroidManifest.xml; forma_file_paths.xml; docs/IN_APP_UPDATE_DESIGN.md. | FormaUpdateRepositoryTest covers numeric version ordering, prerelease-to-stable ordering, malformed/oversized versions, release-note section parsing and SHA-256 comparison. PR #100 exact-head Android CI #2185 passed on `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`; physical installer/update acceptance remains Not Run. | Implemented; automated CI verified; physical acceptance pending |
+| UPDATE-001 | Provide an in-app GitHub stable-release check, version/changelog display, opt-out automatic checking, bounded APK download, explicit download/verification cancellation, integrity/signature verification and Android installer handoff without opening a browser. | MainActivity.kt Settings category; FormaUpdateScreen.kt; FormaUpdateRepository.kt; AndroidManifest.xml; forma_file_paths.xml; docs/IN_APP_UPDATE_DESIGN.md. | FormaUpdateRepositoryTest and FormaUpdateRepositoryInstrumentedTest cover numeric version ordering, prerelease-to-stable ordering, malformed/oversized versions, release-note parsing, release metadata bounds and SHA-256 comparison. Keystore probe change passed exact-head Android CI #2185 on `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`; explicit cancellation UI and documentation updates are pending exact-head CI on `fe33e39017262e7a21325e70841e28eea3aa09b2`. Physical installer/update/cancellation acceptance remains Not Run. | Implemented; previous code head CI passed; current candidate CI pending; physical acceptance pending |
 
 ## Update safety and data-preservation implementation traceability
 
@@ -170,3 +170,7 @@ Canonical specification: [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE
 
 **Last modified:** 2027-01-03 00:16 +08:00
 **Modification log:** 2027-01-03 00:16 +08:00 — reconciled updater and data-preservation verification status to PR #100 exact-head CI #2185; physical acceptance remains Not Run.
+
+
+**Last modified:** 2027-01-03 00:16 +08:00
+**Modification log:** 2027-01-03 00:16 +08:00 — added explicit updater cancellation to implementation traceability and distinguished prior exact-head CI from current pending candidate CI.
