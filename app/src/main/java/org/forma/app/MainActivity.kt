@@ -1764,9 +1764,17 @@ private fun FormaWorkspace(
         pendingLibraryImportUris = bounded
         pendingLibraryImportIndex = 0
         pendingLibraryImportCopiedCount = 0
+        pendingLibraryImportCopiedBytes = 0L
         pendingLibraryImportFailedCount =
             (selectedUris.size - bounded.size).coerceAtLeast(0)
         pendingLibraryImportActive = bounded.isNotEmpty()
+        if (selectedUris.size > bounded.size) {
+            Toast.makeText(
+                context,
+                "FORMA imports up to ${LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS} files per batch. Additional selections were skipped.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
         if (bounded.isEmpty()) {
             filesImportStatus = "No supported documents were selected."
             return
