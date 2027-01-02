@@ -52,6 +52,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 internal data class FormaMediaItem(
@@ -185,10 +188,18 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            try {
+        val cancellationSignal = CancellationSignal()
+        val cancellationHandle = currentCoroutineContext().job.invokeOnCompletion {
+            cancellationSignal.cancel()
+        }
+        try {
+            value = runInterruptible(Dispatchers.IO) {
                 if (Build.VERSION.SDK_INT >= 29) {
-                    context.contentResolver.loadThumbnail(item.uri, Size(240, 240), CancellationSignal())
+                    context.contentResolver.loadThumbnail(
+                        item.uri,
+                        Size(240, 240),
+                        cancellationSignal
+                    )
                 } else if (item.mimeType.startsWith("image/")) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(item.uri)?.use {
@@ -200,15 +211,22 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
                         var sample = 1
                         while (bounds.outWidth / sample > 240 || bounds.outHeight / sample > 240) sample *= 2
                         context.contentResolver.openInputStream(item.uri)?.use {
-                            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                            BitmapFactory.decodeStream(
+                                it,
+                                null,
+                                BitmapFactory.Options().apply { inSampleSize = sample }
+                            )
                         }
                     }
                 } else {
                     null
                 }
-            } catch (_: Exception) {
-                null
             }
+        } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
+            value = null
+        } finally {
+            cancellationHandle.dispose()
         }
     }
     if (thumbnail != null) {
@@ -269,7 +287,8 @@ internal fun FormaGalleryScreen(
                 media = queryFormaMedia(context)
             } catch (_: SecurityException) {
                 error = "Gallery access changed. Grant access again to continue."
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
                 error = "FORMA could not read your gallery. Check permission and try again."
             } finally {
                 loading = false

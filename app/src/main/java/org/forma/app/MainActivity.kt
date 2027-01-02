@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
@@ -141,8 +142,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 class MainActivity : ComponentActivity() {
     private val externalOpenUri = mutableStateOf<Uri?>(null)
@@ -1999,12 +2005,50 @@ private fun FormaWorkspace(
             require(uri.scheme.equals("content", ignoreCase = true) && !uri.authority.isNullOrBlank()) {
                 "Android supplied an unsupported file location."
             }
-            val displayName = context.contentResolver.query(
-                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }?.filterNot { it.isISOControl() }?.take(255) ?: "Opened file"
-            val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase(java.util.Locale.ROOT)
+            val (providerDisplayName, mimeType) = try {
+                withTimeout(30_000L) {
+                    withContext(Dispatchers.IO) {
+                        val cancellationSignal = CancellationSignal()
+                        try {
+                            runInterruptible {
+                                val displayName = context.contentResolver.query(
+                                    uri,
+                                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                                    null,
+                                    null,
+                                    null,
+                                    cancellationSignal
+                                )?.use { cursor ->
+                                    if (cursor.moveToFirst()) {
+                                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                        if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                                    } else {
+                                        null
+                                    }
+                                }
+                                val resolvedMimeType = context.contentResolver.getType(uri)
+                                    .orEmpty()
+                                    .lowercase(java.util.Locale.ROOT)
+                                displayName to resolvedMimeType
+                            }
+                        } catch (failure: Exception) {
+                            cancellationSignal.cancel()
+                            throw failure
+                        }
+                    }
+                }
+            } catch (timeout: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                throw java.io.IOException(
+                    "The selected document provider did not respond in time.",
+                    timeout
+                )
+            }
+            val displayName = providerDisplayName
+                ?.filterNot { it.isISOControl() }
+                ?.take(255)
+                ?.takeIf { it.isNotBlank() }
+                ?: "Opened file"
             val supported = mimeType == "application/pdf" || displayName.endsWith(".pdf", true) ||
                 mimeType.startsWith("image/") ||
                 mimeType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || displayName.endsWith(".xlsx", true) ||
