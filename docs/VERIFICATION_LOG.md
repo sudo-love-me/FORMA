@@ -482,3 +482,17 @@ The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new c
 - **Governance:** PR #100 remains open/draft. No merge, main-branch modification, production signing, release tag or publication was performed.
 
 **Last modified:** 2027-01-03 00:16 +08:00
+
+
+## Explicit updater cancellation controls — 3 January 2027 00:16 +08:00
+
+- **Code commits:** `d261c318eb5dac0ccff8b4bd43cda444c23b4f9b` adds explicit APK cancellation controls; `a7cbeb15f4fab3872342ea086099699becf7907d` distinguishes Cancel download from Cancel verification in the UI.
+- **Code file:** `app/src/main/java/org/forma/app/FormaUpdateScreen.kt`.
+- **Behavior:** the screen retains the download coroutine Job, exposes cancellation while downloading and verifying, ignores queued progress callbacks after cancellation, resets download/verification state in `finally`, and reports that the existing app/files were not changed. Cancellation propagates to the repository; its temporary-file failure path removes incomplete APK data and installer handoff is not reached.
+- **Approved design trace:** `docs/IN_APP_UPDATE_DESIGN.md` now explicitly records cancellation controls; ATP-041 in `docs/PHYSICAL_DEVICE_TEST_PLAN.md` now requires cancellation during both transfer and verification, plus network interruption.
+- **Current PR head:** `fe33e39017262e7a21325e70841e28eea3aa09b2`.
+- **Exact-head CI:** **Not yet returned** for this candidate. Prior Android CI #2185 passed on `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59` and does not verify these later code/documentation changes.
+- **Physical-device status:** Not Run on Galaxy A07 and Galaxy A33. Record cancellation latency and retry behavior separately on both devices.
+- **Governance:** PR #100 remains open/draft; no merge, main-branch change, production signing or publication occurred.
+
+**Last modified:** 2027-01-03 00:16 +08:00
