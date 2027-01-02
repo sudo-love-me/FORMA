@@ -2009,6 +2009,11 @@ private fun FormaWorkspace(
                 withTimeout(30_000L) {
                     withContext(Dispatchers.IO) {
                         val cancellationSignal = CancellationSignal()
+                        val cancellationHandle = registerFormaProviderCancellation(
+                            currentCoroutineContext().job
+                        ) {
+                            cancellationSignal.cancel()
+                        }
                         try {
                             runInterruptible {
                                 val displayName = context.contentResolver.query(
@@ -2033,7 +2038,10 @@ private fun FormaWorkspace(
                             }
                         } catch (failure: Exception) {
                             cancellationSignal.cancel()
+                            currentCoroutineContext().ensureActive()
                             throw failure
+                        } finally {
+                            cancellationHandle.dispose()
                         }
                     }
                 }

@@ -154,31 +154,61 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
         MediaStore.Video.Media.EXTERNAL_CONTENT_URI to MediaStore.Video.Media._ID
     )
     for ((collection, idColumn) in collections) {
+        val cancellationSignal = CancellationSignal()
+        val cancellationHandle = registerFormaProviderCancellation(
+            currentCoroutineContext().job
+        ) {
+            cancellationSignal.cancel()
+        }
         try {
-            resolver.query(
-                collection,
-                arrayOf(idColumn, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DATE_ADDED),
-                null,
-                null,
-                MediaStore.MediaColumns.DATE_ADDED + " DESC"
-            )?.use { cursor ->
-                val idIndex = cursor.getColumnIndexOrThrow(idColumn)
-                val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-                val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                val dateIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
-                while (cursor.moveToNext() && results.size < 2000) {
-                    val id = cursor.getLong(idIndex)
-                    val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.take(255) else null
-                    val mime = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
-                    val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
-                    if (id > 0L && mime.startsWith(if (collection == MediaStore.Images.Media.EXTERNAL_CONTENT_URI) "image/" else "video/")) {
-                        results.add(FormaMediaItem(ContentUris.withAppendedId(collection, id), name ?: "Media file", mime, date))
+            runInterruptible {
+                resolver.query(
+                    collection,
+                    arrayOf(
+                        idColumn,
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                        MediaStore.MediaColumns.MIME_TYPE,
+                        MediaStore.MediaColumns.DATE_ADDED
+                    ),
+                    null,
+                    null,
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC",
+                    cancellationSignal
+                )?.use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow(idColumn)
+                    val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    val dateIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                    while (cursor.moveToNext() && results.size < 2000) {
+                        cancellationSignal.throwIfCanceled()
+                        val id = cursor.getLong(idIndex)
+                        val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.take(255) else null
+                        val mime = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
+                        val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                        if (
+                            id > 0L &&
+                            mime.startsWith(
+                                if (collection == MediaStore.Images.Media.EXTERNAL_CONTENT_URI) "image/" else "video/"
+                            )
+                        ) {
+                            results.add(
+                                FormaMediaItem(
+                                    ContentUris.withAppendedId(collection, id),
+                                    name ?: "Media file",
+                                    mime,
+                                    date
+                                )
+                            )
+                        }
                     }
                 }
             }
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            currentCoroutineContext().ensureActive()
             // The user may grant access to images but not videos, or vice versa.
             // Keep the collection that remains authorized and let the UI show an empty result if needed.
+        } finally {
+            cancellationHandle.dispose()
         }
     }
     results.sortedByDescending { it.dateAddedSeconds }
@@ -189,7 +219,7 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
         val cancellationSignal = CancellationSignal()
-        val cancellationHandle = currentCoroutineContext().job.invokeOnCompletion {
+        val cancellationHandle = registerFormaProviderCancellation(currentCoroutineContext().job) {
             cancellationSignal.cancel()
         }
         try {
@@ -223,6 +253,7 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
                 }
             }
         } catch (failure: Exception) {
+            currentCoroutineContext().ensureActive()
             rethrowIfFormaCancellation(failure)
             value = null
         } finally {
