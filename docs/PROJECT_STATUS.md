@@ -1,17 +1,18 @@
 # Live engineering status — 3 January 2027
 
 - **Repository / PR:** sudo-love-me/FORMA, PR [#100](https://github.com/sudo-love-me/FORMA/pull/100), open and draft; branch `integration/forma-pre-device-2027-01-02`, base `main`.
-- **Exact current PR head:** `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`. Base SHA: `5698ee5e7cc099a26d50c661311099b81432956f`. PR remains mergeable; no merge or main-branch change occurred.
-- **Hardware-backed capability probe:** the diagnostic now uses a dedicated temporary Android Keystore alias and deletes it in a `finally` block. It no longer creates or modifies the production app-data encryption key merely to test hardware-backed availability.
-- **Regression coverage:** Android instrumentation test asserts the dedicated probe alias is absent before and after the capability check. The test itself requires physical/emulator Android Keystore execution; CI evidence is recorded below.
-- **Exact-head CI:** Android CI [#2185](https://github.com/sudo-love-me/FORMA/actions/runs/53314274915) passed on this exact head. Dependency vulnerability review, OSV scan, debug/unsigned-release build and lint, JVM tests, Android instrumentation, emulator app install/launch and offline prototype inference all completed successfully.
-- **CI artifacts:** `forma-android-instrumentation-reports` ID `18471684199`; `forma-debug-apk` ID `18472604887`; `forma-launch-diagnostics` ID `18473161394`; `forma-dependency-inventory` ID `18473231196`; `forma-buildscript-gradle-lockfile` ID `18470974372`. Artifact ZIP contents and individual APK digest have not been independently inspected in this status update.
+- **Exact current PR head:** `fe33e39017262e7a21325e70841e28eea3aa09b2`. Base SHA: `5698ee5e7cc099a26d50c661311099b81432956f`. PR remains mergeable; no merge or main-branch change occurred.
+- **Hardware-backed capability probe:** dedicated temporary Android Keystore alias is used and deleted in a `finally` block. The probe no longer creates or modifies the production app-data encryption key. A regression test asserts the probe alias is absent before and after the capability check.
+- **Updater cancellation gap:** the approved design required a cancellable APK download. The screen now exposes **Cancel download** during transfer and **Cancel verification** during APK checks, routes cancellation through the coroutine, resets phase state and reports that no update was installed. The repository's cancellation-aware streaming path removes incomplete temporary APKs.
+- **Latest completed exact-head CI:** Android CI [#2185](https://github.com/sudo-love-me/FORMA/actions/runs/53314274915) passed on prior application head `6ef614d527024bdcbae9105c8e4eb4f8e43bbd59`. That pass verifies the Keystore probe change, not the subsequent explicit-cancellation code or documentation commits.
+- **Current candidate CI:** Not yet returned for `fe33e39017262e7a21325e70841e28eea3aa09b2`. Do not treat run #2185 as exact-head evidence for this later candidate.
+- **CI artifacts from run #2185:** instrumentation reports ID `18471684199`; debug APK ID `18472604887`; launch diagnostics ID `18473161394`; dependency inventory ID `18473231196`; buildscript lockfile ID `18470974372`. Artifact contents and APK digest have not been independently inspected in this status update.
 - **Physical acceptance:** ATP-041 (updater) and ATP-042 (data preservation), plus other device scenarios in `docs/PHYSICAL_DEVICE_TEST_PLAN.md`, remain Not Run on Galaxy A07 and Galaxy A33. Emulator results are not physical-device evidence.
 - **Release status:** PR remains draft and unmerged. Production signing credentials, same-signer controlled update pair, production-signed APK, release tag and public release remain unavailable/not authorized. No release action was taken.
-- **Next safe stage:** continue source review and evidence reconciliation; stop before any merge, production signing, publication or device test claim.
+- **Next safe stage:** complete exact-head CI, review any failures, and continue source/evidence reconciliation. Stop before merge, production signing, publication or any physical-device pass claim.
 
 **Last updated:** 2027-01-03 00:16 +08:00  
-**Modification log:** 2027-01-03 00:16 +08:00 — refreshed exact PR head and CI evidence; recorded Keystore probe hardening and remaining physical/release gates.
+**Modification log:** 2027-01-03 00:16 +08:00 — refreshed PR head; recorded explicit updater cancellation implementation and its pending exact-head CI; retained physical/release gates.
 ---
 
 # FORMA — Current Project Status
