@@ -27,7 +27,7 @@ class FormaUpdateRepositoryTest {
 
     @Test fun releaseNotesAreSeparatedIntoPublisherSections() {
         val sections = parseFormaReleaseNotes(
-            "## What's New\\nNew editor tools.\\n\\n**What's Fixed**\\nCorrected a save issue."
+            "## What's New\nNew editor tools.\n\n**What's Fixed**\nCorrected a save issue."
         )
         assertEquals(listOf("What's New", "What's Fixed"), sections.map { it.title })
         assertEquals("New editor tools.", sections[0].body)
