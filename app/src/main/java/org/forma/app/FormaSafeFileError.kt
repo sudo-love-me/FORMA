@@ -19,3 +19,8 @@ internal fun safeFormaFileError(failure: Exception, fallback: String): String = 
 internal fun logFormaFileFailure(tag: String, operation: String, failure: Exception) {
     Log.w(tag, "$operation failed: ${failure.javaClass.simpleName}")
 }
+
+/** Coroutine cancellation is control flow and must never be converted into a user-facing file error. */
+internal fun rethrowIfFormaCancellation(failure: Exception) {
+    if (failure is java.util.concurrent.CancellationException) throw failure
+}

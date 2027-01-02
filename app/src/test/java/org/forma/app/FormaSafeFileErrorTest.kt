@@ -1,8 +1,10 @@
 package org.forma.app
 
 import java.io.IOException
+import java.util.concurrent.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class FormaSafeFileErrorTest {
@@ -24,7 +26,26 @@ class FormaSafeFileErrorTest {
     fun otherFailuresUseOnlyTheAuthoredFallback() {
         assertEquals(
             "The workbook could not be opened. Check its format and size.",
-            safeFormaFileError(IllegalArgumentException("secret parser detail"), "The workbook could not be opened. Check its format and size.")
+            safeFormaFileError(
+                IllegalArgumentException("secret parser detail"),
+                "The workbook could not be opened. Check its format and size."
+            )
         )
+    }
+
+    @Test
+    fun cancellationIsRethrownWithoutBeingConvertedToAFileError() {
+        val cancellation = CancellationException("scope cancelled")
+        try {
+            rethrowIfFormaCancellation(cancellation)
+            throw AssertionError("Cancellation must be rethrown.")
+        } catch (actual: CancellationException) {
+            assertSame(cancellation, actual)
+        }
+    }
+
+    @Test
+    fun ordinaryFileFailureDoesNotTriggerCancellation() {
+        rethrowIfFormaCancellation(IOException("provider failure"))
     }
 }

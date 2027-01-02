@@ -684,6 +684,7 @@ private fun ImageViewerScreen(uri: Uri, modifier: Modifier = Modifier, onClose: 
         try {
             bitmap = loadImagePreview(context, uri)
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             error = safeFormaFileError(failure, "FORMA could not display this image.")
             canReselect = isRecoverableDocumentAccessFailure(failure)
         } finally {
@@ -1054,6 +1055,7 @@ private fun FormaWorkspace(
         try {
             continuation(defaultOutputDirectoryUri)
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             logFormaFileFailure("FORMA_SAF", "Deferred save-picker launch", failure)
             Toast.makeText(
                 context,
@@ -1105,6 +1107,7 @@ private fun FormaWorkspace(
         try {
             selectedSafTreeUri = withContext(Dispatchers.IO) { SafTreeStore.load(context) }
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             selectedSafTreeUri = null
             Log.w("FORMA_SAF", "Could not restore selected folder permission: ${failure.javaClass.simpleName}")
         } finally {
@@ -1121,6 +1124,7 @@ private fun FormaWorkspace(
                 DefaultOutputDirectoryStore.canSafelyModifyStoredReference(context)
             }
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             defaultOutputDirectoryUri = null
             defaultOutputDirectoryStored = true
             defaultOutputDirectoryReferenceIdentifiable = false
@@ -1305,6 +1309,7 @@ private fun FormaWorkspace(
                     docxEditing = false
                     Toast.makeText(context, "Word document saved and verified.", Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     Log.w("FormaDocx", "DOCX export failed: " + failure.javaClass.simpleName)
                     Toast.makeText(
                         context,
@@ -1336,6 +1341,7 @@ private fun FormaWorkspace(
                     csvUri = null
                     Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
                     Toast.makeText(
                         context,
@@ -1389,6 +1395,7 @@ private fun FormaWorkspace(
                     }
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     Toast.makeText(context, "Workbook export failed or could not be verified. Your encrypted recovery copy is retained. " +
                         safeFormaFileError(failure, "Storage provider error."), Toast.LENGTH_LONG).show()
                 } finally {
@@ -1418,6 +1425,7 @@ private fun FormaWorkspace(
                     isCreatingPresentation = false
                     Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
                     Toast.makeText(
                         context,
@@ -1445,6 +1453,7 @@ private fun FormaWorkspace(
                 Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
                 isCreatingNote = false
             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                 val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
                 Toast.makeText(
                     context,
@@ -1493,6 +1502,7 @@ private fun FormaWorkspace(
                         showSheetsHome = false
                         isCreatingSheets = true
                     } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                         Toast.makeText(context, "Workbook could not be safely opened: " +
                             safeFormaFileError(failure, "Unsupported XLSX file."), Toast.LENGTH_LONG).show()
                     }
@@ -1568,6 +1578,7 @@ private fun FormaWorkspace(
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     logFormaFileFailure("FORMA_FILES", "Selected document import", failure)
                     val importError = safeFormaFileError(
                         failure,
@@ -1600,6 +1611,7 @@ private fun FormaWorkspace(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Share file with"))
             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                 Toast.makeText(context, "FORMA could not open the Android share menu. Try another file.", Toast.LENGTH_LONG).show()
             }
         }
@@ -1644,6 +1656,7 @@ private fun FormaWorkspace(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                 logFormaFileFailure("FORMA_SAF", "Default output folder save", failure)
                 Toast.makeText(
                     context,
@@ -1659,6 +1672,7 @@ private fun FormaWorkspace(
         try {
             chooseDefaultOutputDirectory.launch(initialUri)
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             logFormaFileFailure("FORMA_SAF", "Default output folder picker launch", failure)
             Toast.makeText(
                 context,
@@ -1739,6 +1753,7 @@ private fun FormaWorkspace(
                 else -> openWithInstalledApp(context, document)
             }
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             if (isRecoverableDocumentAccessFailure(failure)) {
                 recentDocuments = RecentDocumentStore.remove(context, document)
                 Toast.makeText(
@@ -1791,6 +1806,7 @@ private fun FormaWorkspace(
             pendingExternalName = displayName
             pendingExternalMime = mimeType
         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
             Log.w("FormaExternalOpen", "External file open failed: " + failure.javaClass.simpleName)
             Toast.makeText(
                 context,
@@ -1877,6 +1893,7 @@ private fun FormaWorkspace(
                         }
                     }
                 } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                     Log.w("FormaExternalOpen", "Selected file action failed: " + failure.javaClass.simpleName)
                     Toast.makeText(context, safeFormaFileError(failure, "FORMA could not open this file."), Toast.LENGTH_LONG).show()
                 }
@@ -1960,6 +1977,7 @@ private fun FormaWorkspace(
                         try {
                             chooseSafFolder.launch(null)
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             isChoosingSafFolder = false
                             pendingFilesTabOpen = false
                             Log.w("FORMA_SAF", "Could not launch the folder picker: " + failure.javaClass.simpleName)
@@ -2100,6 +2118,7 @@ private fun FormaWorkspace(
                     RecentDocumentStore.remember(context, Uri.parse(document.uri))
                 }
             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                 Toast.makeText(context, "Workbook could not be safely opened: " +
                     safeFormaFileError(failure, "Unsupported workbook file."), Toast.LENGTH_LONG).show()
                 recentDocuments = withContext(Dispatchers.IO) { RecentDocumentStore.load(context) }
@@ -2412,6 +2431,7 @@ private fun FormaWorkspace(
                                 showSheetsHome = false
                                 isCreatingSheets = true
                             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                                 Toast.makeText(
                                     context,
                                     "Encrypted workbook recovery failed. The recovery copy was retained. " +
@@ -2461,6 +2481,7 @@ private fun FormaWorkspace(
                             pendingWorkbookId = workbook.id
                             launchFormaCreateDocument(saveXlsx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook.name.take(200).ifBlank { "FORMA-Workbook" } + ".xlsx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             Toast.makeText(context, "Workbook export failed: " +
                                 safeFormaFileError(failure, "Unsupported workbook content."), Toast.LENGTH_LONG).show()
                         }
@@ -2550,6 +2571,7 @@ private fun FormaWorkspace(
                                 .take(120).ifBlank { "Document" }
                             launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "$baseName-edited.docx", defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             Toast.makeText(context, safeFormaFileError(failure, "FORMA could not prepare this Word copy."), Toast.LENGTH_LONG).show()
                         }
                     },
@@ -2620,6 +2642,7 @@ private fun FormaWorkspace(
                             Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                             isCreatingNote = false
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${safeFormaFileError(failure, "Please try Save as.")}", Toast.LENGTH_LONG).show()
                         }
                     }
@@ -2657,6 +2680,7 @@ private fun FormaWorkspace(
                             }
                             context.startActivity(Intent.createChooser(viewIntent, "Open video with"))
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             Toast.makeText(context, "No installed app can play this video.", Toast.LENGTH_LONG).show()
                         }
                     }
@@ -2852,6 +2876,7 @@ private fun FormaWorkspace(
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
                             val importError = safeFormaFileError(
                                 failure,
@@ -2923,6 +2948,7 @@ private fun FormaWorkspace(
                                 recentDocuments = updated
                                 openRecentDocument(RecentDocument(uri.toString(), displayName))
                             } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                                 Toast.makeText(
                                     context,
                                     safeFormaFileError(failure, "FORMA could not open this folder item."),
@@ -2968,6 +2994,7 @@ private fun FormaWorkspace(
                         try {
                             importDocuments.launch(arrayOf("*/*"))
                         } catch (failure: Exception) {
+            rethrowIfFormaCancellation(failure)
                             logFormaFileFailure("FORMA_FILES", "Open document picker", failure)
                             val importError = safeFormaFileError(
                                 failure,
