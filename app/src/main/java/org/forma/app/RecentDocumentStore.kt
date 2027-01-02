@@ -446,9 +446,10 @@ object RecentDocumentStore {
     }
 
     /**
-     * Registers selected SAF documents as library references. Import never copies or moves
-     * source files. Grants are persisted before metadata is committed and rolled back only
-     * when the failed write leaves no known recent/starred/collection reference.
+     * Registers selected SAF document URIs as library references. Library import passes a
+     * verified user-selected destination copy here; the original source is never moved or
+     * modified. Grants are persisted before metadata is committed and rolled back only when
+     * the failed write leaves no known recent/starred/collection reference.
      */
     internal fun rememberSelected(
         context: Context,
