@@ -43,7 +43,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
     private val operationMutex = Mutex()
     private val nativeHandleLock = Any()
     private val mutableState = MutableStateFlow(State.INITIALIZED)
-    private var activeGenerationCancellation: NativeCancellationGate? = null
+    private var activeNativeOperationCancellation: NativeCancellationGate? = null
     val state: StateFlow<State> = mutableState.asStateFlow()
 
     @Volatile private var closed = false
@@ -72,11 +72,13 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         check(currentState == State.INITIALIZED || currentState == State.ERROR) {
             "Unload the current model before loading another."
         }
+        val cancellationGate = NativeCancellationGate()
         check(transitionState(currentState, State.LOADING) {
             qwen3NoThinking = false
+            activeNativeOperationCancellation = cancellationGate
         }) { "Inference engine is closed or its state changed." }
         try {
-            val result = runCancellableNative { nativeLoad(handle, canonicalPath) }
+            val result = runCancellableNative(cancellationGate) { nativeLoad(handle, canonicalPath) }
             if (result == RESULT_CANCELLED) throw ModelLoadCancelledException()
             if (result != RESULT_OK) throw NativeInferenceException(result)
             check(transitionState(null, State.READY) {
@@ -87,6 +89,12 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 failure is ModelLoadCancelledException
             transitionState(null, if (safelyCancelled) State.INITIALIZED else State.ERROR)
             throw failure
+        } finally {
+            synchronized(nativeHandleLock) {
+                if (activeNativeOperationCancellation === cancellationGate) {
+                    activeNativeOperationCancellation = null
+                }
+            }
         }
     }
 
@@ -104,7 +112,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 checkOpen()
                 val cancellationGate = NativeCancellationGate()
                 check(transitionState(State.READY, State.GENERATING) {
-                    activeGenerationCancellation = cancellationGate
+                    activeNativeOperationCancellation = cancellationGate
                 }) {
                     "Load a model before generating a response."
                 }
@@ -187,8 +195,8 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                         requestNativeCancellation()
                         worker.join()
                         synchronized(nativeHandleLock) {
-                            if (activeGenerationCancellation === cancellationGate) {
-                                activeGenerationCancellation = null
+                            if (activeNativeOperationCancellation === cancellationGate) {
+                                activeNativeOperationCancellation = null
                             }
                         }
                         transitionState(null, terminalState)
@@ -203,7 +211,7 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
             if (closed) return
             val current = mutableState.value
             if (current == State.LOADING || current == State.GENERATING) {
-                activeGenerationCancellation?.requestCancellation()
+                activeNativeOperationCancellation?.requestCancellation()
                 mutableState.value = State.CANCELLING
                 nativeCancel(handle)
             }
@@ -226,31 +234,39 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
         transitionState(null, State.INITIALIZED)
     }
 
-    private suspend fun runCancellableNative(operation: () -> Int): Int =
-        suspendCancellableCoroutine { continuation ->
-            val operationSucceeded = java.util.concurrent.atomic.AtomicBoolean(false)
-            try {
-                // Reset before dispatching the native operation. Otherwise a fast user
-                // cancellation can set the flag while the task is queued, only for the
-                // worker to clear it immediately before entering JNI.
-                val future: Future<*> = org.forma.prototype.EngineOperationQueue.submitBeforeClose(
-                    nativeHandleLock,
-                    { closed },
-                    executor,
-                    { nativeResetCancellation(handle) }
-                ) {
-                    try {
-                        val result = operation()
-                        if (result == RESULT_OK) {
-                            operationSucceeded.set(true)
-                        }
-                        if (continuation.isActive) continuation.resume(result)
-                    } catch (failure: Throwable) {
-                        if (continuation.isActive) continuation.resumeWithException(failure)
-                    }
+    private suspend fun runCancellableNative(
+        cancellationGate: NativeCancellationGate,
+        operation: () -> Int
+    ): Int = suspendCancellableCoroutine { continuation ->
+        val operationSucceeded = java.util.concurrent.atomic.AtomicBoolean(false)
+        val shouldRun = java.util.concurrent.atomic.AtomicBoolean(true)
+        try {
+            // The gate prevents a cancellation requested while LOADING is queued from
+            // being erased by the native reset immediately before JNI starts.
+            val future: Future<*> = org.forma.prototype.EngineOperationQueue.submitBeforeClose(
+                nativeHandleLock,
+                { closed },
+                executor,
+                {
+                    shouldRun.set(cancellationGate.resetBeforeStart(
+                        { nativeResetCancellation(handle) },
+                        { nativeCancel(handle) }
+                    ))
                 }
-                continuation.invokeOnCancellation {
-                    requestNativeCancellation()
+            ) {
+                try {
+                    val result = if (shouldRun.get()) operation() else RESULT_CANCELLED
+                    if (result == RESULT_OK) {
+                        operationSucceeded.set(true)
+                    }
+                    if (continuation.isActive) continuation.resume(result)
+                } catch (failure: Throwable) {
+                    if (continuation.isActive) continuation.resumeWithException(failure)
+                }
+            }
+            continuation.invokeOnCancellation {
+                cancellationGate.requestCancellation()
+                requestNativeCancellation()
 
                     // A native load can finish successfully just as its caller is cancelled.
                     // Queue cleanup on the same single-thread executor so it runs only after

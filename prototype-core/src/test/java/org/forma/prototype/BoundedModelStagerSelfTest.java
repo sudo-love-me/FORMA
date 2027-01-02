@@ -24,6 +24,7 @@ public final class BoundedModelStagerSelfTest {
             closedEngineRejectsLateStatePublication();
             nativeOperationSubmissionIsOrderedBeforeClose();
             generationCancellationCannotBeClearedDuringWorkerStartup();
+            loadCancellationCannotBeClearedBeforeWorkerStartup();
             System.out.println("BoundedModelStagerSelfTest passed; assertions=" + assertions);
         } finally {
             try (var paths = Files.walk(root)) {
@@ -264,4 +265,68 @@ public final class BoundedModelStagerSelfTest {
     }
 
     @FunctionalInterface private interface IoAction { void run() throws IOException; }
+    private static void loadCancellationCannotBeClearedBeforeWorkerStartup() throws Exception {
+        Object lifecycleLock = new Object();
+        java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean(false);
+        NativeCancellationGate cancelledBeforeStart = new NativeCancellationGate();
+        cancelledBeforeStart.requestCancellation();
+        java.util.concurrent.atomic.AtomicBoolean reset = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicBoolean nativeLoadStarted = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicBoolean shouldRun = new java.util.concurrent.atomic.AtomicBoolean(true);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<?> operation = EngineOperationQueue.submitBeforeClose(
+                    lifecycleLock,
+                    closed::get,
+                    executor,
+                    () -> shouldRun.set(cancelledBeforeStart.resetBeforeStart(
+                            () -> reset.set(true), () -> {})),
+                    () -> {
+                        if (shouldRun.get()) nativeLoadStarted.set(true);
+                    });
+            operation.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            check(!reset.get(), "cancelled model load must not clear the native cancellation flag");
+            check(!nativeLoadStarted.get(), "cancelled model load must not enter native loading");
+        } finally {
+            executor.shutdownNow();
+        }
+
+        NativeCancellationGate cancelledAfterReset = new NativeCancellationGate();
+        java.util.concurrent.atomic.AtomicBoolean nativeCancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicBoolean nativeLoadObservedCancellation = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.ExecutorService blockedExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        java.util.concurrent.CountDownLatch blockerStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch releaseBlocker = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean allowedToRun = new java.util.concurrent.atomic.AtomicBoolean(true);
+        try {
+            blockedExecutor.execute(() -> {
+                blockerStarted.countDown();
+                try { releaseBlocker.await(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            });
+            check(blockerStarted.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                    "load cancellation test blocker started");
+            java.util.concurrent.Future<?> operation = EngineOperationQueue.submitBeforeClose(
+                    lifecycleLock,
+                    closed::get,
+                    blockedExecutor,
+                    () -> allowedToRun.set(cancelledAfterReset.resetBeforeStart(
+                            () -> nativeCancelled.set(false), () -> nativeCancelled.set(true))),
+                    () -> {
+                        if (allowedToRun.get() && nativeCancelled.get()) {
+                            nativeLoadObservedCancellation.set(true);
+                        }
+                    });
+            cancelledAfterReset.requestCancellation();
+            nativeCancelled.set(true);
+            releaseBlocker.countDown();
+            operation.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            check(nativeLoadObservedCancellation.get(),
+                    "cancellation after reset must remain visible to the native load callback");
+        } finally {
+            releaseBlocker.countDown();
+            blockedExecutor.shutdownNow();
+        }
+    }
+
 }
