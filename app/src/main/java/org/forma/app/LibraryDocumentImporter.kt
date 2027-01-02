@@ -2,13 +2,14 @@ package org.forma.app
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.io.InputStream
@@ -29,12 +30,12 @@ internal object LibraryDocumentImporter {
     private const val COPY_TIMEOUT_MILLIS = 5L * 60L * 1_000L
     const val METADATA_QUERY_TIMEOUT_MILLIS = 30L * 1_000L
     private const val BUFFER_SIZE = 8 * 1024
-    private const val LOG_TAG = "FORMA_LIBRARY_IMPORT"
     private const val FALLBACK_NAME = "FORMA-imported-document"
     private const val FALLBACK_MIME_TYPE = "application/octet-stream"
     private const val HEX_CHARS = "0123456789abcdef"
 
     internal data class CopyDigest(val bytesCopied: Long, val sha256: String)
+
     internal data class LibraryDocumentCopyResult(
         val documents: List<RecentDocument>,
         val bytesCopied: Long
@@ -59,7 +60,10 @@ internal object LibraryDocumentImporter {
             }
         } catch (timeout: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            throw IOException("The selected document provider did not respond in time.", timeout)
+            throw IOException(
+                "The selected document provider did not respond in time.",
+                timeout
+            )
         }
     }
 
@@ -78,10 +82,12 @@ internal object LibraryDocumentImporter {
         require(maximumAllowedBytes in 1L..MAX_DOCUMENT_BYTES) {
             "The remaining import allowance is invalid."
         }
+
         val reportedSize = querySourceSize(context, sourceUri)
         if (reportedSize != null && reportedSize > maximumAllowedBytes) {
-        throw IOException("The selected file exceeds the remaining import size allowance.")
+            throw IOException("The selected file exceeds the remaining import size allowance.")
         }
+
         val displayName = queryDisplayName(context, sourceUri)
         val mimeType = queryMimeType(context, sourceUri)
         return FormaCreateDocumentRequest(mimeType, displayName, initialDirectory)
@@ -94,17 +100,26 @@ internal object LibraryDocumentImporter {
         maximumAllowedBytes: Long = MAX_DOCUMENT_BYTES
     ): LibraryDocumentCopyResult {
         require(maximumAllowedBytes in 1L..MAX_DOCUMENT_BYTES) {
-        "The remaining import allowance is invalid."
+            "The remaining import allowance is invalid."
         }
+
         return try {
-        withTimeout(COPY_TIMEOUT_MILLIS) {
-            runInterruptible(Dispatchers.IO) {
-                copyAndRememberBlocking(context, sourceUri, destinationUri, maximumAllowedBytes)
+            withTimeout(COPY_TIMEOUT_MILLIS) {
+                runInterruptible(Dispatchers.IO) {
+                    copyAndRememberBlocking(
+                        context,
+                        sourceUri,
+                        destinationUri,
+                        maximumAllowedBytes
+                    )
+                }
             }
-        }
         } catch (timeout: TimeoutCancellationException) {
-        currentCoroutineContext().ensureActive()
-        throw IOException("The selected file could not be copied within the supported time limit.", timeout)
+            currentCoroutineContext().ensureActive()
+            throw IOException(
+                "The selected file could not be copied within the supported time limit.",
+                timeout
+            )
         }
     }
 
@@ -114,38 +129,39 @@ internal object LibraryDocumentImporter {
         maximumBytes: Long = MAX_DOCUMENT_BYTES
     ): CopyDigest {
         require(maximumBytes > 0L) { "The import size limit must be positive." }
+
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(BUFFER_SIZE)
         var total = 0L
 
         while (true) {
-        if (Thread.currentThread().isInterrupted) {
-            throw InterruptedIOException("The document copy was interrupted.")
-        }
+            if (Thread.currentThread().isInterrupted) {
+                throw InterruptedIOException("The document copy was interrupted.")
+            }
 
-        val read = input.read(buffer)
-        if (read < 0) break
+            val read = input.read(buffer)
+            if (read < 0) break
 
-        val count = if (read == 0) {
-            val singleByte = input.read()
-            if (singleByte < 0) break
-            buffer[0] = singleByte.toByte()
-            1
-        } else {
-            read
-        }
+            val count = if (read == 0) {
+                val singleByte = input.read()
+                if (singleByte < 0) break
+                buffer[0] = singleByte.toByte()
+                1
+            } else {
+                read
+            }
 
-        total = try {
-            Math.addExact(total, count.toLong())
-        } catch (overflow: ArithmeticException) {
-            throw IOException("The selected file exceeds the supported size.", overflow)
-        }
-        if (total > maximumBytes) {
-            throw IOException("The selected file exceeds the remaining import size allowance.")
-        }
+            total = try {
+                Math.addExact(total, count.toLong())
+            } catch (overflow: ArithmeticException) {
+                throw IOException("The selected file exceeds the supported size.", overflow)
+            }
+            if (total > maximumBytes) {
+                throw IOException("The selected file exceeds the remaining import size allowance.")
+            }
 
-        digest.update(buffer, 0, count)
-        output.write(buffer, 0, count)
+            digest.update(buffer, 0, count)
+            output.write(buffer, 0, count)
         }
 
         output.flush()
@@ -158,7 +174,10 @@ internal object LibraryDocumentImporter {
         destinationUri: Uri,
         maximumAllowedBytes: Long
     ): LibraryDocumentCopyResult {
-        if (!RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) || DocumentsContract.isTreeUri(sourceUri)) {
+        if (
+            !RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) ||
+            DocumentsContract.isTreeUri(sourceUri)
+        ) {
             throw IOException("The selected source document is invalid.")
         }
         if (!isValidCreateDocumentResultUri(destinationUri)) {
@@ -217,16 +236,21 @@ internal object LibraryDocumentImporter {
                     null
                 }
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            rethrowIfProviderQueryInterrupted(failure)
             null
         }
-        return sanitizeCreateDocumentTitle(value?.takeIf { it.isNotBlank() } ?: FALLBACK_NAME)
+
+        return sanitizeCreateDocumentTitle(
+            value?.takeIf { it.isNotBlank() } ?: FALLBACK_NAME
+        )
     }
 
     private fun queryMimeType(context: Context, uri: Uri): String {
         val value = try {
             context.contentResolver.getType(uri)
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            rethrowIfProviderQueryInterrupted(failure)
             null
         }
         return value?.takeIf(::isValidCreateDocumentMimeType) ?: FALLBACK_MIME_TYPE
@@ -241,15 +265,32 @@ internal object LibraryDocumentImporter {
                 null,
                 null
             )?.use { cursor ->
-                if (!cursor.moveToFirst()) null
-                else {
+                if (!cursor.moveToFirst()) {
+                    null
+                } else {
                     val index = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (index < 0 || cursor.isNull(index)) null
-                    else cursor.getLong(index).takeIf { it >= 0L }
+                    if (index < 0 || cursor.isNull(index)) {
+                        null
+                    } else {
+                        cursor.getLong(index).takeIf { it >= 0L }
+                    }
                 }
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            rethrowIfProviderQueryInterrupted(failure)
             null
+        }
+    }
+
+    internal fun rethrowIfProviderQueryInterrupted(failure: Exception) {
+        if (failure is CancellationException) {
+            throw failure
+        }
+        if (failure is InterruptedException || Thread.currentThread().isInterrupted) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException(
+                "The document provider query was interrupted."
+            ).also { it.initCause(failure) }
         }
     }
 
@@ -265,6 +306,7 @@ internal object LibraryDocumentImporter {
 
     private object DiscardingOutputStream : OutputStream() {
         override fun write(value: Int) = Unit
+
         override fun write(buffer: ByteArray, offset: Int, length: Int) = Unit
     }
 }
