@@ -1447,24 +1447,31 @@ private fun FormaWorkspace(
         } else {
             val content = pendingCsvContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingCsvContent = null
-                    csvUri?.let { uri -> draftScope.launch { EditorDraftStore.clearCsvAsync(context, uri) } }
-                    csvUri = null
-                    Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                    val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
-                    Toast.makeText(
-                        context,
-                        "CSV wasn't saved. Your edits are still open. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                val sourceCsvUri = csvUri
+                workspaceScope.launch {
+                    try {
+                        val updated = withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                            RecentDocumentStore.remember(context, uri)
+                        }
+                        recentDocuments = updated
+                        pendingCsvContent = null
+                        sourceCsvUri?.let { sourceUri ->
+                            draftScope.launch { EditorDraftStore.clearCsvAsync(context, sourceUri) }
+                        }
+                        csvUri = null
+                        Toast.makeText(context, "CSV copy saved.", Toast.LENGTH_SHORT).show()
+                    } catch (failure: Exception) {
+                        rethrowIfFormaCancellation(failure)
+                        val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
+                        Toast.makeText(
+                            context,
+                            "CSV wasn't saved. Your edits are still open. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -1531,24 +1538,28 @@ private fun FormaWorkspace(
         } else {
             val content = pendingPresentationContent
             if (content != null) {
-                try {
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException("The selected location could not be opened.")
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
-                    RecentDocumentStore.remember(context, uri)
-                    recentDocuments = RecentDocumentStore.load(context)
-                    pendingPresentationContent = null
-                    draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
-                    isCreatingPresentation = false
-                    Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
-                } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                    val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
-                    Toast.makeText(
-                        context,
-                        "Export failed. Your slides are still here. $detail",
-                        Toast.LENGTH_LONG
-                    ).show()
+                workspaceScope.launch {
+                    try {
+                        val updated = withContext(Dispatchers.IO) {
+                            val output = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw IllegalStateException("The selected location could not be opened.")
+                            output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                            RecentDocumentStore.remember(context, uri)
+                        }
+                        recentDocuments = updated
+                        pendingPresentationContent = null
+                        draftScope.launch { EditorDraftStore.clearPresentationAsync(context) }
+                        isCreatingPresentation = false
+                        Toast.makeText(context, "Presentation exported as Markdown.", Toast.LENGTH_SHORT).show()
+                    } catch (failure: Exception) {
+                        rethrowIfFormaCancellation(failure)
+                        val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
+                        Toast.makeText(
+                            context,
+                            "Export failed. Your slides are still here. $detail",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -1562,24 +1573,32 @@ private fun FormaWorkspace(
             Toast.makeText(context, "Save cancelled. Your text draft is safe.", Toast.LENGTH_LONG).show()
         } else {
             textNoteSaveStatus = "Saving text note…"
-            try {
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IllegalStateException("The selected location could not be opened.")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                recentDocuments = RecentDocumentStore.remember(context, uri)
-                noteUri = uri.toString()
-                TextDraftStore.clear(context)
-                textNoteSaveStatus = "Text note saved."
-                Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
-                isCreatingNote = false
-            } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
-                Toast.makeText(
-                    context,
-                    "Note wasn't saved. Your draft is still available. $detail",
-                    Toast.LENGTH_LONG
-                ).show()
+            val content = noteBody
+            workspaceScope.launch {
+                try {
+                    val updated = withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("The selected location could not be opened.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                        val savedDocuments = RecentDocumentStore.remember(context, uri)
+                        TextDraftStore.clear(context)
+                        savedDocuments
+                    }
+                    recentDocuments = updated
+                    noteUri = uri.toString()
+                    textNoteSaveStatus = "Text note saved."
+                    Toast.makeText(context, "Text note saved.", Toast.LENGTH_SHORT).show()
+                    isCreatingNote = false
+                } catch (failure: Exception) {
+                    rethrowIfFormaCancellation(failure)
+                    val detail = safeFormaFileError(failure, "The storage provider could not write the file.")
+                    textNoteSaveStatus = "Note wasn't saved. Your draft is still available. $detail"
+                    Toast.makeText(
+                        context,
+                        textNoteSaveStatus,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -2969,18 +2988,27 @@ private fun FormaWorkspace(
                         if (ensureFileAccess()) launchFormaCreateDocument(saveNoteAs, FormaCreateDocumentRequest("text/plain", fileName, defaultOutputDirectoryUri), defaultOutputDirectoryUri, requestDefaultOutputDirectory)
                     } else if (ensureFileAccess()) {
                         textNoteSaveStatus = "Saving text note…"
-                        try {
-                            val output = context.contentResolver.openOutputStream(Uri.parse(existingUri), "wt")
-                                ?: throw IllegalStateException("The original file could not be opened for saving.")
-                            output.bufferedWriter(Charsets.UTF_8).use { it.write(noteBody) }
-                            recentDocuments = RecentDocumentStore.remember(context, Uri.parse(existingUri))
-                            TextDraftStore.clear(context)
-                            textNoteSaveStatus = "Text note saved."
-                            Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                            isCreatingNote = false
-                        } catch (failure: Exception) {
-            rethrowIfFormaCancellation(failure)
-                            Toast.makeText(context, "Couldn't save changes. Your draft is safe. ${safeFormaFileError(failure, "Please try Save as.")}", Toast.LENGTH_LONG).show()
+                        val content = noteBody
+                        workspaceScope.launch {
+                            try {
+                                val updated = withContext(Dispatchers.IO) {
+                                    val uri = Uri.parse(existingUri)
+                                    val output = context.contentResolver.openOutputStream(uri, "wt")
+                                        ?: throw IllegalStateException("The original file could not be opened for saving.")
+                                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                                    val savedDocuments = RecentDocumentStore.remember(context, uri)
+                                    TextDraftStore.clear(context)
+                                    savedDocuments
+                                }
+                                recentDocuments = updated
+                                textNoteSaveStatus = "Text note saved."
+                                Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                                isCreatingNote = false
+                            } catch (failure: Exception) {
+                                rethrowIfFormaCancellation(failure)
+                                textNoteSaveStatus = "Couldn't save changes. Your draft is safe. ${safeFormaFileError(failure, "Please try Save as.")}"
+                                Toast.makeText(context, textNoteSaveStatus, Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 },
