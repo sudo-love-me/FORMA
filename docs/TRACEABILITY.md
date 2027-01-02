@@ -104,35 +104,44 @@ The following identifiers are implementation traceability labels, not new formal
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| MOT-001 | Provide a shared app-wide motion policy with reduced-motion-aware transitions and consistent semantic motion tokens. | FormaMotion.kt, FormaMotionSettingsScreen.kt, MainActivity.kt, StudyLearningWorkspace.kt and motion-aware Home/Studio screens. | FormaMotionSpecTest; combined PR #100 run #2044 passed build, tests, lint and emulator checks. TalkBack, font scaling and reduced-motion behavior on OEM devices remain physical checks. | Implemented; physical acceptance pending |
+| MOT-001 | Provide a shared app-wide motion policy with reduced-motion-aware transitions and consistent semantic motion tokens. | FormaMotion.kt, FormaMotionSettingsScreen.kt, MainActivity.kt, StudyLearningWorkspace.kt and motion-aware Home/Studio screens. | FormaMotionSpecTest; combined PR #100 run #2095 passed build, tests, lint and emulator checks. TalkBack, font scaling and reduced-motion behavior on OEM devices remain physical checks. | Implemented; physical acceptance pending |
 
 ## Default Output Directory implementation traceability — pre-device integration
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| OUT-001 | Allow an optional user-selected SAF output folder, preserve per-save filename confirmation, and safely fall back when a stored grant is unavailable. | DefaultOutputDirectory.kt, DefaultOutputDirectoryStore, SafTreeStore, RecentDocumentStore, MainActivity.kt, ConvertStudioScreen.kt and backup/export screens. URI metadata is encrypted using the existing Keystore-backed helper; SAF grants are scoped and reference-counted. | Unit/instrumentation contract tests and combined PR #100 run #2044 passed. Physical provider behavior and permission-revocation acceptance remain pending (ATP-024–ATP-029 and ATP-036). | Implemented; physical acceptance pending |
+| OUT-001 | Allow an optional user-selected SAF output folder, preserve per-save filename confirmation, and safely fall back when a stored grant is unavailable. | DefaultOutputDirectory.kt, DefaultOutputDirectoryStore, SafTreeStore, RecentDocumentStore, MainActivity.kt, ConvertStudioScreen.kt and backup/export screens. URI metadata is encrypted using the existing Keystore-backed helper; SAF grants are scoped and reference-counted. | Unit/instrumentation contract tests and combined PR #100 run #2095 passed. Physical provider behavior and permission-revocation acceptance remain pending (ATP-024–ATP-029 and ATP-036). | Implemented; physical acceptance pending |
 
 ## Guided Study Path implementation traceability
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| STU-010 | Provide a six-stage guided learning path over existing Study Studio methods, with learner-confirmed progression and session-scoped progress. | StudyStudioScreen.kt, StudyLearningWorkspace.kt, StudyLearningEngine.kt and GuidedStudyPathCard. | Stage-order, progression and invalid-boundary tests; combined PR #100 run #2044 passed. Physical UI, persistence, accessibility and reduced-motion acceptance remain pending (ATP-035). | Implemented; physical acceptance pending |
+| STU-010 | Provide a six-stage guided learning path over existing Study Studio methods, with learner-confirmed progression and session-scoped progress. | StudyStudioScreen.kt, StudyLearningWorkspace.kt, StudyLearningEngine.kt and GuidedStudyPathCard. | Stage-order, progression and invalid-boundary tests; combined PR #100 run #2095 passed. Physical UI, persistence, accessibility and reduced-motion acceptance remain pending (ATP-035). | Implemented; physical acceptance pending |
 
 ## Local inference prototype implementation traceability
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| AI-LOCAL-PROTOTYPE-001 | Stage a bounded local GGUF model, validate metadata, run isolated offline inference, and support cancellation/reload without cloud fallback. | BoundedModelStager, GgufMetadataReader, LocalInferenceEngine, NativeCancellationGate and JNI runtime in prototype-android. | Prototype/core regression tests and exact-head PR #93 run #2043 passed; combined PR #100 run #2044 passed real offline inference. Physical model import, sustained inference, cancellation/reload, memory, thermal and stability checks remain pending (ATP-037). This is a prototype, not production AI approval. | Prototype implemented; device evaluation pending |
+| AI-LOCAL-PROTOTYPE-001 | Stage a bounded local GGUF model, validate metadata, run isolated offline inference, and support cancellation/reload without cloud fallback. | BoundedModelStager, GgufMetadataReader, LocalInferenceEngine, NativeCancellationGate and JNI runtime in prototype-android. | Prototype/core regression tests and exact-head PR #93 run #2043 passed; combined PR #100 run #2095 passed real offline inference. Physical model import, sustained inference, cancellation/reload, memory, thermal and stability checks remain pending (ATP-037). This is a prototype, not production AI approval. | Prototype implemented; device evaluation pending |
 
 ## FORMA AI Home pilot implementation traceability
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| AI-HOME-001 | Provide a bounded local-context workspace, allow user-initiated local text import, and require explicit disclosure/confirmation before handing a query to an external search app. No cloud inference or silent network fallback. | FormaAiHomeScreen.kt, FormaResearchQueryPolicy.kt and the combined Research Online / AI Home destination resolver in MainActivity.kt. | FormaAiPilotContextTest, FormaResearchImportPolicyTest and FormaPrimaryDestinationTest; combined PR #100 run #2044 passed. OEM Sharesheet/search chooser, font scaling and lifecycle acceptance remain pending (ATP-038–ATP-039). | Pilot implemented; physical acceptance pending |
+| AI-HOME-001 | Provide a bounded local-context workspace, allow user-initiated local text import, and require explicit disclosure/confirmation before handing a query to an external search app. No cloud inference or silent network fallback. | FormaAiHomeScreen.kt, FormaResearchQueryPolicy.kt and the combined Research Online / AI Home destination resolver in MainActivity.kt. | FormaAiPilotContextTest, FormaResearchImportPolicyTest and FormaPrimaryDestinationTest; combined PR #100 run #2095 passed. OEM Sharesheet/search chooser, font scaling and lifecycle acceptance remain pending (ATP-038–ATP-039). | Pilot implemented; physical acceptance pending |
 ## Library import destination-copy implementation traceability
 
 This is an implementation traceability label, not a new formal FRM requirement ID. The formal requirements baseline remains draft unless separately adopted.
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| LIB-IMPORT-001 | Let the user select source documents and explicit destinations; copy without moving/modifying the source; register only a bounded, read-back-verified destination in encrypted Library metadata. | FormaOpenMultipleDocumentsContract.kt, LibraryDocumentImporter.kt, LibraryImportStatus.kt, RecentDocumentStore.kt, MainActivity.kt, docs/LIBRARY_IMPORT.md. | LibraryDocumentImporterTest, DefaultOutputDirectoryContractTest, exact-head PR #97 run #2085 and combined PR #100 run #2084; ATP-040 is pending on Galaxy A07/A33. | Implemented; physical provider/lifecycle acceptance pending |
+| LIB-IMPORT-001 | Let the user select source documents and explicit destinations; copy without moving/modifying the source; register only a bounded, read-back-verified destination in encrypted Library metadata. | FormaOpenMultipleDocumentsContract.kt, LibraryDocumentImporter.kt, LibraryImportStatus.kt, RecentDocumentStore.kt, MainActivity.kt, docs/LIBRARY_IMPORT.md. | LibraryDocumentImporterTest, DefaultOutputDirectoryContractTest, exact-head PR #97 run #2085 and combined PR #100 run #2095; ATP-040 is pending on Galaxy A07/A33. | Implemented; physical provider/lifecycle acceptance pending |
+
+
+## Provider cancellation and bounded document I/O traceability
+
+This is implementation traceability for the combined integration candidate; it does not create a new approved product requirement.
+
+| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
+|---|---|---|---|---|
+| FILE-IO-001 | Prevent provider metadata, document open/read, share and save operations from blocking the Android main thread; bound in-memory document reads and propagate cancellation to blocking provider operations where supported. | MainActivity.kt, FormaProviderCancellation.kt, FormaGalleryScreen.kt, BoundedDocumentInput.kt. The bounded reader rejects over-limit data before appending, handles zero-length provider reads and aborts on thread interruption. | FormaProviderCancellationTest and BoundedDocumentInputTest; combined PR #100 exact-head run #2095 passed debug/release build/lint, unit tests, instrumentation, emulator install/launch and offline prototype inference. Physical slow-provider, lifecycle and OEM behavior remain ATP-021–ATP-040. | Implemented; physical acceptance pending |

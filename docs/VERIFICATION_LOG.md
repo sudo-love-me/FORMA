@@ -371,3 +371,17 @@ The founder cancelled Research Online and general web-search integration while d
 - **Combined artifact:** forma-debug-apk ID 18452708797. ZIP SHA-256 f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605. app-debug.apk SHA-256 3dbd06b891b4d2ce24e694408c7a6add581bf79d9d8346fb22764afc4de401dc. prototype-android-debug.apk SHA-256 472d2acde7e143ea4f70c65f036d314e996b42fbe83e1d0522b45bbb74f7541d. Artifact expires 16 January 2027; debug only, not production-signed.
 - **Physical-device status:** Galaxy A07/A33 acceptance remains Not Run. ATP-021–ATP-040 cover the integrated feature set; emulator success is not physical-device acceptance.
 - **Governance:** PR #100 remains open/draft; source PRs #90/#93/#96/#97/#98 and docs PR #99 remain open/draft. Main remains unchanged.
+
+
+## PR #100 — provider I/O, cancellation and release-variant verification (2 January 2027)
+
+- **Corrected application-code head:** `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` on `integration/forma-pre-device-2027-01-02`.
+- **Prior failed run:** [Android CI #2094](https://github.com/sudo-love-me/FORMA/actions/runs/53269447446) failed compilation because `MainActivity.kt` used the coroutine `job` extension without importing `kotlinx.coroutines.job`. The missing import was added before the successful run; the failure is not hidden or counted as a pass.
+- **Successful exact-head CI:** [Android CI #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed on the exact corrected SHA.
+- **Passed:** strict dependency verification; app debug build; app unsigned release variant build; unit tests; debug and release lint; prototype-core verification; prototype Android build/lint; emulator boot; Android instrumentation; FORMA install/launch; real offline llama.cpp inference; OSV dependency scan; GitHub Dependency Review action.
+- **Skipped:** the separate conditional Dependency Review prerequisite guard. The actual Dependency Review action passed; the skipped guard is not a pass.
+- **Reliability changes:** gallery queries and thumbnail streams register provider CancellationSignals and propagate coroutine cancellation; document metadata/open/recent/share/save operations run on IO dispatchers; text/XLSX reads use a bounded input helper that rejects over-limit input, handles zero-length provider reads and detects thread interruption.
+- **Regression coverage:** `FormaProviderCancellationTest` covers provider cancellation registration/disposal; `BoundedDocumentInputTest` covers exact limit, over-limit, empty stream, zero-length read, invalid bounds and interruption.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, expires 16 January 2027. ZIP SHA-256 `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. `app-debug.apk` SHA-256 `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`. `prototype-android-debug.apk` SHA-256 `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`.
+- **Release distinction:** the release variant was compiled and linted unsigned. No production signing key, production signature or release artifact was created.
+- **Physical-device status:** Galaxy A07/A33 acceptance remains Not Run; emulator results do not substitute for OEM/provider acceptance.

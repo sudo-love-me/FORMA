@@ -159,7 +159,7 @@ Emulator results are not physical-device evidence.
 | #97 | SAF default output directory and Library import | 1a330b707c81ba8dce1fa255ec3f364f313416f9 | [#2085](https://github.com/sudo-love-me/FORMA/actions/runs/53266502873) passed on attempt 2 | Two-stage SAF source/destination copy, bounded stream, SHA-256 read-back, encrypted destination index and interruption status; physical provider acceptance remains. |
 | #98 | FORMA AI Unified Home pilot shell | bffbaa015f07e607882276f2ff37f0a32fde1570 | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | Integrated in #100. Generation remains disabled; no production AI runtime/network path. |
 | #99 | Live project-status documentation | 1a7995c5a37fbb967bf73cb6b5f8836ca66b4f86 | [#2046](https://github.com/sudo-love-me/FORMA/actions/runs/53260422529) passed | Documentation-only branch; keep status aligned with #97/#100. |
-| #100 | Combined Study, Motion, SAF, local inference and AI Home integration | 6a01008486ed9999a638b31cbdb146820b0a92e4 | [#2086](https://github.com/sudo-love-me/FORMA/actions/runs/53266811486) passed | Combined tree exact-head CI passed; physical Galaxy A07/A33 acceptance remains. |
+| #100 | Combined Study, Motion, SAF, Library import, local inference prototype and AI Home integration | `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` | [#2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed on this exact head | Combined debug and unsigned release builds, debug/release lint, unit/instrumentation tests, emulator install/launch, real offline prototype inference, OSV and dependency vulnerability review passed. Physical Galaxy A07/A33 acceptance remains. |
 
 ### Integration and merge gates
 
@@ -172,7 +172,7 @@ Emulator results are not physical-device evidence.
 
 ### Next planned engineering batch
 
-The next unimplemented FORMA Sheets parity item is data validation and validation UI. Complete Galaxy A07/A33 physical acceptance for the integrated Study/Motion/SAF/AI candidate before starting a fresh Sheets branch from updated main. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
+No new feature branch is planned before first-release acceptance. The next step is physical acceptance of the current combined candidate on Galaxy A07 and A33. After device results, reconcile any defects and then obtain founder decisions on v1 scope, distribution and production signing. Do not start a new Sheets parity branch until this release-readiness gate is closed. Keep unsupported workbook features explicitly rejected/preserved; do not claim Excel parity.
 
 ## P0 governance and supply-chain status
 
@@ -181,15 +181,17 @@ The next unimplemented FORMA Sheets parity item is data validation and validatio
 - Source-controlled dependency locks and OSV coverage include the app lockfile, prototype lockfile and root buildscript/plugin classpath lockfile. This completes the resolved-dependency scan requirement. Full CycloneDX SBOM generation and complete licence inventory remain separate assurance work.
 - Do not bypass branch protections, merge a failing/unverified exact head, or report skipped checks as successful.
 
-## Full pre-device integration reconciliation — 2 January 2027
+## Current pre-device integration reconciliation — 2 January 2027
 
-- **Main baseline:** 5698ee5e7cc099a26d50c661311099b81432956f. Main remains unchanged.
-- **Combined draft PR:** #100, branch integration/forma-pre-device-2027-01-02.
-- **Verified application-code head:** 9e2e6f8fcc753f76810d462a64944a98bf91b9c9; Android CI [#2084](https://github.com/sudo-love-me/FORMA/actions/runs/53265750375) passed on this exact SHA.
-- **Documentation-inclusive PR #100 head:** 6a01008486ed9999a638b31cbdb146820b0a92e4; Android CI [#2086](https://github.com/sudo-love-me/FORMA/actions/runs/53266811486) passed on this exact SHA.
-- **PR #97 docs-inclusive head:** 1a330b707c81ba8dce1fa255ec3f364f313416f9; Android CI [#2085](https://github.com/sudo-love-me/FORMA/actions/runs/53266502873) passed on rerun attempt 2. Attempt 1 had a transient emulator ADB-offline failure at app launch; attempt 2 passed.
-- **Passed on combined code:** Android/prototype builds, JVM and prototype-core tests, lint, emulator instrumentation, FORMA install/launch, real offline llama.cpp inference, OSV scan and dependency vulnerability review.
-- **Combined debug artifact:** forma-debug-apk ID 18452708797 from run #2084. ZIP SHA-256 f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605. app-debug.apk SHA-256 3dbd06b891b4d2ce24e694408c7a6add581bf79d9d8346fb22764afc4de401dc. prototype-android-debug.apk SHA-256 472d2acde7e143ea4f70c65f036d314e996b42fbe83e1d0522b45bbb74f7541d. Debug only; not production-signed; expires 16 January 2027.
-- **Physical acceptance:** Galaxy A07/A33 tests remain Not Run. ATP-021–ATP-040 cover Study, Scan, Convert, SAF, Motion, local inference, Research Online, AI Home and Library import. Emulator success is not physical-device acceptance.
+- **Main baseline:** `5698ee5e7cc099a26d50c661311099b81432956f`. Main remains unchanged.
+- **Combined draft PR:** #100, branch `integration/forma-pre-device-2027-01-02`.
+- **Verified application-code head:** `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`; exact-head Android CI [#2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed.
+- **Passed:** strict dependency verification; app debug and unsigned release builds; unit tests; debug/release lint; prototype-core verification; prototype Android build/lint; emulator instrumentation; FORMA install/launch; real offline llama.cpp inference; OSV scan and Dependency Review action.
+- **Dependency Review:** actual action passed. The separate prerequisite guard was skipped by its configured condition and is not counted as a pass.
+- **Provider reliability:** gallery/media provider cancellation propagates through CancellationSignal and coroutine cancellation; document metadata/open/read/share/save operations run off the UI thread. Bounded text/XLSX reads have explicit limits and regression tests.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, from run #2095. ZIP SHA-256 `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. `app-debug.apk` SHA-256 `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`; `prototype-android-debug.apk` SHA-256 `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`. Debug only; not production-signed; expires 16 January 2027.
+- **Unsigned release build:** `:app:assembleRelease` and `:app:lintRelease` passed in CI. Production signing remains unconfigured.
+- **Physical acceptance:** Galaxy A07/A33 tests remain Not Run. ATP-021–ATP-040 cover the integrated feature set.
 - **Product boundary:** local inference remains an isolated prototype; production runtime/model selection and production AI integration are not approved. AI Home generation remains disabled.
+- **Release blockers:** v1 scope, distribution channel, public privacy policy/contact, store permission declarations (if Play is chosen), package registration, production signing and support/store materials remain unresolved.
 - **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged. No merge, close, ready-for-review transition or main modification was performed.

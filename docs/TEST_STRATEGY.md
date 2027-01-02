@@ -125,3 +125,12 @@ See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33
 - Confirm only a read-back-verified destination is added to encrypted recent-file metadata and that the read grant is retained only for the Library reference.
 - Confirm failed destination files are not automatically deleted; inspect synthetic empty/partial/unindexed artifacts and remove only the known test artifact manually.
 - JVM and Android instrumentation coverage is recorded in PR #97/PR #100. ATP-040 covers real SAF providers, process/lifecycle behavior, TalkBack and source preservation on Galaxy A07/A33.
+
+
+## Provider cancellation and bounded document I/O regression coverage
+
+- Exercise provider query cancellation before, during and after registration. Confirm the Android CancellationSignal is cancelled when the coroutine job is cancelled and that the completion handle is disposed after normal completion.
+- Exercise bounded document reads with empty input, exact limit, first byte over limit, zero-length bulk reads, invalid/oversized limits and thread interruption. Confirm partial bytes are never returned after a limit violation.
+- Verify SAF metadata, open/read, share and save operations are dispatched off the main thread. Test slow and failing document providers and confirm cancellation does not become a normal metadata fallback or false save success.
+- Verify Activity recreation/backgrounding while a provider operation is active does not mutate the source or silently discard the draft. Any incomplete destination must be surfaced as an interrupted/failed operation.
+- Combined PR #100 exact-head run #2095 passed bounded-read/provider-cancellation JVM tests, debug and unsigned release builds, debug/release lint, Android instrumentation, emulator install/launch and real offline prototype inference. Physical provider/OEM acceptance remains pending on Galaxy A07/A33.

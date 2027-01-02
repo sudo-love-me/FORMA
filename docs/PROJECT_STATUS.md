@@ -38,7 +38,7 @@ PR #70 merge commit is `04cd27204171b345f3191d5664eeca65855d1905`; post-merge ru
 | #97 | SAF default output directory and Library import | 1a330b707c81ba8dce1fa255ec3f364f313416f9 — run #2085 passed on attempt 2 | Open / Draft |
 | #98 | FORMA AI Unified Home pilot shell | bffbaa015f07e607882276f2ff37f0a32fde1570 — run #2009 passed | Open / Draft |
 | #99 | Live project-status documentation | 1a7995c5a37fbb967bf73cb6b5f8836ca66b4f86 — run #2046 passed | Open / Draft |
-| #100 | Combined Study/Motion/SAF/local-inference/AI Home integration | 6a01008486ed9999a638b31cbdb146820b0a92e4 — run #2086 passed | Open / Draft |
+| #100 | Combined Study, Motion, SAF, Library import, local inference prototype and AI Home integration | `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` | [#2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed | Combined debug/unsigned release build, debug/release lint, unit/instrumentation tests, emulator launch, offline prototype inference, OSV and Dependency Review passed; A07/A33 physical acceptance remains |
 
 PR #94 Research Online is merged into main. PR #87 Study Studio is also merged; its historical device acceptance remains in ATP-021–ATP-023. All current feature/integration PRs remain draft and unmerged.
 
@@ -65,9 +65,9 @@ PR #94 Research Online is merged into main. PR #87 Study Studio is also merged; 
 
 The active `Protect main` ruleset (ID `30490710`) has zero required approvals, latest-push approval disabled, conversation resolution enabled, pull requests required, and branch lifecycle protections enabled. This matches the single-founder/no-second-reviewer governance model.
 
-**Required CI status checks are still not configured in the ruleset.** The owner must add **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**. Until then, CI is manually checked on the exact PR head and is not an enforced merge gate.
+The active Protect main ruleset #30490710 now requires **Build, test, and emulator smoke test** and **OSV dependency vulnerability scan**, with strict up-to-date enforcement. These are enforced merge gates.
 
-The optional GitHub Dependency Review job is skipped because the repository dependency-graph prerequisite is not enabled. OSV scans `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the source-controlled `buildscript-gradle.lockfile`. Android CI regenerates the root buildscript lockfile from current Gradle resolution and compares it byte-for-byte with the committed file, failing on drift. Exact-head run #1868 passed this verification and all Android/prototype build, test, lint, emulator and offline inference checks. This covers the resolved root buildscript classpath represented by that lockfile; it does not make the skipped GitHub Dependency Review job a pass or establish physical-device acceptance.
+The GitHub Dependency Review action is enabled for pull requests: its actual job passed on combined PR #100 run #2095. The separate prerequisite guard was skipped by its configured condition because the prerequisites were enabled; skipped is not a pass. OSV scans `app/gradle.lockfile`, `prototype-android/gradle.lockfile`, and the source-controlled `buildscript-gradle.lockfile`. Android CI regenerates the root buildscript lockfile from current Gradle resolution and compares it byte-for-byte with the committed file, failing on drift. Full CycloneDX SBOM generation and complete licence inventory remain separate assurance work.
 
 ## Product scope and limitations
 
@@ -115,12 +115,15 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - **Not established:** the synchronized merge commit has not yet completed exact-head CI. Physical-device acceptance on Galaxy A33 and A07 remains Not Run. PR #90 also shares Study Studio screens with PR #96; the combined motion-provider integration must be reviewed and tested before merge.
 ## Current pre-device integration status — 2 January 2027
 
-- **Main baseline:** 5698ee5e7cc099a26d50c661311099b81432956f; no integration commit has been made to main.
-- **Combined PR:** #100, branch integration/forma-pre-device-2027-01-02, verified application-code head 9e2e6f8fcc753f76810d462a64944a98bf91b9c9.
-- **Exact-head CI:** [run #2084](https://github.com/sudo-love-me/FORMA/actions/runs/53265750375) passed Android/prototype build, JVM/prototype tests, lint, emulator instrumentation, app install/launch, real offline llama.cpp inference, OSV and dependency-vulnerability review.
-- **Documentation-inclusive PR #100 head:** 6a01008486ed9999a638b31cbdb146820b0a92e4; exact-head CI [#2086](https://github.com/sudo-love-me/FORMA/actions/runs/53266811486) passed.
-- **PR #97:** documentation-inclusive head 1a330b707c81ba8dce1fa255ec3f364f313416f9 passed exact-head run #2085 on rerun attempt 2. The first attempt failed at emulator launch due ADB-offline infrastructure; the rerun passed.
-- **Artifact:** forma-debug-apk ID 18452708797 from run #2084; ZIP SHA-256 f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605. Contains app-debug.apk and prototype-android-debug.apk. Debug only; not production-signed.
-- **Physical acceptance:** Galaxy A07 and A33 tests remain Not Run. ATP-021–ATP-040 cover the integrated feature set.
-- **Product boundaries:** local inference is an isolated prototype; production runtime/model selection remains unapproved. AI Home generation remains disabled. No production network path, signing or release is approved.
-- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 and PR #87 are merged. Main remains unchanged.
+- **Main baseline:** `5698ee5e7cc099a26d50c661311099b81432956f`; unchanged.
+- **Combined draft PR:** #100, branch `integration/forma-pre-device-2027-01-02`, application-code head `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`.
+- **Exact-head CI:** [run #2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed on that exact SHA.
+- **Passed:** strict dependency verification; app debug and unsigned release variant builds; unit tests; debug/release lint; prototype-core and prototype Android build/lint; Android instrumentation; FORMA emulator install/launch; real offline llama.cpp inference; OSV scan and Dependency Review action.
+- **Skipped:** the separate Dependency Review prerequisite guard; the actual Dependency Review action ran and passed. The skipped guard is not counted as a pass.
+- **Provider I/O hardening:** provider metadata/open/read/share/save operations moved off the UI thread; gallery query and thumbnail cancellation propagates to Android provider CancellationSignals; bounded document input helper and boundary/interruption tests added.
+- **Debug artifact:** `forma-debug-apk` ID `18454741294`; ZIP SHA-256 `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`; regular app APK SHA-256 `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`. Artifact expires 16 January 2027; debug only, not production-signed.
+- **Release variant:** regular app unsigned release build and release lint passed; no production signing key or signed release artifact exists.
+- **Physical acceptance:** Galaxy A07 and A33 tests remain Not Run. ATP-021–ATP-040 remain the manual acceptance baseline.
+- **Product boundaries:** local inference is an isolated prototype; production runtime/model selection remains unapproved. AI Home generation remains disabled.
+- **Release blockers:** final v1 scope, distribution channel, public privacy policy/contact, store permission declarations (if Play is chosen), package registration, production signing and support/store assets.
+- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 and PR #87 are merged. No merge, ready-for-review transition or main modification occurred.
