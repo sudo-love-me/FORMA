@@ -196,3 +196,32 @@ PR #94 has a newer documentation-only task-register follow-up after its last ver
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
 - The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1872 (exact head `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
 - Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
+
+
+## PR #97 — Android instrumentation failure diagnosis and correction (2 January 2027)
+
+- **Failed run:** Android CI #2025 (run ID `53246277315`) on `abe0214adfbda49ce1121a31f9372566c87d90f9`.
+- **Root cause:** `DefaultOutputDirectoryContractTest.fileImportUsesAndroidSafDocumentPickerWithoutFolderTreeContract` asserted `Intent.CATEGORY_OPENABLE` on AndroidX `OpenMultipleDocuments`. That assertion is not part of the contract guaranteed by this ActivityResultContract; the actual contract is `ACTION_OPEN_DOCUMENT`, `EXTRA_ALLOW_MULTIPLE=true`, and the requested MIME type.
+- **Correction:** commit `69a5a979ba098d2017b5cfb9198244d45c1fda83` replaces the unsupported category assertion with the multiple-selection extra assertion. Production SAF code was not changed by this test correction.
+- **Verification:** Android CI #2026 (run ID `53247480649`) passed on exact head `69a5a979ba098d2017b5cfb9198244d45c1fda83`. Android CI #2027 (run ID `53248508216`) passed on documentation-inclusive exact head `e35dd66212e67c99482b72baa45656738da08c57`. Build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency-vulnerability review passed. GitHub Dependency Review prerequisite was skipped and is not counted as a pass.
+- **Remaining:** PR #96/#97 shared-file integration, governance required-check configuration, and Galaxy A07/A33 physical SAF/provider acceptance remain open. PR #97 remains draft and unmerged.
+
+
+## PR #97 — cancellation propagation review (2 January 2027)
+
+- **Current application-code head:** `1201aaaec6c0a2ff1f9023ddfd9feaae6e8a6ed3`.
+- File-workflow exception handlers now rethrow coroutine cancellation instead of converting it into a recoverable file error and continuing after the owning coroutine has been cancelled.
+- Added a shared cancellation guard and JVM regression tests for cancellation rethrow and ordinary provider-failure handling.
+- The preceding SAF picker-intent fix at `17b6199d8dd8688808e1532aa8076be482ac64ba` passed Android CI run #2032. This later cancellation correction requires a fresh exact-head CI run; no earlier run is counted for it.
+- PR #97 remains open and draft. Combined PR #90/#96/#97 integration and Galaxy A07/A33 physical-device acceptance remain outstanding.
+
+
+## PR #97 — cancellation-safe file workflow exact-head verification (2 January 2027)
+
+- **Current exact PR head:** `8018ddcc575efbd267c0d5dc9765683294d5ba97`.
+- **Android CI:** [run #2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation tests, emulator boot, FORMA install/launch smoke, OSV dependency scan, and dependency vulnerability review.
+- **Dependency Review prerequisite:** the separate prerequisite guard was skipped by its configured condition. The dependency vulnerability review itself passed; the guard skip is not a failed or missing vulnerability scan.
+- **Code review:** the 27 file-workflow exception handlers now rethrow coroutine cancellation; FormaSafeFileErrorTest verifies cancellation identity is preserved and ordinary I/O failures remain ordinary failures. The SAF create-document and directory-picker contracts request persistable grants; the tree picker also requests prefix access, with instrumentation assertions.
+- **Debug APK:** artifact `18447938952` (forma-debug-apk) from run #2036; SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`; expires 16 January 2027. This is a debug build, not a production-signed release.
+- **Remaining:** integrated combined-tree review/CI for PR #90/#96/#97 and Galaxy A07/A33 physical SAF/provider acceptance. PR #97 remains open and draft; main is unchanged.

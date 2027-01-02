@@ -62,3 +62,32 @@ Use the test report template in the master engineering standard and record resul
 ## Current physical-device plan
 
 See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33 and A07 cases remain Not Run until physically executed; CI and emulator outcomes must be recorded separately.
+
+
+## Default output directory coverage
+
+- Unit-test output title sanitization, control-character removal, empty-name fallback and maximum title length.
+- Instrument the custom create-document contract: correct action/category/MIME/title, no initial URI without a configured folder, cancellation parsing, result URI parsing and malformed MIME rejection.
+- Verify SAF grant acquisition requires read and write flags, verifies the persisted grant, rolls back only newly acquired flags on failure, and preserves grants referenced by the in-app SAF browser or recent documents/collections.
+- Verify settings replacement/clear, stale-reference handling, Android grant revocation, normal-picker fallback, write-grant downgrade when only read-only references remain, and cancellation-safe cleanup of temporary Backup Restore destination grants.
+- Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
+
+- Verify the first-export prompt defers exactly the initiating save action: selecting a folder resumes it with the selected initial directory; Not now, folder-picker cancellation and grant failure resume it with the normal picker; a still-loading preference falls back to the normal picker rather than dropping the action. The transient prompt and continuation share lifecycle so rotation cannot restore a dialog without its pending callback.
+
+
+## Coroutine cancellation in file workflows
+
+- Compose effects and launched file operations must rethrow `CancellationException`; do not convert cancellation into a normal file/provider error or continue UI-side completion work.
+- Cover SAF state restoration, image preview loading, and asynchronous DOCX/XLSX export paths with cancellation-aware exception handling.
+- Unit-test the shared cancellation guard: cancellation is rethrown unchanged, while an ordinary I/O failure remains eligible for safe user-facing error handling.
+
+
+## Library import destination-copy coverage
+
+- Verify the user-initiated SAF source picker requests only document read access, uses a bounded unique selection, and handles cancellation without creating a destination.
+- Verify a separate Create Document destination picker is presented for each source and cancellation stops the remaining queue.
+- Test empty, exact-limit and over-limit streams; zero-length reads; provider metadata unavailable/malformed; metadata-query timeout/cancellation; copy timeout/cancellation; source/destination URI equality; and destination read-back mismatch.
+- Confirm the source remains byte-identical after success, cancellation, provider failure and Activity recreation.
+- Confirm only a read-back-verified destination is added to encrypted recent-file metadata and that the read grant is retained only for the Library reference.
+- Confirm failed destination files are not automatically deleted; inspect synthetic empty/partial/unindexed artifacts and remove only the known test artifact manually.
+- JVM and Android instrumentation coverage is recorded in PR #97/PR #100. ATP-040 covers real SAF providers, process/lifecycle behavior, TalkBack and source preservation on Galaxy A07/A33.

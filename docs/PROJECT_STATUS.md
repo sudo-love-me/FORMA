@@ -1,8 +1,8 @@
 # FORMA — Current Project Status
 
-**Status date:** 29 December 2026  
-**Current main commit:** `c725fe577946f35e159e0ebab518278821bef85b`  
-**Latest post-merge main run:** #1226 — passed after PR #77  
+**Status date:** 1 January 2027  
+**Current main commit:** `5698ee5e7cc099a26d50c661311099b81432956f`  
+**Latest main CI:** #1969 — passed on this exact SHA  
 **Project model:** Public Apache-2.0 Android productivity application  
 **Maintainer:** One founder and repository owner; no second human reviewer  
 **Legal status:** Unincorporated project; nonprofit-oriented intention only  
@@ -90,3 +90,25 @@ Samsung Galaxy A33 and Samsung Galaxy A07 acceptance tests remain **Not Run**. C
 ## Legal and distribution boundaries
 
 FORMA remains an independent, unincorporated open-source project. No SEC registration, BIR tax exemption, charitable/donee status, nonprofit entity, ownership allocation or corporate structure is claimed. Nonprofit-oriented legal preparation is research only. No filing, registration, payment, fundraising, paid service, production signing setup or production release has been initiated or authorized.
+
+
+## Draft default output directory feature
+
+Draft PR #97 on the isolated feature/default-output-directory branch implements the founder-approved optional SAF default output folder. Supported create-document dialogs and the backup-restore destination picker use Android's initial-location hint while retaining the user's filename/destination confirmation. The selected tree URI is encrypted with the existing Keystore-backed metadata helper and uses a scoped read/write grant. Settings can replace or clear it; missing grants fall back to the normal Android picker. This feature is separate from motion PR #96. Android CI #1716 passed against application-code SHA 0b65e1f66cca23329576e12f110af4d90429d9ba. Galaxy A07/A33 physical-device validation remains pending; no provider-wide compatibility claim is made.
+
+
+## PR #97 first-export continuation correction — 1 January 2027
+
+- The initiating generated-file save is now retained while the optional default-folder prompt is shown. Selecting a folder resumes that same save in Android's create-document picker with the selected folder as the initial location when supported.
+- Not now, folder-picker cancellation, or folder-grant persistence failure resumes the same export using Android's normal save picker. The user does not need to tap Export a second time.
+- If folder preferences are still loading, the normal save picker opens instead of silently dropping the action.
+- The prompt and pending continuation share transient composition lifecycle. A configuration recreation dismisses the transient prompt rather than restoring a dialog without a resumable callback.
+- Exact-head CI after this correction and the documentation update is required; physical ATP-024–ATP-029 remain Not Run.
+
+
+## Current verification reconciliation — 2 January 2027
+
+- Current PR head `8018ddcc575efbd267c0d5dc9765683294d5ba97` passed Android CI [#2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404). Build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency vulnerability review passed; the separate Dependency Review prerequisite guard was skipped by condition.
+- The exact-head debug APK is artifact `18447938952` (SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`).
+- Cancellation propagation and SAF persistable-grant contract fixes are included in this exact-head verification.
+- Combined PR #90/#96/#97 integration and Galaxy A07/A33 physical-device acceptance remain outstanding. This PR remains open/draft; no merge or main-branch change has occurred.

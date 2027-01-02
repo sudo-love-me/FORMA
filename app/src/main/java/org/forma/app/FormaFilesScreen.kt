@@ -61,6 +61,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,6 +94,7 @@ internal fun FormaFilesScreen(
     onRecentFilesGridChange: (Boolean) -> Unit,
     onRecentFilesExpandedChange: (Boolean) -> Unit,
     onImportDocuments: () -> Unit,
+    importStatus: String?,
     hasAllFilesAccess: Boolean,
     onOpenStorageFile: (File) -> Unit,
     onOpenGallery: () -> Unit,
@@ -189,7 +193,7 @@ internal fun FormaFilesScreen(
             storageTruncated = result.second
         } catch (failure: Exception) {
             storageEntries = emptyList()
-            storageError = failure.message ?: "FORMA could not read this folder."
+            storageError = safeFormaFileError(failure, "FORMA could not read this folder.")
         } finally {
             storageLoading = false
         }
@@ -264,6 +268,20 @@ internal fun FormaFilesScreen(
                 Text("YOUR WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text("FORMA Files", style = MaterialTheme.typography.headlineLarge)
                 Text("Your files, documents and collections in one place.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (!importStatus.isNullOrBlank()) {
+            item {
+                Text(
+                    importStatus,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
 
@@ -737,7 +755,7 @@ internal fun FormaFilesScreen(
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             FormaSvgIcon("folder_open", null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(if (quickView == "STARRED") "No starred files yet" else if (recentDocuments.isEmpty()) "Your Document Library is empty" else "No matching files", style = MaterialTheme.typography.titleMedium)
-                            Text(if (recentDocuments.isEmpty()) "Import a document or create a new text document. FORMA only sees files you select." else "Try another category or search term.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (recentDocuments.isEmpty()) "Choose a document, then choose where to save a copy. The original file is left unchanged." else "Try another category or search term.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (recentDocuments.isEmpty()) Button(onClick = onImportDocuments) { Text("Import your first file") }
                         }
                     }

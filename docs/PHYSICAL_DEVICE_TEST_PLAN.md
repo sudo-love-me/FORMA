@@ -6,7 +6,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**PR #97 build rule:** For each physical test, install only the debug APK artifact from the latest successful Android CI run on the exact current PR head. Verify and record the APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
@@ -529,3 +529,78 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+
+## Default output directory — Galaxy A07 and A33
+
+| ID | Test | Steps | Expected result |
+|---|---|---|---|
+| ATP-024 | Optional first-export folder setup | Open Files and browse without opening a file or export action. Then invoke a generated-file export (for example PDF-to-Word). Choose a folder in the optional prompt; repeat with Not now and with cancelling the folder picker. | Ordinary Files navigation shows no permission or output-folder prompt. Choosing a folder resumes the same export automatically in Android's create-document picker. Not now/cancel resumes the same export in the normal save picker without a second tap. No broad storage permission is requested. |
+| ATP-025 | Select and persist folder | From the first-export prompt or Settings → Permissions & Privacy, choose a test folder through Android's SAF picker. Complete the export, then close/reopen FORMA and export another test file. | Folder selection persists with a scoped read/write grant; supported save dialogs start in the selected folder; the user confirms each filename and save. |
+| ATP-026 | Default location for output | Save a text note, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, converted document, edited PDF, signed PDF, signature PNG, PDF Reader export and backup. Also open Backup Restore and select its restore destination. | Supported Android save dialogs and the restore destination picker open at the chosen folder when the provider honours EXTRA_INITIAL_URI. Filename remains editable; user confirms each save. Cancellation preserves source/editor state. |
+| ATP-027 | Change and clear | Change the folder in Settings, save a test copy, then clear the default folder and start another export. | New folder is used after change. After clear, normal Android save picker is used. Existing files are not moved. |
+| ATP-028 | Cleared or unavailable grant | Clear the default folder in FORMA Settings and export a test copy. If the Android/provider UI exposes a safe way to revoke or make the test folder unavailable, repeat without clearing app data. | FORMA does not pass an unverified initial URI; normal save picker remains usable; no crash or loss of source/editor state. |
+| ATP-029 | Shared SAF tree grant | Select the same tree for the default output folder and the in-app read-only SAF browser. Add recent-file/collection references, then change/remove the browser selection and clear/replace the default folder. | Browser and recent-file/collection features retain read access. Write access is retained only while the default output setting references the tree, then downgraded to read-only while other references remain; the full grant is released only when no references remain. |
+
+Record device model, Android build, provider/package, app commit, exact output type and result. Use synthetic files only; do not include folder URI, filenames or document contents in logs/screenshots.
+
+
+### ATP-036 — Default FORMA Output Directory and SAF grant lifecycle
+
+**Purpose:** Verify user-selected default output folder persistence, export routing, permission revocation/recovery and source preservation.
+
+**Test build:** PR #97 exact application-code head `2733f063c7e6227ce7481d7378e3194ad6f294a4`; Android CI [run #2005 attempt 2](https://github.com/sudo-love-me/FORMA/actions/runs/53140113383/attempts/2) passed. Download `forma-debug-apk` artifact ID `18402640063` (expires 15 January 2027). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Test at least the Android DocumentsUI local provider; record provider and OS/One UI version.
+
+**Steps:**
+1. Open FORMA Settings and choose Default Output Directory. Select a local writable folder through Android's SAF folder picker and grant access.
+2. Confirm the setting shows a safe folder label, not a raw URI. Force-stop/reopen FORMA and confirm the selection remains available.
+3. Export representative DOCX, PDF, XLSX, CSV and presentation outputs. Confirm Android's Create Document picker opens in the selected folder where the provider supports an initial URI.
+4. Complete each save, reopen the output and verify content. Confirm success is shown only after the provider write completes; original source files remain unchanged.
+5. On a fresh app profile, start an export and decline/cancel the first default-folder prompt. Confirm the current export continues through the normal Save picker and no default grant is persisted.
+6. Revoke the selected tree permission in Android settings or make the provider unavailable. Start another export; confirm a clear reselect path. Cancel reselect and confirm normal Save picker fallback.
+7. Clear the default folder in Settings. Confirm later exports no longer use the previous initial folder and unrelated recent/browser tree grants remain intact.
+8. Test a read-only or failing provider and low-storage condition. Confirm errors are visible, partial output is not reported as success, and the source remains intact.
+9. Test TalkBack on the setting, prompt, folder picker handoff and clear action. Confirm accessible labels and logical focus.
+10. Repeat offline using a local provider. If a cloud-backed SAF provider is selected, verify that the provider's own transfer/sync behavior is user-initiated and not a silent FORMA fallback.
+
+**Expected:** SAF-only user selection; encrypted app-private URI reference; least-privilege persisted read/write grant; safe revocation recovery; normal Save picker fallback; no source mutation or premature success; no raw URI/document content in logs.
+
+**Record:** Device/OS, provider, folder type, operation, expected/actual result and defect IDs. Mark A07 and A33 separately.
+
+
+## ATP-040 — Library import destination copy and source preservation (Galaxy A07 / A33)
+
+**Purpose:** Verify the two-step SAF import flow: select a source document, then choose a destination for a verified copy. The original source must remain unchanged.
+
+**Test build:** Install the debug APK built from the exact PR #97 head recorded in the verification log. The build must include the custom persistable-read document picker and bounded library copy workflow; it is not production-signed.
+
+**Preconditions:** Use a local synthetic PDF and a second small synthetic text/PDF file. Record device model, Android/One UI build, source provider and destination provider. Do not use private or financial documents.
+
+**Steps**
+1. Open FORMA → Files → Import your first file (or Select files). Confirm Android's system document picker opens only after the user taps the import action.
+2. Select one synthetic PDF. Confirm FORMA then opens Android's Create Document picker so the user can choose the destination and filename.
+3. Choose a local test folder and confirm the save. Verify the copy appears in that folder and the original source remains in its original location with unchanged size/content.
+4. Verify the copied file appears in FORMA's recent library list, opens successfully, and remains available after force-stop/reopen.
+5. Select two synthetic files in one source-picker session. Confirm FORMA presents one destination picker per file, handles duplicate names safely, and reports the final copied/failed counts accurately.
+6. Repeat and cancel the first destination picker. Confirm no copy is reported as successful, no source is changed, and the remaining queue is cancelled visibly.
+7. Repeat and cancel a later destination picker after one successful copy. Confirm the completed copy remains in the library and only the current/remaining items are reported as cancelled.
+8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, no success is reported, and the source remains unchanged. If an empty or partial destination exists, FORMA does not automatically delete it; inspect it and remove only the synthetic test artifact manually.
+9. Use a read-only or failing destination provider if available. Confirm a safe error is shown, no success is reported, and the source remains unchanged.
+10. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
+11. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
+12. Rotate/background/resume during a destination picker where supported. If the operation is interrupted, verify no source mutation occurs and the user can retry; record any empty/partial destination that the provider does not allow FORMA to clean up.
+
+**Expected**
+- The first SAF picker requests read plus persistable permission; no broad storage permission is requested.
+- A destination picker follows source selection. The user chooses the copy location and confirms each destination.
+- FORMA accepts at most 10 files per batch, 500 MB total per batch and 250 MB per file, with a five-minute per-file timeout; it verifies byte count and SHA-256 by reading each destination back.
+- Only verified copies with persisted read access enter the encrypted recent-file index.
+- The original source is never moved, overwritten, deleted or uploaded.
+- Copy failures, cancellation, unavailable providers and storage errors are visible. Empty, partial or complete-but-unindexed destination files may remain; FORMA does not automatically delete them because a generic SAF provider cannot prove that a URI is a newly created disposable file.
+- No URI, filename, document content or provider error message is written to logs.
+
+**Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.
+
+**Pass condition:** all applicable steps pass on each device. Provider limitations are Blocked/Not Run, not Pass; emulator tests do not replace physical-device acceptance.

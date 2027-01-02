@@ -139,3 +139,31 @@ No production provider, Android app network client, backend, API credential, pai
 The POC is a Node.js developer tool under `tools/youcom-mcp-poc/`, not Android application code. It uses only `https://api.you.com/mcp/free`, one fixed public synthetic query, at most five search results scoped to `gov.ph` (preferring `pco.gov.ph` when present), and one URL-only extraction from the selected validated HTTPS government URL. It rejects redirects and all non-government hosts, omits credentials, disables caching, caps each response at 512 KiB and each request at 15 seconds, and checks the extracted page for synthetic officeholder keywords only (not publication-date parsing or independent factual verification) without printing the content. It performs no local model inference, does not parse publication/update dates or create citation records, and does not persist search or page content. Date/citation provenance validation remains a later product-integration requirement. Offline mock tests cover protocol parsing, source URL validation, size limits and failures. The guarded live workflow runs only on the approved feature branch for commits carrying the explicit POC marker.
 
 You.com's public Search documentation says Zero Data Retention is available through an enterprise agreement; the default retention behavior of the keyless free profile is not specified there. Its AUP requires developer safeguards and end-user terms/monitoring/enforcement when the service is exposed to end users, and restricts substantial Search Content retention or reuse. These are blockers for any end-user or production proposal pending written clarification and legal/privacy review.
+
+## Optional default output folder
+
+- The default output folder is selected explicitly through Android SAF and is limited to that tree URI; no unrestricted storage permission is added.
+- FORMA requires and verifies the persisted read/write grant returned by Android before passing the folder as an initial location to supported create-document dialogs.
+- The tree URI is encrypted with the existing purpose-bound Android Keystore AES-GCM metadata key. It is not stored as a plaintext path and is not logged.
+- The user still confirms each filename and destination. Existing source documents are not moved, and edits to an existing document continue to use that document's selected URI.
+- Missing/revoked grants are not used as initial locations; the normal Android save picker remains available. Shared SAF grants are retained while either the read-only browser or default-output setting still references them. Write access is downgraded to read-only when non-output features still reference the tree. Backup Restore reconciles its temporary destination grant after completion/cancellation, preserving write access only when the destination remains the configured default output folder.
+- See [DEFAULT_OUTPUT_DIRECTORY.md](DEFAULT_OUTPUT_DIRECTORY.md). Provider-specific behaviour and permission revocation require physical-device validation.
+
+
+## Safe file-operation errors and diagnostics
+
+- User-facing file, document-provider and backup errors must not display raw exception messages. Provider exceptions can contain private filenames, content URIs, filesystem paths or account/provider details.
+- FORMA uses bounded, authored fallback messages and only exposes a generic permission or I/O explanation for those exception classes.
+- Diagnostic logging uses a fixed operation label and exception class only. Do not log exception messages, stack traces, document URIs, filenames, document contents, passwords or backup secrets.
+- Regression coverage: `FormaSafeFileErrorTest` verifies that provider URIs and local paths are not included in user-facing error text.
+
+
+## Library import destination-copy security boundary
+
+Library import treats SAF URIs, provider metadata, stream behavior and provider errors as untrusted. The source is opened read-only and is never moved, overwritten or deleted. FORMA writes only to the destination the user selects through Android's Create Document picker. A destination is registered in encrypted recent-file metadata only after bounded copy and destination read-back verification by byte count and SHA-256.
+
+The implementation enforces a maximum of 10 selected documents, 250 MiB per file, 500 MiB aggregate successful copies, a 30-second metadata-query timeout and a five-minute per-file copy timeout. Provider-reported size is only an early rejection hint; the stream bound is authoritative. Metadata queries and copying run off the main thread. Cancellation/interruption is not converted into an ordinary metadata fallback.
+
+FORMA intentionally does not automatically delete a failed destination: a generic SAF provider cannot reliably prove that a returned URI is a newly created disposable file. A partial or complete-but-unindexed destination may remain and is surfaced as a failure/interruption; the user must inspect it before retrying. No secure-deletion claim is made. Only destination read permission is retained by the encrypted Library reference. Diagnostic logging excludes filenames, content, full URIs and provider exception messages.
+
+**Residual verification:** provider-specific partial-write, permission-persistence, process-recreation and OEM behavior remain unverified until ATP-040 is completed on Galaxy A07 and A33. This is a scoped code control, not a complete security audit.

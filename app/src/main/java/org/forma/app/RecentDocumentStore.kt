@@ -27,6 +27,32 @@ data class RecentDocument(
         uri.isNotBlank() && uri in persistedReadUris
 }
 
+internal data class RecentDocumentImportResult(
+    val documents: List<RecentDocument>,
+    val importedCount: Int,
+    val failedCount: Int
+)
+
+internal fun documentImportStatusMessage(importedCount: Int, failedCount: Int): String? {
+    require(importedCount >= 0 && failedCount >= 0) {
+        "Document import counts cannot be negative."
+    }
+    return when {
+        importedCount == 0 && failedCount == 0 -> null
+        importedCount > 0 && failedCount == 0 -> null
+        importedCount > 0 ->
+            "$importedCount file(s) added. $failedCount could not be added. Check file access and secure storage, then retry."
+        else ->
+            "No files were added. Check the selected file access and secure storage, then try again."
+    }
+}
+
+internal fun shouldReleaseNewlyAcquiredDocumentGrant(
+    newlyAcquired: Boolean,
+    recentReference: Boolean?,
+    collectionReference: Boolean?
+): Boolean = newlyAcquired && recentReference == false && collectionReference == false
+
 /**
  * Encrypts document identifiers and names with an AES-256-GCM key held by Android Keystore.
  * The key is non-exportable. Ciphertext is authenticated with a purpose-specific AAD value.
@@ -220,6 +246,35 @@ object RecentDocumentStore {
         }
     }
 
+    /**
+     * Reads encrypted references once for a bounded import batch, without filtering by current
+     * SAF permission. A null result means metadata is unreadable and must not be overwritten.
+     */
+    internal fun loadReferenceSnapshot(context: Context): Set<String>? {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
+        return try {
+            val references = LinkedHashSet<String>()
+            prefs.getString(encryptedDocumentsKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
+                val array = JSONArray(serialized)
+                if (array.length() > maximumRecentDocuments) return null
+                for (index in 0 until array.length()) {
+                    val uri = array.optJSONObject(index)?.optString("uri").orEmpty()
+                    if (isValidDocumentUri(uri)) references.add(uri)
+                }
+            }
+            prefs.getString(encryptedStarredKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+                references.addAll(decodeStringSet(serialized))
+            }
+            references
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val current = loadStarred(context)
@@ -390,25 +445,120 @@ object RecentDocumentStore {
         }
     }
 
-    fun remember(context: Context, uri: Uri): List<RecentDocument> {
-        val uriValue = uri.toString()
-        if (!isValidDocumentUri(uriValue)) return load(context)
+    /**
+     * Registers selected SAF document URIs as library references. Library import passes a
+     * verified user-selected destination copy here; the original source is never moved or
+     * modified. Grants are persisted before metadata is committed and rolled back only when
+     * the failed write leaves no known recent/starred/collection reference.
+     */
+    internal fun rememberSelected(
+        context: Context,
+        selectedUris: List<Uri>
+    ): RecentDocumentImportResult {
+        // Bound both the processed selection and deduplication set. The Android picker
+        // has already materialized its result list, but FORMA must not create another
+        // unbounded collection from provider-controlled selection counts.
+        val limitedSelection = selectedUris.take(maximumRecentDocuments)
+        val batch = limitedSelection.distinctBy { it.toString() }
+        var failedCount = selectedUris.size - limitedSelection.size
+        if (batch.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
 
+        // Migrate any legacy starred metadata before inspecting encrypted references.
+        loadStarred(context)
+        val currentDocuments = load(context)
+        val recentReferences = loadReferenceSnapshot(context)
+            ?: return RecentDocumentImportResult(currentDocuments, 0, failedCount + batch.size)
+        val importedDocuments = mutableListOf<RecentDocument>()
+        val newlyAcquiredGrants = mutableListOf<Pair<Uri, String>>()
+
+        for (uri in batch) {
+            val uriValue = uri.toString()
+            if (!isValidDocumentUri(uriValue)) {
+                failedCount++
+                continue
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    newlyAcquiredGrants.add(uri to uriValue)
+                } catch (_: SecurityException) {
+                    failedCount++
+                    continue
+                } catch (_: IllegalArgumentException) {
+                    failedCount++
+                    continue
+                } catch (failure: RuntimeException) {
+                    logFormaFileFailure("FormaFiles", "Persist selected document grant", failure)
+                    failedCount++
+                    continue
+                }
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                newlyAcquiredGrants.removeAll { it.second == uriValue }
+                releaseNewlyAcquiredReadGrant(context, uri)
+                failedCount++
+                continue
+            }
+
+            importedDocuments.add(
+                RecentDocument(uriValue, queryDisplayName(context, uri))
+            )
+        }
+
+        if (importedDocuments.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
+
+        val updated = (importedDocuments + currentDocuments.filterNot { existing ->
+            importedDocuments.any { it.uri == existing.uri }
+        }).distinctBy { it.uri }.take(maximumRecentDocuments)
+
+        if (save(context, updated)) {
+            return RecentDocumentImportResult(updated, importedDocuments.size, failedCount)
+        }
+
+        val collectionReferences = FormaCollectionStore.referencesToDocuments(
+            context,
+            newlyAcquiredGrants.mapTo(LinkedHashSet()) { it.second }
+        )
+        newlyAcquiredGrants.forEach { (uri, uriValue) ->
+            val collectionReference = collectionReferences?.contains(uriValue)
+            if (
+                shouldReleaseNewlyAcquiredDocumentGrant(
+                    newlyAcquired = true,
+                    recentReference = uriValue in recentReferences,
+                    collectionReference = collectionReference
+                )
+            ) {
+                releaseNewlyAcquiredReadGrant(context, uri)
+            }
+        }
+        return RecentDocumentImportResult(load(context), 0, failedCount + importedDocuments.size)
+    }
+
+    fun remember(context: Context, uri: Uri): List<RecentDocument> =
+        rememberSelected(context, listOf(uri)).documents
+
+    private fun releaseNewlyAcquiredReadGrant(context: Context, uri: Uri) {
         try {
-            context.contentResolver.takePersistableUriPermission(
+            context.contentResolver.releasePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
-            return load(context)
+            // Android or the provider may already have revoked the grant.
         } catch (_: IllegalArgumentException) {
-            return load(context)
+            // The provider may no longer recognize the URI.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FormaFiles", "Release unreferenced document grant", failure)
         }
-
-        val document = RecentDocument(uriValue, queryDisplayName(context, uri))
-        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
-            .take(maximumRecentDocuments)
-        return if (save(context, updated)) updated else load(context)
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
@@ -428,6 +578,8 @@ object RecentDocumentStore {
                 // The encrypted recent entry is removed even if the provider has revoked access.
             } catch (_: IllegalArgumentException) {
                 // The URI may no longer have a persisted grant.
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FormaFiles", "Release removed document grant", failure)
             }
         }
         // Tree grants are released by the caller after recent and collection references are updated.
