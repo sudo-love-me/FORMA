@@ -41,7 +41,7 @@ class PdfTemporaryStorageSecurityInstrumentedTest {
                 thumbnail = thumbnail,
                 sourcePixelCount = 160L * 200L
             )
-            encryptedPdf = createImagePdfFile(
+            val generatedPdf = createImagePdfFile(
                 context = context,
                 items = listOf(item),
                 pageSize = ImagePdfPageSize.A4,
@@ -50,19 +50,21 @@ class PdfTemporaryStorageSecurityInstrumentedTest {
                 fit = ImagePdfFit.FIT,
                 onProgress = {}
             )
-            val encryptedContent = String(encryptedPdf.readBytes(), StandardCharsets.ISO_8859_1)
+            encryptedPdf = generatedPdf
+            val encryptedContent = String(generatedPdf.readBytes(), StandardCharsets.ISO_8859_1)
             assertFalse(encryptedContent.contains("%PDF-"))
 
-            verificationPdf = File.createTempFile("forma-image-pdf-verification-", ".pdf", context.cacheDir)
-            verificationPdf.outputStream().use { output ->
+            val decryptedPdf = File.createTempFile("forma-image-pdf-verification-", ".pdf", context.cacheDir)
+            verificationPdf = decryptedPdf
+            decryptedPdf.outputStream().use { output ->
                 RecentDocumentCrypto.openDecryptedInputStream(
-                    encryptedPdf,
+                    generatedPdf,
                     IMAGE_PDF_CRYPTO_PURPOSE,
                     IMAGE_PDF_MAX_OUTPUT_BYTES
                 ).use { input -> input.copyTo(output) }
             }
             ParcelFileDescriptor.open(
-                verificationPdf,
+                decryptedPdf,
                 ParcelFileDescriptor.MODE_READ_ONLY
             ).use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->

@@ -75,20 +75,22 @@ class ScanTempFileCryptoInstrumentedTest {
         var encryptedPdf: File? = null
         var verificationPdf: File? = null
         try {
-            encryptedPdf = createScanPdf(context, listOf(firstPage, secondPage))
-            assertTrue(encryptedPdf.isFile)
-            val encryptedBytes = encryptedPdf.readBytes()
+            val generatedPdf = createScanPdf(context, listOf(firstPage, secondPage))
+            encryptedPdf = generatedPdf
+            assertTrue(generatedPdf.isFile)
+            val encryptedBytes = generatedPdf.readBytes()
             assertFalse(String(encryptedBytes, StandardCharsets.ISO_8859_1).contains("%PDF-"))
 
-            verificationPdf = File.createTempFile("forma-scan-verification-", ".pdf", context.cacheDir)
-            verificationPdf.outputStream().use { output ->
+            val decryptedPdf = File.createTempFile("forma-scan-verification-", ".pdf", context.cacheDir)
+            verificationPdf = decryptedPdf
+            decryptedPdf.outputStream().use { output ->
                 RecentDocumentCrypto.openDecryptedInputStream(
-                    encryptedPdf,
+                    generatedPdf,
                     "scan-pdf-v1",
                     50L * 1024L * 1024L
                 ).use { input -> input.copyTo(output) }
             }
-            ParcelFileDescriptor.open(verificationPdf, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            ParcelFileDescriptor.open(decryptedPdf, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
                     assertEquals(2, renderer.pageCount)
                     assertEquals(595, renderer.openPage(0).use { it.width })
