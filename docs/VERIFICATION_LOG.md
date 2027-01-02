@@ -430,3 +430,14 @@ Code-review corrections in this batch:
 - Physical test ATP-023 now covers wrong-password retry and background/resume remasking.
 
 The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new candidate SHA. Run #2109 does not verify that later commit; its exact-head CI must pass separately. No physical-device result is implied by emulator tests.
+
+
+## PR #100 — founder-approved in-app update experience (2 January 2027)
+
+- **Implementation:** added the Check for Updates Settings category immediately above About FORMA; in-app stable GitHub release lookup; installed/latest version display; publisher release-note sections; automatic checks enabled by default with a 24-hour check interval when the screen is opened; manual check animation; bounded private APK download; SHA-256 verification; package/version/signer validation; and Android installer handoff.
+- **Security controls:** fixed repository/API endpoint; strict HTTPS URL and redirect-host validation; bounded metadata/APK size; APK digest verification; package identifier and strictly increasing version-code checks; signing-certificate continuity; scoped FileProvider cache path; no browser or silent installation.
+- **Regression tests:** numeric semantic version comparison, stable release over installed prerelease, malformed and oversized version rejection, release-note section parsing and SHA-256 comparison.
+- **Code candidate:** `f518577f6712f75aee641e0d3585daca97c3760f`. The documentation/traceability update creates a later PR head; only CI for that final exact head can verify the combined candidate.
+- **CI:** exact-head Android CI is pending for the current code candidate. Superseded/cancelled runs are not passes. Record the final docs-inclusive run and SHA after it completes.
+- **Runtime limitation:** no stable GitHub Release/APK or protected production signing identity currently exists. The updater fails closed if release digest metadata is absent or the downloaded APK signing identity differs from the installed app. A debug-signed install cannot upgrade to a production-signed APK.
+- **Physical acceptance:** ATP-041 is pending on Galaxy A07 and A33. The full APK installer/update path cannot be accepted until a test APK signed with the same protected identity as the installed candidate is available.

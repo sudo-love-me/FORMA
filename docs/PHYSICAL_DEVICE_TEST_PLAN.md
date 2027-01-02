@@ -747,3 +747,36 @@ Record device model, Android build, provider/package, app commit, exact output t
 **Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.
 
 **Pass condition:** all applicable steps pass on each device. Provider limitations are Blocked/Not Run, not Pass; emulator tests do not replace physical-device acceptance.
+
+
+## ATP-041 — In-app update check and APK installation (Galaxy A07 / A33)
+
+**Preconditions**
+- Use an exact-head CI artifact for the current PR head.
+- For end-to-end installer tests, both the installed candidate and test update APK must be signed with the same controlled signing identity and the update APK must have a higher version code. Do not attempt to upgrade a debug-signed build with a production-signed APK.
+- Use a controlled test release with an APK digest and accurate synthetic release notes. Do not publish a public production release for testing.
+
+**Steps**
+1. Open FORMA → Settings. Confirm **Check for Updates** appears immediately above **About FORMA**.
+2. Open Check for Updates. Confirm the installed version name and version code are displayed.
+3. Confirm the automatic update checks switch is ON by default. Turn it OFF, leave the screen, return and confirm it remains OFF.
+4. With automatic checks OFF, tap **Check for Updates**. Confirm the animated checking state and result appear inside FORMA and no browser opens.
+5. Turn automatic checks ON. Confirm a check occurs when the screen is opened after the 24-hour interval; a recent successful check should not cause repeated requests on every recomposition.
+6. With no stable release available, confirm FORMA reports that no stable release is published and remains usable offline.
+7. With a controlled newer stable release available, confirm installed and latest versions are distinct and the publisher's What's New / What's Current / What's Fixed sections display without invented text.
+8. Tap **Update Now**. Confirm download progress is visible and FORMA remains in the app.
+9. Interrupt the network during download. Confirm the update fails safely, no installer opens, partial data is not offered as an installable APK, and retry is available.
+10. Test a wrong digest, wrong package, non-increasing version code and signing-certificate mismatch. Confirm each is rejected before installer handoff.
+11. With a valid APK and installation permission disabled, tap Install update. Confirm Android's per-source install permission screen opens, not a browser. Return to FORMA and retry.
+12. With permission enabled, tap Install update. Confirm Android's system package installer opens and the user must explicitly confirm.
+13. Complete the controlled update. Confirm FORMA reopens at the higher version and existing local documents, recent-file metadata and settings remain intact.
+14. Repeat with TalkBack and increased font scale. Confirm controls/statuses are announced and remain usable.
+
+**Expected**
+- No browser is opened at any stage.
+- Android owns final installation confirmation; FORMA never silently installs.
+- Network, checksum, package, version, signer, storage and permission failures do not block access to existing local work.
+- Only a newer stable release is eligible. Prereleases and drafts are excluded.
+- A debug-signed app is never permitted to install an APK signed by a different production key.
+
+**Current status:** Not Run. End-to-end installation is blocked pending a controlled same-signer test APK and production signing-key custody. Record Galaxy A07 and Galaxy A33 separately, including OS/build, candidate SHA, release tag, installer result and document-preservation result.

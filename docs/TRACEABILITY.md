@@ -145,3 +145,12 @@ This is implementation traceability for the combined integration candidate; it d
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
 | FILE-IO-001 | Prevent provider metadata, document open/read, share and save operations from blocking the Android main thread; bound in-memory document reads and propagate cancellation to blocking provider operations where supported. | MainActivity.kt, FormaProviderCancellation.kt, FormaGalleryScreen.kt, BoundedDocumentInput.kt. The bounded reader rejects over-limit data before appending, handles zero-length provider reads and aborts on thread interruption. | FormaProviderCancellationTest and BoundedDocumentInputTest; combined PR #100 exact-head run #2095 passed debug/release build/lint, unit tests, instrumentation, emulator install/launch and offline prototype inference. Physical slow-provider, lifecycle and OEM behavior remain ATP-021–ATP-040. | Implemented; physical acceptance pending |
+
+
+## In-app update experience implementation traceability
+
+This is an implementation traceability label for the founder-approved update design in `docs/IN_APP_UPDATE_DESIGN.md`; it does not silently alter the formal FRM requirements baseline.
+
+| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
+|---|---|---|---|---|
+| UPDATE-001 | Provide an in-app GitHub stable-release check, version/changelog display, opt-out automatic checking, bounded APK download, integrity/signature verification and Android installer handoff without opening a browser. | MainActivity.kt Settings category; FormaUpdateScreen.kt; FormaUpdateRepository.kt; AndroidManifest.xml; forma_file_paths.xml; docs/IN_APP_UPDATE_DESIGN.md. | FormaUpdateRepositoryTest covers numeric version ordering, prerelease-to-stable ordering, malformed/oversized versions, release-note section parsing and SHA-256 comparison. Exact-head Android CI and physical installer/update acceptance are pending. | Implemented; automated and physical verification pending |

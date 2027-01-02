@@ -247,3 +247,17 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [ ] Inspect the new exact-head SBOM/APK artifacts and confirm their run metadata matches the live PR head.
 - [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
 - [ ] Resolve founder-owned production signing custody, developer registration/distribution path, public privacy contact and final release notes before public publication.
+
+
+## Founder-approved in-app update experience — 2 January 2027
+
+- [x] Adopt and document the Settings → Check for Updates design, immediately above About FORMA.
+- [x] Add installed/latest stable version display, release-note sections, animated manual check and last-checked timestamp.
+- [x] Add opt-out automatic checks (default ON; checks when this screen is opened after the 24-hour interval).
+- [x] Add bounded private APK download, SHA-256 validation, package/version/signing-certificate checks and Android installer handoff without opening a browser.
+- [x] Add unit tests for semantic version comparison, malformed/oversized versions, release-note parsing and SHA-256 comparison.
+- [x] Add `docs/IN_APP_UPDATE_DESIGN.md`, UPDATE-001 traceability and ATP-041 physical acceptance.
+- [ ] Pass Android CI on the final documentation-inclusive PR #100 head and inspect the exact run's test/build/security results.
+- [ ] Test the updater's stable-release metadata contract with a controlled signed test release.
+- [ ] Complete ATP-041 on Galaxy A07 and A33 using APKs signed by the same controlled signing identity.
+- [ ] Establish protected production signing-key custody and the stable GitHub Release APK/digest publishing workflow before public update installation can be enabled.

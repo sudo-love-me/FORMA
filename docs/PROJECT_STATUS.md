@@ -181,3 +181,14 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - **Dependency review:** 297 components; 127 release-runtime. The 125 POM-declared and 2 manually upstream-verified runtime license dispositions are documented in `docs/DEPENDENCY_LICENSE_REVIEW.md`. The 46 artifact-only/unresolved optional/excluded entries remain outside the regular app release-runtime scope.
 - **Release candidate:** `1.0.0-rc.1`, versionCode `1000001`, application ID `org.forma.app`; debug acceptance artifact only.
 - **Physical acceptance:** Galaxy A07/A33 remain Not Run. Run #2111 does not verify later documentation commits; the final documentation-inclusive head requires its own exact-head CI.
+
+
+## Founder-approved in-app update experience — 2 January 2027
+
+- **Design:** documented in `docs/IN_APP_UPDATE_DESIGN.md` and Notion page “FORMA — Official In-App Update Design”.
+- **Implementation:** Settings → Check for Updates is placed immediately above About FORMA. It displays installed/latest stable version, publisher changelog sections, animated manual check, last-check time, opt-out automatic check setting, bounded APK download progress and verified installer handoff.
+- **Security:** fixed GitHub release source, HTTPS and redirect allowlist, bounded metadata/APK, SHA-256, package identity, version-code and signing-certificate checks, app-private cache and scoped FileProvider URI. No browser is opened; Android confirmation remains mandatory.
+- **Code candidate:** `f518577f6712f75aee641e0d3585daca97c3760f`; subsequent traceability documentation commit requires new exact-head CI.
+- **Verification:** automated updater unit tests added; exact-head CI and physical acceptance are pending. Do not claim production updater verification yet.
+- **Release blockers:** no stable published APK or protected production signing identity. Production install verification requires a controlled APK signed by the same identity as the installed app.
+- **Physical acceptance:** ATP-041 added for Galaxy A07/A33; Not Run.
