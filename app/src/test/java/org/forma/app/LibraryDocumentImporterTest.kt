@@ -1,13 +1,16 @@
 package org.forma.app
 
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 
 class LibraryDocumentImporterTest {
     @Test
@@ -94,6 +97,50 @@ class LibraryDocumentImporterTest {
         assertEquals(250L * 1024L * 1024L, LibraryDocumentImporter.MAX_DOCUMENT_BYTES)
         assertEquals(500L * 1024L * 1024L, LibraryDocumentImporter.MAX_BATCH_BYTES)
         assertEquals(30L * 1_000L, LibraryDocumentImporter.METADATA_QUERY_TIMEOUT_MILLIS)
+    }
+
+    @Test
+    fun providerQueryCancellationIsRethrownUnchanged() {
+        val cancellation = CancellationException("Provider query cancelled")
+
+        val failure = runCatching {
+            LibraryDocumentImporter.rethrowIfProviderQueryInterrupted(cancellation)
+        }.exceptionOrNull()
+
+        assertSame(cancellation, failure)
+    }
+
+    @Test
+    fun providerQueryInterruptionIsNotConvertedToMetadataFallback() {
+        val thread = Thread.currentThread()
+        val wasInterrupted = thread.isInterrupted
+
+        try {
+            thread.interrupt()
+            val failure = runCatching {
+                LibraryDocumentImporter.rethrowIfProviderQueryInterrupted(
+                    IOException("Provider query interrupted")
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is InterruptedIOException)
+            assertTrue(thread.isInterrupted)
+        } finally {
+            if (!wasInterrupted) {
+                Thread.interrupted()
+            }
+        }
+    }
+
+    @Test
+    fun ordinaryProviderQueryFailureCanUseMetadataFallback() {
+        val failure = runCatching {
+            LibraryDocumentImporter.rethrowIfProviderQueryInterrupted(
+                IOException("Provider metadata unavailable")
+            )
+        }.exceptionOrNull()
+
+        assertNull(failure)
     }
 
     @Test
