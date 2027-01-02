@@ -83,3 +83,10 @@ The current implementation already displays a checking spinner and a byte-based 
 - The screen checks Android's animator setting on entry. With system animations disabled, progress transitions are immediate and indeterminate spinners are omitted.
 - Android's system installer owns actual installation progress and confirmation after handoff.
 - Draft migration sources are retained until encrypted replacements are committed and read back/decrypted. Exact-head CI and physical acceptance remain pending.
+
+
+## Canonical assurance case
+
+See [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) for the consolidated security architecture, threat model, package/signer requirements, bounded download, progress-state truthfulness, safe migration protocol, automated test matrix, physical acceptance and release gates.
+
+The segmented Download → Verify → Ready indicator reports real byte progress only during download. Android's installer owns installation progress after handoff. Production readiness remains conditional on exact-head CI, protected production signing, same-signer upgrade tests and physical data-preservation acceptance.

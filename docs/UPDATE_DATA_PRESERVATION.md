@@ -116,3 +116,10 @@ These limitations must be disclosed accurately. Do not promise that all app-priv
 - [x] Add ATP-042 update-over-install data preservation acceptance on both target devices.
 - [x] Upgrade the download UI to Download → Verify → Ready phases, animate only real byte progress, and omit indeterminate spinner motion when Android animations are disabled.
 - Establish protected signing-key custody and a controlled same-signer test-release process before end-to-end installation acceptance.
+
+
+## Canonical assurance case
+
+The authoritative consolidated engineering baseline is [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md). It defines the update trust boundary, package and signer continuity, bounded download, segmented progress truthfulness, transactional migration, threat/failure matrix, automated test matrix, Galaxy A07/A33 physical acceptance and release evidence semantics.
+
+An in-place update is designed not to delete user data, but FORMA does not claim an absolute guarantee against all Android/provider/device/Keystore/storage failures. The updater must fail closed and never recommend uninstalling FORMA to work around an update error.
