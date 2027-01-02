@@ -17,4 +17,4 @@ For each Android CI candidate, the workflow generates:
 
 Both are published as the forma-dependency-inventory workflow artifact. The inventory separates regular app runtime dependencies from app test-only, prototype-only and build-tool components. It does not encode dependency relationships or bundled assets as SBOM components.
 
-A POM declaration or embedded license filename is not a legal determination. Every unresolved or artifact-only regular-app dependency must be manually reviewed and dispositioned before public release. Do not infer license terms from a group ID, artifact name or repository badge.
+A POM declaration or embedded license filename is not a legal determination. The regular-app release-runtime scope was manually reviewed for candidate RC.1 in [DEPENDENCY_LICENSE_REVIEW.md](DEPENDENCY_LICENSE_REVIEW.md); unresolved/artifact-only optional and excluded entries remain listed in the generated report and must be revisited if their scope changes. Do not infer license terms from a group ID, artifact name or repository badge.
