@@ -1018,9 +1018,6 @@ private fun FormaWorkspace(
     var pendingLibraryImportCopiedCount by remember { mutableStateOf(0) }
     var pendingLibraryImportFailedCount by remember { mutableStateOf(0) }
     var pendingLibraryImportActive by remember { mutableStateOf(false) }
-    var launchNextLibraryImportDestination by remember {
-        mutableStateOf<(suspend () -> Unit)?>(null)
-    }
     var starredDocumentUris by remember { mutableStateOf(RecentDocumentStore.loadStarred(context)) }
     var formaCollections by remember { mutableStateOf(FormaCollectionStore.load(context)) }
     val workspacePreferences = remember { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
@@ -1096,23 +1093,6 @@ private fun FormaWorkspace(
         pendingLibraryImportFailedCount = 0
     }
 
-    fun startLibraryImport(selectedUris: List<Uri>) {
-        val bounded = selectedUris.take(LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
-        pendingLibraryImportUris = bounded
-        pendingLibraryImportIndex = 0
-        pendingLibraryImportCopiedCount = 0
-        pendingLibraryImportFailedCount =
-            (selectedUris.size - bounded.size).coerceAtLeast(0)
-        pendingLibraryImportActive = bounded.isNotEmpty()
-        if (bounded.isEmpty()) {
-            filesImportStatus = "No supported documents were selected."
-            return
-        }
-        filesImportStatus = "Choose where to save a copy of each selected document."
-        workspaceScope.launch {
-            launchNextLibraryImportDestination?.invoke()
-        }
-    }
     var isCreatingSheets by rememberSaveable { mutableStateOf(false) }
     var showSheetsHome by rememberSaveable { mutableStateOf(false) }
     var sheetsWorkbook by remember { mutableStateOf<Workbook?>(null) }
@@ -1601,6 +1581,8 @@ private fun FormaWorkspace(
         }
     }
 
+    var launchNextLibraryImportDestination: (suspend () -> Unit)? = null
+
     val importDestinationLauncher = rememberLauncherForActivityResult(
         contract = FormaCreateDocumentContract()
     ) { destinationUri: Uri? ->
@@ -1682,6 +1664,70 @@ private fun FormaWorkspace(
             pendingLibraryImportIndex >= pendingLibraryImportUris.size
         ) {
             finishLibraryImport(cancelledByUser = false)
+        }
+    }
+
+    launchNextLibraryImportDestination = {
+        while (
+            pendingLibraryImportActive &&
+            pendingLibraryImportIndex < pendingLibraryImportUris.size
+        ) {
+            val sourceUri = pendingLibraryImportUris[pendingLibraryImportIndex]
+            try {
+                val request = withContext(Dispatchers.IO) {
+                    LibraryDocumentImporter.destinationRequest(
+                        context,
+                        sourceUri,
+                        defaultOutputDirectoryUri
+                    )
+                }
+                filesImportStatus = "Choose where to save a copy of the selected document."
+                importDestinationLauncher.launch(request)
+                break
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
+                logFormaFileFailure("FORMA_FILES", "Prepare document destination", failure)
+                pendingLibraryImportFailedCount += 1
+                pendingLibraryImportIndex += 1
+                filesImportStatus = safeFormaFileError(
+                    failure,
+                    "FORMA could not prepare the selected document for copying."
+                )
+            }
+        }
+        if (
+            pendingLibraryImportActive &&
+            pendingLibraryImportIndex >= pendingLibraryImportUris.size
+        ) {
+            finishLibraryImport(cancelledByUser = false)
+        }
+    }
+
+    fun startLibraryImport(selectedUris: List<Uri>) {
+        if (pendingLibraryImportActive) {
+            Toast.makeText(
+                context,
+                "Finish the current file import before starting another.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val bounded = selectedUris.take(LibraryDocumentImporter.MAX_SELECTED_DOCUMENTS)
+        pendingLibraryImportUris = bounded
+        pendingLibraryImportIndex = 0
+        pendingLibraryImportCopiedCount = 0
+        pendingLibraryImportFailedCount =
+            (selectedUris.size - bounded.size).coerceAtLeast(0)
+        pendingLibraryImportActive = bounded.isNotEmpty()
+        if (bounded.isEmpty()) {
+            filesImportStatus = "No supported documents were selected."
+            return
+        }
+        filesImportStatus = "Choose where to save a copy of each selected document."
+        workspaceScope.launch {
+            launchNextLibraryImportDestination?.invoke()
         }
     }
 
