@@ -1,12 +1,12 @@
 # Live engineering status — 2 January 2027
 
 - **Repository / PR:** sudo-love-me/FORMA, PR [#100](https://github.com/sudo-love-me/FORMA/pull/100), open and draft; branch integration/forma-pre-device-2027-01-02, base main.
-- **Exact current PR head:** 6fb0635f9aad197677cc013b54644a4873cd201b. Base SHA remains 5698ee5e7cc099a26d50c661311099b81432956f. This section supersedes earlier SHA/status snapshots below.
+- **Exact current PR head:** f6399055f1aed8b20b89ec7579c7bfeaa40050c1. Base SHA remains 5698ee5e7cc099a26d50c661311099b81432956f. This section supersedes earlier SHA/status snapshots below.
 - **Draft overwrite protection:** TextDraftStore and EditorDraftStore now validate existing encrypted values before replacement. Unreadable, malformed or unauthenticatable ciphertext blocks later autosave/write; empty text autosave cannot clear an unreadable encrypted draft.
 - **Migration hardening:** injectable production load/save boundaries now support deterministic regression coverage for direct legacy-to-current text, CSV and presentation migration, failed encryption, failed read-back verification and no plaintext fallback when encrypted data is unreadable.
 - **Failure-path tests authored:** JVM policy tests cover absent, valid, corrupt, blank and throwing values. Android instrumentation tests inject crypto/Keystore read and write failures plus SharedPreferences commit failures; they assert retained encrypted/legacy sources. Tests are committed but do not count as passed until CI completes.
 - **Updater hardening retained:** exact HTTPS repository/tag/asset URL binding, scoped cleanup of updater-owned temporary APK artifacts, verified APK overwrite prevention, segmented Download → Verify → Ready UI and shared reduced-motion policy.
-- **Exact-head CI:** Android CI [#2177](https://github.com/sudo-love-me/FORMA/actions/runs/53293909569) is in progress on this exact head. Dependency vulnerability review and OSV scan have passed; the main build/test/lint/emulator job remains in progress. The conditional Dependency Review prerequisite is skipped and is not counted as a pass.
+- **Exact-head CI:** Android CI [#2178](https://github.com/sudo-love-me/FORMA/actions/runs/53294215498) is pending on this exact head. Run #2177 targeted the preceding commit and is not evidence for the current head. No full exact-head CI pass is claimed.
 - **Physical acceptance:** ATP-041 (updater) and ATP-042 (data preservation) remain Not Run on Galaxy A07 and Galaxy A33. Controlled same-signer update APKs and protected production signing custody remain outstanding.
 - **Release status:** no production signing key, production-signed APK, release tag or public release exists. PR remains draft; no merge, ready-for-review transition or main-branch modification has occurred.
 

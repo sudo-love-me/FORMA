@@ -1,9 +1,9 @@
 # Current verification boundary — 2 January 2027
 
-- **PR #100 exact head:** 6fb0635f9aad197677cc013b54644a4873cd201b on integration/forma-pre-device-2027-01-02; base main remains 5698ee5e7cc099a26d50c661311099b81432956f.
+- **PR #100 exact head:** f6399055f1aed8b20b89ec7579c7bfeaa40050c1 on integration/forma-pre-device-2027-01-02; base main remains 5698ee5e7cc099a26d50c661311099b81432956f.
 - **JVM regression coverage authored:** DraftMigrationPolicyTest covers absent, valid, corrupt, blank and throwing ciphertext validation.
 - **Android instrumentation coverage authored:** DraftStoreFailureInstrumentedTest exercises production TextDraftStore and EditorDraftStore load/save paths. It covers unreadable encrypted values, injected crypto/Keystore encrypt/decrypt failures, empty-autosave retention, failed SharedPreferences commits, direct legacy-to-current text/CSV/presentation migration, failed read-back verification and no plaintext fallback when encrypted data is unreadable.
-- **Exact-head Android CI:** [run #2177](https://github.com/sudo-love-me/FORMA/actions/runs/53293909569) is in progress on this SHA. Dependency vulnerability review and OSV scan passed; the main build/test/lint/emulator job is still running. The conditional Dependency Review prerequisite is skipped and is not counted as a pass. No full CI pass is claimed yet.
+- **Exact-head Android CI:** [run #2178](https://github.com/sudo-love-me/FORMA/actions/runs/53294215498) is pending on this SHA. Run #2177 targeted the preceding commit and does not verify this documentation-inclusive head. No full CI pass is claimed.
 - **Physical acceptance:** ATP-041/042 remain Not Run on Galaxy A07/A33. Same-signer controlled update APKs and production signing custody remain outstanding.
 
 ---
