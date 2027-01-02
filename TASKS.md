@@ -268,9 +268,11 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [x] Document in-place update preservation requirements, signing/package/version invariants and backup limitations.
 - [x] Add ATP-042 for byte-for-byte document, draft, settings, collection and SAF preservation on Galaxy A07/A33.
 - [x] Specify truthful segmented Download → Verify → Ready-to-install animation and reduced-motion behavior.
-- [ ] Harden TextDraftStore and EditorDraftStore legacy migration paths so failed encryption/decryption/commit cannot delete the only recoverable source.
-- [ ] Add migration failure, interrupted write, corrupted ciphertext and skipped-version regression tests.
-- [ ] Implement the segmented phase animation and reduced-motion behavior in FormaUpdateScreen.
+- [x] Harden TextDraftStore, EditorDraftStore and RecentDocumentStore so legacy sources are retained until verified encrypted replacement.
+- [x] Prevent recent/starred writes from overwriting unreadable encrypted metadata.
+- [x] Implement the segmented phase animation and reduced-motion behavior in FormaUpdateScreen.
+- [ ] Add Android instrumentation tests with Keystore and SharedPreferences failure injection for actual draft migration paths.
+- [ ] Add skipped-version migration regression tests and run ATP-041/042 on physical devices.
 - [ ] Pass exact-head CI after the implementation/documentation batch.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 with same-signer controlled update APKs.
 

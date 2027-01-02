@@ -200,7 +200,7 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - Existing manual Backup & Restore covers documents currently indexed by FORMA's Library and collection organization; it is not a complete device/app-data backup.
 - Data-preservation policy is documented in `docs/UPDATE_DATA_PRESERVATION.md`; ATP-042 covers in-place update preservation on Galaxy A07/A33.
 - Code review found legacy Text/Editor draft migration paths that may remove legacy plaintext recovery values when encryption/decryption or commit fails. This is a data-preservation risk requiring correction and regression tests before release.
-- The current updater has a byte-based download progress bar and checking spinner. A truthful segmented Download → Verify → Ready to install animation with reduced-motion behavior is specified but not yet implemented.
+- The updater now has a Download → Verify → Ready phase bar. Download fill uses actual byte counts; verification has no fabricated percentage; reduced-motion mode omits progress easing and indeterminate spinner motion.
 - **Release status:** these are outstanding engineering gates. No claim of zero data-loss risk or completed device acceptance is made.
 
 ## Draft preservation and update progress hardening — 2 January 2027
