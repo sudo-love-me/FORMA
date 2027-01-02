@@ -332,11 +332,11 @@ internal object FormaUpdateRepository {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun signingInfoFlag(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
-            @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
         }
 
