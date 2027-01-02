@@ -48,6 +48,33 @@ class DraftStoreFailureInstrumentedTest {
     }
 
     @Test
+    fun emptyTextAutosaveDoesNotClearUnreadableEncryptedDraft() {
+        val prefs = testPreferences("text-empty-unreadable")
+        try {
+            assertTrue(
+                prefs.edit()
+                    .putString("draft_encrypted_v1", "original-unreadable-ciphertext")
+                    .commit()
+            )
+
+            val saved = TextDraftStore.save(
+                prefs,
+                TextDraft("Untitled note", "", "New text note", "Save note"),
+                encrypt = { _, _ -> error("Encryption must not run for an unsafe clear.") },
+                decrypt = { _, _ -> throw IllegalStateException("Injected Keystore read failure.") }
+            )
+
+            assertFalse(saved)
+            assertEquals(
+                "original-unreadable-ciphertext",
+                prefs.getString("draft_encrypted_v1", null)
+            )
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun csvDraftSaveRetainsUnreadableCiphertext() {
         val prefs = testPreferences("csv-unreadable")
         val uri = "content://forma.test/document/test-id"
