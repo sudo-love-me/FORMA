@@ -233,21 +233,28 @@ private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modif
                     )
                 } else if (item.mimeType.startsWith("image/")) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    context.contentResolver.openInputStream(item.uri)?.use {
-                        BitmapFactory.decodeStream(it, null, bounds)
-                    }
+                    context.contentResolver
+                        .openAssetFileDescriptor(item.uri, "r", cancellationSignal)
+                        ?.createInputStream()
+                        ?.use { input ->
+                            BitmapFactory.decodeStream(input, null, bounds)
+                        }
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                         null
                     } else {
                         var sample = 1
                         while (bounds.outWidth / sample > 240 || bounds.outHeight / sample > 240) sample *= 2
-                        context.contentResolver.openInputStream(item.uri)?.use {
-                            BitmapFactory.decodeStream(
-                                it,
-                                null,
-                                BitmapFactory.Options().apply { inSampleSize = sample }
-                            )
-                        }
+                        cancellationSignal.throwIfCanceled()
+                        context.contentResolver
+                            .openAssetFileDescriptor(item.uri, "r", cancellationSignal)
+                            ?.createInputStream()
+                            ?.use { input ->
+                                BitmapFactory.decodeStream(
+                                    input,
+                                    null,
+                                    BitmapFactory.Options().apply { inSampleSize = sample }
+                                )
+                            }
                     }
                 } else {
                     null
