@@ -305,3 +305,11 @@ The founder cancelled Research Online and general web-search integration while d
 - **Debug APK artifact:** `forma-debug-apk`, ID `18402640063`, expires 15 January 2027. Debug build only; not production-signed.
 - **Code-review correction:** both Settings and first-export entry points use a guarded SAF folder-picker launcher; failure resumes a pending export through Android's normal save picker.
 - **Physical acceptance:** ATP-036 remains Not Run on Galaxy A07/A33.
+
+
+## PR #97 — direct SAF import picker correction (2 January 2027)
+
+- **Implementation commit:** `4e23fbb3ae50935f65460848a958b8a8f4fc1acb` updates the Files import callback so Android's multi-document SAF picker is launched without requiring a separate persisted folder-tree grant. Access remains limited to the documents explicitly selected in the picker.
+- **Regression-test commit:** `37e7939b58854397e244508b1b67a2955c9a9c3c` adds instrumentation coverage for the `OpenMultipleDocuments` intent contract: `ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, and MIME type.
+- **Exact-head CI:** not yet available for head `37e7939b58854397e244508b1b67a2955c9a9c3c`; prior passing runs are not counted for these changes.
+- **Physical acceptance:** not performed. Galaxy A07/A33 import, cancellation, permission revocation and provider behaviour remain pending.

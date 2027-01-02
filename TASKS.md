@@ -185,3 +185,12 @@ Emulator results are not physical-device evidence.
 - GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
 - The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1872 (exact head `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
 - Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
+
+
+### PR #97 — direct SAF import picker correction (2 January 2027)
+
+- **Implementation head:** `37e7939b58854397e244508b1b67a2955c9a9c3c`.
+- **Correction:** the explicit Files import action no longer requires a previously selected SAF folder-tree grant. It launches Android's `OpenMultipleDocuments` picker once SAF state restoration is complete; the system picker grants access to the documents the user selects. This avoids blocking file import behind an unrelated folder-browsing grant.
+- **Regression coverage:** added an Android instrumentation contract test asserting the multi-document picker uses `ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, and the requested MIME type.
+- **Verification:** a fresh exact-head Android CI run has not yet been returned for this head. Earlier green PR #97 runs do not verify this correction.
+- **Outstanding:** PR #96/#97 combined-tree review and Galaxy A07/A33 SAF/provider acceptance remain open. PR remains draft; `main` is unchanged.
