@@ -8,13 +8,14 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 /**
  * Copies a user-selected source into a user-selected SAF destination.
@@ -59,6 +60,7 @@ internal object LibraryDocumentImporter {
                 }
             }
         } catch (timeout: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
             throw IOException("The selected file could not be copied within the supported time limit.", timeout)
         }
     }
@@ -123,12 +125,12 @@ internal object LibraryDocumentImporter {
         }
 
         val resolver = context.contentResolver
-        val reportedSize = querySourceSize(context, sourceUri)
-        if (reportedSize != null && reportedSize > MAX_DOCUMENT_BYTES) {
-            throw IOException("The selected file exceeds the 250 MB import limit.")
-        }
-
         try {
+            val reportedSize = querySourceSize(context, sourceUri)
+            if (reportedSize != null && reportedSize > MAX_DOCUMENT_BYTES) {
+                throw IOException("The selected file exceeds the 250 MB import limit.")
+            }
+
             val copied = resolver.openInputStream(sourceUri)?.use { input ->
                 resolver.openOutputStream(destinationUri, "wt")?.use { output ->
                     copyBoundedStream(input, output)

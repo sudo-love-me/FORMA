@@ -23,8 +23,8 @@ class LibraryDocumentImporterTest {
         assertEquals(source.size.toLong(), result.bytesCopied)
         assertEquals(source.toList(), output.toByteArray().toList())
         assertEquals(
-            "f7d0a5a0e6e3f39fdb5a1c0f9b3b2b6f",
-            result.sha256.take(32)
+            "0b0dc76edcab4939c5e942e63d0eeeb2ac0a874561bfa945ed054cc4eb14b146",
+            result.sha256
         )
     }
 
