@@ -94,25 +94,52 @@ object TextDraftStore {
     }
 
     fun save(context: Context, draft: TextDraft) {
-        val prefs = preferences(context)
-        if (!draft.hasUserContent()) {
-            clear(context)
-            return
-        }
-        try {
+        save(
+            preferences(context),
+            draft,
+            RecentDocumentCrypto::encrypt,
+            RecentDocumentCrypto::decrypt
+        )
+    }
+
+    /** Injectable storage/crypto boundary for deterministic failure-path verification. */
+    internal fun save(
+        prefs: android.content.SharedPreferences,
+        draft: TextDraft,
+        encrypt: (String, String) -> String,
+        decrypt: (String, String) -> String
+    ): Boolean {
+        return try {
+            val encryptedPresent = prefs.contains(ENCRYPTED_DRAFT)
+            val existingEncrypted = prefs.getString(ENCRYPTED_DRAFT, null)
+            val canReplace = DraftMigrationPolicy.canReplaceEncryptedValue(
+                encryptedPresent,
+                existingEncrypted
+            ) { value ->
+                decode(decrypt(value, PURPOSE))
+                true
+            }
+            if (!canReplace) return false
+
+            if (!draft.hasUserContent()) {
+                return prefs.edit().clear().commit()
+            }
+
             validate(draft)
-            val ciphertext = RecentDocumentCrypto.encrypt(encode(draft), PURPOSE)
+            val ciphertext = encrypt(encode(draft), PURPOSE)
             val committed = prefs.edit().putString(ENCRYPTED_DRAFT, ciphertext).commit()
             val readBackVerified = committed && runCatching {
                 val stored = prefs.getString(ENCRYPTED_DRAFT, null)
                     ?: throw IllegalStateException("Encrypted draft was not committed.")
-                decode(RecentDocumentCrypto.decrypt(stored, PURPOSE)) == draft
+                decode(decrypt(stored, PURPOSE)) == draft
             }.getOrDefault(false)
             if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
                 removeLegacyPlaintext(prefs)
             }
+            committed && readBackVerified
         } catch (_: Exception) {
-            // Do not delete legacy recovery values when encryption or persistence fails.
+            // Keep the prior encrypted value and legacy recovery keys on every failed operation.
+            false
         }
     }
 
