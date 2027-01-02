@@ -62,6 +62,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
         label = "forma-update-download-progress"
     )
     var downloadedApk by remember { mutableStateOf<File?>(null) }
+    val hasVerifiedDownload = downloadedApk?.isFile == true
     var status by rememberSaveable { mutableStateOf("Check GitHub for the latest stable FORMA release.") }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -190,31 +191,31 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     },
-                    enabled = digestAvailable && !isDownloading,
+                    enabled = digestAvailable && !isDownloading && !hasVerifiedDownload,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isDownloading && animationsEnabled) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.size(10.dp))
                     }
-                    Text(if (isDownloading) "Downloading…" else "Update Now")
+                    Text(if (isDownloading) "Downloading…" else if (hasVerifiedDownload) "Downloaded" else "Update Now")
                 }
-                if (isDownloading || downloadedApk != null) {
+                if (isDownloading || hasVerifiedDownload) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Download",
-                                color = if (!isVerifying && downloadedApk == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (!isVerifying && !hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (!isVerifying && downloadedApk == null) FontWeight.SemiBold else FontWeight.Normal)
                             Text("Verify",
-                                color = if (isVerifying || downloadedApk != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isVerifying || hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isVerifying || downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
                             Text("Ready",
-                                color = if (downloadedApk != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (hasVerifiedDownload) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (downloadedApk != null) FontWeight.SemiBold else FontWeight.Normal)
                         }
@@ -227,7 +228,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                                         style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            downloadedApk != null -> {
+                            hasVerifiedDownload -> {
                                 LinearProgressIndicator(
                                     progress = { 1f },
                                     modifier = Modifier.fillMaxWidth()
@@ -248,7 +249,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        downloadedApk?.let { apk ->
+        downloadedApk?.takeIf { it.isFile }?.let { apk ->
             UpdateInfoCard(title = "Verified update ready") {
                 Text("The APK passed integrity, package, version and signing-certificate checks.")
                 Button(onClick = {
