@@ -521,7 +521,7 @@ Record the Android provider/package, device model, Android build, app commit, ex
 **Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
 
 **Preconditions**
-- Install the debug APK built from exact application-code head `09d69294abe89ccd851e0b34388cef6e2e13bc30`; Android CI [run #1993](https://github.com/sudo-love-me/FORMA/actions/runs/53137696967) passed. Download `forma-debug-apk` artifact ID `18401675055` (expires 15 January 2027). Debug build only; not production-signed.
+- Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919`, produced by Android CI [run #2044](https://github.com/sudo-love-me/FORMA/actions/runs/53258085131) on application-code head `102e3cdf8916e35aa9860a01c79160e8d5c3ca4b`. Artifact ZIP SHA-256: `4126397da8f079ce49e4cec175ba5bf04b07297e21b6690d2f32553f1cc790e5`; expires 16 January 2027. Debug build only; not production-signed.
 - Record device model/variant and Android version.
 - Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
 
@@ -560,7 +560,7 @@ Record the Android provider/package, device model, Android build, app commit, ex
 
 Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and synthetic search text. Record the exact app commit, Android build, Chrome version and device model.
 
-1. Install the exact PR #94 build under test and launch FORMA.
+1. Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919` (run #2044; see the artifact details at the top of this plan) and launch FORMA.
 2. Open **Research Online**, enter the synthetic query `photosynthesis study guide`, confirm the external-search handoff and choose Chrome.
 3. In Chrome, use the three-dot menu and select **Share**, then choose FORMA. Do not select a private page, account page or personal content.
 4. Confirm FORMA opens the Research Online share-preview flow. The preview must display only bounded text supplied by Android; no page is fetched or opened by FORMA.
@@ -598,7 +598,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 
 **Purpose:** Verify user-selected default output folder persistence, export routing, permission revocation/recovery and source preservation.
 
-**Test build:** PR #97 exact application-code head `2733f063c7e6227ce7481d7378e3194ad6f294a4`; Android CI [run #2005 attempt 2](https://github.com/sudo-love-me/FORMA/actions/runs/53140113383/attempts/2) passed. Download `forma-debug-apk` artifact ID `18402640063` (expires 15 January 2027). Debug build only; not production-signed.
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919` (run #2044; see the artifact details at the top of this plan). Debug build only; not production-signed.
 
 **Devices:** Galaxy A07 and Galaxy A33. Test at least the Android DocumentsUI local provider; record provider and OS/One UI version.
 
@@ -623,7 +623,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 
 **Purpose:** Verify the app-wide motion provider, immediate interaction behavior when Android animations are disabled, and lifecycle-safe settings observation.
 
-**Test build:** PR #96 exact application-code head `cdd9e49febfe79aa10594bbc9cd9ee20026a3c31`; [Android CI #2003](https://github.com/sudo-love-me/FORMA/actions/runs/53139607000) passed. Download `forma-debug-apk` artifact ID `18402231315` (expires 8 January 2027). Install the debug APK; it is not production-signed.
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919` (run #2044; see the artifact details at the top of this plan). Debug build only; not production-signed.
 
 **Devices:** Galaxy A07 and Galaxy A33, recording Android/One UI version, display size and font scale.
 
@@ -644,7 +644,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 
 **Purpose:** Verify the six-stage guided path, Study Studio interaction, bounded local progress and compact-screen accessibility.
 
-**Test build:** PR #90 exact application-code head `8ed0c2e2103401b3055b9821b59f9515a3c30828`; [Android CI #2014](https://github.com/sudo-love-me/FORMA/actions/runs/53142288303) passed. Download `forma-debug-apk` artifact ID `18403295604` (expires 15 January 2027). Debug build only; not production-signed.
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919` (run #2044; see the artifact details at the top of this plan). Debug build only; not production-signed.
 
 **Devices:** Galaxy A07 and Galaxy A33. Record OS/One UI version and font scale.
 
@@ -667,7 +667,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 ## ATP-039 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
 **Purpose:** Verify the AI pilot shell's honest disabled state, bounded local context selection, visual adaptation and transient-data lifecycle. This test does not validate inference quality because generation is not implemented.
 **Preconditions**
-- Install the debug APK built from the exact AI pilot PR head recorded in the verification log.
+- Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919` (run #2044; see the artifact details at the top of this plan).
 - Prepare one saved Study Studio set containing synthetic, non-sensitive notes.
 - Prepare one small UTF-8 plain-text file with synthetic content in device storage.
 - Record device model/variant, Android version/build, selected theme and font/display scale.
@@ -704,7 +704,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 
 **Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
 
-**Current test build:** PR #93 exact current-main-integrated head `06182162d97a342bf4c7af2b3ffb9c290ac846af`; exact-head Android CI [run #2000](https://github.com/sudo-love-me/FORMA/actions/runs/53139075979) passed. Download the `forma-debug-apk` artifact, ID `18401482452`, and extract `prototype-android-debug.apk` from the ZIP (not the separate `app-debug.apk`). Artifact expires 15 January 2027. Debug build only; not production-signed. Previous PR #93 test artifacts are superseded for this current code path.
+**Current test build:** Use `prototype-android-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18450145919`, produced by Android CI [run #2044](https://github.com/sudo-love-me/FORMA/actions/runs/53258085131) on application-code head `102e3cdf8916e35aa9860a01c79160e8d5c3ca4b`. The ZIP also contains `app-debug.apk` for the FORMA app; do not install that APK for the isolated prototype runtime test. Artifact ZIP SHA-256: `4126397da8f079ce49e4cec175ba5bf04b07297e21b6690d2f32553f1cc790e5`; expires 16 January 2027. Debug build only; not production-signed.
 
 **Pinned model fixture:** Qwen3 0.6B Q4_K_M, single-file GGUF, pinned Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`. Download URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf. Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. This is a test/evaluation fixture, not a production model recommendation.
 
