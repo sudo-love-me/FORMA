@@ -74,7 +74,7 @@ Use a subtle animated fill and optional restrained shimmer during real download 
 
 Respect the Android system animator/reduced-motion setting. When motion is disabled, remove shimmer, spring and morph effects and use immediate/static phase changes. Status text must remain visible and TalkBack-accessible. Avoid decorative 3D, parallax and wave effects in this critical workflow.
 
-The current implementation already displays a checking spinner and a byte-based linear download progress bar. The segmented phase indicator and reduced-motion-specific behavior are additional implementation requirements, not yet claimed as complete.
+The current implementation includes the segmented Download → Verify → Ready indicator, byte-based determinate download progress, and the shared `rememberFormaMotionEnabled()` reduced-motion policy. Before a new download, the updater removes only its own `.part` and `.apk` artifacts from the dedicated private update cache and fails safely if cleanup cannot complete. Release metadata must bind the exact HTTPS GitHub repository, release tag and asset name. A verified APK cannot be overwritten by starting another download; if the cached APK is no longer present, the download action becomes available again. These are implementation statements; exact-head CI and physical acceptance remain required.
 
 ## Segmented progress implementation update — 2 January 2027
 
