@@ -97,8 +97,8 @@ object TextDraftStore {
         save(
             preferences(context),
             draft,
-            RecentDocumentCrypto::encrypt,
-            RecentDocumentCrypto::decrypt
+            { plainText, purpose -> RecentDocumentCrypto.encrypt(plainText, purpose) },
+            { encrypted, purpose -> RecentDocumentCrypto.decrypt(encrypted, purpose) }
         )
     }
 
