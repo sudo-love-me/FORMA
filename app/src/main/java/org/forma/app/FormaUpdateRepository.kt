@@ -143,8 +143,8 @@ internal object FormaUpdateRepository {
         val apk = selected ?: throw IOException("Stable release does not contain a supported APK asset.")
         val apkUrl = apk.optString("browser_download_url").trim()
         val uri = runCatching { Uri.parse(apkUrl) }.getOrNull()
-        require(uri?.scheme == "https" && uri.host == "github.com" &&
-            (uri.port == -1 || uri.port == 443) &&
+        require(uri?.scheme == "https" && uri.host == "github.com" && uri.userInfo == null &&
+            uri.query == null && uri.fragment == null && (uri.port == -1 || uri.port == 443) &&
             uri.path.orEmpty().startsWith("/sudo-love-me/FORMA/releases/download/")
         ) { "APK URL is not an approved FORMA GitHub release URL." }
         val size = apk.optLong("size", -1L)
@@ -190,7 +190,9 @@ internal object FormaUpdateRepository {
         try {
             while (true) {
                 val host = currentUrl.host.lowercase(Locale.ROOT)
-                if (currentUrl.protocol != "https" || host !in allowedDownloadHosts) {
+                if (currentUrl.protocol != "https" || host !in allowedDownloadHosts ||
+                    Uri.parse(currentUrl.toString()).userInfo != null
+                ) {
                     throw IOException("APK URL or redirect host is not approved.")
                 }
                 val candidate = (currentUrl.openConnection() as HttpURLConnection).apply {

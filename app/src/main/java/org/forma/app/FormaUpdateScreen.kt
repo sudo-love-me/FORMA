@@ -49,8 +49,8 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
     var automaticChecks by remember { mutableStateOf(preferences.getBoolean(KEY_AUTO_CHECK, true)) }
     var latestRelease by remember { mutableStateOf<FormaUpdateRelease?>(null) }
     var checkedAt by remember { mutableStateOf(preferences.getLong(KEY_LAST_CHECKED, 0L)) }
-    var isChecking by rememberSaveable { mutableStateOf(false) }
-    var isDownloading by rememberSaveable { mutableStateOf(false) }
+    var isChecking by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var status by rememberSaveable { mutableStateOf("Check GitHub for the latest stable FORMA release.") }
