@@ -170,3 +170,14 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - **Dependency review:** 297 components; 127 release-runtime. The 125 POM-declared and 2 manually upstream-verified runtime license dispositions are documented in `docs/DEPENDENCY_LICENSE_REVIEW.md`. The 46 artifact-only/unresolved optional/excluded entries remain outside the regular app release-runtime scope.
 - **Release candidate:** `1.0.0-rc.1`, versionCode `1000001`, application ID `org.forma.app`; debug acceptance artifact only.
 - **Physical acceptance:** Galaxy A07/A33 remain Not Run. Run #2111 is not evidence for any subsequent PR commit; this documentation follow-up requires its own exact-head CI.
+
+
+## RC.1 exact-head verification and dependency review — 2 January 2027
+
+- **PR #100 code/documentation head verified by run #2111:** `7d41a32fb1d0a40868fa4379349ed485917f8383`; Android CI [#2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on that exact head.
+- **Passed:** strict Gradle dependency verification; regular app debug and unsigned release builds; JVM tests; Android lint; Python dependency-inventory tests; APK checksum generation; CycloneDX/license inventory generation; emulator boot; 45 Android instrumentation tests (0 failures/errors/skips); app install/launch; separate offline prototype inference; OSV; actual Dependency Review.
+- **Skipped:** conditional Dependency Review prerequisite guard only. The actual Dependency Review job passed.
+- **Artifacts:** `forma-debug-apk` ID `18457518862`, ZIP digest `12772402166ac4ff3a6f38b90b959b4ecf7b948be6a4ed3cc6250fa9d3b4ab5c`; contained APK SHA-256 `2972908d447aee30e0d274b6b39b5599115a815fcaf11f54e0e694ce52efcd6e`. `forma-dependency-inventory` ID `18458535668`, digest `ed7d83771a783740d8e896e1bc9676feb5d1345b740f8ea20a74630cc36c557f`.
+- **Dependency review:** 297 components; 127 release-runtime. The 125 POM-declared and 2 manually upstream-verified runtime license dispositions are documented in `docs/DEPENDENCY_LICENSE_REVIEW.md`. The 46 artifact-only/unresolved optional/excluded entries remain outside the regular app release-runtime scope.
+- **Release candidate:** `1.0.0-rc.1`, versionCode `1000001`, application ID `org.forma.app`; debug acceptance artifact only.
+- **Physical acceptance:** Galaxy A07/A33 remain Not Run. Run #2111 does not verify later documentation commits; the final documentation-inclusive head requires its own exact-head CI.
