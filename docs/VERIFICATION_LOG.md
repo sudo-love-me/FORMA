@@ -406,3 +406,27 @@ The founder cancelled Research Online and general web-search integration while d
 - **CI at record time:** [run #2106](https://github.com/sudo-love-me/FORMA/actions/runs/53275406159) was pending on the code candidate. Earlier intermediate runs #2098–#2105 were cancelled/superseded as new commits arrived. Those cancellations are not failures of the current code candidate and are not counted as passes.
 - **Final-head verification:** the documentation reconciliation itself creates a new PR head; only its exact-head Android CI run can verify the final combined candidate. Record the result after completion; do not infer it from run #2106.
 - **Physical-device status:** Not Run on Galaxy A07/A33.
+
+
+## PDF-to-Word hardening and release-candidate preparation — 2 January 2027
+
+**Code head:** 81d14e1232eeed0970ba8ff21472e13ec6b2a603  
+**Exact-head Android CI:** [run #2109](https://github.com/sudo-love-me/FORMA/actions/runs/53275878023) — **Passed**.
+
+Verified checks on that exact code head:
+- Gradle dependency-lock verification.
+- Regular app debug and unsigned release builds.
+- JVM unit tests, including DOCX writer boundaries, XML byte accounting and newline-amplification rejection.
+- Android lint.
+- Android instrumentation tests, including the production saveAndVerifyDocx path.
+- Emulator app install/launch smoke test.
+- OSV dependency scan and Dependency Review.
+- Isolated offline prototype inference smoke test.
+
+Code-review corrections in this batch:
+- PDF-to-Word coroutine cancellation is rethrown rather than converted into a normal conversion error.
+- DOCX XML output size is estimated before splitting text into paragraphs or allocating the XML builder, rejecting newline-driven expansion before large allocations.
+- PDF-to-Word password input is masked by default and hidden/cleared on lifecycle ON_STOP; generic analysis failures also clear the field.
+- Physical test ATP-023 now covers wrong-password retry and background/resume remasking.
+
+The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new candidate SHA. Run #2109 does not verify that later commit; its exact-head CI must pass separately. No physical-device result is implied by emulator tests.

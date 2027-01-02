@@ -66,3 +66,8 @@ This policy must be updated whenever a release adds accounts, analytics, adverti
 For privacy questions or requests, contact: **[privacy contact email]**.
 
 This draft is an engineering description, not legal advice. Before publication, the responsible developer must verify every statement against the final release artifact, complete applicable platform declarations, provide a monitored contact address and obtain any legal review appropriate to the distribution channel.
+
+
+## App-private data recovery disclosure — draft addition
+
+The regular Android application manifest disables Android Auto Backup. FORMA does not promise that app-private drafts, recent-file metadata, collections or preferences will be restored after uninstall, device loss or app-data clearing. Documents saved to a user-selected storage location remain subject to that storage provider and device. Users should save important work to a location they control and maintain separate backups. FORMA does not claim secure deletion of files held by Android storage providers. This wording remains a draft and requires founder approval before publication.

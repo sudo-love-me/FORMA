@@ -150,3 +150,12 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - **Regression coverage:** actual `saveAndVerifyDocx` is now exercised by the instrumentation test; JVM tests cover bounded writer limits, valid ASCII XML size accounting and newline-driven expansion rejection.
 - **CI:** Android CI #2106 was pending on the code candidate when this record was prepared. Intermediate runs on superseded commits were cancelled by the workflow's same-branch concurrency policy. No full pass is claimed for the final documentation-inclusive head; its own run must complete.
 - **Physical acceptance:** Galaxy A07/A33 remain Not Run. The test plan now requires the debug artifact from the latest successful exact-head run, not the historical #2095 artifact.
+
+
+## First-release candidate update — 2 January 2027
+
+The recommended first stable version remains **FORMA 1.0.0**. The current internal acceptance candidate is **1.0.0-rc.1** (Android versionCode **1000001**) on PR #100; it is debug-signed and is not a production release.
+
+Exact-head CI run #2109 passed on code head 81d14e1232eeed0970ba8ff21472e13ec6b2a603, including dependency verification, Android debug/unsigned-release builds, JVM unit tests, lint, emulator instrumentation, app install/launch, OSV, Dependency Review and isolated offline-prototype inference. The next candidate commit adds release-candidate metadata, APK checksum generation and a lockfile-derived CycloneDX/license inventory; its own exact-head CI must pass before the artifact is used for physical acceptance.
+
+The selected delivery route is GitHub Releases with a signed APK, but Android developer-verification expansion during 2027 may affect broad sideload installability. The free limited-distribution account is capped at 50 devices; a full distribution account has a $25 fee. No account, package registration, production signing key, fee or public release has been created/authorized. Physical acceptance on Galaxy A07 and A33 remains Not Run.

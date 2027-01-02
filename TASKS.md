@@ -218,3 +218,19 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [x] Change the PDF-to-Word instrumentation test to call the production `saveAndVerifyDocx` implementation.
 - [ ] Verify full Android CI on the final documentation-inclusive PR #100 head; earlier intermediate runs were cancelled when later commits superseded them.
 - [ ] Complete physical acceptance on Galaxy A07 and A33 using the artifact from the latest successful exact-head CI run.
+
+
+## 1.0.0-rc.1 release engineering update — 2 January 2027
+
+- [x] Select six-module core scope: Files, Scan, PDF, Slides, Docs and Signature Studio; preserve excluded roadmap modules.
+- [x] Add GitHub/Notion release plan and physical acceptance gates.
+- [x] Fix PDF-to-Word coroutine cancellation propagation and bounded DOCX XML expansion.
+- [x] Ensure PDF-to-Word password input is masked and cleared on app background.
+- [x] Verify exact code head 81d14e1232eeed0970ba8ff21472e13ec6b2a603 with Android CI run #2109.
+- [x] Set internal candidate metadata to 1.0.0-rc.1 / versionCode 1000001.
+- [x] Add regular-app APK SHA-256 artifact generation and separate it from the prototype APK.
+- [x] Add a standard-library Gradle lockfile/POM-based CycloneDX component inventory and license report generator with unit tests.
+- [ ] Inspect the exact-head CI SBOM/license artifact and manually disposition all unresolved app-runtime license entries.
+- [ ] Pass final exact-head CI for the documentation/build-metadata/SBOM batch.
+- [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
+- [ ] Resolve production signing-key custody, Android developer-verification registration/fee, public privacy contact and final release notes before public publication.

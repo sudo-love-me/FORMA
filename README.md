@@ -129,3 +129,10 @@ FORMA separates open-source contribution from project governance, production sig
 - [FORMA Sheets architecture ADR](docs/adr/ADR-0008-forma-sheets-workbook-architecture.md)
 - [FORMA design system](docs/DESIGN_SYSTEM.md)
 - [User-facing UX design audit](docs/UX_DESIGN_AUDIT.md)
+
+
+## First-release planning
+
+The recommended first stable release version is **FORMA 1.0.0**. Its selected core scope is FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. The current internal acceptance candidate is **1.0.0-rc.1**; it is not a public release. Other existing modules and previews remain preserved but are not automatically part of the six-module 1.0.0 feature commitment.
+
+See [the 1.0.0 release plan](docs/RELEASE_PLAN_1.0.0.md), [release readiness gates](docs/RELEASE_READINESS.md), and [physical-device acceptance plan](docs/PHYSICAL_DEVICE_TEST_PLAN.md). The release plan is not a declaration of production readiness or release approval.
