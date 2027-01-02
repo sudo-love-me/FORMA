@@ -240,7 +240,10 @@ internal object LibraryDocumentImporter {
 
     private fun deleteIncompleteDestination(context: Context, destinationUri: Uri) {
         try {
-            DocumentsContract.deleteDocument(context.contentResolver, destinationUri)
+            val deleted = DocumentsContract.deleteDocument(context.contentResolver, destinationUri)
+            if (!deleted) {
+                Log.w(LOG_TAG, "event=partial_destination_cleanup_not_confirmed")
+            }
         } catch (cleanupFailure: Exception) {
             Log.w(
                 LOG_TAG,
