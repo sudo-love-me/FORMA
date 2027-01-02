@@ -67,7 +67,7 @@ internal object FormaUpdateRepository {
                     throw IOException("GitHub release check failed (HTTP $responseCode).")
                 }
                 val output = java.io.ByteArrayOutputStream()
-                connection.inputStream.use { input ->
+                activeConnection.inputStream.use { input ->
                     val buffer = ByteArray(8 * 1024)
                     var total = 0L
                     while (true) {
@@ -84,7 +84,7 @@ internal object FormaUpdateRepository {
                 }
                 parseLatestRelease(output.toString(Charsets.UTF_8.name()))
             } finally {
-                connection.disconnect()
+                connection?.disconnect()
             }
         }
 
@@ -150,23 +150,42 @@ internal object FormaUpdateRepository {
             ?.forEach { if (!it.delete()) android.util.Log.w("FormaUpdater", "Stale partial update cleanup failed.") }
 
         val temporary = File.createTempFile("forma-update-", ".part", directory)
-        val connection = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.android.package-archive")
-            setRequestProperty("User-Agent", "FORMA-Android-Updater")
-        }
+        var currentUrl = URL(release.apkUrl)
+        var connection: HttpURLConnection? = null
+        var redirectCount = 0
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("APK download failed (HTTP ${connection.responseCode}).")
+            while (true) {
+                val host = currentUrl.host.lowercase(Locale.ROOT)
+                if (currentUrl.protocol != "https" || host !in allowedDownloadHosts) {
+                    throw IOException("APK URL or redirect host is not approved.")
+                }
+                val candidate = (currentUrl.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    setRequestProperty("Accept", "application/vnd.android.package-archive")
+                    setRequestProperty("User-Agent", "FORMA-Android-Updater")
+                }
+                connection = candidate
+                val responseCode = candidate.responseCode
+                if (responseCode in 300..399) {
+                    val location = candidate.getHeaderField("Location")
+                    candidate.disconnect()
+                    if (redirectCount >= 5 || location.isNullOrBlank()) {
+                        throw IOException("APK download exceeded the allowed redirect policy.")
+                    }
+                    currentUrl = URL(currentUrl, location)
+                    redirectCount++
+                    continue
+                }
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    throw IOException("APK download failed (HTTP $responseCode).")
+                }
+                break
             }
-            val host = connection.url.host.lowercase(Locale.ROOT)
-            if (connection.url.protocol != "https" || host !in allowedDownloadHosts) {
-                throw IOException("APK download redirected to an unapproved host.")
-            }
-            val responseLength = connection.contentLengthLong
+            val activeConnection = connection ?: throw IOException("APK download connection was unavailable.")
+            val responseLength = activeConnection.contentLengthLong
             if (responseLength !in 1L..MAX_APK_BYTES || responseLength != release.apkSizeBytes) {
                 throw IOException("APK size does not match release metadata.")
             }
