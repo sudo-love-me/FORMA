@@ -80,7 +80,7 @@ The current implementation already displays a checking spinner and a byte-based 
 
 - The download bar now smooths transitions between actual byte-progress callbacks and exposes Download / Verify / Ready phases.
 - Verify begins only after the declared download length is received; digest, package, version and signing checks then run. No percentage is invented for verification.
-- The screen checks Android's animator setting on entry. With system animations disabled, progress transitions are immediate and indeterminate spinners are omitted.
+- The updater consumes the app-level `FormaMotionProvider` policy. That provider observes Android animator-duration, transition-animation and window-animation scales for the lifetime of the UI tree; if any scale is disabled, invalid, or cannot be read/observed, updater motion fails closed to static progress and status changes. The policy updates while the screen remains visible rather than sampling only on entry.
 - Android's system installer owns actual installation progress and confirmation after handoff.
 - Draft migration sources are retained until encrypted replacements are committed and read back/decrypted. Exact-head CI and physical acceptance remain pending.
 
@@ -90,3 +90,8 @@ The current implementation already displays a checking spinner and a byte-based 
 See [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) for the consolidated security architecture, threat model, package/signer requirements, bounded download, progress-state truthfulness, safe migration protocol, automated test matrix, physical acceptance and release gates.
 
 The segmented Download → Verify → Ready indicator reports real byte progress only during download. Android's installer owns installation progress after handoff. Production readiness remains conditional on exact-head CI, protected production signing, same-signer upgrade tests and physical data-preservation acceptance.
+
+
+## Reduced-motion integration correction — 2 January 2027
+
+The update screen now uses the shared `rememberFormaMotionEnabled()` policy rather than reading only `ValueAnimator.areAnimatorsEnabled()` once on composition. This keeps Download progress interpolation and verification indicators consistent with the app-wide policy and responds to live changes in all three observed Android animation scales. The existing `FormaMotionSpecTest` covers disabled, zero, negative, non-finite and positive scale values; the updater screen still requires physical reduced-motion acceptance on Galaxy A07 and A33.
