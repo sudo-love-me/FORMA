@@ -198,3 +198,13 @@ The founder cancelled Research Online and general web-search integration while d
 - **Skipped:** separate dependency-review prerequisite guard, by its configured condition. Repository Dependency Graph is enabled.
 - **Scope:** documentation-only correction of the 17-file PR #96/#97 changed-file intersection and removal of the inaccurate shared `FormaSheetsScreen.kt` claim.
 - **PR state:** open, draft and unmerged. `main` unchanged.
+
+
+## PR #97 — cancellation-safe file workflow follow-up (2 January 2027)
+
+- **Current exact PR head:** `8018ddcc575efbd267c0d5dc9765683294d5ba97`.
+- **Android CI:** [run #2036](https://github.com/sudo-love-me/FORMA/actions/runs/53256362404) is in progress on this exact head. It is not yet counted as passed.
+- **Previous exact-head pass:** run #2032 passed on `17b6199d8dd8688808e1532aa8076be482ac64ba`, including SAF persistable-grant intent flags, Android build, JVM tests, lint, instrumentation, emulator launch, OSV and dependency vulnerability review.
+- **Code-review correction:** 27 `MainActivity.kt` exception handlers now rethrow coroutine cancellation rather than converting it to a normal file/provider error. Added a shared guard and JVM tests for cancellation and ordinary I/O failure behavior.
+- **Integration:** #90/#96/#97 combined-tree verification is still outstanding; independent PR runs do not verify their overlapping files. Physical-device acceptance remains pending on Galaxy A07/A33.
+- **Governance:** PR #97 remains open and draft; no merge or main-branch change has occurred.
