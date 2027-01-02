@@ -555,7 +555,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 }
                 if (storageAvailable) {
                     StudyLearningWorkspace(
-                        selectedSet = selectedSet,
+                        selectedSet = displayedSet,
                         allSets = sets,
                         isBusy = isBusy,
                         onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
