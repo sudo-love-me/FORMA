@@ -171,7 +171,7 @@ class PdfToWordExtractionInstrumentedTest {
                 listOf("DOCX export integrity fixture", "Second page"),
                 keepPageBreaks = true
             )
-            saveAndVerifyConvertStudioOutput(context, Uri.fromFile(destination), expected)
+            saveAndVerifyDocx(context, Uri.fromFile(destination), expected)
 
             val actual = destination.readBytes()
             assertTrue(actual.contentEquals(expected))

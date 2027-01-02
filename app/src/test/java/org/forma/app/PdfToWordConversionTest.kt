@@ -67,6 +67,23 @@ class PdfToWordConversionTest {
         createPdfToWordDocx(listOf("x".repeat(2_000_001)), keepPageBreaks = false)
     }
 
+
+    @Test
+    fun boundedWriterAcceptsTheExactCharacterLimit() {
+        val writer = PdfToWordBoundedWriter(4)
+        writer.write("text", 0, 4)
+        assertEquals("text", writer.toString())
+    }
+
+    @Test
+    fun boundedWriterRejectsTheFirstCharacterBeyondItsLimit() {
+        val writer = PdfToWordBoundedWriter(4)
+        writer.write("text", 0, 4)
+        val failure = runCatching { writer.write("!", 0, 1) }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        assertEquals("text", writer.toString())
+    }
+
     private fun unzipTextEntries(bytes: ByteArray): Map<String, String> {
         val result = linkedMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
