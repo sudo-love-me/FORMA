@@ -586,7 +586,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 5. Select two synthetic files in one source-picker session. Confirm FORMA presents one destination picker per file, handles duplicate names safely, and reports the final copied/failed counts accurately.
 6. Repeat and cancel the first destination picker. Confirm no copy is reported as successful, no source is changed, and the remaining queue is cancelled visibly.
 7. Repeat and cancel a later destination picker after one successful copy. Confirm the completed copy remains in the library and only the current/remaining items are reported as cancelled.
-8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, any newly created partial destination is removed where the provider supports deletion, and the source remains unchanged.
+8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, no success is reported, and the source remains unchanged. If an empty or partial destination exists, FORMA does not automatically delete it; inspect it and remove only the synthetic test artifact manually.
 9. Use a read-only or failing destination provider if available. Confirm a safe error is shown, no success is reported, and the source remains unchanged.
 10. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
 11. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
@@ -598,7 +598,7 @@ Record device model, Android build, provider/package, app commit, exact output t
 - FORMA accepts at most 10 files per batch, 500 MB total per batch and 250 MB per file, with a five-minute per-file timeout; it verifies byte count and SHA-256 by reading each destination back.
 - Only verified copies with persisted read access enter the encrypted recent-file index.
 - The original source is never moved, overwritten, deleted or uploaded.
-- Copy failures, cancellation, unavailable providers and storage errors are visible; partial destination cleanup is attempted without hiding the original failure.
+- Copy failures, cancellation, unavailable providers and storage errors are visible. Empty, partial or complete-but-unindexed destination files may remain; FORMA does not automatically delete them because a generic SAF provider cannot prove that a URI is a newly created disposable file.
 - No URI, filename, document content or provider error message is written to logs.
 
 **Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.

@@ -156,3 +156,14 @@ You.com's public Search documentation says Zero Data Retention is available thro
 - FORMA uses bounded, authored fallback messages and only exposes a generic permission or I/O explanation for those exception classes.
 - Diagnostic logging uses a fixed operation label and exception class only. Do not log exception messages, stack traces, document URIs, filenames, document contents, passwords or backup secrets.
 - Regression coverage: `FormaSafeFileErrorTest` verifies that provider URIs and local paths are not included in user-facing error text.
+
+
+## Library import destination-copy security boundary
+
+Library import treats SAF URIs, provider metadata, stream behavior and provider errors as untrusted. The source is opened read-only and is never moved, overwritten or deleted. FORMA writes only to the destination the user selects through Android's Create Document picker. A destination is registered in encrypted recent-file metadata only after bounded copy and destination read-back verification by byte count and SHA-256.
+
+The implementation enforces a maximum of 10 selected documents, 250 MiB per file, 500 MiB aggregate successful copies, a 30-second metadata-query timeout and a five-minute per-file copy timeout. Provider-reported size is only an early rejection hint; the stream bound is authoritative. Metadata queries and copying run off the main thread. Cancellation/interruption is not converted into an ordinary metadata fallback.
+
+FORMA intentionally does not automatically delete a failed destination: a generic SAF provider cannot reliably prove that a returned URI is a newly created disposable file. A partial or complete-but-unindexed destination may remain and is surfaced as a failure/interruption; the user must inspect it before retrying. No secure-deletion claim is made. Only destination read permission is retained by the encrypted Library reference. Diagnostic logging excludes filenames, content, full URIs and provider exception messages.
+
+**Residual verification:** provider-specific partial-write, permission-persistence, process-recreation and OEM behavior remain unverified until ATP-040 is completed on Galaxy A07 and A33. This is a scoped code control, not a complete security audit.

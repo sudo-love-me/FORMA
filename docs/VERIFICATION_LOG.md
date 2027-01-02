@@ -31,3 +31,14 @@
 - **Debug APK:** artifact ID `18447938952`, SHA-256 `bd85b2c2a7827206292d1cbe3bb0fc45645f90504886d7573354fe06b460949c`, expires 16 January 2027.
 - **Not established by CI:** physical SAF provider behavior, grant persistence/revocation, accessibility and end-to-end acceptance on Galaxy A07/A33; combined PR #90/#96/#97 integration remains unverified.
 - **Governance:** PR remains open/draft; no merge or change to main occurred.
+
+
+## PR #97 — Library import cancellation-safe metadata query verification (2 January 2027)
+
+- **Exact head:** 680b7f0162083597dc4baf8b2ac22b52d80676c3 on feature/default-output-directory.
+- **Android CI:** [run #2083](https://github.com/sudo-love-me/FORMA/actions/runs/53265735044) passed on this exact head.
+- **Passed:** locked dependency verification, Android build, JVM tests, Android lint, emulator instrumentation, FORMA install/launch, OSV dependency scan and dependency vulnerability review.
+- **Regression coverage:** provider-query cancellation is rethrown unchanged; interrupted provider queries are not converted into ordinary metadata fallback; normal metadata failures remain eligible for safe fallback. Import status recovery tests remain passing.
+- **Debug artifact:** forma-debug-apk, artifact ID 18453230564, expires 16 January 2027. ZIP SHA-256: 349960889e3cc8c619187453148491bf90b5cf94bc61a1a0e8890a304e5d7703; contained app-debug.apk SHA-256: 038530d1b4bcc85b938ec87f1b7d668808c5c362d80bd4a581435e860924dc4f.
+- **Skipped:** the separate conditional Dependency Review prerequisite guard. The actual Dependency vulnerability review job passed, and OSV passed.
+- **Outstanding:** ATP-040 and the other scoped physical-device tests on Galaxy A07/A33. This emulator run is not physical-device acceptance.
