@@ -132,7 +132,7 @@ internal object LibraryDocumentImporter {
         destinationUri: Uri,
         maximumAllowedBytes: Long
     ): LibraryDocumentCopyResult {
-        if (!RecentDocumentStore.isValidDocumentUri(sourceUri.toString())) {
+        if (!RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) || DocumentsContract.isTreeUri(sourceUri)) {
             throw IOException("The selected source document is invalid.")
         }
         if (!isValidCreateDocumentResultUri(destinationUri)) {

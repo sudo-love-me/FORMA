@@ -31,6 +31,18 @@ class DefaultOutputDirectoryContractTest {
     }
 
     @Test
+    fun fileImportContractRejectsTreeUris() {
+        val treeUri = android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        )
+        val result = FormaOpenMultipleDocumentsContract().parseResult(
+            android.app.Activity.RESULT_OK,
+            Intent().setData(treeUri)
+        )
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
     fun fileImportContractReturnsUniqueBoundedUrisFromDataAndClipData() {
         val first = Uri.parse("content://example.documents/document/first")
         val second = Uri.parse("content://example.documents/document/second")
@@ -130,6 +142,20 @@ class DefaultOutputDirectoryContractTest {
             Intent().setData(expected)
         )
         assertEquals(expected, result)
+    }
+
+    @Test
+    fun createDocumentContractRejectsTreeResultUris() {
+        val treeUri = android.net.Uri.parse(
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments"
+        )
+        assertFalse(isValidCreateDocumentResultUri(treeUri))
+        assertNull(
+            FormaCreateDocumentContract().parseResult(
+                android.app.Activity.RESULT_OK,
+                Intent().setData(treeUri)
+            )
+        )
     }
 
     @Test
