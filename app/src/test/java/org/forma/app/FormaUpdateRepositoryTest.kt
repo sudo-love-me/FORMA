@@ -25,6 +25,19 @@ class FormaUpdateRepositoryTest {
         assertFalse(FormaUpdateRepository.isValidStableVersion("9999999999.0.0"))
     }
 
+    @Test fun releaseNotesAreSeparatedIntoPublisherSections() {
+        val sections = parseFormaReleaseNotes(
+            "## What's New\\nNew editor tools.\\n\\n**What's Fixed**\\nCorrected a save issue."
+        )
+        assertEquals(listOf("What's New", "What's Fixed"), sections.map { it.title })
+        assertEquals("New editor tools.", sections[0].body)
+        assertEquals("Corrected a save issue.", sections[1].body)
+    }
+
+    @Test fun unstructuredReleaseNotesAreNotInventedOrRewritten() {
+        assertTrue(parseFormaReleaseNotes("General maintenance and stability improvements.").isEmpty())
+    }
+
     @Test fun sha256ComparisonRequiresValidHexAndExactValue() {
         val digest = "a".repeat(64)
         assertTrue(FormaUpdateRepository.sha256Matches(digest, digest.uppercase()))

@@ -20,6 +20,39 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 
+internal data class FormaReleaseNoteSection(val title: String, val body: String)
+
+internal fun parseFormaReleaseNotes(markdown: String): List<FormaReleaseNoteSection> {
+    val heading = Regex(
+        "^\\s{0,3}(?:#{1,3}\\s*)?(?:\\*\\*)?(What's New|What's Current|What's Fixed)(?:\\*\\*)?\\s*:?[ \\t]*$",
+        RegexOption.IGNORE_CASE
+    )
+    val sections = mutableListOf<FormaReleaseNoteSection>()
+    var currentTitle: String? = null
+    val currentBody = StringBuilder()
+    fun flush() {
+        val title = currentTitle ?: return
+        val body = currentBody.toString().trim()
+        if (body.isNotEmpty()) sections += FormaReleaseNoteSection(title, body)
+        currentBody.clear()
+    }
+    markdown.lineSequence().forEach { line ->
+        val match = heading.matchEntire(line)
+        if (match != null) {
+            flush()
+            currentTitle = when (match.groupValues[1].lowercase(Locale.ROOT)) {
+                "what's new" -> "What's New"
+                "what's current" -> "What's Current"
+                else -> "What's Fixed"
+            }
+        } else if (currentTitle != null) {
+            currentBody.append(line).append('\n')
+        }
+    }
+    flush()
+    return sections
+}
+
 internal data class FormaInstalledVersion(val versionName: String, val versionCode: Long)
 
 internal data class FormaUpdateRelease(

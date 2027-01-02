@@ -210,13 +210,25 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        UpdateInfoCard(title = "What's New / What's Current / What's Fixed") {
-            val notes = release?.releaseNotes?.trim().orEmpty()
-            Text(when {
-                release == null -> "Release notes will appear here when a stable GitHub release is available."
-                notes.isBlank() -> "The publisher has not supplied release notes for this version."
-                else -> notes
-            }, style = MaterialTheme.typography.bodyMedium)
+        val releaseNotes = release?.releaseNotes?.trim().orEmpty()
+        val noteSections = remember(releaseNotes) { parseFormaReleaseNotes(releaseNotes) }
+        if (noteSections.isNotEmpty()) {
+            noteSections.forEach { section ->
+                UpdateInfoCard(title = section.title) {
+                    Text(section.body, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        } else {
+            UpdateInfoCard(title = "Release Notes") {
+                Text(
+                    when {
+                        release == null -> "Release notes will appear here when a stable GitHub release is available."
+                        releaseNotes.isBlank() -> "The publisher has not supplied release notes for this version."
+                        else -> releaseNotes
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
         UpdateInfoCard(title = "Update Settings") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
