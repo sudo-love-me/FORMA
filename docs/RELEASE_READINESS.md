@@ -158,3 +158,12 @@ Update this checklist only with verified evidence. Keep the exact current PR hea
 - The workflow compiled both the debug and unsigned regular-app release variants, passed debug/release lint, unit and instrumentation tests, emulator install/launch, offline prototype inference, OSV and Dependency Review.
 - The release variant is unsigned. The CI debug artifact is for acceptance testing only.
 - The next required validation is physical-device acceptance on Galaxy A07 and Galaxy A33. Founder-owned product scope, distribution, privacy contact, signing custody and release authorization remain after device acceptance.
+
+
+## First-release version and distribution baseline — 2 January 2027
+
+- **Recommended first public stable version:** `1.0.0`, conditional on all gates and explicit founder authorization. `1.0.0-rc.1` is the first internal candidate after integrated CI is green; `rc.2` is used only if fixes require another candidate.
+- **Founder-selected first-release scope:** FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. Existing excluded modules are preserved but are not part of the 1.0.0 feature commitment unless the founder changes scope.
+- **Primary distribution:** signed APK through GitHub Releases. This is the selected distribution route for planning; it is not authorization to create signing credentials, publish, tag or distribute. Google Play-specific permission declarations and Play Console submission are not current release tasks unless the founder later selects Play distribution.
+- **Detailed plan:** [FORMA 1.0.0 Release Plan](RELEASE_PLAN_1.0.0.md).
+- **Current integration candidate:** PR #100 head `144ffec13f1517ac5f7869b9ebf48860d1c33526`; exact-head CI #2098 was still in progress when recorded. Physical acceptance on Galaxy A07/A33 remains Not Run.
