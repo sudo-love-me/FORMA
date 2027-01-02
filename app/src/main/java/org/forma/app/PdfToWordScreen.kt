@@ -117,6 +117,7 @@ internal fun PdfToWordScreen(
                 passwordPromptOpen = true
                 status = "This PDF is password-protected. Enter its password to continue."
             } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
                 Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
                 status = pdfToWordSafeError(failure)
             } finally {
@@ -160,6 +161,7 @@ internal fun PdfToWordScreen(
                     status = "Word document saved and verified."
                     onSaved()
                 } catch (failure: Exception) {
+                    rethrowIfFormaCancellation(failure)
                     Log.w(PDF_TO_WORD_LOG_TAG, "DOCX save verification failed: " + failure.javaClass.simpleName)
                     status = "Save could not be verified. The source PDF is unchanged. Check the destination before retrying."
                 } finally {
@@ -373,6 +375,7 @@ internal fun PdfToWordScreen(
                             status = "Word document created. Choose where to save it."
                             launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
+                            rethrowIfFormaCancellation(failure)
                             Log.w(PDF_TO_WORD_LOG_TAG, "DOCX generation failed: " + failure.javaClass.simpleName)
                             status = pdfToWordSafeError(failure)
                         } finally {
