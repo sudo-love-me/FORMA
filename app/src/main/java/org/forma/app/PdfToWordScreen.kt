@@ -1,5 +1,7 @@
 package org.forma.app
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,7 +78,10 @@ internal fun PdfToWordScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     var sourceName by remember { mutableStateOf<String?>(null) }
     var analysis by remember { mutableStateOf<PdfToWordAnalysis?>(null) }
@@ -88,6 +97,21 @@ internal fun PdfToWordScreen(
     var passwordPromptOpen by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = remember(context) { findPdfToWordLifecycleOwner(context) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                // A PDF password is temporary input. Hide it and clear it when FORMA leaves foreground.
+                passwordVisible = false
+                passwordInput = ""
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycleOwner?.lifecycle?.removeObserver(observer)
+        }
+    }
 
     fun analyseSelectedPdf(uri: Uri, password: String = "") {
         busy = true
@@ -111,9 +135,13 @@ internal fun PdfToWordScreen(
             } catch (failure: InvalidPasswordException) {
                 selectedPdfUri = uri
                 passwordInput = ""
+                passwordVisible = false
                 passwordPromptOpen = true
                 status = "This PDF is password-protected. Enter its password to continue."
             } catch (failure: Exception) {
+                rethrowIfFormaCancellation(failure)
+                passwordInput = ""
+                passwordVisible = false
                 Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed: " + failure.javaClass.simpleName)
                 status = pdfToWordSafeError(failure)
             } finally {
@@ -139,7 +167,7 @@ internal fun PdfToWordScreen(
     }
 
     val saveDocx = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(DOCX_MIME)
+        FormaCreateDocumentContract()
     ) { destination ->
         val bytes = pendingDocx
         if (destination == null || bytes == null) {
@@ -157,6 +185,7 @@ internal fun PdfToWordScreen(
                     status = "Word document saved and verified."
                     onSaved()
                 } catch (failure: Exception) {
+                    rethrowIfFormaCancellation(failure)
                     Log.w(PDF_TO_WORD_LOG_TAG, "DOCX save verification failed: " + failure.javaClass.simpleName)
                     status = "Save could not be verified. The source PDF is unchanged. Check the destination before retrying."
                 } finally {
@@ -251,9 +280,9 @@ internal fun PdfToWordScreen(
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
                         else FormaSvgIcon("description", null, Modifier.size(19.dp), MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text(
-                            status ?: "Working…",
-                            Modifier.weight(1f),
+                        FormaMotionStatusText(
+                            text = status ?: "Working…",
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -351,7 +380,7 @@ internal fun PdfToWordScreen(
             }
 
             if (pendingDocx != null && !busy) {
-                TextButton(onClick = { saveDocx.launch(outputName) }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save Word document again")
                 }
             }
@@ -368,8 +397,9 @@ internal fun PdfToWordScreen(
                             }
                             pendingDocx = output
                             status = "Word document created. Choose where to save it."
-                            saveDocx.launch(outputName)
+                            launchFormaCreateDocument(saveDocx, FormaCreateDocumentRequest(DOCX_MIME, outputName, defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                         } catch (failure: Exception) {
+                            rethrowIfFormaCancellation(failure)
                             Log.w(PDF_TO_WORD_LOG_TAG, "DOCX generation failed: " + failure.javaClass.simpleName)
                             status = pdfToWordSafeError(failure)
                         } finally {
@@ -456,10 +486,18 @@ internal fun PdfToWordScreen(
         Dialog(onDismissRequest = { settingsOpen = false }) {
             AnimatedVisibility(
                 visibleState = settingsTransition,
-                enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.94f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
-                    scaleOut(targetScale = 0.96f, animationSpec = tween(160, easing = FastOutSlowInEasing))
+                enter = if (motionEnabled) {
+                    fadeIn(tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.94f, animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing))
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing))
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
             ) {
                 Card(
                     Modifier.fillMaxWidth().heightIn(max = 500.dp),
@@ -510,4 +548,14 @@ private fun PdfToWordMetric(label: String, value: String, modifier: Modifier = M
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+
+private fun findPdfToWordLifecycleOwner(context: Context): LifecycleOwner? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is LifecycleOwner) return current
+        current = current.baseContext
+    }
+    return current as? LifecycleOwner
 }

@@ -1,6 +1,6 @@
 # FORMA — Outstanding Work Register
 
-**Status date:** 31 December 2026  
+**Status date:** 2 January 2027  
 **Source of truth:** Current `main`, live PR heads and exact workflow runs.  
 **Maintainer model:** One founder and sole maintainer. No second human reviewer.  
 **Cost constraint:** Zero-spending project phase. No paid services or legal filings are authorized.
@@ -27,18 +27,18 @@
 
 ## P0 — repository security and governance
 
-- [ ] Add required GitHub Actions status checks to active ruleset #30490710:
+- [x] Add required GitHub Actions status checks to active ruleset #30490710:
   - `Build, test, and emulator smoke test`
   - `OSV dependency vulnerability scan`
-- [ ] Enable GitHub dependency graph if available at no cost, then verify GitHub Dependency Review runs. Until enabled, the skipped job is not a pass.
-- [ ] Add a resolved-dependency/SBOM scan covering Gradle plugins and buildscript dependencies outside `app/gradle.lockfile`.
+- [x] Enable GitHub Dependency Graph at no cost and verify the actual Dependency vulnerability review job. The separate conditional prerequisite guard remains skipped and is not counted as a pass.
+- [x] Add resolved-dependency OSV coverage for `app/gradle.lockfile`, `prototype-android/gradle.lockfile` and the source-controlled `buildscript-gradle.lockfile`, including Android Gradle Plugin and Kotlin plugin classpath entries. Full CycloneDX SBOM generation and complete licence inventory remain separate assurance work.
 - [x] Strict recent-document URI authority/path/control-character validation and display-name sanitization merged in PR #72.
 - [x] Keep strict dependency verification, read-only workflow permissions, immutable action pins and no direct automated writes to `main` (PR #60 and subsequent CI).
 - [x] Include Satisfy Apache-2.0 licence and copyright attribution in source and packaged app licence notices (PR #77).
-- [ ] Configure required CI status checks in the ruleset; no required status contexts are currently enforced.
+
 - [ ] Do not bypass branch protections or merge a failing/unverified exact head.
 
-The ruleset already has zero required approvals, latest-push approval disabled, conversation resolution enabled, and branch lifecycle protections enabled. Only the required CI contexts remain unconfigured. The connected GitHub integration can read rulesets but does not expose a ruleset-write operation.
+The active Protect main ruleset #30490710 requires the Android build/test/emulator smoke check and OSV dependency vulnerability scan, with strict up-to-date enforcement. It also requires conversation resolution and retains the approved solo-maintainer governance settings. The repository Dependency Graph is enabled; actual dependency-vulnerability review passes. The separate prerequisite guard is conditionally skipped and is not the review scan.
 
 ## P1 — SAF folder browser
 
@@ -151,48 +151,163 @@ Emulator results are not physical-device evidence.
 
 ### Remaining open PRs
 
-| PR | Scope | Last verified feature head | Latest exact-head CI | Reconciliation |
+| PR | Scope | Current head | Latest exact-head CI | Reconciliation |
 |---|---|---|---|---|
-| #90 | Guided Study Path | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | Run ID `52986205932` passed | Overlaps PR #96 in three Study Studio files. Combined progression, accessibility and physical-device acceptance remain outstanding. |
-| #93 | Isolated llama.cpp Android prototype | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | Run #1872 (`53082092387`) passed | Source-controlled Gradle buildscript lockfile matched current resolution; all three lockfiles scanned. Android/prototype build, tests, lint, emulator and offline inference passed. GitHub Dependency Review prerequisite skipped. Galaxy A07/A33 runtime, thermal, memory, cancellation and stability acceptance remains outstanding. |
-| #94 | Research Online search handoff/source inbox | `03659a094a3d81dfc58453b8a62e8193c13e18b1` | Run #1876 (`53084658283`) passed | Canonical bounded ACTION_SEND/text/plain receiver; URI-metadata compatibility correction, regression tests and ATP-030 Chrome Sharesheet physical acceptance added. This exact head also includes the latest six-PR reconciliation. Chrome Sharesheet physical acceptance remains outstanding. |
-| #96 | Selected FORMA motion system | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | Run ID `52986304848` passed | Overlaps PR #90 in Study screens and PR #97 in 11 motion/SAF files. Combined lifecycle, visual and accessibility acceptance remains outstanding. |
-| #97 | Optional SAF default output directory | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | Run ID `53073478159` passed | Overlaps PR #96 in 11 files; combined SAF grant lifecycle and physical-provider acceptance remain outstanding. |
-| #98 | FORMA AI Unified Home pilot shell | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | Run ID `53001021173` passed | Does not register a competing ACTION_SEND/text/plain receiver in its current manifest. Still overlaps PR #94 in MainActivity/Home integration and requires combined-tree review. |
+| #90 | Guided Study Path | 122e6f07f05ac261a9cebb6eff93f2a818450bf6 | [#2018](https://github.com/sudo-love-me/FORMA/actions/runs/53254106228) passed | Combined with Motion in #100; physical progression, accessibility and lifecycle acceptance remains. |
+| #93 | Isolated llama.cpp Android prototype | 119966cec40a48fb4abcc8e3e807d5b66df2e747 | [#2043](https://github.com/sudo-love-me/FORMA/actions/runs/53260595174) passed | Offline prototype inference and native cancellation regression verified; Galaxy A07/A33 runtime, thermal, memory and stability acceptance remains. |
+| #96 | Selected FORMA motion system | ef2d671206ed9213ffe8449661ce966ab0502792 | [#2007](https://github.com/sudo-love-me/FORMA/actions/runs/53140686915) passed | Combined with Study and SAF in #100; physical accessibility and lifecycle acceptance remains. |
+| #97 | SAF default output directory and Library import | 1a330b707c81ba8dce1fa255ec3f364f313416f9 | [#2085](https://github.com/sudo-love-me/FORMA/actions/runs/53266502873) passed on attempt 2 | Two-stage SAF source/destination copy, bounded stream, SHA-256 read-back, encrypted destination index and interruption status; physical provider acceptance remains. |
+| #98 | FORMA AI Unified Home pilot shell | bffbaa015f07e607882276f2ff37f0a32fde1570 | [#2009](https://github.com/sudo-love-me/FORMA/actions/runs/53140884683) passed | Integrated in #100. Generation remains disabled; no production AI runtime/network path. |
+| #99 | Live project-status documentation | 1a7995c5a37fbb967bf73cb6b5f8836ca66b4f86 | [#2046](https://github.com/sudo-love-me/FORMA/actions/runs/53260422529) passed | Documentation-only branch; keep status aligned with #97/#100. |
+| #100 | Combined Study, Motion, SAF, Library import, local inference prototype and AI Home integration | `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a` | [#2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed on this exact head | Combined debug and unsigned release builds, debug/release lint, unit/instrumentation tests, emulator install/launch, real offline prototype inference, OSV and dependency vulnerability review passed. Physical Galaxy A07/A33 acceptance remains. |
 
 ### Integration and merge gates
 
-- PR #90/#96 require combined Study-screen review and one integrated CI result. PR #90's `StudyLearningWorkspace` currently owns a separate `rememberStudyMotionEnabled` ContentObserver, while PR #96 adds the shared `FormaMotionProvider`/`rememberFormaMotionEnabled` policy. The combined implementation should consume the shared provider rather than retain duplicate observers, and must verify observer cleanup plus reduced-motion behavior across guided stages and study methods.
-- PR #96/#97 require combined review of their 11 shared motion/SAF files, including MainActivity and save/export lifecycle paths, followed by integrated CI and physical-provider acceptance.
-- PR #94/#98 share Home/MainActivity integration files. PR #94 is the only current branch registering the Research Online ACTION_SEND/text/plain receiver; PR #98 does not register a second receiver. Both PR branches now contain the same pure `FormaPrimaryDestination` resolver and regression tests. The resolver gives Research Online priority over FORMA AI Home and restores AI Home when Research Online closes. Each standalone branch currently supplies only its own destination flag; the combined implementation must pass both live flags to the shared resolver, preserve Research Online → AI Home Back order, and add a combined-tree test for share arrival while AI Home is open. Standalone PR CI does not verify this combined wiring. Chrome page-share and selected-text behavior remain unverified on Galaxy A07/A33; see ATP-030.
-- PR #93 requires exact-head CI for the committed buildscript lockfile drift check plus Galaxy A07/A33 model import, inference, cancellation/reload, memory, thermal and stability acceptance.
-- GitHub Dependency Review remains skipped until the repository dependency-graph prerequisite is enabled. A skipped prerequisite is not a pass.
-- PR #91 and PR #92 are merged historical work; PR #95 was closed unmerged and replaced by the independent PR #98. No PR may be merged based solely on an individual green workflow while combined integration/device gates remain open.
+- PR #90/#96 Study and Motion integration is complete in draft PR #100. Combined exact-head CI #2084 passed. Galaxy A07/A33 reduced-motion, TalkBack, font-scale and observer-lifecycle acceptance remains outstanding.
+- PR #96/#97 Motion/SAF integration is complete in draft PR #100; exact-head CI #2084 passed. Physical SAF provider and export lifecycle acceptance remains outstanding.
+- PR #94 Research Online is merged into main; PR #98 FORMA AI Home is integrated in draft PR #100. MainActivity destination arbitration and Back behavior passed combined run #2084. Chrome Sharesheet and external-search chooser acceptance remains unverified on Galaxy A07/A33; see ATP-030 and ATP-038–ATP-039.
+- PR #93 exact-head CI #2043 passed on 119966cec40a48fb4abcc8e3e807d5b66df2e747, including real offline inference and native model-load cancellation regression tests. Galaxy A07/A33 model import, sustained inference, cancellation/reload, memory, thermal and stability acceptance remains outstanding (ATP-037).
+- GitHub Dependency Graph is enabled. The actual dependency-vulnerability review job passed on PR #97 run #2085 and PR #100 run #2086; their separate prerequisite guards were skipped by condition.
+- PR #91 and PR #92 are merged historical work; PR #95 was closed unmerged and replaced by independent PR #98. No PR may be merged based solely on an individual green workflow while physical-device acceptance remains open.
 
 ### Next planned engineering batch
 
-The next unimplemented FORMA Sheets parity item is **data validation and validation UI**. Do not start a competing branch against `FormaSheetsScreen.kt` while PR #96 changes that screen. Complete PR #90/#96/#97 integration and acceptance first, then start a fresh Sheets branch from updated `main`. Do not use stacked PRs. Keep unsupported workbook features explicitly preserved/rejected; do not claim Excel parity.
+No new feature branch is planned before first-release acceptance. The next step is physical acceptance of the current combined candidate on Galaxy A07 and A33. After device results, reconcile any defects and then obtain founder decisions on v1 scope, distribution and production signing. Do not start a new Sheets parity branch until this release-readiness gate is closed. Keep unsupported workbook features explicitly rejected/preserved; do not claim Excel parity.
 
-#### Exact-head CI reconciliation — 1 January 2027
+## P0 governance and supply-chain status
 
-The following open draft PR heads were refreshed and their latest returned Android CI workflow runs completed successfully. Each run includes successful Android build/test/emulator smoke test, OSV scan and dependency vulnerability review; the optional GitHub Dependency Review prerequisite was skipped for all six because repository dependency-graph configuration is unavailable. The skipped prerequisite is not counted as a pass.
+- The active Protect main ruleset #30490710 now requires the Android build/test/emulator smoke check and OSV dependency vulnerability scan, with strict up-to-date enforcement.
+- The repository Dependency Graph is enabled. The actual Dependency vulnerability review job passed on exact-head PR #97 run #2085 and PR #100 run #2086. The separate conditional prerequisite guard is skipped and is not counted as a pass.
+- Source-controlled dependency locks and OSV coverage include the app lockfile, prototype lockfile and root buildscript/plugin classpath lockfile. This completes the resolved-dependency scan requirement. Full CycloneDX SBOM generation and complete licence inventory remain separate assurance work.
+- Do not bypass branch protections, merge a failing/unverified exact head, or report skipped checks as successful.
 
-| PR | Exact head | Android CI run |
-|---|---|---|
-| #90 | `ad20fc603c944f5760bbc40d8321ebc186c56ab7` | [#1793](https://github.com/sudo-love-me/FORMA/actions/runs/52986205932) |
-| #93 | `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5` | [#1872](https://github.com/sudo-love-me/FORMA/actions/runs/53082092387) |
-| #94 | `03659a094a3d81dfc58453b8a62e8193c13e18b1` | [#1876](https://github.com/sudo-love-me/FORMA/actions/runs/53084658283) |
-| #96 | `3a7d93a0cafae3f0461405be5bd263435d3ac2e0` | [#1796](https://github.com/sudo-love-me/FORMA/actions/runs/52986304848) |
-| #97 | `ef84d66a9dc8aabfbbaf8ea7c4ea0998232e9447` | [#1850](https://github.com/sudo-love-me/FORMA/actions/runs/53073478159) |
-| #98 | `7e9d52e1c3fccd7554584b039b2cdb2539cb1a2b` | [#1838](https://github.com/sudo-love-me/FORMA/actions/runs/53001021173) |
+## Current pre-device integration reconciliation — 2 January 2027
 
-This is independent-branch CI evidence only. It does not constitute combined-tree integration, physical-device acceptance, or merge authorization. All six PRs remain open and draft.
+- **Main baseline:** `5698ee5e7cc099a26d50c661311099b81432956f`. Main remains unchanged.
+- **Combined draft PR:** #100, branch `integration/forma-pre-device-2027-01-02`.
+- **Verified application-code head:** `278ac3bd8eb52c0e7ad84a4d8b414f69f872d91a`; exact-head Android CI [#2095](https://github.com/sudo-love-me/FORMA/actions/runs/53269849597) passed.
+- **Passed:** strict dependency verification; app debug and unsigned release builds; unit tests; debug/release lint; prototype-core verification; prototype Android build/lint; emulator instrumentation; FORMA install/launch; real offline llama.cpp inference; OSV scan and Dependency Review action.
+- **Dependency Review:** actual action passed. The separate prerequisite guard was skipped by its configured condition and is not counted as a pass.
+- **Provider reliability:** gallery/media provider cancellation propagates through CancellationSignal and coroutine cancellation; document metadata/open/read/share/save operations run off the UI thread. Bounded text/XLSX reads have explicit limits and regression tests.
+- **Debug artifact:** `forma-debug-apk`, artifact ID `18454741294`, from run #2095. ZIP SHA-256 `953329a25c5c0d6257c69ac974d125f74c2279a2f0ecd9f63d636c0c64b12c08`. `app-debug.apk` SHA-256 `760cb9052272382b857c3ad212b2b8d9afa39e292d3ff9fbdf5e0b21be8ee061`; `prototype-android-debug.apk` SHA-256 `59fde3ceacae281c805287d7924d4892e2b4bcafded9d852c710d8b6b8ce4d4f`. Debug only; not production-signed; expires 16 January 2027.
+- **Unsigned release build:** `:app:assembleRelease` and `:app:lintRelease` passed in CI. Production signing remains unconfigured.
+- **Physical acceptance:** Galaxy A07/A33 tests remain Not Run. ATP-021–ATP-040 cover the integrated feature set.
+- **Product boundary:** local inference remains an isolated prototype; production runtime/model selection and production AI integration are not approved. AI Home generation remains disabled.
+- **Release blockers:** v1 scope, distribution channel, public privacy policy/contact, store permission declarations (if Play is chosen), package registration, production signing and support/store materials remain unresolved.
+- **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 is merged. No merge, close, ready-for-review transition or main modification was performed.
 
-PR #94 has a newer documentation-only task-register follow-up after its last verified feature head; the current exact commit and workflow state are recorded in the PR description. The prior passing run is not carried forward as verification for that newer commit.
 
-## P0 governance blockers
+## First-release recommendation and live candidate — 2 January 2027
 
-- The active `Protect main` ruleset #30490710 currently requires zero approving reviews and conversation resolution, but has no required CI status contexts. The GitHub connection can read the ruleset but does not expose a ruleset-write action.
-- GitHub Dependency Review is skipped because the repository dependency-graph prerequisite is disabled. This is not a pass.
-- The root Gradle buildscript classpath is now represented by source-controlled `buildscript-gradle.lockfile`; CI regenerates it from current resolution, fails on drift, and OSV scans it alongside `app/gradle.lockfile` and `prototype-android/gradle.lockfile`. This coverage passed on PR #93 run #1872 (exact head `2dd5bdc4ec3d92b879a3c0f3b65c2dc038fa61e5`). It does not imply every build input is covered, and GitHub Dependency Review remains skipped until its repository dependency-graph prerequisite is enabled.
-- Do not bypass the ruleset or mark skipped checks as successful. Required-check configuration and dependency-graph enablement need repository administration access not exposed by the current integration.
+- **Recommended public version:** FORMA 1.0.0, conditional on all release gates and explicit founder authorization. Prepare 1.0.0-rc.1 only after integrated automated checks are green and the candidate is ready for physical acceptance; create rc.2 only if fixes require another candidate.
+- **Approved v1 feature scope:** FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. Other existing modules remain preserved but are not 1.0.0 feature commitments unless the founder changes scope.
+- **Primary distribution route:** signed APK through GitHub Releases. No signing credential creation, tag, publication or distribution is authorized by the recommendation.
+- **Release plan:** `docs/RELEASE_PLAN_1.0.0.md`; detailed gate status remains in `docs/RELEASE_READINESS.md`.
+- **PR #100 current head:** `144ffec13f1517ac5f7869b9ebf48860d1c33526` on `integration/forma-pre-device-2027-01-02`; `main` baseline remains `5698ee5e7cc099a26d50c661311099b81432956f`.
+- **Exact-head CI #2098:** in progress when recorded. OSV and actual dependency-vulnerability review jobs passed; Android build/test/emulator job was still running. No full-run pass is claimed.
+- **Next engineering priority:** finish exact-head CI, reconcile release scope against actual module navigation/build outputs, close supported-workflow and security/reliability defects, refresh traceability/release gates and prepare the candidate artifact for physical acceptance.
+- **Physical acceptance:** Galaxy A07/A33 remains Not Run; only the founder can perform the physical-device checks. Do not request release approval before this phase is complete.
+- **Governance:** keep PR #100 open/draft and do not merge or change `main` without explicit authorization.
+
+
+## PDF-to-Word hardening and physical-candidate preparation — 2 January 2027
+
+- [x] Correct PDF-to-Word coroutine cancellation handling in analysis, DOCX save verification and DOCX generation handlers.
+- [x] Add pre-allocation DOCX XML size estimation to reject newline/markup amplification before paragraph splitting and XML StringBuilder allocation.
+- [x] Add JVM regression tests for writer boundaries, XML size estimation and newline-driven output expansion.
+- [x] Change the PDF-to-Word instrumentation test to call the production `saveAndVerifyDocx` implementation.
+- [ ] Verify full Android CI on the final documentation-inclusive PR #100 head; earlier intermediate runs were cancelled when later commits superseded them.
+- [ ] Complete physical acceptance on Galaxy A07 and A33 using the artifact from the latest successful exact-head CI run.
+
+
+## 1.0.0-rc.1 release engineering update — 2 January 2027
+
+- [x] Select six-module core scope: Files, Scan, PDF, Slides, Docs and Signature Studio; preserve excluded roadmap modules.
+- [x] Add GitHub/Notion release plan and physical acceptance gates.
+- [x] Fix PDF-to-Word coroutine cancellation propagation and bounded DOCX XML expansion.
+- [x] Ensure PDF-to-Word password input is masked and cleared on app background.
+- [x] Verify exact code head 81d14e1232eeed0970ba8ff21472e13ec6b2a603 with Android CI run #2109.
+- [x] Set internal candidate metadata to 1.0.0-rc.1 / versionCode 1000001.
+- [x] Add regular-app APK SHA-256 artifact generation and separate it from the prototype APK.
+- [x] Add a standard-library Gradle lockfile/POM-based CycloneDX component inventory and license report generator with unit tests.
+- [ ] Inspect the exact-head CI SBOM/license artifact and manually disposition all unresolved app-runtime license entries.
+- [ ] Pass final exact-head CI for the documentation/build-metadata/SBOM batch.
+- [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
+- [ ] Resolve production signing-key custody, Android developer-verification registration/fee, public privacy contact and final release notes before public publication.
+
+
+## RC.1 supply-chain review — 2 January 2027
+
+- [x] Generate CycloneDX 1.6 component inventory and license report in Android CI.
+- [x] Inspect exact-head run #2111 artifacts and independently verify the APK checksum and GitHub artifact ZIP digests.
+- [x] Inspect the Android instrumentation report: 45 tests, 0 failures, 0 errors, 0 skipped.
+- [x] Manually verify the two regular-app runtime dependencies whose license metadata was unresolved by the generator; evidence is recorded in `docs/DEPENDENCY_LICENSE_REVIEW.md`.
+- [x] Refresh official Android developer-verification guidance, including the limited 50-device/no-fee path and Philippines identity-document requirements.
+- [ ] Pass CI on the final documentation-inclusive PR #100 head after this documentation batch.
+- [ ] Inspect the new exact-head SBOM/APK artifacts and confirm their run metadata matches the live PR head.
+- [ ] Complete physical acceptance on Samsung Galaxy A07 and A33.
+- [ ] Resolve founder-owned production signing custody, developer registration/distribution path, public privacy contact and final release notes before public publication.
+
+
+## Founder-approved in-app update experience — 2 January 2027
+
+- [x] Adopt and document the Settings → Check for Updates design, immediately above About FORMA.
+- [x] Add installed/latest stable version display, release-note sections, animated manual check and last-checked timestamp.
+- [x] Add opt-out automatic checks (default ON; checks when this screen is opened after the 24-hour interval).
+- [x] Add bounded private APK download, SHA-256 validation, package/version/signing-certificate checks and Android installer handoff without opening a browser.
+- [x] Add unit tests for semantic version comparison, malformed/oversized versions, release-note parsing and SHA-256 comparison.
+- [x] Add `docs/IN_APP_UPDATE_DESIGN.md`, UPDATE-001 traceability and ATP-041 physical acceptance.
+- [ ] Pass Android CI on the final documentation-inclusive PR #100 head and inspect the exact run's test/build/security results.
+- [ ] Test the updater's stable-release metadata contract with a controlled signed test release.
+- [ ] Complete ATP-041 on Galaxy A07 and A33 using APKs signed by the same controlled signing identity.
+- [ ] Establish protected production signing-key custody and the stable GitHub Release APK/digest publishing workflow before public update installation can be enabled.
+
+## Update data preservation and animation — 2 January 2027
+
+- [x] Inspect actual persistence architecture; correct the unsupported Room/SQLite assumption.
+- [x] Document in-place update preservation requirements, signing/package/version invariants and backup limitations.
+- [x] Add ATP-042 for byte-for-byte document, draft, settings, collection and SAF preservation on Galaxy A07/A33.
+- [x] Specify truthful segmented Download → Verify → Ready-to-install animation and reduced-motion behavior.
+- [x] Harden TextDraftStore, EditorDraftStore and RecentDocumentStore so legacy sources are retained until verified encrypted replacement.
+- [x] Prevent recent/starred writes from overwriting unreadable encrypted metadata.
+- [x] Implement the segmented phase animation and reduced-motion behavior in FormaUpdateScreen.
+- [x] Add Android instrumentation tests through production draft-store entry points for unreadable ciphertext, injected crypto/Keystore read failures, empty-autosave retention and failed SharedPreferences commits.
+- [ ] Add skipped-version migration regression tests and run ATP-041/042 on physical devices.
+- [ ] Pass exact-head CI after the implementation/documentation batch.
+- [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 with same-signer controlled update APKs.
+
+## Update data preservation and animation — implementation follow-up — 2 January 2027
+
+- [x] Retain legacy Text draft data when encryption, decryption or preference commit fails.
+- [x] Retain legacy CSV, Slides, recent-file and starred metadata until encrypted replacements are committed and read-back verified.
+- [x] Prevent new recent/starred writes from overwriting unreadable encrypted metadata or un-migrated legacy sources.
+- [x] Add regression tests for the migration-source deletion policy.
+- [x] Implement segmented Download / Verify / Ready progress phases using real download bytes only.
+- [x] Respect Android's animator setting by removing animated progress transitions and indeterminate spinner motion when animations are disabled.
+- [x] Add Android instrumentation tests through production draft-store entry points for unreadable ciphertext, injected crypto/Keystore read failures, empty-autosave retention and failed SharedPreferences commits.
+- [ ] Pass exact-head CI and inspect the exact run.
+- [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 using controlled same-signer APKs.
+
+## Update assurance documentation
+
+- [x] Consolidate in-app update, security, data-preservation, migration, threat, test and release requirements into docs/UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md.
+- [x] Cross-link the approved update design and preservation policy to the canonical assurance case.
+- [x] Add update-specific acceptance supplement and evidence semantics to traceability and physical-device documentation.
+- [ ] Run and inspect exact-head CI for the final docs-inclusive PR #100 SHA.
+- [x] Add Android instrumentation failure injection for draft-store crypto reads and SharedPreferences commits.
+- [ ] Complete ATP-041 and ATP-042 on Galaxy A07/A33 using controlled same-signer APKs.
+- [ ] Complete production signing custody, release workflow and founder release approval gates.
+
+- [x] Correct four missing Kotlin return statements in TextDraftStore and EditorDraftStore after compiler evidence from run #2144.
+- [ ] Confirm exact-head CI #2147 passes on 951915305e324c6b184776fa96ea1c7726d4a0ac; do not rely on earlier runs.
+
+
+## Draft overwrite guard and failure-injection follow-up — 2 January 2027
+
+- [x] Refuse to replace existing encrypted Text, CSV and Slides/presentation drafts when authentication, decoding or validation of the existing ciphertext fails.
+- [x] Prevent empty text autosave from clearing an unreadable encrypted recovery record.
+- [x] Add deterministic instrumentation coverage for unreadable ciphertext, injected crypto-read failure and failed SharedPreferences commit; assert the old encrypted/legacy recovery source remains.
+- [x] Add pure policy tests for absent, valid, corrupt, blank and throwing encrypted-value validation.
+- [ ] Pass Android CI on the final exact PR #100 head and inspect JVM/instrumentation reports.
+- [ ] Add skipped-version and concurrent save/migration/clear regression coverage.
+- [ ] Complete ATP-041/042 on Galaxy A07 and A33 with controlled same-signer update APKs.

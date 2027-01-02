@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
+import androidx.core.content.FileProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -56,6 +57,47 @@ class PdfToWordExtractionInstrumentedTest {
             val result = runBlocking { analysePdfForWord(context, Uri.fromFile(fixture)) }
             assertEquals(1, result.pageCount)
             assertEquals("Selected through a document URI", result.pageText.single())
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun analysesPdfThroughContentProviderUri() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val externalCache = context.externalCacheDir
+            ?: throw AssertionError("External app cache is unavailable for the provider fixture.")
+        val fixture = File.createTempFile("forma-pdf-to-word-provider-", ".pdf", externalCache)
+        try {
+            PDDocument().use { document ->
+                addTextPage(document, "Selected through a content provider URI")
+                document.save(fixture)
+            }
+
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.files",
+                fixture
+            )
+            assertEquals("content", uri.scheme)
+            val result = runBlocking { analysePdfForWord(context, uri) }
+            assertEquals(1, result.pageCount)
+            assertEquals("Selected through a content provider URI", result.pageText.single())
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
+    fun rejectsMalformedPdfBeforeParserInvocation() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fixture = File.createTempFile("forma-pdf-to-word-malformed-", ".pdf", context.cacheDir)
+        try {
+            fixture.writeText("This is not a PDF document.")
+            val failure = runCatching {
+                runBlocking { analysePdfForWord(context, Uri.fromFile(fixture)) }
+            }.exceptionOrNull()
+            assertTrue(failure?.message.orEmpty().contains("valid PDF header"))
         } finally {
             fixture.delete()
         }
@@ -117,6 +159,40 @@ class PdfToWordExtractionInstrumentedTest {
             assertTrue(failure?.message.orEmpty().contains("OCR is not included"))
         } finally {
             fixture.delete()
+        }
+    }
+
+    @Test
+    fun savesAndReadBackVerifiesGeneratedDocxBytes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val destination = File.createTempFile("forma-pdf-to-word-export-", ".docx", context.cacheDir)
+        try {
+            val expected = createPdfToWordDocx(
+                listOf("DOCX export integrity fixture", "Second page"),
+                keepPageBreaks = true
+            )
+            saveAndVerifyDocx(context, Uri.fromFile(destination), expected)
+
+            val actual = destination.readBytes()
+            assertTrue(actual.contentEquals(expected))
+            java.util.zip.ZipInputStream(destination.inputStream()).use { zip ->
+                val names = mutableSetOf<String>()
+                var documentXml = ""
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    names += entry.name
+                    if (entry.name == "word/document.xml") {
+                        documentXml = zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                    zip.closeEntry()
+                }
+                assertTrue(names.contains("[Content_Types].xml"))
+                assertTrue(names.contains("_rels/.rels"))
+                assertTrue(names.contains("word/document.xml"))
+                assertTrue(documentXml.contains("DOCX export integrity fixture"))
+            }
+        } finally {
+            destination.delete()
         }
     }
 

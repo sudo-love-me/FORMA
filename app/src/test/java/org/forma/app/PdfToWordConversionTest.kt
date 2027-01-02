@@ -9,6 +9,14 @@ import org.junit.Test
 
 class PdfToWordConversionTest {
     @Test
+    fun usesSafeFallbackWhenPdfProviderOmitsDisplayName() {
+        assertEquals("document.pdf", safePdfDisplayName(null))
+        assertEquals("document.pdf", safePdfDisplayName("  "))
+        assertEquals("report.pdf", safePdfDisplayName("report.pdf"))
+        assertEquals("report.pdf", safePdfDisplayName("report\u0000.pdf"))
+    }
+
+    @Test
     fun createsValidDocxPackageWithExtractedTextAndPageBreaks() {
         val bytes = createPdfToWordDocx(
             listOf("First paragraph & <heading>", "Second page text"),
@@ -59,6 +67,43 @@ class PdfToWordConversionTest {
         createPdfToWordDocx(listOf("x".repeat(2_000_001)), keepPageBreaks = false)
     }
 
+
+    @Test
+    fun estimatesXmlBytesForEveryValidSingleByteAsciiCharacter() {
+        val emptyDocument = estimatePdfToWordDocumentXmlBytes(listOf(""), keepPageBreaks = false)
+        val delCharacterDocument = estimatePdfToWordDocumentXmlBytes(listOf("\u007f"), keepPageBreaks = false)
+        assertEquals(emptyDocument + 1L, delCharacterDocument)
+    }
+
+    @Test
+    fun rejectsNewlineHeavyTextBeforeDocxParagraphExpansion() {
+        val text = "\n".repeat(200_000) + "text"
+        val estimatedBytes = estimatePdfToWordDocumentXmlBytes(listOf(text), keepPageBreaks = true)
+        assertTrue(estimatedBytes > 10L * 1024L * 1024L)
+
+        val failure = runCatching {
+            createPdfToWordDocx(listOf(text), keepPageBreaks = true)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("10 MB output limit"))
+    }
+
+    @Test
+    fun boundedWriterAcceptsTheExactCharacterLimit() {
+        val writer = PdfToWordBoundedWriter(4)
+        writer.write("text", 0, 4)
+        assertEquals("text", writer.toString())
+    }
+
+    @Test
+    fun boundedWriterRejectsTheFirstCharacterBeyondItsLimit() {
+        val writer = PdfToWordBoundedWriter(4)
+        writer.write("text", 0, 4)
+        val failure = runCatching { writer.write("!", 0, 1) }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        assertEquals("text", writer.toString())
+    }
+
     private fun unzipTextEntries(bytes: ByteArray): Map<String, String> {
         val result = linkedMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
@@ -76,5 +121,23 @@ class PdfToWordConversionTest {
             }
         }
         return result
+    }
+
+    @Test
+    fun safePdfErrorsNeverEchoProviderPathsOrUris() {
+        val oversized = pdfToWordSafeError(
+            java.io.IOException("PDF exceeds the 15 MB analysis limit: content://private.provider/secret")
+        )
+        assertEquals(
+            "This PDF exceeds FORMA's supported analysis limits. Choose a smaller PDF and try again.",
+            oversized
+        )
+        assertFalse(oversized.contains("private.provider"))
+
+        val invalidHeader = pdfToWordSafeError(
+            java.io.IOException("Invalid PDF header at /storage/emulated/0/private/report.pdf")
+        )
+        assertEquals("The selected file does not appear to be a valid PDF.", invalidHeader)
+        assertFalse(invalidHeader.contains("/storage/"))
     }
 }

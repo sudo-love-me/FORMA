@@ -47,3 +47,10 @@ Third-party GitHub Actions in `.github/workflows/android-ci.yml` are pinned to f
 - Review the release notes and source changes.
 - Update the SHA and retain a human-readable version comment.
 - Run the workflow and review the resulting build/test evidence.
+
+
+## Generated dependency inventory
+
+Android CI now runs tools/generate_dependency_inventory.py after Gradle dependency resolution. It reads the committed app, prototype and buildscript lockfiles plus POM/archive metadata already present in the Gradle cache. It emits a CycloneDX 1.6 component inventory and a Markdown license-review report as the forma-dependency-inventory workflow artifact.
+
+The generator uses only the Python standard library, performs no network requests, and does not infer a license from a Maven coordinate. POM-declared licenses are recorded verbatim; artifact-only license files and missing metadata are explicitly marked for manual review. The inventory does not encode dependency relationships, Android SDK/NDK contents or bundled assets as SBOM components. Bundled font/icon and prototype notices remain in docs/THIRD_PARTY_NOTICES.md. A generated report is evidence for review, not legal certification.

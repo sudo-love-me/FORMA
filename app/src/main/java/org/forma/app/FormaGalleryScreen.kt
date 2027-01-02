@@ -9,6 +9,8 @@ import android.os.CancellationSignal
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,8 +48,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 internal data class FormaMediaItem(
@@ -146,31 +155,61 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
         MediaStore.Video.Media.EXTERNAL_CONTENT_URI to MediaStore.Video.Media._ID
     )
     for ((collection, idColumn) in collections) {
+        val cancellationSignal = CancellationSignal()
+        val cancellationHandle = registerFormaProviderCancellation(
+            currentCoroutineContext().job
+        ) {
+            cancellationSignal.cancel()
+        }
         try {
-            resolver.query(
-                collection,
-                arrayOf(idColumn, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DATE_ADDED),
-                null,
-                null,
-                MediaStore.MediaColumns.DATE_ADDED + " DESC"
-            )?.use { cursor ->
-                val idIndex = cursor.getColumnIndexOrThrow(idColumn)
-                val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-                val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                val dateIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
-                while (cursor.moveToNext() && results.size < 2000) {
-                    val id = cursor.getLong(idIndex)
-                    val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.take(255) else null
-                    val mime = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
-                    val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
-                    if (id > 0L && mime.startsWith(if (collection == MediaStore.Images.Media.EXTERNAL_CONTENT_URI) "image/" else "video/")) {
-                        results.add(FormaMediaItem(ContentUris.withAppendedId(collection, id), name ?: "Media file", mime, date))
+            runInterruptible {
+                resolver.query(
+                    collection,
+                    arrayOf(
+                        idColumn,
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                        MediaStore.MediaColumns.MIME_TYPE,
+                        MediaStore.MediaColumns.DATE_ADDED
+                    ),
+                    null,
+                    null,
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC",
+                    cancellationSignal
+                )?.use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow(idColumn)
+                    val nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val mimeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    val dateIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                    while (cursor.moveToNext() && results.size < 2000) {
+                        cancellationSignal.throwIfCanceled()
+                        val id = cursor.getLong(idIndex)
+                        val name = if (nameIndex >= 0) cursor.getString(nameIndex)?.take(255) else null
+                        val mime = if (mimeIndex >= 0) cursor.getString(mimeIndex).orEmpty() else ""
+                        val date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                        if (
+                            id > 0L &&
+                            mime.startsWith(
+                                if (collection == MediaStore.Images.Media.EXTERNAL_CONTENT_URI) "image/" else "video/"
+                            )
+                        ) {
+                            results.add(
+                                FormaMediaItem(
+                                    ContentUris.withAppendedId(collection, id),
+                                    name ?: "Media file",
+                                    mime,
+                                    date
+                                )
+                            )
+                        }
                     }
                 }
             }
-        } catch (_: SecurityException) {
+        } catch (failure: SecurityException) {
+            currentCoroutineContext().ensureActive()
             // The user may grant access to images but not videos, or vice versa.
             // Keep the collection that remains authorized and let the UI show an empty result if needed.
+        } finally {
+            cancellationHandle.dispose()
         }
     }
     results.sortedByDescending { it.dateAddedSeconds }
@@ -180,30 +219,53 @@ private suspend fun queryFormaMedia(context: Context): List<FormaMediaItem> = wi
 private fun FormaMediaThumbnail(item: FormaMediaItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(initialValue = null, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            try {
+        val cancellationSignal = CancellationSignal()
+        val cancellationHandle = registerFormaProviderCancellation(currentCoroutineContext().job) {
+            cancellationSignal.cancel()
+        }
+        try {
+            value = runInterruptible(Dispatchers.IO) {
                 if (Build.VERSION.SDK_INT >= 29) {
-                    context.contentResolver.loadThumbnail(item.uri, Size(240, 240), CancellationSignal())
+                    context.contentResolver.loadThumbnail(
+                        item.uri,
+                        Size(240, 240),
+                        cancellationSignal
+                    )
                 } else if (item.mimeType.startsWith("image/")) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    context.contentResolver.openInputStream(item.uri)?.use {
-                        BitmapFactory.decodeStream(it, null, bounds)
-                    }
+                    context.contentResolver
+                        .openAssetFileDescriptor(item.uri, "r", cancellationSignal)
+                        ?.createInputStream()
+                        ?.use { input ->
+                            BitmapFactory.decodeStream(input, null, bounds)
+                        }
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                         null
                     } else {
                         var sample = 1
                         while (bounds.outWidth / sample > 240 || bounds.outHeight / sample > 240) sample *= 2
-                        context.contentResolver.openInputStream(item.uri)?.use {
-                            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-                        }
+                        cancellationSignal.throwIfCanceled()
+                        context.contentResolver
+                            .openAssetFileDescriptor(item.uri, "r", cancellationSignal)
+                            ?.createInputStream()
+                            ?.use { input ->
+                                BitmapFactory.decodeStream(
+                                    input,
+                                    null,
+                                    BitmapFactory.Options().apply { inSampleSize = sample }
+                                )
+                            }
                     }
                 } else {
                     null
                 }
-            } catch (_: Exception) {
-                null
             }
+        } catch (failure: Exception) {
+            currentCoroutineContext().ensureActive()
+            rethrowIfFormaCancellation(failure)
+            value = null
+        } finally {
+            cancellationHandle.dispose()
         }
     }
     if (thumbnail != null) {
@@ -237,6 +299,7 @@ internal fun FormaGalleryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
     var media by remember { mutableStateOf<List<FormaMediaItem>>(emptyList()) }
     var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
@@ -263,7 +326,9 @@ internal fun FormaGalleryScreen(
                 media = queryFormaMedia(context)
             } catch (_: SecurityException) {
                 error = "Gallery access changed. Grant access again to continue."
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                rethrowIfFormaCancellation(failure)
                 error = "FORMA could not read your gallery. Check permission and try again."
             } finally {
                 loading = false
@@ -335,10 +400,19 @@ internal fun FormaGalleryScreen(
         ) {
             items(visibleMedia, key = { it.uri.toString() }) { item ->
                 val selected = item.uri.toString() in selectedUris
+                val selectionColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                    animationSpec = tween(if (motionEnabled) FormaMotionPolicy.MICRO_DURATION_MS else 0),
+                    label = "gallery-selection-feedback"
+                )
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
-                    }
+                    modifier = Modifier.fillMaxWidth()
+                        .semantics { this.selected = selected }
+                        .clickable {
+                            selectedUris = if (selected) selectedUris - item.uri.toString() else selectedUris + item.uri.toString()
+                        },
+                    colors = CardDefaults.cardColors(containerColor = selectionColor)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FormaMediaThumbnail(item)

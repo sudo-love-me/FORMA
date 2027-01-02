@@ -117,3 +117,22 @@ Official references:
 - https://support.google.com/android-developer-console/answer/16640818
 - https://support.google.com/android-developer-console/answer/16501669?co=GENIE.CountryCode%3DPH
 - https://support.google.com/android-developer-console/answer/16561738
+
+
+### Android developer verification — refreshed official guidance (2 January 2027)
+
+Google's current Android Developer Console guidance distinguishes limited distribution from full distribution:
+
+- A **limited distribution** account is personal-account-only, has no registration fee and allows up to 50 authorized devices. It is intended for a closed group, not unrestricted public distribution. It does not require a government ID, but setup still uses a Google account with 2-Step Verification, a Google payments profile and verified contact details. The payments profile carries the account holder's legal name/address.
+- A **full distribution** account has a one-time US$25 registration fee and no install-count limit. Identity verification requirements vary by account type and country. For an individual in the Philippines, Google's country-specific guidance lists a Filipino government-issued photo ID and matching proof of address. An organization account requires organization registration documents and an authorized representative's government-issued photo ID, and uses a D-U-N-S number.
+- Google's published rollout says protections began on 30 September 2026 in Brazil, Indonesia, Singapore and Thailand for participating stores, with global expansion during 2027. The Philippines is not listed among the initial rollout countries; Google has not specified a Philippines-specific enforcement date in the cited rollout page. Do not infer that GitHub APK installation in the Philippines is either currently blocked or permanently exempt.
+- The publisher must check the actual Android Developer Console status and current country rollout immediately before distribution. The chosen GitHub APK route does not remove these platform requirements.
+
+Official references:
+- [Android Developer Console account plans and fees](https://support.google.com/android-developer-console/answer/16604405)
+- [Android developer verification rollout and limited distribution](https://support.google.com/android-developer-console/answer/16561738)
+- [Required account information](https://support.google.com/android-developer-console/answer/16640818)
+- [Philippines identity documents](https://support.google.com/android-developer-console/answer/16501669?co=GENIE.CountryCode%3DPH)
+- [Developer identity verification process](https://support.google.com/android-developer-console/answer/16641416)
+
+No account has been created, no package has been registered, no fee has been paid and no identity documents have been submitted for FORMA. The zero-spending constraint remains in force. This note is a release-planning record, not authorization to register, pay or submit identity information.

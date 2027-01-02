@@ -3,6 +3,13 @@ package org.forma.app
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +45,7 @@ internal fun SafFolderBrowser(
     onRemoveFolder: () -> Unit,
     onOpenFile: (Uri, String, String) -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val pathStack = remember(treeUri.toString()) {
         mutableStateListOf(FormaSafFiles.rootDocumentUri(treeUri).toString())
     }
@@ -89,7 +97,20 @@ internal fun SafFolderBrowser(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(pathLabels.last(), style = MaterialTheme.typography.titleMedium)
+                AnimatedContent(
+                    targetState = pathLabels.last(),
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            fadeIn(tween(FormaMotionPolicy.SHORT_DURATION_MS)) togetherWith
+                                fadeOut(tween(FormaMotionPolicy.MICRO_DURATION_MS))
+                        } else {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        }
+                    },
+                    label = "saf-folder-path-title"
+                ) { folderName ->
+                    Text(folderName, style = MaterialTheme.typography.titleMedium)
+                }
                 Text(
                     "${pathStack.size - 1} folder levels deep",
                     style = MaterialTheme.typography.bodySmall,

@@ -1,12 +1,24 @@
 # FORMA Android Physical-Device Acceptance Plan
 
+## Current artifact selection rule — 2 January 2027
+
+- **Integration PR:** #100, branch `integration/forma-pre-device-2027-01-02`.
+- **Last verified candidate snapshot:** PR head `7d41a32fb1d0a40868fa4379349ed485917f8383`; Android CI [run #2111](https://github.com/sudo-love-me/FORMA/actions/runs/53278001890) passed on that exact head.
+- **Artifact selection:** use only `forma-debug-apk` from the latest successful Android CI run whose PR `head_sha` exactly matches the live PR #100 head. The branch may advance after this snapshot; if it does, run #2111 and its artifact are historical and must not be used for current acceptance.
+- **Last verified debug artifact:** ID `18457518862`, ZIP SHA-256 `12772402166ac4ff3a6f38b90b959b4ecf7b948be6a4ed3cc6250fa9d3b4ab5c`; regular APK SHA-256 `2972908d447aee30e0d274b6b39b5599115a815fcaf11f54e0e694ce52efcd6e`. Artifact expires 16 January 2027.
+- **Regular FORMA APK:** artifact contains only `app-debug.apk` and `app-debug.apk.sha256`. The separate prototype APK is excluded.
+- **Signing status:** CI debug APK is for acceptance testing only; it is not production-signed and must not be distributed as a stable release.
+- **Target devices:** Samsung Galaxy A07 and Samsung Galaxy A33. Emulator success is not physical-device acceptance.
+
 **Status:** Proposed test procedure; results are not yet recorded.  
 **Applies to:** Samsung Galaxy A33 and Samsung Galaxy A07.  
 **Purpose:** Provide a repeatable, non-programmer-friendly procedure for checking real-device behavior before accepting Android changes or considering a release.
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Current test build (29 December 2026):** PR #87 head `431f5f9b05b956610401b1746f7805a13f24d7d9`; exact-head CI [run #52491264731](https://github.com/sudo-love-me/FORMA/actions/runs/52491264731) passed. Use only the debug APK artifact `forma-debug-apk` (artifact ID `18131528995`) from that run. Extracted APK SHA-256: `0bb1d4bbab0e424f967485baa8393dd8828d5258c2810dae5c1c5d687c2e9c4e`. This is not a production-signed build. Record this commit in each device test report. Physical-device acceptance has not yet been performed.
+**Build rule:** For the integrated pre-device acceptance suite, download only the `forma-debug-apk` artifact from the latest successful Android CI run whose `head_sha` matches current PR #100 `head_sha`. The artifact contains only app-debug.apk and app-debug.apk.sha256; do not install the separate prototype APK. Verify and record the checksum, exact commit, app version, device model, Android build and provider. Do not use historical PR #87 artifacts or superseded PR #100 artifacts. This is a debug acceptance build, not a production-signed release.
+
+**Debug-signing limitation:** GitHub-hosted runners use a runner-generated Android debug keystore. Different CI runs may therefore have different debug certificates, and an APK from a later run may not install as an in-place update over an earlier CI debug build. Use a clean test installation. Before uninstalling an existing FORMA build, save any user-created documents to user-selected storage and confirm no app-private drafts are needed; uninstalling clears app-private data. Production upgrade/migration testing remains Not Run until a founder-controlled production signing key is configured.
 
 ## 1. Authority and references
 
@@ -36,7 +48,7 @@ Copy this block into the test report for each device/build:
 | Date and local time | |
 | Result summary | Pass / Fail / Blocked / Not Applicable |
 | Defect links | |
-| Evidence location | Redacted screenshots/logs; no private document content |
+| Evidence location | Written results and redacted log excerpt only if needed; no screenshots required |
 
 Run the same applicable scenarios on both devices. Record differences rather than assuming the phones behave identically.
 
@@ -56,38 +68,18 @@ Run the same applicable scenarios on both devices. Record differences rather tha
 6. Confirm the source files are backed up and note their names and sizes so that source preservation can be checked.
 7. Record whether each test provider is local device storage or a cloud-backed document provider. Cloud provider availability can depend on its own app/account and is not evidence of FORMA uploading content.
 
-## 3.1 Current debug APK and ADB installation
+## 3.1 Install the current debug APK using Android's interface
 
-The current PR #87 debug APK is available as the `forma-debug-apk` artifact from [successful exact-head Android CI run #1396](https://github.com/sudo-love-me/FORMA/actions/runs/52481868681). The artifact was built from PR head `0e68d783512fd5b545bcf82d37de5c85a66f0895` (application code from `bcc978cd2842afc46608bbbf1e19ee9490d59dc1` plus documentation-only reconciliation). Verify the downloaded APK filename and record its version/version code from Android app details. This is a debug artifact, not a production-signed release APK.
+1. Open the live [PR #100 page](https://github.com/sudo-love-me/FORMA/pull/100) and confirm the current head SHA.
+2. Open the latest successful [Android CI workflow run](https://github.com/sudo-love-me/FORMA/actions/workflows/android-ci.yml) whose recorded PR `head_sha` exactly matches that live PR head. Do not use a run that is in progress, cancelled, failed, or tied to an earlier commit.
+3. Download the `forma-debug-apk` artifact from that run. Confirm its artifact metadata identifies the same PR head SHA. Do not use run #2111's artifact if the PR has advanced beyond `7d41a32fb1d0a40868fa4379349ed485917f8383`.
+4. Extract the ZIP with the phone's file manager or a computer. The artifact must contain `app-debug.apk` and `app-debug.apk.sha256`. Verify the APK checksum against the checksum file before installation. If the contents or digest differ, stop.
+5. Install only `app-debug.apk` for regular FORMA testing. The separate local-inference prototype is not part of ordinary FORMA acceptance and is not included in this artifact.
+6. Open `app-debug.apk` from Downloads or the file manager. If Android asks, allow **Install unknown apps** only for the app used to open the APK, install FORMA, then disable that permission again.
+7. If Android reports a signature/package conflict, do not uninstall an existing FORMA installation until any data you need has been exported or backed up. CI debug signing is not a stable production identity; a clean install may be required.
+8. Record the APK SHA-256, exact CI run and PR head SHA, device model and Android version in the test record. No ADB, PowerShell or source-code changes are required for these tests.
 
-1. Open the workflow run and download the `forma-debug-apk` artifact.
-2. Extract the ZIP and locate `app-debug.apk`.
-3. Connect one test device at a time where possible. If more than one device/emulator is connected, always pass the exact device serial with `-s`.
-
-Windows PowerShell example:
-
-```powershell
-$adb = "C:\platform-tools\adb.exe"
-& $adb devices -l
-
-# Replace this with the exact serial shown by adb devices -l.
-$serial = "<DEVICE_SERIAL>"
-$apk = ".\app-debug.apk"
-
-& $adb -s $serial install -r $apk
-if ($LASTEXITCODE -ne 0) {
-    throw "APK installation failed for device $serial"
-}
-
-& $adb -s $serial shell monkey -p org.forma.app 1
-if ($LASTEXITCODE -ne 0) {
-    throw "FORMA launch failed for device $serial"
-}
-```
-
-This is a CI debug artifact for acceptance testing, not a production-signed release APK. Do not distribute it as a release build. Keep the APK source run, commit SHA, device serial, Android version and test report together.
-
-For diagnostic capture, clear the target device's log buffer immediately before reproducing a defect, then export only the relevant time window. Review and redact logs before sharing; never upload raw logs that may contain personal information or other apps' data.
+No screenshots are required. Report each scenario as Pass, Fail, Blocked or Not Run, with the step number and exact visible error text where applicable.
 
 ## 4. Result rules
 
@@ -97,7 +89,7 @@ For diagnostic capture, clear the target device's log buffer immediately before 
 - **Not Applicable — not implemented:** The feature is not present in the tested build. Do not count this as a pass.
 - **Not Run:** The scenario was not attempted.
 
-For every Fail or Blocked result, record the exact step, expected result, observed result, device, app version, and a redacted screenshot or log where useful. Do not include document contents, account details, tokens, or other sensitive information.
+For every Fail or Blocked result, record the exact step, expected result, observed result, device, app version and exact visible error text. A redacted log excerpt may be added only if needed; screenshots are not required. Do not include document contents, account details, tokens, or other sensitive information.
 
 ## 5. Physical-device scenarios
 
@@ -473,12 +465,12 @@ Run on both Samsung Galaxy A33 and Galaxy A07 using synthetic study content only
 4. Repeat with page separators disabled. Confirm page text remains in order without blank page breaks.
 5. Export to DOCX. Reopen the document in a trusted viewer and verify that the text is present and the file is a valid DOCX package.
 6. Use an image-only PDF. Confirm the app does not claim OCR extraction and reports that no selectable text is available.
-7. Test a malformed, unsupported or oversized PDF. Confirm bounded processing, safe error feedback and no source modification.
-8. Open Page Editing Studio with a multi-page PDF. Navigate to a non-first page and add a short supported text note.
-9. Preview the result and save it to a new destination. Reopen the output and confirm the note is on the selected page and the original source remains unchanged.
-10. Cancel export or use a safe failing destination. Confirm no success message is shown and the source remains intact.
-11. Repeat with invalid/overlong note text if the UI permits input. Confirm validation prevents unsupported characters/lengths before export.
-12. Test an encrypted/password-protected PDF and record Unsupported where the current runtime does not support it; do not mark it Pass.
+7. Test malformed, unsupported, oversized and newline-heavy PDFs. Confirm bounded processing, a clear safe error where limits are exceeded, and no source modification or app crash.
+8. Open a password-protected PDF. Confirm the password field is masked by default, wrong-password retry is safe, and correct-password extraction works locally. Toggle Show, background FORMA, then resume; confirm the field is remasked and cleared before another attempt.
+9. Open Page Editing Studio with a multi-page PDF. Navigate to a non-first page and add a short supported text note.
+10. Preview the result and save it to a new destination. Reopen the output and confirm the note is on the selected page and the original source remains unchanged.
+11. Cancel export or use a safe failing destination. Confirm no success message is shown and the source remains intact.
+12. Repeat with invalid/overlong note text if the UI permits input. Confirm validation prevents unsupported characters/lengths before export.
 
 **Expected:** Conversion extracts selectable text only and accurately communicates fidelity limitations. Page Editing adds a bounded page-content text note, not a movable annotation object. Both workflows save a separate output and preserve the source on cancellation/failure.
 
@@ -505,13 +497,51 @@ Run these cases on both the Samsung Galaxy A33 and A07. Use a test folder contai
 
 Record the Android provider/package, device model, Android build, app commit, exact result and any failure. Never use private documents or include document content in screenshots/logs. If a provider-specific case cannot be reproduced safely, record Blocked/Not Run rather than Pass.
 
+## ATP-038 — Privacy-disclosed external search handoff (Galaxy A07 / A33)
+
+**Purpose:** Verify the explicit research-query disclosure and Android search chooser. This test does not validate search-provider privacy, source accuracy or local AI synthesis.
+
+**Preconditions**
+- Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797`, produced by Android CI [run #2084](https://github.com/sudo-love-me/FORMA/actions/runs/53265750375) on application-code head `9e2e6f8fcc753f76810d462a64944a98bf91b9c9`. Artifact ZIP SHA-256: `f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605`; expires 16 January 2027. Debug build only; not production-signed.
+- Record device model/variant and Android version.
+- Use a non-sensitive synthetic query such as `photosynthesis study guide`. Never enter account, health, financial, personal or private document information.
+
+**Steps**
+1. Open FORMA → AI Unified Home → Research.
+2. Enter the synthetic query and tap **Search online**.
+3. Verify that FORMA displays the disclosure before launching another app. Confirm it explains external query handling, possible provider retention, no automatic attachment of Study/Work context and possible data charges.
+4. Tap **Cancel**. Verify FORMA remains open and no search app is launched.
+5. Tap **Search online** again, then tap **Continue**.
+6. Verify Android displays the system search-app chooser or an available search handler. Select a browser/search app if offered.
+7. Verify the external app receives the entered query and FORMA remains in the background. Do not infer that FORMA can see search results.
+8. If no compatible handler is available, verify FORMA displays its safe fallback message and does not crash.
+9. Repeat with a query containing Unicode characters. Verify it remains intact and no malformed text is sent.
+10. Verify that no selected Study Studio notes or Work document content appears in the external search query.
+
+**Expected**
+- No external app opens before the explicit disclosure confirmation.
+- Cancel performs no handoff.
+- Continue sends only the bounded query using Android `ACTION_WEB_SEARCH`.
+- FORMA does not make a direct network request and has no research-specific `INTERNET` permission.
+- No compatible search handler results in a safe message, not a crash.
+- Query text is not written to logs or persistent app storage.
+
+**Record**
+- Device and Android version.
+- Available chooser targets and selected app.
+- Whether cancel prevented handoff.
+- Whether the selected app received the exact query.
+- Any crash, missing handler, accessibility issue or disclosure text clipping.
+
+**Pass condition:** all expected behavior is observed on each target device. If `ACTION_WEB_SEARCH` is unsupported on a device, record the limitation; do not silently replace it with a hard-coded provider URL or add direct networking.
+
 ## ATP-030 — Research Online browser Sharesheet import
 
 **Traceability:** Research Online bounded external-search handoff and explicit user-shared source intake; see `docs/RESEARCH_SOURCE_CONTRACTS.md` and PR #94.
 
 Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and synthetic search text. Record the exact app commit, Android build, Chrome version and device model.
 
-1. Install the exact PR #94 build under test and launch FORMA.
+1. Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797` (run #2084; see the artifact details at the top of this plan) and launch FORMA.
 2. Open **Research Online**, enter the synthetic query `photosynthesis study guide`, confirm the external-search handoff and choose Chrome.
 3. In Chrome, use the three-dot menu and select **Share**, then choose FORMA. Do not select a private page, account page or personal content.
 4. Confirm FORMA opens the Research Online share-preview flow. The preview must display only bounded text supplied by Android; no page is fetched or opened by FORMA.
@@ -529,3 +559,274 @@ Run on both the Samsung Galaxy A33 and Galaxy A07 using only public pages and sy
 **Record:** Device/model, Android build, Chrome version, app commit SHA, share type (page URL or selected text), preview outcome, confirmation/cancellation outcome, inbox result, any error message and any lifecycle anomaly. Do not record raw shared text in the test report.
 
 **Status:** Not Run — physical-device acceptance required. Emulator receiver-registration tests do not establish Chrome/provider compatibility.
+
+
+## Default output directory — Galaxy A07 and A33
+
+| ID | Test | Steps | Expected result |
+|---|---|---|---|
+| ATP-024 | Optional first-export folder setup | Open Files and browse without opening a file or export action. Then invoke a generated-file export (for example PDF-to-Word). Choose a folder in the optional prompt; repeat with Not now and with cancelling the folder picker. | Ordinary Files navigation shows no permission or output-folder prompt. Choosing a folder resumes the same export automatically in Android's create-document picker. Not now/cancel resumes the same export in the normal save picker without a second tap. No broad storage permission is requested. |
+| ATP-025 | Select and persist folder | From the first-export prompt or Settings → Permissions & Privacy, choose a test folder through Android's SAF picker. Complete the export, then close/reopen FORMA and export another test file. | Folder selection persists with a scoped read/write grant; supported save dialogs start in the selected folder; the user confirms each filename and save. |
+| ATP-026 | Default location for output | Save a text note, DOCX, CSV, XLSX, Slides export, scan PDF, image-to-PDF, PDF-to-Word, converted document, edited PDF, signed PDF, signature PNG, PDF Reader export and backup. Also open Backup Restore and select its restore destination. | Supported Android save dialogs and the restore destination picker open at the chosen folder when the provider honours EXTRA_INITIAL_URI. Filename remains editable; user confirms each save. Cancellation preserves source/editor state. |
+| ATP-027 | Change and clear | Change the folder in Settings, save a test copy, then clear the default folder and start another export. | New folder is used after change. After clear, normal Android save picker is used. Existing files are not moved. |
+| ATP-028 | Cleared or unavailable grant | Clear the default folder in FORMA Settings and export a test copy. If the Android/provider UI exposes a safe way to revoke or make the test folder unavailable, repeat without clearing app data. | FORMA does not pass an unverified initial URI; normal save picker remains usable; no crash or loss of source/editor state. |
+| ATP-029 | Shared SAF tree grant | Select the same tree for the default output folder and the in-app read-only SAF browser. Add recent-file/collection references, then change/remove the browser selection and clear/replace the default folder. | Browser and recent-file/collection features retain read access. Write access is retained only while the default output setting references the tree, then downgraded to read-only while other references remain; the full grant is released only when no references remain. |
+
+Record device model, Android build, provider/package, app commit, exact output type and result. Use synthetic files only; do not include folder URI, filenames or document contents in logs/screenshots.
+
+
+### ATP-036 — Default FORMA Output Directory and SAF grant lifecycle
+
+**Purpose:** Verify user-selected default output folder persistence, export routing, permission revocation/recovery and source preservation.
+
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797` (run #2084; see the artifact details at the top of this plan). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Test at least the Android DocumentsUI local provider; record provider and OS/One UI version.
+
+**Steps:**
+1. Open FORMA Settings and choose Default Output Directory. Select a local writable folder through Android's SAF folder picker and grant access.
+2. Confirm the setting shows a safe folder label, not a raw URI. Force-stop/reopen FORMA and confirm the selection remains available.
+3. Export representative DOCX, PDF, XLSX, CSV and presentation outputs. Confirm Android's Create Document picker opens in the selected folder where the provider supports an initial URI.
+4. Complete each save, reopen the output and verify content. Confirm success is shown only after the provider write completes; original source files remain unchanged.
+5. On a fresh app profile, start an export and decline/cancel the first default-folder prompt. Confirm the current export continues through the normal Save picker and no default grant is persisted.
+6. Revoke the selected tree permission in Android settings or make the provider unavailable. Start another export; confirm a clear reselect path. Cancel reselect and confirm normal Save picker fallback.
+7. Clear the default folder in Settings. Confirm later exports no longer use the previous initial folder and unrelated recent/browser tree grants remain intact.
+8. Test a read-only or failing provider and low-storage condition. Confirm errors are visible, partial output is not reported as success, and the source remains intact.
+9. Test TalkBack on the setting, prompt, folder picker handoff and clear action. Confirm accessible labels and logical focus.
+10. Repeat offline using a local provider. If a cloud-backed SAF provider is selected, verify that the provider's own transfer/sync behavior is user-initiated and not a silent FORMA fallback.
+
+**Expected:** SAF-only user selection; encrypted app-private URI reference; least-privilege persisted read/write grant; safe revocation recovery; normal Save picker fallback; no source mutation or premature success; no raw URI/document content in logs.
+
+**Record:** Device/OS, provider, folder type, operation, expected/actual result and defect IDs. Mark A07 and A33 separately.
+
+
+### ATP-034 — Shared motion and reduced-motion behavior
+
+**Purpose:** Verify the app-wide motion provider, immediate interaction behavior when Android animations are disabled, and lifecycle-safe settings observation.
+
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797` (run #2084; see the artifact details at the top of this plan). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33, recording Android/One UI version, display size and font scale.
+
+**Steps:**
+1. With Android animation scales enabled, launch FORMA and navigate between Home, Files, Sheets, Study Studio and PDF. Confirm transitions are brief and do not delay taps, Back or save actions.
+2. In Files, switch List/Grid and open/close a folder. In Study Studio, change study methods and carousel selection. Confirm selection and navigation state remain correct.
+3. Enable Android's Remove animations accessibility setting or set animator, transition and window animation scales to 0 in Developer options. Return to FORMA and repeat the same workflows.
+4. Confirm transitions become immediate, content does not jump/clip, and all actions remain available. Re-enable animation scales and confirm motion returns without restarting FORMA.
+5. Change animation settings while FORMA remains open; confirm the UI responds without duplicate observers, crashes or stale state.
+6. Background and resume FORMA, rotate/recreate the activity where supported, and repeat navigation. Confirm no crash, leaked observer or lost destination.
+7. With TalkBack enabled, traverse carousel items and use Previous/Next custom actions. Confirm the selected item is announced and focus order remains logical.
+
+**Expected:** No motion when platform animation settings disable it; no action is blocked by animation; selection, Back stack, focus and layout remain deterministic; observer is removed when the owning composition is disposed.
+
+**Record:** Device/OS, font scale, animation setting, exact steps, expected/actual result and defects. Mark each device separately; emulator results do not substitute for this test.
+
+### ATP-035 — Guided Study Path and Study Studio compact workflow
+
+**Purpose:** Verify the six-stage guided path, Study Studio interaction, bounded local progress and compact-screen accessibility.
+
+**Test build:** Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797` (run #2084; see the artifact details at the top of this plan). Debug build only; not production-signed.
+
+**Devices:** Galaxy A07 and Galaxy A33. Record OS/One UI version and font scale.
+
+**Steps:**
+1. Open Study Studio and enter Guided Study Path. Confirm all six stages are visible, ordered and readable without horizontal clipping.
+2. Select each stage in turn. Confirm the active stage and progress indicator update, and Back returns to the expected Study Studio destination.
+3. Use Prepare and Understand with a local study set. Confirm the source set remains unchanged.
+4. Use Practice and Recall. Confirm prompts and answer controls remain responsive and invalid/empty answers do not advance progress.
+5. Use Review on due cards. Grade known/unknown answers and confirm scheduling changes are bounded and persisted only through the existing encrypted Study Studio store.
+6. Use Retain when due cards exist and verify the empty state when none are due.
+7. Start, pause, resume and finish the focus timer. Background/resume and rotate; confirm no duplicate timer or stale countdown.
+8. Open Study Set A, type an unsaved flashcard question and answer, then return to the set list and open Study Set B. Confirm both draft fields are empty and no text from A appears in B. Return to A and confirm the abandoned draft is not restored. Repeat by selecting All study sets before opening B.
+9. Set font scale to 1.3x and 1.5x. Verify full-width stage rows remain readable and controls do not overlap.
+10. Enable TalkBack and traverse the six stages and study controls. Verify accessible names, logical focus and touch targets.
+11. Disable network and repeat the workflow; no account/network dependency or document upload should occur.
+
+**Expected:** Local-only operation, deterministic stage order, no source mutation, bounded state, readable compact layout, recoverable navigation and no crash or data loss.
+
+**Record:** Device/OS, font scale, network state, exact step, expected/actual result and defect IDs. Mark A07 and A33 separately.
+## ATP-039 — FORMA AI Unified Home context, theme and lifecycle (Galaxy A07 / A33)
+**Purpose:** Verify the AI pilot shell's honest disabled state, bounded local context selection, visual adaptation and transient-data lifecycle. This test does not validate inference quality because generation is not implemented.
+**Preconditions**
+- Install `app-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797` (run #2084; see the artifact details at the top of this plan).
+- Prepare one saved Study Studio set containing synthetic, non-sensitive notes.
+- Prepare one small UTF-8 plain-text file with synthetic content in device storage.
+- Record device model/variant, Android version/build, selected theme and font/display scale.
+**Steps**
+1. Open FORMA Home and select **FORMA AI**. Verify Study appears before Work on one Unified Home screen.
+2. Verify the Study and Work task actions are visibly disabled or marked not configured. Confirm no sample/generated answer is presented as real output.
+3. Open Study context selection. Select the prepared study set and verify only its notes are previewed. Clear the selection and verify the preview is removed.
+4. Open Work context selection and choose the prepared local plain-text file through Android's document picker.
+5. Verify the bounded preview matches the synthetic file. Attempt an unsupported MIME type or connected/cloud document provider if one is available; verify it is rejected with safe feedback.
+6. Return to the AI Home and press Back/Close. Reopen it and verify prior transient Work content is not restored.
+7. Repeat in Light and Dark appearance modes.
+8. Increase Android font/display scale. Verify labels, previews, disclosures and buttons remain readable, reachable and non-overlapping.
+9. Enable TalkBack and navigate the AI Home, context selectors, disclosure and Close action. Verify meaningful labels, logical focus order and accessible disabled-state descriptions.
+10. Rotate the device or trigger the supported configuration change, then background and resume FORMA. Verify no crash and no unexpected persistence of selected context.
+11. If safe and available, repeat Work selection with malformed UTF-8, blank text and content above the documented byte/character limits. Verify safe rejection.
+12. Verify the AI Home and context selection do not require network access. Do not use private documents or personal text.
+**Expected**
+- AI Home is a single screen with Study before Work and predictable Back/Close behavior.
+- Study context comes only from an explicitly selected saved Study Studio set.
+- Work context comes only from an explicitly selected supported local `text/plain` provider; content is read with strict UTF-8 and documented size limits.
+- Unsupported providers, MIME types, malformed/blank/oversized content and storage failures fail closed.
+- Selected content is transient in-memory context only; it is not persisted in saved state, preferences, drafts, files or logs.
+- Generation remains honestly unconfigured. No mock output, cloud fallback, network request or model download occurs.
+- Light/dark theme, font scaling, TalkBack and lifecycle transitions do not hide content or controls.
+**Record**
+- Device/Android build, app commit, theme and font/display scale.
+- Supported and rejected provider behavior.
+- Study/Work selection and transient-state observations.
+- Accessibility, clipping, overlap, crash or lifecycle defects.
+- Redacted screenshots only; never include note or document content.
+**Pass condition:** all applicable expected behavior is observed. Provider-specific scenarios unavailable on a device are Blocked/Not Run, not Pass. Emulator results do not replace physical-device acceptance.
+
+### ATP-037 — Isolated local llama.cpp runtime on Galaxy A07
+
+**Traceability:** PR #93 isolated local-runtime evaluation; approved evaluation scope only. This is not production FORMA AI acceptance.
+
+**Current test build:** Use `prototype-android-debug.apk` from the combined integration `forma-debug-apk` artifact ID `18452708797`, produced by Android CI [run #2084](https://github.com/sudo-love-me/FORMA/actions/runs/53265750375) on application-code head `9e2e6f8fcc753f76810d462a64944a98bf91b9c9`. The ZIP also contains `app-debug.apk` for the FORMA app; do not install that APK for the isolated prototype runtime test. Artifact ZIP SHA-256: `f94ce3f40f9e72cc48f90e673cb01c172289e23bf52e879a6830d3be1cf48605`; app-debug.apk SHA-256: `3dbd06b891b4d2ce24e694408c7a6add581bf79d9d8346fb22764afc4de401dc`; prototype-android-debug.apk SHA-256: `472d2acde7e143ea4f70c65f036d314e996b42fbe83e1d0522b45bbb74f7541d`; expires 16 January 2027. Debug build only; not production-signed.
+
+**Pinned model fixture:** Qwen3 0.6B Q4_K_M, single-file GGUF, pinned Hugging Face revision `8e42d41f70cb6c571f58c3f31bd9287b372d97cc`. Download URL: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/8e42d41f70cb6c571f58c3f31bd9287b372d97cc/Qwen3-0.6B-Q4_K_M.gguf. Expected SHA-256: `b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e`. This is a test/evaluation fixture, not a production model recommendation.
+
+**Preconditions:** Use a Galaxy A07 with adequate free storage for the ~397 MB model and app-private staging. Close other heavy applications. Record the device's Android version/build, available storage and available memory. Do not use private documents or sensitive prompts.
+
+1. Download the `forma-debug-apk` artifact from the exact successful CI run recorded in the PR, extract the APK and install it. If Android reports an update/signature conflict, do not bypass it; report the exact message. This is a debug test build and may require uninstalling a differently signed prototype build, which removes that prototype's app data.
+2. Download the pinned GGUF from the URL above. Keep it as a local file and do not load it yet.
+3. Open the prototype app and explicitly import the downloaded GGUF through the system file picker. Confirm metadata review shows the expected Qwen3 0.6B model identity. Compare the SHA-256 displayed by FORMA with the expected digest above; do not load the model if they differ.
+4. Tap **Load model into memory**. Wait until the loading progress indicator appears. The cancellation control must change to **Cancel model loading** and become enabled. Tap it once. Confirm the app reports that loading was cancelled safely, the model is not shown as loaded, and **Load model into memory** becomes available again. Record cancellation latency. If **Cancel model loading** remains greyed out, do not keep tapping or proceed with this cancellation case; record Fail and report the screen state.
+5. Retry **Load model into memory** once. Confirm the runtime can load the same model after cancellation. Record the successful cold-load duration and any memory-preflight rejection. Do not force bypass memory checks.
+6. After the model is loaded and the prompt field is enabled, type the exact text `Reply with READY.` into the prompt field and tap **Generate offline response**. This is an ordinary test prompt, not a command. Confirm a visible user-facing answer appears and no internal `<think>` reasoning text is displayed. Record time to first visible output and total generation duration.
+7. Ask: `What is today's date and local time?` Confirm the app answers directly from Android's device-local clock and reports that model inference was not needed. Record the device date/time and the displayed answer. If they differ, mark Fail; do not correct the device clock during the test.
+8. Generate a second short synthetic prompt. Confirm the model remains responsive and no previous answer is accidentally presented as the new answer.
+9. Start a longer synthetic generation and press Cancel. Confirm cancellation returns control promptly, no stale output appears, the prompt field becomes unavailable while the model is unloaded, and the Load model button becomes available.
+10. Press Load model into memory again. If preflight rejects the load, record the displayed available/required memory values, close other heavy apps or wait for Android to reclaim memory, and retry once. Do not bypass memory checks or repeatedly retry if the device becomes unstable.
+11. After a successful reload, generate `Reply with READY.` again. Confirm recovery after cancellation.
+12. Press **Unload model from memory**. Confirm the prompt and output are cleared, generation is disabled, and the model can be loaded again without re-importing.
+13. Press **Switch model**, select a second valid single-file GGUF fixture if one is available and approved for this evaluation, and confirm the old model is unloaded before the newly selected model can be loaded. If no second fixture is available, record this step as Blocked — no approved second fixture; do not download an unreviewed model.
+14. If the app rejects the model, generation produces no visible answer, only internal reasoning appears, the device becomes unstable, or the app crashes/restarts, stop testing and report the exact screen/message. Do not repeatedly retry a failure that causes memory pressure or overheating.
+
+**Record:** Device model/variant, Android build/API level, app commit, model SHA-256, available storage/memory before load, cold load time, time to first visible output, total generation time, cancellation latency, available/required memory after cancellation, reload result, unload result, switch-model result, device-clock accuracy, thermal behaviour, and exact outcome. Screenshots must not contain private content. Never include raw logs containing prompts or paths.
+
+**Expected:** The pinned test model loads only after live memory preflight; cancellation during model loading returns the runtime to a reloadable state without retaining a partial native session; recognized current date/time requests are answered deterministically from the device-local clock; synthetic prompts produce visible user-facing output without internal reasoning; generation cancellation, reload, unload and supported model switching are safe. A successful emulator run does not substitute for this physical-device test.
+
+**Status:** Not Run — founder physical-device acceptance required.
+
+## ATP-040 — Library import destination copy and source preservation (Galaxy A07 / A33)
+
+**Purpose:** Verify the two-step SAF import flow: select a source document, then choose a destination for a verified copy. The original source must remain unchanged.
+
+**Test build:** Install the app-debug.apk from the latest successful combined PR #100 artifact recorded in the verification log. The exact artifact must include this import-flow commit; debug build only, not production-signed.
+
+**Preconditions:** Use a local synthetic PDF and a second small synthetic text/PDF file. Record device model, Android/One UI build, source provider and destination provider. Do not use private or financial documents.
+
+**Steps**
+1. Open FORMA → Files → Import your first file (or Select files). Confirm Android's system document picker opens only after the user taps the import action.
+2. Select one synthetic PDF. Confirm FORMA then opens Android's Create Document picker so the user can choose the destination and filename.
+3. Choose a local test folder and confirm the save. Verify the copy appears in that folder and the original source remains in its original location with unchanged size/content.
+4. Verify the copied file appears in FORMA's recent library list, opens successfully, and remains available after force-stop/reopen.
+5. Select two synthetic files in one source-picker session. Confirm FORMA presents one destination picker per file, handles duplicate names safely, and reports the final copied/failed counts accurately.
+6. Repeat and cancel the first destination picker. Confirm no copy is reported as successful, no source is changed, and the remaining queue is cancelled visibly.
+7. Repeat and cancel a later destination picker after one successful copy. Confirm the completed copy remains in the library and only the current/remaining items are reported as cancelled.
+8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, no success is reported, and the source remains unchanged. If a partial destination was created, FORMA must not automatically delete it because a generic SAF provider cannot prove that the URI is a newly created, disposable file; inspect and remove only the synthetic test artifact manually if needed.
+9. Use a read-only or failing destination provider if available. Confirm a safe error is shown, no success is reported, and the source remains unchanged.
+10. Reopen the destination picker and recreate the Activity (for example, rotate the device) before returning a destination. Confirm FORMA does not delete or overwrite the selected destination when the in-memory import queue is unavailable, and reports that the import must be retried.
+11. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
+12. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
+13. Rotate/background/resume during a destination picker where supported. If the operation is interrupted, verify no source mutation occurs and the user can retry; record any empty/partial destination that the provider does not allow FORMA to clean up.
+
+**Expected**
+- The first SAF picker requests read plus persistable permission; no broad storage permission is requested.
+- A destination picker follows source selection. The user chooses the copy location and confirms each destination.
+- FORMA accepts at most 10 files per batch, 500 MB total per batch and 250 MB per file, with a five-minute per-file timeout; it verifies byte count and SHA-256 by reading each destination back.
+- Only verified copies with persisted read access enter the encrypted recent-file index.
+- The original source is never moved, overwritten, deleted or uploaded.
+- Copy failures, cancellation, unavailable providers and storage errors are visible. Partial destination files are retained rather than automatically deleted because a generic SAF provider cannot prove that a URI is a newly created disposable file.
+- No URI, filename, document content or provider error message is written to logs.
+
+**Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.
+
+**Pass condition:** all applicable steps pass on each device. Provider limitations are Blocked/Not Run, not Pass; emulator tests do not replace physical-device acceptance.
+
+
+## ATP-041 — In-app update check and APK installation (Galaxy A07 / A33)
+
+**Preconditions**
+- Use an exact-head CI artifact for the current PR head.
+- For end-to-end installer tests, both the installed candidate and test update APK must be signed with the same controlled signing identity and the update APK must have a higher version code. Do not attempt to upgrade a debug-signed build with a production-signed APK.
+- Use a controlled test release with an APK digest and accurate synthetic release notes. Do not publish a public production release for testing.
+
+**Steps**
+1. Open FORMA → Settings. Confirm **Check for Updates** appears immediately above **About FORMA**.
+2. Open Check for Updates. Confirm the installed version name and version code are displayed.
+3. Confirm the automatic update checks switch is ON by default. Turn it OFF, leave the screen, return and confirm it remains OFF.
+4. With automatic checks OFF, tap **Check for Updates**. Confirm the animated checking state and result appear inside FORMA and no browser opens.
+5. Turn automatic checks ON. Confirm a check occurs when the screen is opened after the 24-hour interval; a recent successful check should not cause repeated requests on every recomposition.
+6. With no stable release available, confirm FORMA reports that no stable release is published and remains usable offline.
+7. With a controlled newer stable release available, confirm installed and latest versions are distinct and the publisher's What's New / What's Current / What's Fixed sections display without invented text.
+8. Tap **Update Now**. Confirm download progress is visible and FORMA remains in the app.
+9. During an active APK transfer, tap **Cancel download**. Confirm cancellation returns control, no installer opens, the partial APK is not offered as installable, and retry is available. Repeat during the Verify phase using **Cancel verification**; confirm no APK is marked Ready and no installer opens. Record cancellation latency.
+10. Interrupt the network during download. Confirm the update fails safely, no installer opens, partial data is not offered as an installable APK, and retry is available.
+11. Test a wrong digest, wrong package, non-increasing version code and signing-certificate mismatch. Confirm each is rejected before installer handoff.
+12. With a valid APK and installation permission disabled, tap Install update. Confirm Android's per-source install permission screen opens, not a browser. Return to FORMA and retry.
+13. With permission enabled, tap Install update. Confirm Android's system package installer opens and the user must explicitly confirm.
+14. Complete the controlled update. Confirm FORMA reopens at the higher version and existing local documents, recent-file metadata and settings remain intact.
+15. Repeat with TalkBack and increased font scale. Confirm controls/statuses are announced and remain usable.
+
+**Expected**
+- No browser is opened at any stage.
+- Android owns final installation confirmation; FORMA never silently installs.
+- Network, checksum, package, version, signer, storage and permission failures do not block access to existing local work.
+- Only a newer stable release is eligible. Prereleases and drafts are excluded.
+- A debug-signed app is never permitted to install an APK signed by a different production key.
+
+**Current status:** Not Run. End-to-end installation is blocked pending a controlled same-signer test APK and production signing-key custody. Record Galaxy A07 and Galaxy A33 separately, including OS/build, candidate SHA, release tag, installer result and document-preservation result.
+
+## ATP-042 — In-place update data-preservation acceptance (Galaxy A07 / A33)
+
+**Preconditions**
+- Install a prior candidate using a controlled signing identity.
+- Create synthetic test documents in user-selected SAF locations and in the FORMA Library; record their SHA-256 digests.
+- Create a Text draft, Slides draft, CSV/workbook recovery draft and Signature Studio draft where supported.
+- Create a collection, star a document, set the default output directory, and change theme/font/update preferences.
+- Prepare a higher-version APK with the same application ID and exact same signing identity. Never uninstall the prior candidate.
+
+**Steps**
+1. Record installed version name/code, APK digest and signing-certificate fingerprint.
+2. Confirm the test documents open and the draft content is present before update.
+3. Apply the higher-version APK over the installed app through the controlled in-app updater and Android installer.
+4. Reopen FORMA and verify version name/code advanced.
+5. Re-open each test document and compare its bytes/digest with the pre-update record.
+6. Verify recent-file entries, collections, starred state, default output folder and persisted SAF access.
+7. Reopen each recovery draft and compare its content with the pre-update synthetic value.
+8. Verify theme, font scale and automatic-update preference are unchanged.
+9. Repeat from a version that skips at least one intervening release, using the supported migration path.
+10. Repeat failure cases: cancel download, interrupt network, reject digest, reject signer mismatch and cancel Android installation. Verify all pre-existing files and drafts remain unchanged.
+11. Verify update cache cleanup does not touch any user-selected SAF location or app-private durable data.
+12. Repeat with system animations disabled and confirm the updater uses static/reduced-motion progress states.
+
+**Expected**
+- The update is an in-place package replacement; no uninstall, clear-data, reset or user-file cleanup occurs.
+- Every pre-existing synthetic document remains byte-for-byte identical.
+- Recoverable drafts, settings, collection metadata and SAF references remain usable.
+- Rejected/cancelled/failed updates do not alter pre-existing user content.
+- A migration failure preserves the only recoverable source and reports the failure rather than presenting an empty replacement.
+
+**Current status:** Not Run. Record Galaxy A07 and A33 separately. This test requires a controlled same-signer prior and target APK; debug-to-production signer transitions are invalid.
+
+## Update and data-preservation acceptance supplement
+
+Use [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) as the canonical acceptance contract. For ATP-041 and ATP-042, additionally verify:
+
+- Candidate and installed APK share the same controlled signing identity; a CI debug signer is not acceptable evidence for production signer continuity.
+- Candidate package is org.forma.app and versionCode is strictly greater than the installed version.
+- The APK digest, package, version and signing certificate are verified before FileProvider/installer handoff.
+- Download progress reflects actual bytes; Verify has no fabricated percentage; Android owns install progress.
+- Hash representative SAF files before/after and verify open/edit/save, collections, starred/recent state, settings and recoverable drafts.
+- Exercise cancellation, interrupted network, permission denial, installer cancellation, skipped-version update and reduced-motion behavior.
+- Never uninstall or clear app data as part of these tests. Stop on signer mismatch.
+
+**Current status:** ATP-041 and ATP-042 remain Not Run on Galaxy A07 and Galaxy A33. Production same-signer testing is blocked until protected production signing credentials and a controlled prior/target APK pair exist.
+
+
+**Update test-plan modification log — 2027-01-03 00:16 +08:00:** Added explicit download and verification cancellation acceptance for ATP-041.

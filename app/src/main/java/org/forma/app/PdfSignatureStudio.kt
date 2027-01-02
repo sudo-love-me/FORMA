@@ -142,6 +142,9 @@ internal fun PdfSignatureStudio(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    val motionEnabled = rememberFormaMotionEnabled()
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
 
     var stage by rememberSaveable { mutableStateOf(SignatureStage.DOCUMENT.name) }
@@ -600,7 +603,7 @@ internal fun PdfSignatureStudio(
                     signaturePng = null
                     status = "Signature image imported. Preview it before placing it."
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not import this image."
+                    status = safeFormaFileError(failure, "FORMA could not import this image.")
                 } finally {
                     busy = false
                 }
@@ -608,7 +611,7 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    val exportSignaturePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+    val exportSignaturePng = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri: Uri? ->
         val exportStrokes = strokes.map { stroke -> stroke.copy(points = stroke.points.toList()) }
         if (uri == null) {
             status = "PNG export cancelled. Your signature remains on the canvas."
@@ -644,7 +647,7 @@ internal fun PdfSignatureStudio(
                     }
                     status = "Transparent signature PNG saved and verified. You can reuse it from Import."
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not export the signature PNG."
+                    status = safeFormaFileError(failure, "FORMA could not export the signature PNG.")
                 } finally {
                     pngBytes?.fill(0)
                     busy = false
@@ -653,7 +656,7 @@ internal fun PdfSignatureStudio(
         }
     }
 
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+    val savePdf = rememberLauncherForActivityResult(FormaCreateDocumentContract()) { uri: Uri? ->
         val bytes = outputBytes
         val password = documentPassword ?: ""
         val expectedEncryption = documentIsEncrypted
@@ -713,7 +716,7 @@ internal fun PdfSignatureStudio(
                     hostActivity?.requestedOrientation = originalOrientation
                     onSaved()
                 } catch (failure: Exception) {
-                    status = failure.message ?: "FORMA could not verify the saved PDF."
+                    status = safeFormaFileError(failure, "FORMA could not verify the saved PDF.")
                 } finally {
                     busy = false
                 }
@@ -840,7 +843,7 @@ internal fun PdfSignatureStudio(
                 status = "This page is rotated. FORMA currently supports signature placement on pages with 0° rotation."
             }
         } catch (failure: Exception) {
-            status = failure.message ?: "FORMA could not preview this PDF page."
+            status = safeFormaFileError(failure, "FORMA could not preview this PDF page.")
             previewBitmap = null
         } finally {
             previewLoading = false
@@ -1117,7 +1120,7 @@ internal fun PdfSignatureStudio(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 OutlinedButton(
-                                    onClick = { exportSignaturePng.launch("FORMA-signature.png") },
+                                    onClick = { launchFormaCreateDocument(exportSignaturePng, FormaCreateDocumentRequest("image/png", "FORMA-signature.png", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) },
                                     enabled = !busy && strokes.isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
                                     shape = RoundedCornerShape(12.dp)
@@ -1145,7 +1148,7 @@ internal fun PdfSignatureStudio(
                                         status = "Review the signature placement before applying it."
                                     }
                                 } catch (failure: Exception) {
-                                    status = failure.message ?: "FORMA could not prepare the signature preview. Review the drawing and try again."
+                                    status = safeFormaFileError(failure, "FORMA could not prepare the signature preview. Review the drawing and try again.")
                                 }
                             },
                             enabled = !busy && when (SignatureMode.valueOf(mode)) {
@@ -1244,15 +1247,37 @@ internal fun PdfSignatureStudio(
                 }
             }
 
-            if (busy) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = busy,
+                enter = if (motionEnabled) {
+                    androidx.compose.animation.fadeIn(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.EnterTransition.None
+                },
+                exit = if (motionEnabled) {
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                    )
+                } else {
+                    androidx.compose.animation.ExitTransition.None
+                }
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = premiumNavy)
                     Text("Working locally…", color = premiumMuted)
                 }
             }
-            status?.let {
-                Text(it, color = if (it.contains("could not", true) || it.contains("failed", true)) MaterialTheme.colorScheme.error else premiumMuted, style = MaterialTheme.typography.bodySmall)
-            }
+            FormaMotionStatusText(
+                text = status,
+                color = if (status?.contains("could not", true) == true || status?.contains("failed", true) == true) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    premiumMuted
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 
@@ -1358,9 +1383,9 @@ internal fun PdfSignatureStudio(
                                         applyVisibleSignature(context, source, image, password, pageIndex, signatureX, signatureY, signatureWidth)
                                     }
                                     outputBytes = result
-                                    savePdf.launch("FORMA-signed-copy.pdf")
+                                    launchFormaCreateDocument(savePdf, FormaCreateDocumentRequest("application/pdf", "FORMA-signed-copy.pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                                 } catch (failure: Exception) {
-                                    status = failure.message ?: "FORMA could not apply the signature."
+                                    status = safeFormaFileError(failure, "FORMA could not apply the signature.")
                                 } finally {
                                     busy = false
                                 }

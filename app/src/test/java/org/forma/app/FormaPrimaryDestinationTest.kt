@@ -47,4 +47,23 @@ class FormaPrimaryDestinationTest {
             )
         )
     }
+    @Test
+    fun incomingResearchShareWhileAiHomeIsOpenShowsResearchThenBackRestoresAiHome() {
+        var isResearchOnlineOpen = false
+        val isFormaAiOpen = true
+
+        // Accepted ACTION_SEND share brings Research Online to the foreground.
+        isResearchOnlineOpen = true
+        assertEquals(
+            FormaPrimaryDestination.RESEARCH_ONLINE,
+            resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen)
+        )
+
+        // Back closes Research Online and restores the previously open AI Home.
+        isResearchOnlineOpen = false
+        assertEquals(
+            FormaPrimaryDestination.AI_HOME,
+            resolveFormaPrimaryDestination(isResearchOnlineOpen, isFormaAiOpen)
+        )
+    }
 }

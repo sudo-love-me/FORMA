@@ -71,13 +71,16 @@ internal fun FormaHomeContent(
     onShareDocument: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenStudyStudio: () -> Unit,
-    onOpenResearchOnline: () -> Unit
+    onOpenResearchOnline: () -> Unit,
+    onOpenFormaAi: () -> Unit
 ) {
     var activeFileTab by remember { mutableStateOf("Recent") }
+    val motionEnabled = rememberFormaMotionEnabled()
     val visibleRecent = recentDocuments.filter {
         it.displayName.contains(searchQuery, ignoreCase = true)
     }
     val homeActions = listOf(
+        FormaHomeAction("FORMA AI", "Preview local Study and Work context; AI generation is not configured") { onOpenFormaAi() },
         FormaHomeAction("Edit PDF", "Add an annotation to a PDF") { onToolSelected(FormaDocumentTool.EDIT_PDF) },
         FormaHomeAction("Convert", "Extract text from a supported PDF") { onToolSelected(FormaDocumentTool.CONVERT) },
         FormaHomeAction("Create", "Start a new document") { onCreateNote() },
@@ -158,6 +161,7 @@ internal fun FormaHomeContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val quickTools = listOf(
+                                "FORMA AI" to "description",
                                 "PDF Signature" to "signature",
                                 "Image to PDF" to "picture_as_pdf",
                                 "PDF to Word" to "description",
@@ -169,6 +173,7 @@ internal fun FormaHomeContent(
                             )
                             quickTools.forEach { (title, iconAsset) ->
                                 val click: () -> Unit = when (title) {
+                                    "FORMA AI" -> onOpenFormaAi
                                     "PDF Signature" -> ({ onToolSelected(FormaDocumentTool.PDF_SIGNATURE) })
                                     "Image to PDF" -> ({ onToolSelected(FormaDocumentTool.IMAGE_TO_PDF) })
                                     "PDF to Word" -> ({ onToolSelected(FormaDocumentTool.PDF_TO_WORD) })
@@ -272,8 +277,13 @@ internal fun FormaHomeContent(
                 AnimatedContent(
                     targetState = activeFileTab,
                     transitionSpec = {
-                        fadeIn(animationSpec = tween(FormaMotion.HOME_TAB_ENTER_MS)) togetherWith
-                            fadeOut(animationSpec = tween(FormaMotion.HOME_TAB_EXIT_MS))
+                        if (motionEnabled) {
+                            fadeIn(animationSpec = tween(FormaMotion.HOME_TAB_ENTER_MS)) togetherWith
+                                fadeOut(animationSpec = tween(FormaMotion.HOME_TAB_EXIT_MS))
+                        } else {
+                            fadeIn(animationSpec = tween(0)) togetherWith
+                                fadeOut(animationSpec = tween(0))
+                        }
                     },
                     label = "home-file-tab-content"
                 ) { selectedFileTab ->

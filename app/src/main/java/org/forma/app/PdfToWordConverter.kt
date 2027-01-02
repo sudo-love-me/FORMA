@@ -10,13 +10,17 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
+import java.io.FileNotFoundException
+import java.io.BufferedInputStream
+import java.io.InputStream
 import java.io.IOException
 import java.io.Writer
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 
 private const val PDF_TO_WORD_MAX_SOURCE_BYTES = 15L * 1024L * 1024L
@@ -25,6 +29,13 @@ private const val PDF_TO_WORD_MAX_TEXT_CHARS = 2_000_000
 private const val PDF_TO_WORD_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 private const val PDF_TO_WORD_LOG_TAG = "FormaPdfToWord"
 private const val PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
+private const val DOCX_DOCUMENT_PREFIX =
+    """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"""
+private const val DOCX_DOCUMENT_SUFFIX =
+    """<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>"""
+private const val DOCX_PARAGRAPH_PREFIX = """<w:p><w:r><w:t xml:space="preserve">"""
+private const val DOCX_PARAGRAPH_SUFFIX = "</w:t></w:r></w:p>"
+private const val DOCX_PAGE_BREAK_PARAGRAPH = """<w:p><w:r><w:br w:type="page"/></w:r></w:p>"""
 internal const val PDF_TO_WORD_PREVIEW_CHARS = 900
 internal const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -36,44 +47,31 @@ internal data class PdfToWordAnalysis(
     val pageText: List<String>
 )
 
-internal suspend fun analysePdfForWord(context: Context, uri: Uri, password: String = ""): PdfToWordAnalysis {
-    val coroutineContext = currentCoroutineContext()
-    coroutineContext.ensureActive()
-    val temporaryPdf = File.createTempFile("forma-pdf-to-word-", ".pdf", context.cacheDir)
+internal suspend fun analysePdfForWord(
+    context: Context,
+    uri: Uri,
+    password: String = ""
+): PdfToWordAnalysis = withContext(Dispatchers.IO) {
+    var stage = "metadata"
     try {
         val sourceName = queryPdfDisplayName(context, uri)
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(temporaryPdf).use { output ->
-                val buffer = ByteArray(8192)
-                var total = 0L
-                val headerBytes = ByteArray(1024)
-                var headerCount = 0
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (headerCount < headerBytes.size) {
-                        val copied = minOf(count, headerBytes.size - headerCount)
-                        System.arraycopy(buffer, 0, headerBytes, headerCount, copied)
-                        headerCount += copied
-                    }
-                    total += count
-                    require(total <= PDF_TO_WORD_MAX_SOURCE_BYTES) { "PDFs larger than 15 MB are not supported yet." }
-                    output.write(buffer, 0, count)
-                }
-                val header = String(headerBytes, 0, headerCount, Charsets.US_ASCII)
-                require(total >= 5L && header.contains("%PDF-")) {
-                    "The selected file does not have a valid PDF header."
-                }
-                output.fd.sync()
-            }
-        } ?: error("FORMA could not read the selected PDF.")
-        coroutineContext.ensureActive()
-        return extractPdfTextFromFile(context, temporaryPdf, sourceName, password)
-    } finally {
-        if (temporaryPdf.exists() && !temporaryPdf.delete()) {
-            Log.w(PDF_TO_WORD_LOG_TAG, "Temporary source PDF could not be deleted from the app cache.")
+        stage = "source_read"
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException("FORMA could not read the selected PDF.")
+        input.use { source ->
+            stage = "pdf_parse_and_text_extract"
+            extractPdfTextFromInputStream(
+                context,
+                BoundedInputStream(source, PDF_TO_WORD_MAX_SOURCE_BYTES),
+                sourceName,
+                password
+            )
         }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Log.w(PDF_TO_WORD_LOG_TAG, "PDF analysis failed at stage=$stage exception=${failure.javaClass.simpleName}")
+        throw failure
     }
 }
 
@@ -82,14 +80,45 @@ internal suspend fun extractPdfTextFromFile(
     pdfFile: File,
     sourceName: String,
     password: String = ""
+): PdfToWordAnalysis = withContext(Dispatchers.IO) {
+    require(pdfFile.isFile) { "The selected PDF is missing." }
+    pdfFile.inputStream().use { source ->
+        extractPdfTextFromInputStream(
+            context,
+            BoundedInputStream(source, PDF_TO_WORD_MAX_SOURCE_BYTES),
+            sourceName,
+            password
+        )
+    }
+}
+
+private suspend fun extractPdfTextFromInputStream(
+    context: Context,
+    source: InputStream,
+    sourceName: String,
+    password: String
 ): PdfToWordAnalysis {
     val coroutineContext = currentCoroutineContext()
     coroutineContext.ensureActive()
     PDFBoxResourceLoader.init(context.applicationContext)
+    val buffered = BufferedInputStream(source)
+    buffered.mark(5)
+    val header = ByteArray(5)
+    var headerBytes = 0
+    while (headerBytes < header.size) {
+        val count = buffered.read(header, headerBytes, header.size - headerBytes)
+        if (count < 0) break
+        headerBytes += count
+    }
+    require(headerBytes == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+        "The selected file does not have a valid PDF header."
+    }
+    buffered.reset()
+
     PDDocument.load(
-        pdfFile,
+        buffered,
         password,
-        MemoryUsageSetting.setupTempFileOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES).setTempDir(context.cacheDir)
+        MemoryUsageSetting.setupMainMemoryOnly(PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES)
     ).use { document ->
         coroutineContext.ensureActive()
         val pageCount = document.numberOfPages
@@ -124,15 +153,36 @@ internal suspend fun extractPdfTextFromFile(
     }
 }
 
+internal fun safePdfDisplayName(value: String?): String {
+    val normalized = value
+        ?.filterNot { Character.isISOControl(it) }
+        ?.trim()
+        ?.take(255)
+        ?.takeIf { it.isNotBlank() }
+    return normalized ?: "document.pdf"
+}
+
 private fun queryPdfDisplayName(context: Context, uri: Uri): String {
-    var result = "document.pdf"
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) {
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0) result = cursor.getString(index) ?: result
+    val result = try {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
         }
+    } catch (_: Exception) {
+        // Some SAF providers do not expose metadata reliably. File reading can still proceed.
+        null
     }
-    return result.take(255)
+    return safePdfDisplayName(result)
 }
 
 internal fun pdfToWordOutputName(sourceName: String): String {
@@ -150,20 +200,23 @@ internal fun createPdfToWordDocx(pageText: List<String>, keepPageBreaks: Boolean
         require(totalChars <= PDF_TO_WORD_MAX_TEXT_CHARS) { "Extracted text exceeds the supported limit." }
     }
     require(pageText.any { it.isNotBlank() }) { "There is no selectable text to convert." }
+    require(estimatePdfToWordDocumentXmlBytes(pageText, keepPageBreaks) <= PDF_TO_WORD_MAX_OUTPUT_BYTES.toLong()) {
+        "The Word document exceeds the 10 MB output limit."
+    }
 
     val documentXml = buildString {
-        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""")
+        append(DOCX_DOCUMENT_PREFIX)
         pageText.forEachIndexed { pageIndex, page ->
             if (pageIndex > 0 && keepPageBreaks) {
-                append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
+                append(DOCX_PAGE_BREAK_PARAGRAPH)
             }
             page.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEach { line ->
-                append("""<w:p><w:r><w:t xml:space="preserve">""")
+                append(DOCX_PARAGRAPH_PREFIX)
                 append(escapeXml10(line))
-                append("</w:t></w:r></w:p>")
+                append(DOCX_PARAGRAPH_SUFFIX)
             }
         }
-        append("""<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>""")
+        append(DOCX_DOCUMENT_SUFFIX)
     }
     val output = ByteArrayOutputStream()
     ZipOutputStream(output).use { zip ->
@@ -187,6 +240,69 @@ internal fun createPdfToWordDocx(pageText: List<String>, keepPageBreaks: Boolean
         "The Word document exceeds the 10 MB output limit."
     }
     return bytes
+}
+
+
+/**
+ * Estimates the UTF-8 size of the uncompressed Word document XML before splitting
+ * pages into lines or allocating the XML StringBuilder. Paragraph markup can amplify
+ * newline-heavy extracted text far beyond its source character count.
+ */
+internal fun estimatePdfToWordDocumentXmlBytes(pageText: List<String>, keepPageBreaks: Boolean): Long {
+    val paragraphBytes = (
+        DOCX_PARAGRAPH_PREFIX.toByteArray(Charsets.UTF_8).size +
+            DOCX_PARAGRAPH_SUFFIX.toByteArray(Charsets.UTF_8).size
+        ).toLong()
+    var totalBytes = (
+        DOCX_DOCUMENT_PREFIX.toByteArray(Charsets.UTF_8).size +
+            DOCX_DOCUMENT_SUFFIX.toByteArray(Charsets.UTF_8).size
+        ).toLong()
+
+    fun addBytes(amount: Long) {
+        totalBytes = try {
+            Math.addExact(totalBytes, amount)
+        } catch (overflow: ArithmeticException) {
+            throw IllegalArgumentException("The Word document exceeds the supported output size.", overflow)
+        }
+    }
+
+    pageText.forEachIndexed { pageIndex, page ->
+        if (pageIndex > 0 && keepPageBreaks) {
+            addBytes(DOCX_PAGE_BREAK_PARAGRAPH.toByteArray(Charsets.UTF_8).size.toLong())
+        }
+        addBytes(paragraphBytes)
+        var index = 0
+        while (index < page.length) {
+            when (page[index]) {
+                '\r' -> {
+                    addBytes(paragraphBytes)
+                    index += if (index + 1 < page.length && page[index + 1] == '\n') 2 else 1
+                }
+                '\n' -> {
+                    addBytes(paragraphBytes)
+                    index += 1
+                }
+                else -> {
+                    val codePoint = Character.codePointAt(page, index)
+                    val escapedBytes = when (codePoint) {
+                        0x26 -> 5L // &amp;
+                        0x3C, 0x3E -> 4L // &lt; and &gt;
+                        0x22, 0x27 -> 6L // &quot; and &apos;
+                        0x9 -> 1L
+                        0xA, 0xD -> 1L
+                        in 0x20..0x7F -> 1L
+                        in 0x80..0x7FF -> 2L
+                        in 0x800..0xD7FF, in 0xE000..0xFFFD -> 3L
+                        in 0x10000..0x10FFFF -> 4L
+                        else -> 0L // Invalid XML code points are removed by escapeXml10.
+                    }
+                    addBytes(escapedBytes)
+                    index += Character.charCount(codePoint)
+                }
+            }
+        }
+    }
+    return totalBytes
 }
 
 internal fun escapeXml10(value: String): String {
@@ -278,7 +394,8 @@ internal class PdfToWordBoundedWriter(private val maximumCharacters: Int) : Writ
 internal fun pdfToWordSafeError(failure: Exception): String {
     val message = failure.message.orEmpty()
     return when {
-        failure is SecurityException -> "FORMA cannot access this PDF. Choose it again and grant access."
+        failure is SecurityException ->
+            "FORMA cannot access this PDF. Choose it again and grant access."
         message.contains("password", ignoreCase = true) || message.contains("encrypted", ignoreCase = true) ->
             "The PDF could not be unlocked. Check the password and try again."
         message.contains("No selectable text", ignoreCase = true) || message.contains("OCR", ignoreCase = true) ->
@@ -286,9 +403,11 @@ internal fun pdfToWordSafeError(failure: Exception): String {
         message.contains("15 MB", ignoreCase = true) ||
             message.contains("500 pages", ignoreCase = true) ||
             message.contains("2-million-character", ignoreCase = true) ||
-            message.contains("10 MB", ignoreCase = true) ||
-            message.contains("PDF header", ignoreCase = true) ->
-            message
-        else -> "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
+            message.contains("10 MB", ignoreCase = true) ->
+            "This PDF exceeds FORMA's supported analysis limits. Choose a smaller PDF and try again."
+        message.contains("PDF header", ignoreCase = true) ->
+            "The selected file does not appear to be a valid PDF."
+        else ->
+            "FORMA could not safely convert this PDF. Check that it is a valid, readable PDF and try again."
     }
 }

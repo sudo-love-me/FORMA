@@ -16,6 +16,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "FORMA"
 include(":app")
+include(":prototype-core")
+include(":prototype-android")
 
 // Raise vulnerable transitive build-tool dependencies without downgrading any requested version.
 // These constraints apply to project configurations and buildscript classpaths, including

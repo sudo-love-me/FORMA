@@ -8,9 +8,9 @@ FORMA is more than an office-suite launcher. It aims to own the workspace experi
 
 ## Project status
 
-FORMA is in the **early Android prototype stage**. The app has a native file workspace, plain-text editing, a PDF reader, image preview, a limited CSV editor, a basic slide-outline creator, local PDF annotation, drawn transparent PDF signatures with drag-to-position and reusable PNG export/import, selectable-text PDF-to-DOCX/TXT conversion, single-image-to-PDF export, and a CameraX multi-page paper scanner that saves image-based PDFs. These are foundation prototypes, not a finished productivity suite.
+FORMA is in **active pre-release engineering**. The current combined integration candidate is an Android Kotlin + Jetpack Compose workspace with Docs, Sheets, Slides, PDF, Scan, Files, Signature Studio and offline/manual Study workflows. It also contains a limited AI Home pilot shell. These modules have different levels of implementation and verification; the integration candidate is not yet a production release and still requires exact-head CI, security review and physical-device acceptance.
 
-No production-ready office engine, DOCX/XLSX/PPTX compatibility guarantee, advanced PDF editing, image/vector editor, AI integration, collaboration service, or Google Play/production release is currently claimed. A CI-generated debug APK is available for development-preview testing when a successful workflow artifact is present.
+The separate FORMA Local AI Prototype is an experimental Android application used to evaluate on-device inference. It is not the regular FORMA app, is not a production AI feature, and does not make model generation available in the regular workspace. Full office-format compatibility, complete PDF editing/OCR, image editing, vector design and other roadmap capabilities are not claimed. No Google Play or production release has been created.
 
 **Organizational status:** FORMA is an independent, unincorporated open-source project. It is not currently an SEC-registered corporation or foundation and does not claim BIR tax exemption or charitable/donee status. The founder has expressed a nonprofit-oriented intention, but no legal entity has been formed. The current project phase has a zero-spending constraint. See [Project Legal and Organizational Status](docs/PROJECT_LEGAL_STATUS.md).
 
@@ -20,14 +20,16 @@ See [Project status](docs/PROJECT_STATUS.md), [Product direction](docs/PRODUCT_D
 
 | Module | Intended purpose | Current implementation status |
 | --- | --- | --- |
-| FORMA Docs | Word-processing and document creation | Editing foundation; full DOCX compatibility and production acceptance remain pending |
-| FORMA Sheets | Spreadsheets, formulas, and data | Workbook home/editor, bounded formulas and XLSX foundation are merged; advanced Excel Mobile parity remains in development |
-| FORMA Slides | Presentation authoring | Presentation templates and recovery foundation; full presentation-engine parity remains pending |
-| FORMA PDF | PDF viewing, annotation, and professional document workflows | PDF preview has resource limits; broader Document Studio work remains planned |
-| FORMA Scan | Capture paper pages and create PDFs | Scan workflow exists; physical-device acceptance remains pending |
-| FORMA Files | User-controlled file management and navigation | Shared-storage browsing and read-only SAF folder browsing are merged; physical provider tests remain pending |
-| FORMA Signature Studio | Signature creation and document placement | Core workflow exists; end-to-end physical-device acceptance remains pending |
-| FORMA Image Studio | Raster image editing | Roadmap |
+| FORMA Docs | Document creation and editing | Local text and selected DOCX workflows; full DOCX fidelity and acceptance are not established |
+| FORMA Sheets | Spreadsheets, formulas and data | Workbook editor, bounded formula engine and XLSX import/export foundation; not full Excel parity |
+| FORMA Slides | Presentation authoring | Presentation editor, templates and recovery foundation; full PPTX fidelity is not guaranteed |
+| FORMA PDF | PDF viewing and document workflows | Bounded reader, selected conversion/annotation/signature workflows; not a complete PDF editor or OCR suite |
+| FORMA Scan | Capture paper pages and create PDFs | CameraX multi-page image-based PDF workflow; OCR is not claimed |
+| FORMA Files | User-controlled file management | SAF import/copy, scoped folder browsing, media gallery and optional broad shared-storage browsing; provider/device acceptance pending |
+| FORMA Signature Studio | Signature creation and document placement | Visual signature workflows and password-protected PDF signing; not certificate-backed digital signatures |
+| FORMA Study | Offline/manual learning | Study workspace and guided learning path; AI generation is not enabled |
+| FORMA AI Home | AI workspace entry point | Pilot shell only; production generation/runtime is disabled |
+| FORMA Image Studio | Raster image editing | Image preview exists; full editing is not established |
 | FORMA Vector Studio | SVG and vector design | Roadmap |
 
 ## Product principles
@@ -75,7 +77,7 @@ See the [You.com MCP synthetic-data POC README](tools/youcom-mcp-poc/README.md) 
 
 FORMA's AI direction is **local-AI-first**. The project will prioritise offline specialist tools and on-device models where licensing, quality, and Android device resources permit. Cloud AI is a possible opt-in extension, disabled by default, never a silent fallback, and never required. No document content should leave the device without clear, explicit user consent. Users should be able to inspect model versions, licences, provenance, and download sources, and remove models or disable AI entirely.
 
-Core editing and file management must remain useful without AI, an account, an internet connection, or a model download. No AI runtime or model is currently integrated or approved.
+Core editing and file management must remain useful without AI, an account, an internet connection, or a model download. The isolated local-inference prototype is not integrated into the regular FORMA application; production model/runtime selection and AI generation remain unapproved.
 
 See [FORMA Local Intelligence architecture](docs/17-ai-integration-architecture.md).
 
@@ -91,13 +93,16 @@ Contributions, research, documentation improvements, testing, accessibility feed
 
 ## Current limitations
 
-- The project is at an early foundation stage.
-- A CI-generated debug APK is available from successful workflow artifacts; artifacts expire after 14 days and are not permanent releases.
-- The app is an early prototype: native plain-text editor, PDF reader, local page-one PDF annotation, drawn signature placement (a visual signature image, not a cryptographic or certificate-backed digital signature), selectable-text PDF extraction to basic DOCX/TXT, single-image-to-PDF export, CameraX multi-page scanning, image preview, CSV cell editor, and Markdown slide-outline creator.
-- CSV is not XLSX; Markdown slide outlines are not PPTX; PDF annotation is limited and is not a full editor; PDF-to-Word requires selectable text; scanned PDFs are image-based and have no OCR or automatic edge cropping yet; image support is preview and PDF export only.
-- No production editor engine is integrated.
-- No AI provider or model is integrated.
-- Compatibility, performance, accessibility, and security claims require testing.
+- The current integration candidate is still a development candidate. A CI debug APK is not a production release, and workflow artifacts expire after 14 days.
+- DOCX, XLSX and PPTX workflows have bounded/selected support; full Microsoft Office compatibility, fidelity and feature parity are not claimed.
+- Sheets rejects unsupported workbook content rather than silently discarding it; advanced Excel features remain incomplete.
+- PDF-to-Word extraction requires selectable text. OCR for image-only PDFs is not claimed. PDF editing and export workflows are not a complete professional PDF engine.
+- Scanned PDFs are image-based; automatic OCR and edge correction are not claimed.
+- Signature Studio's drawn/typed signature is a visual signature image, not a cryptographic or certificate-backed digital signature.
+- Image Studio currently provides preview-related workflows, not a complete raster editor. Vector Studio is not implemented.
+- FORMA AI Home is a pilot shell with generation disabled. The local inference prototype is a separate experimental application, not an integrated production feature.
+- The optional Device Storage browser uses Android's special All files access; selected-file and selected-folder SAF workflows remain available without it. Gallery access uses Android's scoped media permissions. Distribution-channel policy eligibility must be reviewed before any store release.
+- Physical-device, compatibility, accessibility, performance and security acceptance remain incomplete. No production signing key, official distributor or production release has been established.
 
 ## Project governance
 
@@ -110,6 +115,7 @@ FORMA separates open-source contribution from project governance, production sig
 - [Project legal and organizational status](docs/PROJECT_LEGAL_STATUS.md)
 - [Open-source governance and release integrity (ADR-0002)](docs/decisions/ADR-0002-open-source-governance-and-release-integrity.md)
 - [Official release and signing security policy](docs/RELEASE_SECURITY_POLICY.md)
+- [First-release readiness checklist](docs/RELEASE_READINESS.md)
 
 
 ## Governance and engineering standards
@@ -123,3 +129,10 @@ FORMA separates open-source contribution from project governance, production sig
 - [FORMA Sheets architecture ADR](docs/adr/ADR-0008-forma-sheets-workbook-architecture.md)
 - [FORMA design system](docs/DESIGN_SYSTEM.md)
 - [User-facing UX design audit](docs/UX_DESIGN_AUDIT.md)
+
+
+## First-release planning
+
+The recommended first stable release version is **FORMA 1.0.0**. Its selected core scope is FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. The current internal acceptance candidate is **1.0.0-rc.1**; it is not a public release. Other existing modules and previews remain preserved but are not automatically part of the six-module 1.0.0 feature commitment.
+
+See [the 1.0.0 release plan](docs/RELEASE_PLAN_1.0.0.md), [release readiness gates](docs/RELEASE_READINESS.md), and [physical-device acceptance plan](docs/PHYSICAL_DEVICE_TEST_PLAN.md). The release plan is not a declaration of production readiness or release approval.

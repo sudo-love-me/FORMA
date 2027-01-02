@@ -1,10 +1,5 @@
 package org.forma.app
 
-import android.animation.ValueAnimator
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -18,6 +13,7 @@ import androidx.compose.animation.core.tween
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,16 +31,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -57,8 +53,8 @@ private enum class StudyMode(val title: String, val description: String) {
     FOCUS("Focus timer", "Protect time for uninterrupted study")
 }
 
-private const val STUDY_SCREEN_TRANSITION_MS = 220
-private const val STUDY_REVEAL_TRANSITION_MS = 180
+private const val STUDY_SCREEN_TRANSITION_MS = FormaMotionPolicy.STANDARD_DURATION_MS
+private const val STUDY_REVEAL_TRANSITION_MS = FormaMotionPolicy.SHORT_DURATION_MS
 
 @Composable
 internal fun StudyLearningWorkspace(
@@ -68,6 +64,7 @@ internal fun StudyLearningWorkspace(
     onPersist: (List<StudySet>, String, () -> Unit) -> Unit
 ) {
     var mode by remember(selectedSet.id) { mutableStateOf(StudyMode.REVIEW) }
+    var completedPathSteps by remember(selectedSet.id) { mutableStateOf(0) }
     var reviewDraft by remember(selectedSet.id) { mutableStateOf("") }
     var blankRecallDraft by remember(selectedSet.id) { mutableStateOf("") }
     var reviewAnswerVisible by remember(selectedSet.id) { mutableStateOf(false) }
@@ -94,7 +91,7 @@ internal fun StudyLearningWorkspace(
     var practiceTimerDeadlineElapsedRealtime by remember(selectedSet.id) { mutableStateOf(0L) }
     var practiceStarted by remember(selectedSet.id) { mutableStateOf(false) }
     var mapError by remember(selectedSet.id) { mutableStateOf<String?>(null) }
-    val motionEnabled = rememberStudyMotionEnabled()
+    val motionEnabled = rememberFormaMotionEnabled()
 
     val today = StudyLearningEngine.todayEpochDay()
     val dueCards = StudyLearningEngine.dueCards(allSets, today)
@@ -178,42 +175,60 @@ internal fun StudyLearningWorkspace(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudyMode.values().toList().chunked(2).forEach { rowModes ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowModes.forEach { item ->
-                            FilterChip(
-                                modifier = Modifier.weight(1f),
-                                selected = mode == item,
-                                onClick = {
-                                    selectStudyMode(
-                                        selected = item,
-                                        onModeSelected = { mode = it },
-                                        onPracticeReset = {
-                                            queue = StudyLearningEngine.allCardsInterleaved(
-                                                allSets,
-                                                System.currentTimeMillis()
-                                            )
-                                            questionIndex = 0
-                                            answer = ""
-                                            answerRevealed = false
-                                            correct = 0
-                                            completed = 0
-                                            practiceSeconds = 15 * 60
-                                            practiceTimerRunning = false
-                                            practiceTimerDeadlineElapsedRealtime = 0L
-                                            practiceStarted = false
-                                        }
-                                    )
-                                },
-                                label = { Text(item.title) },
-                                enabled = !isBusy
-                            )
+            GuidedStudyPathCard(
+                completedSteps = completedPathSteps,
+                isBusy = isBusy,
+                onOpenStage = { stage ->
+                    selectStudyMode(
+                        selected = studyModeFor(stage),
+                        onModeSelected = { mode = it },
+                        onPracticeReset = {
+                            queue = StudyLearningEngine.allCardsInterleaved(allSets, System.currentTimeMillis())
+                            questionIndex = 0
+                            answer = ""
+                            answerRevealed = false
+                            correct = 0
+                            completed = 0
+                            practiceSeconds = 15 * 60
+                            practiceTimerRunning = false
+                            practiceTimerDeadlineElapsedRealtime = 0L
+                            practiceStarted = false
                         }
-                    }
+                    )
+                },
+                onCompleteStep = { completedPathSteps = StudyPathEngine.completeStep(completedPathSteps) },
+                onRestart = { completedPathSteps = 0 }
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudyMode.values().forEach { item ->
+                    FilterChip(
+                        modifier = Modifier.fillMaxWidth(),
+                        selected = mode == item,
+                        onClick = {
+                            selectStudyMode(
+                                selected = item,
+                                onModeSelected = { mode = it },
+                                onPracticeReset = {
+                                    queue = StudyLearningEngine.allCardsInterleaved(
+                                        allSets,
+                                        System.currentTimeMillis()
+                                    )
+                                    questionIndex = 0
+                                    answer = ""
+                                    answerRevealed = false
+                                    correct = 0
+                                    completed = 0
+                                    practiceSeconds = 15 * 60
+                                    practiceTimerRunning = false
+                                    practiceTimerDeadlineElapsedRealtime = 0L
+                                    practiceStarted = false
+                                }
+                            )
+                        },
+                        label = { Text(item.title) },
+                        enabled = !isBusy
+                    )
                 }
             }
 
@@ -792,31 +807,80 @@ internal fun StudyLearningWorkspace(
                                 title = if (breakMode) "Take a deliberate break" else "Protect your focus",
                                 description = "Choose a block, start when ready, and pause whenever you need."
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "FOCUS BLOCK",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
                                     Triple("25 min", 25 * 60, false),
                                     Triple("45 min", 45 * 60, false),
                                     Triple("5 min break", 5 * 60, true),
                                     Triple("15 min break", 15 * 60, true)
-                                ).forEach { option ->
-                                    FilterChip(
-                                        selected = focusLength == option.second && breakMode == option.third,
-                                        onClick = {
-                                            timerDeadlineElapsedRealtime = 0L
-                                            breakMode = option.third
-                                            focusLength = option.second
-                                            secondsLeft = option.second
-                                        },
-                                        enabled = !timerRunning && !isBusy,
-                                        label = { Text(option.first) }
-                                    )
+                                ).chunked(2).forEach { optionRow ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                modifier = Modifier.weight(1f),
+                                                selected = focusLength == option.second && breakMode == option.third,
+                                                onClick = {
+                                                    timerDeadlineElapsedRealtime = 0L
+                                                    breakMode = option.third
+                                                    focusLength = option.second
+                                                    secondsLeft = option.second
+                                                },
+                                                enabled = !timerRunning && !isBusy,
+                                                label = { Text(option.first) }
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "BREAK",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple("5 min break", 5 * 60, true),
+                                        Triple("15 min break", 15 * 60, true)
+                                    ).forEach { option ->
+                                        FilterChip(
+                                            modifier = Modifier.weight(1f),
+                                            selected = focusLength == option.second && breakMode == option.third,
+                                            onClick = {
+                                                timerDeadlineElapsedRealtime = 0L
+                                                breakMode = option.third
+                                                focusLength = option.second
+                                                secondsLeft = option.second
+                                            },
+                                            enabled = !timerRunning && !isBusy,
+                                            label = { Text(option.first, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                        )
+                                    }
                                 }
                             }
-                            Card(colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 300.dp)
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    verticalArrangement = Arrangement.SpaceEvenly,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
                                     Text(
                                         "%02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                                         modifier = Modifier.semantics {
@@ -825,13 +889,18 @@ internal fun StudyLearningWorkspace(
                                         style = MaterialTheme.typography.displayMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text(if (breakMode) "Break session" else "Focus session",
-                                        style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (breakMode) "Break session" else "Focus session",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
                                     LinearProgressIndicator(
                                         progress = { if (focusLength == 0) 0f else secondsLeft.toFloat() / focusLength.toFloat() },
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Button(
                                             enabled = secondsLeft > 0 && !isBusy,
                                             onClick = {
@@ -886,37 +955,6 @@ internal fun StudyLearningWorkspace(
     }
 }
 
-@Composable
-private fun rememberStudyMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    var motionEnabled by remember(context) {
-        mutableStateOf(ValueAnimator.areAnimatorsEnabled())
-    }
-
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                motionEnabled = ValueAnimator.areAnimatorsEnabled()
-            }
-        }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer
-        )
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
-            false,
-            observer
-        )
-        motionEnabled = ValueAnimator.areAnimatorsEnabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-
-    return motionEnabled
-}
-
 private fun selectStudyMode(
     selected: StudyMode,
     onModeSelected: (StudyMode) -> Unit,
@@ -964,4 +1002,129 @@ private fun StudyEmptyState(title: String, description: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun GuidedStudyPathCard(
+    completedSteps: Int,
+    isBusy: Boolean,
+    onOpenStage: (StudyPathStage) -> Unit,
+    onCompleteStep: () -> Unit,
+    onRestart: () -> Unit
+) {
+    val stages = StudyPathStage.values()
+    val pathComplete = completedSteps == StudyPathEngine.totalSteps
+    val currentStage = stages.getOrNull(completedSteps)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("GUIDED STUDY PATH", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                Text("One session. Six steps.", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Move from preparation to retrieval, practice and long-term retention. You control when each step is complete.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    if (pathComplete) "ALL STEPS COMPLETE" else "STEP ${completedSteps + 1} OF ${stages.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("${completedSteps}/${stages.size} completed",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LinearProgressIndicator(
+                progress = StudyPathEngine.progressFraction(completedSteps),
+                modifier = Modifier.fillMaxWidth()
+            )
+            stages.forEachIndexed { index, stage ->
+                val isDone = index < completedSteps
+                val isCurrent = index == completedSteps && !pathComplete
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = when {
+                        isCurrent -> MaterialTheme.colorScheme.primaryContainer
+                        isDone -> MaterialTheme.colorScheme.surfaceContainerLow
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            if (isDone) "✓" else "%02d".format(index + 1),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isDone || isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stage.title, style = MaterialTheme.typography.labelLarge)
+                            Text(stage.summary, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(when {
+                            isDone -> "DONE"
+                            isCurrent -> "NOW"
+                            else -> "NEXT"
+                        }, style = MaterialTheme.typography.labelSmall,
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (pathComplete) {
+                StudyEmptyState(
+                    title = "Learning cycle complete",
+                    description = "You have worked through every stage. Return to Due Review when your next Leitner cards become due."
+                )
+                OutlinedButton(onClick = onRestart, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
+                    Text("Start another study cycle")
+                }
+            } else if (currentStage != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(currentStage.title, style = MaterialTheme.typography.titleMedium)
+                    Text(currentStage.instruction, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { onOpenStage(currentStage) }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(currentStage.actionLabel)
+                    }
+                    Button(onClick = onCompleteStep, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text("I've completed this step")
+                    }
+                }
+            }
+            Text(
+                "Progress is kept for this open study session. It resets when you leave this study set.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun studyModeFor(stage: StudyPathStage): StudyMode = when (stage) {
+    StudyPathStage.PREPARE -> StudyMode.MAP
+    StudyPathStage.LEARN -> StudyMode.FOCUS
+    StudyPathStage.RECALL -> StudyMode.RECALL
+    StudyPathStage.PRACTICE -> StudyMode.PRACTICE
+    StudyPathStage.REFLECT -> StudyMode.FEYNMAN
+    StudyPathStage.RETAIN -> StudyMode.REVIEW
 }

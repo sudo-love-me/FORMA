@@ -1,8 +1,10 @@
 package org.forma.app
 
 import android.content.Context
+import androidx.compose.animation.togetherWith
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,9 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,10 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -68,6 +76,15 @@ internal data class StudySet(
     val feynmanExplanation: String = "",
     val conceptMap: String = ""
 )
+
+internal data class StudyFlashcardDraft(
+    val ownerStudySetId: String? = null,
+    val question: String = "",
+    val answer: String = ""
+) {
+    fun forStudySet(studySetId: String?): StudyFlashcardDraft =
+        if (ownerStudySetId == studySetId) this else StudyFlashcardDraft(ownerStudySetId = studySetId)
+}
 
 internal object StudySetValidator {
     const val MAX_SETS = 50
@@ -264,6 +281,7 @@ internal object StudySetStore {
 
 @Composable
 internal fun StudyStudioScreen(onClose: () -> Unit) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sets by remember { mutableStateOf(emptyList<StudySet>()) }
@@ -275,8 +293,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var newSetTitle by remember { mutableStateOf("") }
     var notesDraft by remember { mutableStateOf("") }
-    var questionDraft by remember { mutableStateOf("") }
-    var answerDraft by remember { mutableStateOf("") }
+    var flashcardDraft by remember { mutableStateOf(StudyFlashcardDraft()) }
     var reviewIndex by remember { mutableStateOf(0) }
     var answerVisible by remember { mutableStateOf(false) }
     var showDeleteSetConfirmation by remember { mutableStateOf(false) }
@@ -343,6 +360,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     showDeleteSetConfirmation = false
                     persist(sets.filterNot { it.id == selectedSet.id }, "Study set removed from the library.") {
                         selectedSetId = null
+                        flashcardDraft = flashcardDraft.forStudySet(null)
                         notesDraft = ""
                     }
                 }) { Text("Delete") }
@@ -359,11 +377,27 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Study Studio", style = MaterialTheme.typography.headlineMedium)
-                    Text("Create and review your own study material offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "Study Studio",
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Create and review your own study material offline.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                OutlinedButton(onClick = onClose, enabled = !isBusy) { Text("Close") }
+                OutlinedButton(
+                    onClick = onClose,
+                    enabled = !isBusy,
+                    modifier = Modifier.semantics { contentDescription = "Back from Study Studio" }
+                ) { Text("← Back") }
             }
             Text(
                 "Manual study sets and flashcards only. No AI generation, account, upload or network processing.",
@@ -381,10 +415,30 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 OutlinedButton(onClick = { loadStudyLibrary() }, enabled = !isLoading) {
                     Text("Try secure storage again")
                 }
-            } else if (selectedSet == null) {
+            } else {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedSet?.id,
+                    // Study-set library and detail content can have very different heights.
+                    // Keep this switch atomic: overlapping outgoing/incoming content caused
+                    // visible text and input-field collisions on compact devices.
+                    transitionSpec = {
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
+                    },
+                    label = "study-set-library-detail",
+                    contentAlignment = Alignment.TopStart
+                ) { targetSetId ->
+                    val displayedSet = sets.firstOrNull { it.id == targetSetId }
+                    if (displayedSet == null) {
+                        GuidedStudyPathOverview(hasStudySets = sets.isNotEmpty())
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("LEARNING WORKSPACE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "LEARNING WORKSPACE",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text("Six ways to study", style = MaterialTheme.typography.titleLarge)
                         Text("Build a study set, then use evidence-based practice methods to strengthen recall and understanding.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val learningMethods = listOf(
@@ -395,15 +449,27 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                             "05  CONCEPT MAP" to "Make relationships between ideas visible.",
                             "06  FOCUS TIMER" to "Structure focused work and restorative breaks."
                         )
-                        learningMethods.chunked(2).forEach { methodRow ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                methodRow.forEach { (title, description) ->
-                                    Surface(Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
-                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
+                        learningMethods.forEach { (title, description) ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -417,7 +483,16 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("New study set name") },
-                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") }
+                    supportingText = { Text("Up to ${StudySetValidator.MAX_TITLE_CHARS} characters") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    )
                 )
                 Button(
                     enabled = !isBusy && newSetTitle.trim().isNotEmpty() && sets.size < StudySetValidator.MAX_SETS,
@@ -426,6 +501,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         persist(sets + set, "Study set created and encrypted.") {
                             newSetTitle = ""
                             selectedSetId = set.id
+                            flashcardDraft = flashcardDraft.forStudySet(set.id)
                             notesDraft = ""
                             reviewIndex = 0
                         }
@@ -437,6 +513,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     sets.forEach { set ->
                         Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                             selectedSetId = set.id
+                            flashcardDraft = flashcardDraft.forStudySet(set.id)
                             notesDraft = set.notes
                             reviewIndex = 0
                             answerVisible = false
@@ -449,12 +526,41 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         }
                     }
                 }
-            } else {
+                    } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(enabled = !isBusy, onClick = { selectedSetId = null; status = null }) { Text("All study sets") }
+                    TextButton(enabled = !isBusy, onClick = {
+                        selectedSetId = null
+                        flashcardDraft = flashcardDraft.forStudySet(null)
+                        status = null
+                    }) { Text("All study sets") }
                     TextButton(enabled = !isBusy, onClick = { showDeleteSetConfirmation = true }) { Text("Delete set") }
                 }
-                Text(selectedSet.title, style = MaterialTheme.typography.titleLarge)
+                androidx.compose.animation.AnimatedContent(
+                    targetState = displayedSet.title,
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) togetherWith androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                            )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        }
+                    },
+                    label = "study-set-detail-title"
+                ) { title ->
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                }
+                if (storageAvailable) {
+                    StudyLearningWorkspace(
+                        selectedSet = displayedSet,
+                        allSets = sets,
+                        isBusy = isBusy,
+                        onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
+                    )
+                }
                 Text("Study notes", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = notesDraft,
@@ -466,51 +572,83 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                     supportingText = { Text("${notesDraft.length}/${StudySetValidator.MAX_NOTES_CHARS}") }
                 )
                 Button(
-                    enabled = !isBusy && notesDraft != selectedSet.notes,
+                    enabled = !isBusy && notesDraft != displayedSet.notes,
                     onClick = {
-                        persist(sets.map { if (it.id == selectedSet.id) it.copy(notes = notesDraft) else it }, "Study notes saved.")
+                        persist(sets.map { if (it.id == displayedSet.id) it.copy(notes = notesDraft) else it }, "Study notes saved.")
                     }
                 ) { Text("Save notes") }
                 Spacer(Modifier.height(4.dp))
                 Text("Add a flashcard", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
-                    value = questionDraft,
-                    onValueChange = { questionDraft = it.take(StudySetValidator.MAX_PROMPT_CHARS) },
+                    value = flashcardDraft.question,
+                    onValueChange = {
+                        flashcardDraft = flashcardDraft.copy(
+                            question = it.take(StudySetValidator.MAX_PROMPT_CHARS)
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Question or prompt") }
                 )
                 OutlinedTextField(
-                    value = answerDraft,
-                    onValueChange = { answerDraft = it.take(StudySetValidator.MAX_ANSWER_CHARS) },
+                    value = flashcardDraft.answer,
+                    onValueChange = {
+                        flashcardDraft = flashcardDraft.copy(
+                            answer = it.take(StudySetValidator.MAX_ANSWER_CHARS)
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     maxLines = 5,
                     label = { Text("Answer") }
                 )
                 Button(
-                    enabled = !isBusy && questionDraft.trim().isNotEmpty() && answerDraft.trim().isNotEmpty() &&
-                        selectedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
+                    enabled = !isBusy && flashcardDraft.question.trim().isNotEmpty() &&
+                        flashcardDraft.answer.trim().isNotEmpty() &&
+                        displayedSet.flashcards.size < StudySetValidator.MAX_CARDS_PER_SET,
                     onClick = {
-                        val card = StudyFlashcard(UUID.randomUUID().toString(), questionDraft.trim(), answerDraft.trim())
-                        val updated = sets.map { if (it.id == selectedSet.id) it.copy(flashcards = it.flashcards + card) else it }
+                        val card = StudyFlashcard(
+                            UUID.randomUUID().toString(),
+                            flashcardDraft.question.trim(),
+                            flashcardDraft.answer.trim()
+                        )
+                        val updated = sets.map { if (it.id == displayedSet.id) it.copy(flashcards = it.flashcards + card) else it }
                         persist(updated, "Flashcard saved and encrypted.") {
-                            questionDraft = ""
-                            answerDraft = ""
-                            reviewIndex = selectedSet.flashcards.size
+                            flashcardDraft = StudyFlashcardDraft(displayedSet.id)
+                            reviewIndex = displayedSet.flashcards.size
                             answerVisible = false
                         }
                     }
                 ) { Text("Add flashcard") }
-                if (selectedSet.flashcards.isNotEmpty()) {
+                if (displayedSet.flashcards.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     Text("Flashcard review", style = MaterialTheme.typography.titleMedium)
-                    val safeIndex = reviewIndex.coerceIn(0, selectedSet.flashcards.lastIndex)
-                    val card = selectedSet.flashcards[safeIndex]
+                    val safeIndex = reviewIndex.coerceIn(0, displayedSet.flashcards.lastIndex)
+                    val card = displayedSet.flashcards[safeIndex]
                     Card(Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) { answerVisible = !answerVisible }) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("CARD ${safeIndex + 1} OF ${selectedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
-                            Text(if (answerVisible) card.answer else card.prompt, style = MaterialTheme.typography.titleLarge)
+                            Text("CARD ${safeIndex + 1} OF ${displayedSet.flashcards.size}", style = MaterialTheme.typography.labelMedium)
+                            androidx.compose.animation.AnimatedContent(
+                                targetState = answerVisible,
+                                transitionSpec = {
+                                    if (motionEnabled) {
+                                        androidx.compose.animation.fadeIn(
+                                            androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                                        ) togetherWith androidx.compose.animation.fadeOut(
+                                            androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                        )
+                                    } else {
+                                        androidx.compose.animation.EnterTransition.None togetherWith
+                                            androidx.compose.animation.ExitTransition.None
+                                    }
+                                },
+                                label = "flashcard-answer-reveal"
+                            ) { revealed ->
+                                Text(
+                                    if (revealed) card.answer else card.prompt,
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
                             Text(
                                 if (answerVisible) "Answer — tap to show the question" else "Question — tap to reveal the answer",
                                 style = MaterialTheme.typography.bodySmall,
@@ -526,12 +664,12 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                         Button(onClick = { answerVisible = !answerVisible }) {
                             Text(if (answerVisible) "Show question" else "Reveal answer")
                         }
-                        OutlinedButton(enabled = safeIndex < selectedSet.flashcards.lastIndex, onClick = {
+                        OutlinedButton(enabled = safeIndex < displayedSet.flashcards.lastIndex, onClick = {
                             reviewIndex = safeIndex + 1
                             answerVisible = false
                         }) { Text("Next") }
                     }
-                    selectedSet.flashcards.forEachIndexed { index, item ->
+                    displayedSet.flashcards.forEachIndexed { index, item ->
                         Row(
                             Modifier.fillMaxWidth().clickable(enabled = !isBusy, role = Role.Button) {
                                 reviewIndex = index
@@ -542,7 +680,7 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                             Text("${index + 1}. ${item.prompt}", modifier = Modifier.weight(1f), maxLines = 2)
                             TextButton(enabled = !isBusy, onClick = {
                                 val updated = sets.map { set ->
-                                    if (set.id == selectedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
+                                    if (set.id == displayedSet.id) set.copy(flashcards = set.flashcards.filterNot { it.id == item.id })
                                     else set
                                 }
                                 persist(updated, "Flashcard removed.") {
@@ -555,14 +693,8 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
                 } else {
                     Text("Add your first question and answer to begin reviewing flashcards.")
                 }
-            }
-            if (selectedSet != null && storageAvailable) {
-                StudyLearningWorkspace(
-                    selectedSet = selectedSet,
-                    allSets = sets,
-                    isBusy = isBusy,
-                    onPersist = { updated, message, afterSave -> persist(updated, message, afterSave) }
-                )
+                    }
+                }
             }
             if (storageAvailable) {
                 errorMessage?.let {
@@ -590,3 +722,77 @@ internal fun StudyStudioScreen(onClose: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun GuidedStudyPathOverview(hasStudySets: Boolean) {
+    val stages = StudyPathStage.values()
+
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription =
+                "Guided study path. Six stages: prepare, learn, recall, practise, reflect and retain. " +
+                    if (hasStudySets) "Choose a study set below to begin." else "Create a study set below to begin."
+        },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "GUIDED STUDY PATH",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    "A clear route to lasting recall",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    "Follow six connected stages built around active recall, deliberate practice and spaced repetition.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            stages.forEach { stage ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            stage.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            stage.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Text(
+                if (hasStudySets) {
+                    "Choose a study set below to open its interactive path and track this session."
+                } else {
+                    "Create your first study set below to begin. Your study material stays encrypted on this device."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+

@@ -1,6 +1,7 @@
 package org.forma.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ private data class FormaSlide(val title: String, val body: String)
 
 @Composable
 fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
     val draftScope = rememberCoroutineScope()
     var recoveredSlides by remember { mutableStateOf<List<FormaSlide>?>(null) }
@@ -194,8 +196,16 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
     } else if (!hasStartedPresentation) {
         androidx.compose.animation.AnimatedVisibility(
             visible = true,
-            enter = androidx.compose.animation.fadeIn() +
-                androidx.compose.animation.scaleIn(initialScale = 0.98f)
+            enter = if (motionEnabled) {
+                androidx.compose.animation.fadeIn(
+                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                ) + androidx.compose.animation.scaleIn(
+                    initialScale = 0.98f,
+                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                )
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            }
         ) {
             Column(
                 modifier = Modifier
@@ -393,12 +403,45 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            FormaSlidePreview(
-                title = current.title,
-                body = current.body,
-                index = selectedIndex,
-                count = slides.size
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = selectedIndex,
+                transitionSpec = {
+                    if (motionEnabled) {
+                        val movingForward = targetState > initialState
+                        val enter = androidx.compose.animation.fadeIn(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.SHORT_DURATION_MS
+                            )
+                        ) + androidx.compose.animation.slideInHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.SHORT_DURATION_MS
+                            )
+                        ) { width -> if (movingForward) width / 8 else -width / 8 }
+                        val exit = androidx.compose.animation.fadeOut(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.MICRO_DURATION_MS
+                            )
+                        ) + androidx.compose.animation.slideOutHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(
+                                FormaMotionPolicy.MICRO_DURATION_MS
+                            )
+                        ) { width -> if (movingForward) -width / 8 else width / 8 }
+                        enter togetherWith exit
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith
+                            androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                label = "slides-selected-preview"
+            ) { previewIndex ->
+                val previewSlide = slides.getOrNull(previewIndex) ?: current
+                FormaSlidePreview(
+                    title = previewSlide.title,
+                    body = previewSlide.body,
+                    index = previewIndex.coerceIn(0, slides.lastIndex),
+                    count = slides.size
+                )
+            }
             draftActionError?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error)
             }
@@ -413,11 +456,31 @@ fun PresentationEditorScreen(onClose: () -> Unit, onSave: (String) -> Unit) {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text("Edit slide", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${selectedIndex + 1} / ${slides.size}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedIndex to slides.size,
+                    transitionSpec = {
+                        if (motionEnabled) {
+                            androidx.compose.animation.fadeIn(
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) + androidx.compose.animation.slideInVertically(
+                                animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.SHORT_DURATION_MS)
+                            ) { it / 6 } togetherWith
+                                androidx.compose.animation.fadeOut(
+                                    animationSpec = androidx.compose.animation.core.tween(FormaMotionPolicy.MICRO_DURATION_MS)
+                                )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        }
+                    },
+                    label = "slides-selection-counter"
+                ) { (index, count) ->
+                    Text(
+                        "${index + 1} / $count",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             OutlinedTextField(
                 value = current.title,

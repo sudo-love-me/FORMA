@@ -9,11 +9,21 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyInfo
 import android.util.Base64
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -26,6 +36,32 @@ data class RecentDocument(
     fun hasPersistedReadAccess(persistedReadUris: Set<String>): Boolean =
         uri.isNotBlank() && uri in persistedReadUris
 }
+
+internal data class RecentDocumentImportResult(
+    val documents: List<RecentDocument>,
+    val importedCount: Int,
+    val failedCount: Int
+)
+
+internal fun documentImportStatusMessage(importedCount: Int, failedCount: Int): String? {
+    require(importedCount >= 0 && failedCount >= 0) {
+        "Document import counts cannot be negative."
+    }
+    return when {
+        importedCount == 0 && failedCount == 0 -> null
+        importedCount > 0 && failedCount == 0 -> null
+        importedCount > 0 ->
+            "$importedCount file(s) added. $failedCount could not be added. Check file access and secure storage, then retry."
+        else ->
+            "No files were added. Check the selected file access and secure storage, then try again."
+    }
+}
+
+internal fun shouldReleaseNewlyAcquiredDocumentGrant(
+    newlyAcquired: Boolean,
+    recentReference: Boolean?,
+    collectionReference: Boolean?
+): Boolean = newlyAcquired && recentReference == false && collectionReference == false
 
 /**
  * Encrypts document identifiers and names with an AES-256-GCM key held by Android Keystore.
@@ -40,6 +76,9 @@ internal object RecentDocumentCrypto {
     private const val maximumPlaintextBytes = 12 * 1024 * 1024
     private const val maximumEncodedPayloadCharacters = 16_800_000
     private const val authenticationTagBytes = tagLengthBits / 8
+    private const val streamPayloadVersion = 1
+    private const val streamHeaderBytes = 1 + ivLengthBytes
+    private const val HARDWARE_BACKED_UNAVAILABLE_MESSAGE = "Hardware-backed secure storage is unavailable."
     private val lock = Any()
 
     fun encrypt(plainText: String, purpose: String): String = synchronized(lock) {
@@ -86,6 +125,202 @@ internal object RecentDocumentCrypto {
         String(plaintext, Charsets.UTF_8)
     }
 
+    /**
+     * Creates an authenticated-encryption stream for sensitive temporary files.
+     * The file header contains only a format version and the random GCM IV.
+     * Callers must bound plaintext writes and close the stream to persist the GCM tag.
+     */
+    internal fun createEncryptedOutputStream(file: File, purpose: String): OutputStream =
+        synchronized(lock) {
+            require(purpose.isNotBlank()) { "Encrypted file purpose is required." }
+            val output = FileOutputStream(file, false)
+            try {
+                val cipher = Cipher.getInstance(transformation)
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+                cipher.updateAAD(aad(purpose))
+                val iv = cipher.iv
+                if (iv.size != ivLengthBytes) {
+                    throw GeneralSecurityException("The secure file encryption IV has an unsupported size.")
+                }
+                output.write(streamPayloadVersion)
+                output.write(iv)
+                CipherOutputStream(output, cipher)
+            } catch (failure: Exception) {
+                try {
+                    output.close()
+                } catch (closeFailure: Exception) {
+                    failure.addSuppressed(closeFailure)
+                }
+                if (file.exists() && !file.delete()) {
+                    failure.addSuppressed(IOException("Could not remove an incomplete encrypted file."))
+                }
+                throw failure
+            }
+        }
+
+    /**
+     * Opens a bounded authenticated-encryption stream. Consumers must read to EOF before
+     * trusting decoded content; GCM verifies its authentication tag only at stream completion.
+     */
+    internal fun openDecryptedInputStream(
+        file: File,
+        purpose: String,
+        maximumPlaintextBytes: Long
+    ): InputStream {
+        require(purpose.isNotBlank()) { "Encrypted file purpose is required." }
+        require(maximumPlaintextBytes > 0L) { "Encrypted file size limit must be positive." }
+        if (maximumPlaintextBytes > Long.MAX_VALUE - streamHeaderBytes - authenticationTagBytes) {
+            throw GeneralSecurityException("The encrypted file size limit is invalid.")
+        }
+        val minimumFileBytes = streamHeaderBytes.toLong() + authenticationTagBytes + 1L
+        val maximumFileBytes = streamHeaderBytes.toLong() + maximumPlaintextBytes + authenticationTagBytes
+        if (!file.isFile || file.length() !in minimumFileBytes..maximumFileBytes) {
+            throw GeneralSecurityException("The encrypted temporary file is missing, empty, or outside its size limit.")
+        }
+
+        val input = FileInputStream(file)
+        try {
+            val dataInput = DataInputStream(input)
+            val version = dataInput.readUnsignedByte()
+            if (version != streamPayloadVersion) {
+                throw GeneralSecurityException("The encrypted temporary file has an unsupported format.")
+            }
+            val iv = ByteArray(ivLengthBytes)
+            dataInput.readFully(iv)
+            val cipher = synchronized(lock) {
+                Cipher.getInstance(transformation).apply {
+                    init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
+                    updateAAD(aad(purpose))
+                }
+            }
+            return BoundedInputStream(CipherInputStream(input, cipher), maximumPlaintextBytes)
+        } catch (failure: Exception) {
+            try {
+                input.close()
+            } catch (closeFailure: Exception) {
+                failure.addSuppressed(closeFailure)
+            }
+            throw failure
+        }
+    }
+
+    private class BoundedInputStream(
+        input: InputStream,
+        private val maximumBytes: Long
+    ) : FilterInputStream(input) {
+        private var bytesRead = 0L
+
+        override fun read(): Int {
+            if (bytesRead >= maximumBytes) {
+                val extra = super.read()
+                if (extra < 0) return -1
+                throw IOException("The decrypted temporary file exceeds its size limit.")
+            }
+            val value = super.read()
+            if (value >= 0) bytesRead++
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (offset < 0 || length < 0 || offset > buffer.size || length > buffer.size - offset) {
+                throw IndexOutOfBoundsException("Invalid input buffer range.")
+            }
+            if (length == 0) return 0
+            val remaining = maximumBytes - bytesRead
+            if (remaining <= 0L) {
+                val extra = super.read()
+                if (extra < 0) return -1
+                throw IOException("The decrypted temporary file exceeds its size limit.")
+            }
+            val boundedLength = minOf(length.toLong(), remaining).toInt()
+            val count = super.read(buffer, offset, boundedLength)
+            if (count > 0) bytesRead += count.toLong()
+            return count
+        }
+
+        override fun skip(byteCount: Long): Long {
+            if (byteCount <= 0L) return 0L
+            val buffer = ByteArray(8 * 1024)
+            var skipped = 0L
+            while (skipped < byteCount) {
+                val requested = minOf(buffer.size.toLong(), byteCount - skipped).toInt()
+                val count = read(buffer, 0, requested)
+                if (count < 0) break
+                if (count == 0) continue
+                skipped += count.toLong()
+            }
+            return skipped
+        }
+    }
+
+    /** Reads the complete stream so AES-GCM authentication is verified before accepting the file. */
+    internal fun verifyEncryptedFile(file: File, purpose: String, maximumPlaintextBytes: Long): Long {
+        var totalBytes = 0L
+        openDecryptedInputStream(file, purpose, maximumPlaintextBytes).use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                totalBytes += count
+                if (totalBytes > maximumPlaintextBytes) {
+                    throw GeneralSecurityException("The decrypted temporary file exceeds its size limit.")
+                }
+            }
+        }
+        if (totalBytes == 0L) {
+            throw GeneralSecurityException("The encrypted temporary file contains no content.")
+        }
+        return totalBytes
+    }
+
+    /**
+     * Reports whether this device can use the app's required hardware-backed key.
+     * Does not provide or permit a software-key fallback.
+     */
+    internal const val HARDWARE_BACKED_PROBE_KEY_ALIAS = "forma_hardware_capability_probe_v1"
+
+    /**
+     * Checks hardware-backed key support using a dedicated temporary alias.
+     * The production app-data key is never created or modified by this probe.
+     */
+    internal fun isHardwareBackedKeyAvailable(): Boolean = synchronized(lock) {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        try {
+            if (keyStore.containsAlias(HARDWARE_BACKED_PROBE_KEY_ALIAS)) {
+                keyStore.deleteEntry(HARDWARE_BACKED_PROBE_KEY_ALIAS)
+            }
+
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES,
+                "AndroidKeyStore"
+            )
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    HARDWARE_BACKED_PROBE_KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setKeySize(256)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
+            )
+            requireHardwareBacked(generator.generateKey())
+            true
+        } catch (failure: GeneralSecurityException) {
+            if (failure.message == HARDWARE_BACKED_UNAVAILABLE_MESSAGE) {
+                false
+            } else {
+                throw failure
+            }
+        } finally {
+            if (keyStore.containsAlias(HARDWARE_BACKED_PROBE_KEY_ALIAS)) {
+                keyStore.deleteEntry(HARDWARE_BACKED_PROBE_KEY_ALIAS)
+            }
+        }
+    }
+
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { existingKey ->
@@ -113,7 +348,7 @@ internal object RecentDocumentCrypto {
         val keyInfo = factory.getKeySpec(secretKey, KeyInfo::class.java) as? KeyInfo
             ?: throw GeneralSecurityException("Keystore hardware security metadata is unavailable.")
         if (!keyInfo.isInsideSecureHardware) {
-            throw GeneralSecurityException("Hardware-backed secure storage is unavailable.")
+            throw GeneralSecurityException(HARDWARE_BACKED_UNAVAILABLE_MESSAGE)
         }
     }
 
@@ -143,15 +378,15 @@ object RecentDocumentStore {
             return try {
                 val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
                 if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-                    prefs.edit().remove(legacyStarredKey).commit()
                     return emptySet()
                 }
                 val decoded = decodeStringSet(serialized)
+                // A valid authenticated value is authoritative; only then retire old metadata.
                 prefs.edit().remove(legacyStarredKey).commit()
                 decoded
             } catch (_: Exception) {
-                // Fail closed and discard any legacy plaintext remnants.
-                prefs.edit().remove(legacyStarredKey).commit()
+                // Keep encrypted and legacy records for recovery/diagnosis. Never use plaintext
+                // as a fallback when authenticated decryption or parsing fails.
                 emptySet()
             }
         }
@@ -159,20 +394,21 @@ object RecentDocumentStore {
         val legacy = prefs.getStringSet(legacyStarredKey, null) ?: return emptySet()
         val sanitized = legacy.asSequence().filter(::isValidDocumentUri).take(maximumStarredDocuments).toSet()
         val serialized = encodeStringSet(sanitized)
-        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-            prefs.edit().remove(legacyStarredKey).commit()
-            return emptySet()
-        }
+        if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptySet()
         return try {
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
-            val committed = prefs.edit()
-                .putString(encryptedStarredKey, ciphertext)
-                .remove(legacyStarredKey)
-                .commit()
-            if (committed) sanitized else emptySet()
+            val committed = prefs.edit().putString(encryptedStarredKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedStarredKey, null)
+                    ?: throw IllegalStateException("Encrypted starred metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedStarredKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyStarredKey).commit()
+            }
+            if (readBackVerified) sanitized else emptySet()
         } catch (_: Exception) {
-            // Starred entries are reconstructible; remove legacy plaintext if secure migration fails.
-            prefs.edit().remove(legacyStarredKey).commit()
+            // Keep the only legacy source if encryption or persistence fails.
             emptySet()
         }
     }
@@ -220,9 +456,39 @@ object RecentDocumentStore {
         }
     }
 
+    /**
+     * Reads encrypted references once for a bounded import batch, without filtering by current
+     * SAF permission. A null result means metadata is unreadable and must not be overwritten.
+     */
+    internal fun loadReferenceSnapshot(context: Context): Set<String>? {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey) || prefs.contains(legacyStarredKey)) return null
+        return try {
+            val references = LinkedHashSet<String>()
+            prefs.getString(encryptedDocumentsKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+                if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return null
+                val array = JSONArray(serialized)
+                if (array.length() > maximumRecentDocuments) return null
+                for (index in 0 until array.length()) {
+                    val uri = array.optJSONObject(index)?.optString("uri").orEmpty()
+                    if (isValidDocumentUri(uri)) references.add(uri)
+                }
+            }
+            prefs.getString(encryptedStarredKey, null)?.let { encrypted ->
+                val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+                references.addAll(decodeStringSet(serialized))
+            }
+            references
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun setStarred(context: Context, uri: String, starred: Boolean): Set<String> {
         if (!isValidDocumentUri(uri)) return loadStarred(context)
         val current = loadStarred(context)
+        if (!canReplaceStarredMetadata(context)) return current
         if (starred && uri !in current && current.size >= maximumStarredDocuments) return current
         val updated = current.toMutableSet().apply {
             if (starred) add(uri) else remove(uri)
@@ -231,14 +497,17 @@ object RecentDocumentStore {
         if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return current
         return try {
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedStarredKey)
-            if (preferences(context).edit()
-                .putString(encryptedStarredKey, ciphertext)
-                .remove(legacyStarredKey)
-                .commit()) {
-                updated
-            } else {
-                loadStarred(context)
+            val prefs = preferences(context)
+            val committed = prefs.edit().putString(encryptedStarredKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedStarredKey, null)
+                    ?: throw IllegalStateException("Encrypted starred metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedStarredKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyStarredKey).commit()
             }
+            if (readBackVerified) updated else loadStarred(context)
         } catch (_: Exception) {
             loadStarred(context)
         }
@@ -250,33 +519,30 @@ object RecentDocumentStore {
         val serialized = if (encrypted != null) {
             try {
                 val decoded = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
-                prefs.edit().remove(legacyDocumentsKey).commit()
                 if (decoded.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
                 decoded
             } catch (_: Exception) {
-                // Authentication or key failure must not cause plaintext fallback.
-                prefs.edit().remove(legacyDocumentsKey).commit()
+                // Authentication or key failure must not cause plaintext fallback. Preserve both
+                // records so a transient Keystore problem cannot destroy the recovery source.
                 return emptyList()
             }
         } else {
             val legacy = prefs.getString(legacyDocumentsKey, null) ?: return emptyList()
-            if (legacy.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) {
-                prefs.edit().remove(legacyDocumentsKey).commit()
-                return emptyList()
-            }
+            if (legacy.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
             try {
                 val ciphertext = RecentDocumentCrypto.encrypt(legacy, encryptedDocumentsKey)
-                if (!prefs.edit()
-                        .putString(encryptedDocumentsKey, ciphertext)
-                        .remove(legacyDocumentsKey)
-                        .commit()
-                ) {
-                    return emptyList()
+                val committed = prefs.edit().putString(encryptedDocumentsKey, ciphertext).commit()
+                val readBackVerified = committed && runCatching {
+                    val stored = prefs.getString(encryptedDocumentsKey, null)
+                        ?: throw IllegalStateException("Encrypted recent metadata was not committed.")
+                    RecentDocumentCrypto.decrypt(stored, encryptedDocumentsKey) == legacy
+                }.getOrDefault(false)
+                if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                    prefs.edit().remove(legacyDocumentsKey).commit()
                 }
-                legacy
+                if (readBackVerified) legacy else return emptyList()
             } catch (_: Exception) {
-                // Recent entries are reconstructible; do not retain plaintext after failed migration.
-                prefs.edit().remove(legacyDocumentsKey).commit()
+                // Retain the only legacy record when secure migration fails.
                 return emptyList()
             }
         }
@@ -294,6 +560,8 @@ object RecentDocumentStore {
 
         return try {
             val array = JSONArray(serialized)
+            // Retire legacy metadata only after authenticated decryption and JSON parsing succeed.
+            prefs.edit().remove(legacyDocumentsKey).commit()
             val validDocuments = buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
@@ -309,8 +577,8 @@ object RecentDocumentStore {
             if (validDocuments.size != array.length()) save(context, validDocuments)
             validDocuments
         } catch (_: Exception) {
-            // Remove authenticated but malformed application data; never return partial parsing.
-            prefs.edit().remove(encryptedDocumentsKey).commit()
+            // Preserve authenticated bytes on parse failure for forward-compatible recovery.
+            // Never return partially parsed metadata or fall back to unauthenticated plaintext.
             emptyList()
         }
     }
@@ -390,25 +658,120 @@ object RecentDocumentStore {
         }
     }
 
-    fun remember(context: Context, uri: Uri): List<RecentDocument> {
-        val uriValue = uri.toString()
-        if (!isValidDocumentUri(uriValue)) return load(context)
+    /**
+     * Registers selected SAF document URIs as library references. Library import passes a
+     * verified user-selected destination copy here; the original source is never moved or
+     * modified. Grants are persisted before metadata is committed and rolled back only when
+     * the failed write leaves no known recent/starred/collection reference.
+     */
+    internal fun rememberSelected(
+        context: Context,
+        selectedUris: List<Uri>
+    ): RecentDocumentImportResult {
+        // Bound both the processed selection and deduplication set. The Android picker
+        // has already materialized its result list, but FORMA must not create another
+        // unbounded collection from provider-controlled selection counts.
+        val limitedSelection = selectedUris.take(maximumRecentDocuments)
+        val batch = limitedSelection.distinctBy { it.toString() }
+        var failedCount = selectedUris.size - limitedSelection.size
+        if (batch.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
 
+        // Migrate any legacy starred metadata before inspecting encrypted references.
+        loadStarred(context)
+        val currentDocuments = load(context)
+        val recentReferences = loadReferenceSnapshot(context)
+            ?: return RecentDocumentImportResult(currentDocuments, 0, failedCount + batch.size)
+        val importedDocuments = mutableListOf<RecentDocument>()
+        val newlyAcquiredGrants = mutableListOf<Pair<Uri, String>>()
+
+        for (uri in batch) {
+            val uriValue = uri.toString()
+            if (!isValidDocumentUri(uriValue)) {
+                failedCount++
+                continue
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    newlyAcquiredGrants.add(uri to uriValue)
+                } catch (_: SecurityException) {
+                    failedCount++
+                    continue
+                } catch (_: IllegalArgumentException) {
+                    failedCount++
+                    continue
+                } catch (failure: RuntimeException) {
+                    logFormaFileFailure("FormaFiles", "Persist selected document grant", failure)
+                    failedCount++
+                    continue
+                }
+            }
+
+            if (!hasReadAccess(context, uriValue)) {
+                newlyAcquiredGrants.removeAll { it.second == uriValue }
+                releaseNewlyAcquiredReadGrant(context, uri)
+                failedCount++
+                continue
+            }
+
+            importedDocuments.add(
+                RecentDocument(uriValue, queryDisplayName(context, uri))
+            )
+        }
+
+        if (importedDocuments.isEmpty()) {
+            return RecentDocumentImportResult(load(context), 0, failedCount)
+        }
+
+        val updated = (importedDocuments + currentDocuments.filterNot { existing ->
+            importedDocuments.any { it.uri == existing.uri }
+        }).distinctBy { it.uri }.take(maximumRecentDocuments)
+
+        if (save(context, updated)) {
+            return RecentDocumentImportResult(updated, importedDocuments.size, failedCount)
+        }
+
+        val collectionReferences = FormaCollectionStore.referencesToDocuments(
+            context,
+            newlyAcquiredGrants.mapTo(LinkedHashSet()) { it.second }
+        )
+        newlyAcquiredGrants.forEach { (uri, uriValue) ->
+            val collectionReference = collectionReferences?.contains(uriValue)
+            if (
+                shouldReleaseNewlyAcquiredDocumentGrant(
+                    newlyAcquired = true,
+                    recentReference = uriValue in recentReferences,
+                    collectionReference = collectionReference
+                )
+            ) {
+                releaseNewlyAcquiredReadGrant(context, uri)
+            }
+        }
+        return RecentDocumentImportResult(load(context), 0, failedCount + importedDocuments.size)
+    }
+
+    fun remember(context: Context, uri: Uri): List<RecentDocument> =
+        rememberSelected(context, listOf(uri)).documents
+
+    private fun releaseNewlyAcquiredReadGrant(context: Context, uri: Uri) {
         try {
-            context.contentResolver.takePersistableUriPermission(
+            context.contentResolver.releasePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
-            return load(context)
+            // Android or the provider may already have revoked the grant.
         } catch (_: IllegalArgumentException) {
-            return load(context)
+            // The provider may no longer recognize the URI.
+        } catch (failure: RuntimeException) {
+            logFormaFileFailure("FormaFiles", "Release unreferenced document grant", failure)
         }
-
-        val document = RecentDocument(uriValue, queryDisplayName(context, uri))
-        val updated = (listOf(document) + load(context).filterNot { it.uri == document.uri })
-            .take(maximumRecentDocuments)
-        return if (save(context, updated)) updated else load(context)
     }
 
     fun remove(context: Context, document: RecentDocument): List<RecentDocument> {
@@ -428,6 +791,8 @@ object RecentDocumentStore {
                 // The encrypted recent entry is removed even if the provider has revoked access.
             } catch (_: IllegalArgumentException) {
                 // The URI may no longer have a persisted grant.
+            } catch (failure: RuntimeException) {
+                logFormaFileFailure("FormaFiles", "Release removed document grant", failure)
             }
         }
         // Tree grants are released by the caller after recent and collection references are updated.
@@ -435,7 +800,7 @@ object RecentDocumentStore {
     }
 
     private fun save(context: Context, documents: List<RecentDocument>): Boolean {
-        if (documents.size > maximumRecentDocuments) return false
+        if (documents.size > maximumRecentDocuments || !canReplaceRecentMetadata(context)) return false
         return try {
             val array = JSONArray()
             documents.forEach { item ->
@@ -450,13 +815,50 @@ object RecentDocumentStore {
             val serialized = array.toString()
             if (serialized.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return false
             val ciphertext = RecentDocumentCrypto.encrypt(serialized, encryptedDocumentsKey)
-            preferences(context).edit()
-                .putString(encryptedDocumentsKey, ciphertext)
-                .remove(legacyDocumentsKey)
-                .commit()
+            val prefs = preferences(context)
+            val committed = prefs.edit().putString(encryptedDocumentsKey, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(encryptedDocumentsKey, null)
+                    ?: throw IllegalStateException("Encrypted recent metadata was not committed.")
+                RecentDocumentCrypto.decrypt(stored, encryptedDocumentsKey) == serialized
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+                prefs.edit().remove(legacyDocumentsKey).commit()
+            }
+            readBackVerified
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Refuse to replace metadata when an older source remains or an existing authenticated
+     * payload cannot be decrypted and parsed. A failed read must never turn a later add/star
+     * action into an overwrite of the only recoverable metadata.
+     */
+    private fun canReplaceStarredMetadata(context: Context): Boolean {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyStarredKey)) return false
+        val encrypted = prefs.getString(encryptedStarredKey, null) ?: return true
+        return runCatching {
+            val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedStarredKey)
+            require(serialized.toByteArray(Charsets.UTF_8).size <= maximumMetadataBytes)
+            decodeStringSet(serialized)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun canReplaceRecentMetadata(context: Context): Boolean {
+        val prefs = preferences(context)
+        if (prefs.contains(legacyDocumentsKey)) return false
+        val encrypted = prefs.getString(encryptedDocumentsKey, null) ?: return true
+        return runCatching {
+            val serialized = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
+            require(serialized.toByteArray(Charsets.UTF_8).size <= maximumMetadataBytes)
+            val array = JSONArray(serialized)
+            require(array.length() <= maximumRecentDocuments)
+            true
+        }.getOrDefault(false)
     }
 
     private fun encodeStringSet(values: Set<String>): String {

@@ -88,8 +88,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
-import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 
@@ -98,27 +96,28 @@ private const val IMAGE_PDF_MAX_SOURCE_BYTES = 30L * 1024L * 1024L
 private const val IMAGE_PDF_MAX_SOURCE_PIXELS = 100_000_000L
 private const val IMAGE_PDF_MAX_DECODE_PIXELS = 4_000_000L
 private const val IMAGE_PDF_MAX_TOTAL_SOURCE_PIXELS = 120_000_000L
-private const val IMAGE_PDF_MAX_OUTPUT_BYTES = 200L * 1024L * 1024L
+internal const val IMAGE_PDF_MAX_OUTPUT_BYTES = 200L * 1024L * 1024L
+internal const val IMAGE_PDF_CRYPTO_PURPOSE = "image-pdf-v1"
 
-private enum class ImagePdfPageSize(val label: String, val width: Int, val height: Int) {
+internal enum class ImagePdfPageSize(val label: String, val width: Int, val height: Int) {
     A4("A4", 595, 842),
     LETTER("Letter", 612, 792),
     LEGAL("Legal", 612, 1008)
 }
 
-private enum class ImagePdfOrientation(val label: String) {
+internal enum class ImagePdfOrientation(val label: String) {
     AUTO("Auto"), PORTRAIT("Portrait"), LANDSCAPE("Landscape")
 }
 
-private enum class ImagePdfMargins(val label: String, val points: Int) {
+internal enum class ImagePdfMargins(val label: String, val points: Int) {
     NORMAL("Normal", 28), NARROW("Narrow", 14), WIDE("Wide", 48), NONE("None", 0)
 }
 
-private enum class ImagePdfFit(val label: String) {
+internal enum class ImagePdfFit(val label: String) {
     FIT("Fit to page"), FILL("Fill page")
 }
 
-private data class ImagePdfItem(
+internal data class ImagePdfItem(
     val uri: Uri,
     val name: String,
     val thumbnail: Bitmap,
@@ -132,7 +131,10 @@ internal fun ImageToPdfScreen(
     onClose: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val motionEnabled = rememberFormaMotionEnabled()
     val context = LocalContext.current
+    val defaultOutputDirectory = LocalFormaDefaultOutputDirectory.current
+    val requestDefaultOutputDirectory = LocalFormaRequestDefaultOutputDirectory.current
     val scope = rememberCoroutineScope()
     val images = remember { mutableStateListOf<ImagePdfItem>() }
     var pendingPdf by remember { mutableStateOf<File?>(null) }
@@ -155,7 +157,7 @@ internal fun ImageToPdfScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
 
     val saveDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/pdf")
+        FormaCreateDocumentContract()
     ) { destination: Uri? ->
         val source = pendingPdf
         if (destination == null || source == null) {
@@ -167,14 +169,21 @@ internal fun ImageToPdfScreen(
                 var outputWritten = false
                 try {
                     withContext(Dispatchers.IO) {
+                        RecentDocumentCrypto.verifyEncryptedFile(
+                            source,
+                            IMAGE_PDF_CRYPTO_PURPOSE,
+                            IMAGE_PDF_MAX_OUTPUT_BYTES
+                        )
                         val output = context.contentResolver.openOutputStream(destination, "wt")
                             ?: error("The selected location could not be opened.")
                         output.use { target ->
-                            source.inputStream().buffered().use { input ->
+                            RecentDocumentCrypto.openDecryptedInputStream(source, IMAGE_PDF_CRYPTO_PURPOSE, IMAGE_PDF_MAX_OUTPUT_BYTES).buffered().use { input ->
                                 val buffer = ByteArray(32 * 1024)
                                 while (true) {
+                                    currentCoroutineContext().ensureActive()
                                     val count = input.read(buffer)
                                     if (count < 0) break
+                                    if (count == 0) continue
                                     target.write(buffer, 0, count)
                                 }
                                 target.flush()
@@ -197,7 +206,7 @@ internal fun ImageToPdfScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     if (!outputWritten) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
-                    saveError = failure.message ?: "The storage provider could not save the PDF."
+                    saveError = safeFormaFileError(failure, "The storage provider could not save the PDF.")
                     status = if (outputWritten) {
                         "PDF was saved, but FORMA could not finish updating its library."
                     } else {
@@ -478,16 +487,24 @@ internal fun ImageToPdfScreen(
                 Dialog(onDismissRequest = { settingsExpanded = false }) {
                     AnimatedVisibility(
                         visibleState = settingsDialogTransition,
-                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                            scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = tween(220, easing = FastOutSlowInEasing)
-                            ),
-                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing)) +
-                            scaleOut(
-                                targetScale = 0.96f,
-                                animationSpec = tween(160, easing = FastOutSlowInEasing)
-                            )
+                        enter = if (motionEnabled) {
+                            fadeIn(animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)) +
+                                scaleIn(
+                                    initialScale = 0.94f,
+                                    animationSpec = tween(FormaMotionPolicy.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)
+                                )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                        },
+                        exit = if (motionEnabled) {
+                            fadeOut(animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)) +
+                                scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = tween(FormaMotionPolicy.MICRO_DURATION_MS, easing = FastOutSlowInEasing)
+                                )
+                        } else {
+                            androidx.compose.animation.ExitTransition.None
+                        }
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
@@ -652,11 +669,11 @@ internal fun ImageToPdfScreen(
                                 }
                                 pendingPdf = outputFile
                                 status = "PDF ready. Choose where to save it."
-                                saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf")
+                                launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                status = failure.message ?: "FORMA could not create the PDF."
+                                status = safeFormaFileError(failure, "FORMA could not create the PDF.")
                             } finally {
                                 busy = false
                             }
@@ -678,9 +695,13 @@ internal fun ImageToPdfScreen(
                 }
             }
 
-            Text(status, style = MaterialTheme.typography.bodySmall, color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            FormaMotionStatusText(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (pendingPdf != null && !busy) {
-                OutlinedButton(onClick = { saveDocument.launch(fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf") }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { launchFormaCreateDocument(saveDocument, FormaCreateDocumentRequest("application/pdf", fileName.trim().removeSuffix(".pdf").ifBlank { "My document" } + ".pdf", defaultOutputDirectory), defaultOutputDirectory, requestDefaultOutputDirectory) }, modifier = Modifier.fillMaxWidth()) {
                     FormaSvgIcon("save", null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Save PDF again")
@@ -809,7 +830,7 @@ private fun imagePdfPageDimensions(
     return if (landscape) size.height to size.width else size.width to size.height
 }
 
-private fun createImagePdfFile(
+internal fun createImagePdfFile(
     context: Context,
     items: List<ImagePdfItem>,
     pageSize: ImagePdfPageSize,
@@ -825,8 +846,9 @@ private fun createImagePdfFile(
         "The selected images exceed the combined processing limit. Remove some images or choose smaller copies."
     }
 
-    val output = File(context.cacheDir, "forma-image-pdf-${UUID.randomUUID()}.pdf")
+    val output = File.createTempFile("forma-image-pdf-", ".pdf.enc", context.cacheDir)
     val document = PdfDocument()
+    var primaryFailure: Throwable? = null
     try {
         items.forEachIndexed { index, item ->
             onProgress(index)
@@ -905,19 +927,43 @@ private fun createImagePdfFile(
             }
             onProgress(index + 1)
         }
-        FileOutputStream(output).use { stream ->
+        val encryptedOutput = RecentDocumentCrypto.createEncryptedOutputStream(
+            output,
+            IMAGE_PDF_CRYPTO_PURPOSE
+        )
+        LimitedOutputStream(encryptedOutput, IMAGE_PDF_MAX_OUTPUT_BYTES).use { stream ->
             document.writeTo(stream)
-            stream.fd.sync()
+            stream.flush()
         }
-        require(output.length() > 0L) { "PDF generation produced an empty file." }
-        require(output.length() <= IMAGE_PDF_MAX_OUTPUT_BYTES) {
-            "The generated PDF is too large to save safely. Try fewer images or smaller image files."
-        }
+        RecentDocumentCrypto.verifyEncryptedFile(
+            output,
+            IMAGE_PDF_CRYPTO_PURPOSE,
+            IMAGE_PDF_MAX_OUTPUT_BYTES
+        )
         return output
-    } catch (failure: Exception) {
-        output.delete()
+    } catch (failure: Throwable) {
+        primaryFailure = failure
+        if (output.exists() && !output.delete()) {
+            android.util.Log.w("ImageToPdf", "Failed to remove incomplete encrypted PDF.")
+        }
         throw failure
     } finally {
-        document.close()
+        try {
+            document.close()
+        } catch (closeFailure: Exception) {
+            val originalFailure = primaryFailure
+            if (originalFailure != null) {
+                originalFailure.addSuppressed(closeFailure)
+                android.util.Log.w(
+                    "ImageToPdf",
+                    "PDF document close failed after generation error: " + closeFailure.javaClass.simpleName
+                )
+            } else {
+                if (output.exists() && !output.delete()) {
+                    android.util.Log.w("ImageToPdf", "Failed to remove PDF after document close error.")
+                }
+                throw closeFailure
+            }
+        }
     }
 }

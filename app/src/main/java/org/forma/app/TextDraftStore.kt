@@ -16,8 +16,8 @@ data class TextDraft(
 
 /**
  * Crash recovery for text drafts. Draft content and document URI are authenticated-encrypted
- * with the hardware-backed Android Keystore key. Plaintext legacy preferences are migrated
- * atomically where possible and discarded if secure migration cannot be completed.
+ * with Android Keystore-protected AES-GCM. Legacy plaintext preferences are removed only
+ * after a replacement ciphertext is committed, read back, decrypted and validated.
  */
 object TextDraftStore {
     private const val PREFERENCES = "forma_text_draft"
@@ -34,12 +34,23 @@ object TextDraftStore {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun load(context: Context): TextDraft? {
-        val prefs = preferences(context)
+    fun load(context: Context): TextDraft? =
+        load(
+            preferences(context),
+            { plainText, purpose -> RecentDocumentCrypto.encrypt(plainText, purpose) },
+            { encrypted, purpose -> RecentDocumentCrypto.decrypt(encrypted, purpose) }
+        )
+
+    /** Injectable storage/crypto boundary for deterministic migration-failure verification. */
+    internal fun load(
+        prefs: android.content.SharedPreferences,
+        encrypt: (String, String) -> String,
+        decrypt: (String, String) -> String
+    ): TextDraft? {
         val encrypted = prefs.getString(ENCRYPTED_DRAFT, null)
         if (encrypted != null) {
             return try {
-                val draft = decode(RecentDocumentCrypto.decrypt(encrypted, PURPOSE))
+                val draft = decode(decrypt(encrypted, PURPOSE))
                 prefs.edit()
                     .remove(LEGACY_TITLE)
                     .remove(LEGACY_BODY)
@@ -47,13 +58,10 @@ object TextDraftStore {
                     .remove(LEGACY_SAVE_LABEL)
                     .remove(LEGACY_URI)
                     .commit()
-                // Keep the authenticated ciphertext if cleanup of legacy keys fails.
-                // A failed cleanup must never erase the only recoverable encrypted draft.
                 draft.takeIf { it.hasUserContent() }
             } catch (_: Exception) {
                 // Never fall back to plaintext after an authentication or key failure.
-                // Preserve the ciphertext: a transient Keystore error must not destroy it.
-                removeLegacyPlaintext(prefs)
+                // Keep legacy recovery data untouched until encrypted data is readable.
                 null
             }
         }
@@ -66,59 +74,81 @@ object TextDraftStore {
             saveLabel = prefs.getString(LEGACY_SAVE_LABEL, "Save note") ?: "Save note",
             uri = prefs.getString(LEGACY_URI, null)
         )
-        return try {
+        try {
             validate(legacyDraft)
-            if (!legacyDraft.hasUserContent()) {
-                prefs.edit().clear().commit()
-                null
-            } else {
-                val ciphertext = RecentDocumentCrypto.encrypt(encode(legacyDraft), PURPOSE)
-                val committed = prefs.edit()
-                    .putString(ENCRYPTED_DRAFT, ciphertext)
-                    .remove(LEGACY_TITLE)
-                    .remove(LEGACY_BODY)
-                    .remove(LEGACY_HEADING)
-                    .remove(LEGACY_SAVE_LABEL)
-                    .remove(LEGACY_URI)
-                    .commit()
-                if (committed) legacyDraft else {
-                    prefs.edit().clear().commit()
-                    null
-                }
-            }
         } catch (_: Exception) {
-            // Draft content is sensitive. Do not leave it in plaintext when encryption fails.
-            prefs.edit().clear().commit()
-            null
+            // Preserve malformed legacy data for explicit recovery/diagnosis; do not expose it.
+            return null
         }
+        if (!legacyDraft.hasUserContent()) {
+            removeLegacyPlaintext(prefs)
+            return null
+        }
+        val ciphertext = try {
+            encrypt(encode(legacyDraft), PURPOSE)
+        } catch (_: Exception) {
+            // Keep the only recoverable source if secure encryption is temporarily unavailable.
+            return legacyDraft
+        }
+        val committed = prefs.edit().putString(ENCRYPTED_DRAFT, ciphertext).commit()
+        val readBackVerified = committed && runCatching {
+            val stored = prefs.getString(ENCRYPTED_DRAFT, null)
+                ?: throw IllegalStateException("Encrypted draft was not committed.")
+            decode(decrypt(stored, PURPOSE)) == legacyDraft
+        }.getOrDefault(false)
+        if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
+            removeLegacyPlaintext(prefs)
+        }
+        return legacyDraft
     }
 
     fun save(context: Context, draft: TextDraft) {
-        val prefs = preferences(context)
-        if (!draft.hasUserContent()) {
-            clear(context)
-            return
-        }
-        try {
+        save(
+            preferences(context),
+            draft,
+            { plainText, purpose -> RecentDocumentCrypto.encrypt(plainText, purpose) },
+            { encrypted, purpose -> RecentDocumentCrypto.decrypt(encrypted, purpose) }
+        )
+    }
+
+    /** Injectable storage/crypto boundary for deterministic failure-path verification. */
+    internal fun save(
+        prefs: android.content.SharedPreferences,
+        draft: TextDraft,
+        encrypt: (String, String) -> String,
+        decrypt: (String, String) -> String
+    ): Boolean {
+        return try {
+            val encryptedPresent = prefs.contains(ENCRYPTED_DRAFT)
+            val existingEncrypted = prefs.getString(ENCRYPTED_DRAFT, null)
+            val canReplace = DraftMigrationPolicy.canReplaceEncryptedValue(
+                encryptedPresent,
+                existingEncrypted
+            ) { value ->
+                decode(decrypt(value, PURPOSE))
+                true
+            }
+            if (!canReplace) return false
+
+            if (!draft.hasUserContent()) {
+                return prefs.edit().clear().commit()
+            }
+
             validate(draft)
-            val ciphertext = RecentDocumentCrypto.encrypt(encode(draft), PURPOSE)
-            if (!prefs.edit()
-                    .putString(ENCRYPTED_DRAFT, ciphertext)
-                    .remove(LEGACY_TITLE)
-                    .remove(LEGACY_BODY)
-                    .remove(LEGACY_HEADING)
-                    .remove(LEGACY_SAVE_LABEL)
-                    .remove(LEGACY_URI)
-                    .commit()
-            ) {
-                // SharedPreferences did not commit the replacement. Keep the previous
-                // encrypted draft intact; remove only any legacy plaintext remnants.
+            val ciphertext = encrypt(encode(draft), PURPOSE)
+            val committed = prefs.edit().putString(ENCRYPTED_DRAFT, ciphertext).commit()
+            val readBackVerified = committed && runCatching {
+                val stored = prefs.getString(ENCRYPTED_DRAFT, null)
+                    ?: throw IllegalStateException("Encrypted draft was not committed.")
+                decode(decrypt(stored, PURPOSE)) == draft
+            }.getOrDefault(false)
+            if (DraftMigrationPolicy.shouldRemoveLegacySource(committed, readBackVerified)) {
                 removeLegacyPlaintext(prefs)
             }
+            committed && readBackVerified
         } catch (_: Exception) {
-            // Encryption failure must not erase a previously saved encrypted draft.
-            // Legacy plaintext is not retained when secure migration/update fails.
-            removeLegacyPlaintext(prefs)
+            // Do not retire legacy recovery keys unless the replacement is committed and verified.
+            false
         }
     }
 
