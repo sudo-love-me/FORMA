@@ -77,7 +77,7 @@ class PdfToWordConversionTest {
 
     @Test
     fun rejectsNewlineHeavyTextBeforeDocxParagraphExpansion() {
-        val text = "\n".repeat(200_000)
+        val text = "\n".repeat(200_000) + "text"
         val estimatedBytes = estimatePdfToWordDocumentXmlBytes(listOf(text), keepPageBreaks = true)
         assertTrue(estimatedBytes > 10L * 1024L * 1024L)
 
