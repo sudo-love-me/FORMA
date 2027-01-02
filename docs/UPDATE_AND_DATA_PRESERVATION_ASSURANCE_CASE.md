@@ -152,6 +152,8 @@ Test partial transfer, cancellation, retry, low disk, write failure, process rec
 ### Persistence/migration
 Test successful and skipped-version migration; Keystore/encryption/decryption/commit/read-back/parse failures; corrupted ciphertext retention; encrypted/legacy conflicts; concurrent save/migration/clear; autosave versus explicit discard; failed document save; newer draft protection; and preservation of settings, collections, recent files, starred state and output-folder references.
 
+Draft-store failure injection must exercise the production save entry points through an injected storage/crypto boundary. Cover unreadable existing ciphertext, injected Keystore decrypt failure, empty autosave against unreadable ciphertext, and a SharedPreferences commit failure. Assert that the original ciphertext and any legacy recovery source remain unchanged and that encryption is not attempted when an existing encrypted value cannot be authenticated. These tests are regression evidence for the guarded overwrite boundary, not proof of every Android Keystore/provider failure mode.
+
 Use deterministic synthetic fixtures only. Never put private documents or credentials in test fixtures.
 
 ## 9. Physical-device acceptance
@@ -191,7 +193,7 @@ A prior-SHA CI pass does not verify later commits. Emulator testing does not est
 
 ## 12. Known limitations and open risks
 
-At authoring time, production signing credentials and a production-signed APK are not available; production same-signer upgrade testing and Galaxy A07/A33 acceptance remain outstanding. Manual Backup & Restore is not a complete backup of all app-private state. allowBackup=false means app-private data is not promised to restore after uninstall, app-data clearing or device loss. Signing-key rotation is unsupported. Transient Keystore/SharedPreferences failure-injection coverage must be demonstrated before draft preservation can be called fully verified. Exact-head CI must be refreshed against the live PR head; historical CI snapshots are not current evidence.
+At authoring time, production signing credentials and a production-signed APK are not available; production same-signer upgrade testing and Galaxy A07/A33 acceptance remain outstanding. Manual Backup & Restore is not a complete backup of all app-private state. allowBackup=false means app-private data is not promised to restore after uninstall, app-data clearing or device loss. Signing-key rotation is unsupported. Deterministic Android instrumentation tests now inject crypto-read and SharedPreferences commit failures through the production draft-store entry points, and cover unreadable ciphertext/empty-autosave retention. These tests still require a successful exact-head CI run; they do not replace physical update acceptance or prove every hardware Keystore failure mode. Exact-head CI must be refreshed against the live PR head; historical CI snapshots are not current evidence.
 
 Update this section when evidence changes. Never convert planned tests into passes.
 
