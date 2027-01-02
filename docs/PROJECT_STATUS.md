@@ -1,3 +1,16 @@
+# Live engineering status — 2 January 2027
+
+- **Repository / PR:** sudo-love-me/FORMA, PR [#100](https://github.com/sudo-love-me/FORMA/pull/100), open and draft; branch integration/forma-pre-device-2027-01-02, base main.
+- **Exact current PR head:** b4b81a26ea2bde2651bf46ddef2a0b47811ca9a2. Base SHA remains 5698ee5e7cc099a26d50c661311099b81432956f. This section supersedes earlier SHA/status snapshots below.
+- **New draft-preservation correction:** TextDraftStore and EditorDraftStore now validate existing encrypted values before replacement. If ciphertext is unreadable, malformed, unauthenticatable or the secure read fails, a later autosave/write refuses to overwrite it. Empty text autosave also refuses to clear an unreadable encrypted draft.
+- **Failure-path tests:** added production-entry-point instrumentation tests for unreadable ciphertext, injected crypto/Keystore read failures, empty-autosave retention and failed SharedPreferences commits. Added JVM policy tests for absent, valid, corrupt, blank and throwing values. These tests are authored, not yet reported as passing.
+- **Other updater hardening retained:** exact HTTPS release/repository/tag/asset URL binding, scoped cleanup of only updater-owned partial-download and APK files, verified APK overwrite prevention, segmented Download → Verify → Ready UI and shared reduced-motion policy.
+- **CI:** prior Android CI run #2159 targeted superseded head 25e254926a62a952b45ef2c8be1f1a3efd3da7e2; it is not evidence for the current head. No exact-head CI result has yet been returned for b4b81a26ea2bde2651bf46ddef2a0b47811ca9a2. The previous run's OSV and dependency vulnerability jobs passed, but its main build/test/emulator job was still in progress when superseded.
+- **Physical acceptance:** ATP-041 (updater) and ATP-042 (data preservation) remain Not Run on Galaxy A07 and Galaxy A33. Production same-signer APK pair and protected production signing custody remain outstanding.
+- **Release status:** no production signing key, production-signed APK, release tag or public release exists. PR remains draft; no merge, ready-for-review transition or main-branch modification has occurred.
+
+---
+
 # FORMA — Current Project Status
 
 **Status date:** 2 January 2027  
