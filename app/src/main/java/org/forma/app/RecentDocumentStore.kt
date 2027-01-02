@@ -186,9 +186,12 @@ internal object RecentDocumentCrypto {
             }
             val iv = ByteArray(ivLengthBytes)
             dataInput.readFully(iv)
-            val cipher = Cipher.getInstance(transformation)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
-            cipher.updateAAD(aad(purpose))
+            val cipher = synchronized(lock) {
+                Cipher.getInstance(transformation).apply {
+                    init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(tagLengthBits, iv))
+                    updateAAD(aad(purpose))
+                }
+            }
             return BoundedInputStream(CipherInputStream(input, cipher), maximumPlaintextBytes)
         } catch (failure: Exception) {
             try {
