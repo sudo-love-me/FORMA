@@ -73,3 +73,10 @@ See [PHYSICAL_DEVICE_TEST_PLAN.md](PHYSICAL_DEVICE_TEST_PLAN.md). All Galaxy A33
 - Physical-device cases ATP-024–ATP-029 cover onboarding, save dialogs, settings, revocation and shared SAF grant lifecycle on Galaxy A07 and A33.
 
 - Verify the first-export prompt defers exactly the initiating save action: selecting a folder resumes it with the selected initial directory; Not now, folder-picker cancellation and grant failure resume it with the normal picker; a still-loading preference falls back to the normal picker rather than dropping the action. The transient prompt and continuation share lifecycle so rotation cannot restore a dialog without its pending callback.
+
+
+## Coroutine cancellation in file workflows
+
+- Compose effects and launched file operations must rethrow `CancellationException`; do not convert cancellation into a normal file/provider error or continue UI-side completion work.
+- Cover SAF state restoration, image preview loading, and asynchronous DOCX/XLSX export paths with cancellation-aware exception handling.
+- Unit-test the shared cancellation guard: cancellation is rethrown unchanged, while an ordinary I/O failure remains eligible for safe user-facing error handling.

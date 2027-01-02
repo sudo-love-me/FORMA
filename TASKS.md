@@ -205,3 +205,12 @@ PR #94 has a newer documentation-only task-register follow-up after its last ver
 - **Correction:** commit `69a5a979ba098d2017b5cfb9198244d45c1fda83` replaces the unsupported category assertion with the multiple-selection extra assertion. Production SAF code was not changed by this test correction.
 - **Verification:** Android CI #2026 (run ID `53247480649`) passed on exact head `69a5a979ba098d2017b5cfb9198244d45c1fda83`. Android CI #2027 (run ID `53248508216`) passed on documentation-inclusive exact head `e35dd66212e67c99482b72baa45656738da08c57`. Build, JVM tests, lint, emulator instrumentation, install/launch smoke, OSV and dependency-vulnerability review passed. GitHub Dependency Review prerequisite was skipped and is not counted as a pass.
 - **Remaining:** PR #96/#97 shared-file integration, governance required-check configuration, and Galaxy A07/A33 physical SAF/provider acceptance remain open. PR #97 remains draft and unmerged.
+
+
+## PR #97 — cancellation propagation review (2 January 2027)
+
+- **Current application-code head:** `1201aaaec6c0a2ff1f9023ddfd9feaae6e8a6ed3`.
+- File-workflow exception handlers now rethrow coroutine cancellation instead of converting it into a recoverable file error and continuing after the owning coroutine has been cancelled.
+- Added a shared cancellation guard and JVM regression tests for cancellation rethrow and ordinary provider-failure handling.
+- The preceding SAF picker-intent fix at `17b6199d8dd8688808e1532aa8076be482ac64ba` passed Android CI run #2032. This later cancellation correction requires a fresh exact-head CI run; no earlier run is counted for it.
+- PR #97 remains open and draft. Combined PR #90/#96/#97 integration and Galaxy A07/A33 physical-device acceptance remain outstanding.

@@ -55,3 +55,8 @@ Physical-device acceptance is still required on Galaxy A07 and A33:
 7. Verify the in-app SAF browser continues to browse read-only and does not revoke the output folder's write grant when both use the same tree.
 
 This document records implementation intent and test criteria. It does not claim physical-device acceptance or provider compatibility beyond the evidence recorded in the verification log.
+
+
+## Cancellation and lifecycle behavior
+
+Coroutine cancellation is control flow, not a provider failure. File-workflow catch blocks must rethrow `CancellationException` before handling ordinary exceptions. This applies to Compose effects, SAF state restoration, image loading and asynchronous export/save operations. A cancelled operation must not continue UI updates or report a normal provider error after its owner has left the composition. The shared `rethrowIfFormaCancellation` guard is covered by JVM tests.

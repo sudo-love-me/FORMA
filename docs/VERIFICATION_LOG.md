@@ -10,3 +10,12 @@
 - **Skipped:** GitHub Dependency Review prerequisite because repository dependency-graph configuration is not enabled. This is not a pass.
 - **Physical-device status:** ATP-024–ATP-029 remain Not Run on Galaxy A07/A33. Emulator CI does not establish SAF provider behavior on physical devices.
 - **Integration/governance:** PR #96/#97 combined-tree verification and required status-check ruleset configuration remain outstanding. PR #97 remains open and draft; `main` remains unchanged.
+
+
+## PR #97 — SAF grant flags and cancellation propagation follow-up (2 January 2027)
+
+- **Previous exact-head CI:** Android CI [run #2032](https://github.com/sudo-love-me/FORMA/actions/runs/53255444598) passed on `17b6199d8dd8688808e1532aa8076be482ac64ba`. Android build, JVM tests, lint, instrumentation, emulator install/launch smoke, OSV and dependency vulnerability review passed. The separate Dependency Review prerequisite guard was skipped by condition.
+- **SAF correction:** custom `ACTION_OPEN_DOCUMENT_TREE` and `ACTION_CREATE_DOCUMENT` intents request persistable URI grant flags; the directory picker also requests prefix access. Instrumentation assertions cover those contracts.
+- **Follow-up code review:** found that broad `catch (Exception)` handlers could swallow coroutine cancellation during file workflows. Added cancellation rethrow to the 27 handlers in `MainActivity.kt`, plus a shared helper and JVM regression tests.
+- **Current head:** `1201aaaec6c0a2ff1f9023ddfd9feaae6e8a6ed3`. A new exact-head Android CI run is required; run #2032 verifies the prior SAF-only commit, not this cancellation correction.
+- **Outstanding:** combined-tree verification across PR #90/#96/#97 and physical-device acceptance on Galaxy A07/A33. PR remains open and draft; `main` is unchanged.
