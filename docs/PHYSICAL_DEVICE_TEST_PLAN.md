@@ -568,3 +568,39 @@ Record device model, Android build, provider/package, app commit, exact output t
 **Expected:** SAF-only user selection; encrypted app-private URI reference; least-privilege persisted read/write grant; safe revocation recovery; normal Save picker fallback; no source mutation or premature success; no raw URI/document content in logs.
 
 **Record:** Device/OS, provider, folder type, operation, expected/actual result and defect IDs. Mark A07 and A33 separately.
+
+
+## ATP-040 — Library import destination copy and source preservation (Galaxy A07 / A33)
+
+**Purpose:** Verify the two-step SAF import flow: select a source document, then choose a destination for a verified copy. The original source must remain unchanged.
+
+**Test build:** Install the debug APK built from the exact PR #97 head recorded in the verification log. The build must include the custom persistable-read document picker and bounded library copy workflow; it is not production-signed.
+
+**Preconditions:** Use a local synthetic PDF and a second small synthetic text/PDF file. Record device model, Android/One UI build, source provider and destination provider. Do not use private or financial documents.
+
+**Steps**
+1. Open FORMA → Files → Import your first file (or Select files). Confirm Android's system document picker opens only after the user taps the import action.
+2. Select one synthetic PDF. Confirm FORMA then opens Android's Create Document picker so the user can choose the destination and filename.
+3. Choose a local test folder and confirm the save. Verify the copy appears in that folder and the original source remains in its original location with unchanged size/content.
+4. Verify the copied file appears in FORMA's recent library list, opens successfully, and remains available after force-stop/reopen.
+5. Select two synthetic files in one source-picker session. Confirm FORMA presents one destination picker per file, handles duplicate names safely, and reports the final copied/failed counts accurately.
+6. Repeat and cancel the first destination picker. Confirm no copy is reported as successful, no source is changed, and the remaining queue is cancelled visibly.
+7. Repeat and cancel a later destination picker after one successful copy. Confirm the completed copy remains in the library and only the current/remaining items are reported as cancelled.
+8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, any newly created partial destination is removed where the provider supports deletion, and the source remains unchanged.
+9. Use a read-only or failing destination provider if available. Confirm a safe error is shown, no success is reported, and the source remains unchanged.
+10. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
+11. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
+12. Rotate/background/resume during a destination picker where supported. If the operation is interrupted, verify no source mutation occurs and the user can retry; record any empty/partial destination that the provider does not allow FORMA to clean up.
+
+**Expected**
+- The first SAF picker requests read plus persistable permission; no broad storage permission is requested.
+- A destination picker follows source selection. The user chooses the copy location and confirms each destination.
+- FORMA copies with a 250 MB per-file bound and a five-minute operation timeout, then verifies byte count and SHA-256 by reading the destination back.
+- Only verified copies with persisted read access enter the encrypted recent-file index.
+- The original source is never moved, overwritten, deleted or uploaded.
+- Copy failures, cancellation, unavailable providers and storage errors are visible; partial destination cleanup is attempted without hiding the original failure.
+- No URI, filename, document content or provider error message is written to logs.
+
+**Record:** Device/OS, source and destination provider, synthetic file size, copied/failed counts, destination read-back result, source-preservation result, cancellation/timeout behavior, accessibility outcome and defect IDs. Mark Galaxy A07 and Galaxy A33 separately. Do not submit screenshots containing filenames, paths or document content.
+
+**Pass condition:** all applicable steps pass on each device. Provider limitations are Blocked/Not Run, not Pass; emulator tests do not replace physical-device acceptance.
