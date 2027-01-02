@@ -11,7 +11,7 @@ import org.junit.Test
 
 class ResearchShareIntentResolutionTest {
     @Test
-    fun mainActivityAcceptsPlainTextSharesOnly() {
+    fun mainActivityAcceptsPlainTextSharesOnlyWithUpdaterNetworkPermission() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packageManager = context.packageManager
 
@@ -19,8 +19,8 @@ class ResearchShareIntentResolutionTest {
             context.packageName,
             PackageManager.GET_PERMISSIONS
         )
-        assertFalse(
-            "Research Online must not request direct network access.",
+        assertTrue(
+            "The in-app GitHub updater requires the INTERNET permission.",
             packageInfo.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
         )
 
