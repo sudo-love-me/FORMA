@@ -313,3 +313,6 @@ The founder cancelled Research Online and general web-search integration while d
 - **Regression-test commit:** `37e7939b58854397e244508b1b67a2955c9a9c3c` adds instrumentation coverage for the `OpenMultipleDocuments` intent contract: `ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, and MIME type.
 - **Exact-head CI:** not yet available for head `37e7939b58854397e244508b1b67a2955c9a9c3c`; prior passing runs are not counted for these changes.
 - **Physical acceptance:** not performed. Galaxy A07/A33 import, cancellation, permission revocation and provider behaviour remain pending.
+
+
+- **Follow-up:** corrected the actual Library Files `onImportDocuments` callback as well as the Settings import entry point; both now invoke the same SAF multi-document picker without requiring a folder-tree grant. A folder-tree grant remains relevant only to scoped folder browsing. The change is included in commit `082ebd27c04732cda6b8d47f89ec1527e1105ca9`.

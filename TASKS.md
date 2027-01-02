@@ -194,3 +194,6 @@ Emulator results are not physical-device evidence.
 - **Regression coverage:** added an Android instrumentation contract test asserting the multi-document picker uses `ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, and the requested MIME type.
 - **Verification:** a fresh exact-head Android CI run has not yet been returned for this head. Earlier green PR #97 runs do not verify this correction.
 - **Outstanding:** PR #96/#97 combined-tree review and Galaxy A07/A33 SAF/provider acceptance remain open. PR remains draft; `main` is unchanged.
+
+
+- **Follow-up:** corrected the actual Library Files `onImportDocuments` callback as well as the Settings import entry point; both now invoke the same SAF multi-document picker without requiring a folder-tree grant. A folder-tree grant remains relevant only to scoped folder browsing. The change is included in commit `082ebd27c04732cda6b8d47f89ec1527e1105ca9`.
