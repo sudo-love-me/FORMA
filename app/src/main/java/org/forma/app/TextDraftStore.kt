@@ -147,7 +147,7 @@ object TextDraftStore {
             }
             committed && readBackVerified
         } catch (_: Exception) {
-            // Keep the prior encrypted value and legacy recovery keys on every failed operation.
+            // Do not retire legacy recovery keys unless the replacement is committed and verified.
             false
         }
     }
