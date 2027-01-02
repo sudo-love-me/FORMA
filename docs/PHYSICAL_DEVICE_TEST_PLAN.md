@@ -15,7 +15,7 @@
 
 This plan supplements automated verification. A successful emulator run does not replace physical-device testing or user acceptance. Execute only the scenarios supported by the build under test. If a workflow is not implemented, record **Not Applicable — not implemented**, not Pass.
 
-**Build rule:** For the integrated pre-device acceptance suite, use the combined PR #100 artifact identified at the top of this plan. For an isolated PR #97 test, use only the latest successful artifact from the exact current PR #97 head. Verify and record APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts. This is a debug acceptance build, not a production-signed release.
+**Build rule:** For the integrated pre-device acceptance suite, download only the `forma-debug-apk` artifact from the latest successful Android CI run whose `head_sha` matches current PR #100 `head_sha`. For an isolated PR #97 test, use only the latest successful artifact from the exact current PR #97 head. Verify and record APK SHA-256, exact commit, device model, Android build and provider. Do not use historical PR #87 artifacts or the superseded PR #100 run #2095 artifact. This is a debug acceptance build, not a production-signed release.
 
 ## 1. Authority and references
 
