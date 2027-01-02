@@ -1,9 +1,10 @@
 # Current verification boundary — 2 January 2027
 
-- **PR #100 exact head:** d1f106d526136f91904740260259e61f471cecd9 on integration/forma-pre-device-2027-01-02; base main remains 5698ee5e7cc099a26d50c661311099b81432956f.
-- **New automated coverage authored:** DraftMigrationPolicyTest now covers absent/valid/corrupt/blank/throwing ciphertext validation. DraftStoreFailureInstrumentedTest exercises TextDraftStore and EditorDraftStore production save paths with injected crypto read failures and a failing SharedPreferences commit; it also checks that empty text autosave cannot clear an unreadable encrypted draft.
-- **Verification state:** tests have been committed but are not yet reported as passing. Android CI #2159 was associated with superseded SHA 25e254926a62a952b45ef2c8be1f1a3efd3da7e2 and was still in its build/test/emulator job when superseded. It is not evidence for this head. A workflow run for d1f106d526136f91904740260259e61f471cecd9 has not yet appeared in the queried PR/push run lists.
-- **Release acceptance:** ATP-041/042 remain Not Run on Galaxy A07/A33. Same-signer controlled update APKs and production signing custody remain outstanding.
+- **PR #100 exact head:** 6fb0635f9aad197677cc013b54644a4873cd201b on integration/forma-pre-device-2027-01-02; base main remains 5698ee5e7cc099a26d50c661311099b81432956f.
+- **JVM regression coverage authored:** DraftMigrationPolicyTest covers absent, valid, corrupt, blank and throwing ciphertext validation.
+- **Android instrumentation coverage authored:** DraftStoreFailureInstrumentedTest exercises production TextDraftStore and EditorDraftStore load/save paths. It covers unreadable encrypted values, injected crypto/Keystore encrypt/decrypt failures, empty-autosave retention, failed SharedPreferences commits, direct legacy-to-current text/CSV/presentation migration, failed read-back verification and no plaintext fallback when encrypted data is unreadable.
+- **Exact-head Android CI:** [run #2177](https://github.com/sudo-love-me/FORMA/actions/runs/53293909569) is in progress on this SHA. Dependency vulnerability review and OSV scan passed; the main build/test/lint/emulator job is still running. The conditional Dependency Review prerequisite is skipped and is not counted as a pass. No full CI pass is claimed yet.
+- **Physical acceptance:** ATP-041/042 remain Not Run on Galaxy A07/A33. Same-signer controlled update APKs and production signing custody remain outstanding.
 
 ---
 
