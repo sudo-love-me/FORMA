@@ -67,7 +67,7 @@ internal object FormaUpdateRepository {
                     throw IOException("GitHub release check failed (HTTP $responseCode).")
                 }
                 val output = java.io.ByteArrayOutputStream()
-                activeConnection.inputStream.use { input ->
+                connection.inputStream.use { input ->
                     val buffer = ByteArray(8 * 1024)
                     var total = 0L
                     while (true) {
@@ -84,7 +84,7 @@ internal object FormaUpdateRepository {
                 }
                 parseLatestRelease(output.toString(Charsets.UTF_8.name()))
             } finally {
-                connection?.disconnect()
+                connection.disconnect()
             }
         }
 
@@ -229,7 +229,7 @@ internal object FormaUpdateRepository {
             }
             throw failure
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
     }
 

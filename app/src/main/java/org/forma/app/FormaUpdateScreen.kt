@@ -222,7 +222,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Automatic update checks", style = MaterialTheme.typography.titleSmall)
-                    Text("Check periodically for stable releases. Manual checks remain available when this is off.",
+                    Text("When you open this screen, check if the last check was more than 24 hours ago. Manual checks remain available when this is off.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = automaticChecks, onCheckedChange = { enabled ->
