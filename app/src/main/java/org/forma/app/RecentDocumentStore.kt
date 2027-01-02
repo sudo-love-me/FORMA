@@ -278,11 +278,47 @@ internal object RecentDocumentCrypto {
      * Reports whether this device can use the app's required hardware-backed key.
      * Does not provide or permit a software-key fallback.
      */
-    internal fun isHardwareBackedKeyAvailable(): Boolean = try {
-        getOrCreateKey()
-        true
-    } catch (failure: GeneralSecurityException) {
-        if (failure.message == HARDWARE_BACKED_UNAVAILABLE_MESSAGE) false else throw failure
+    internal const val HARDWARE_BACKED_PROBE_KEY_ALIAS = "forma_hardware_capability_probe_v1"
+
+    /**
+     * Checks hardware-backed key support using a dedicated temporary alias.
+     * The production app-data key is never created or modified by this probe.
+     */
+    internal fun isHardwareBackedKeyAvailable(): Boolean = synchronized(lock) {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        try {
+            if (keyStore.containsAlias(HARDWARE_BACKED_PROBE_KEY_ALIAS)) {
+                keyStore.deleteEntry(HARDWARE_BACKED_PROBE_KEY_ALIAS)
+            }
+
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES,
+                "AndroidKeyStore"
+            )
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    HARDWARE_BACKED_PROBE_KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setKeySize(256)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
+            )
+            requireHardwareBacked(generator.generateKey())
+            true
+        } catch (failure: GeneralSecurityException) {
+            if (failure.message == HARDWARE_BACKED_UNAVAILABLE_MESSAGE) {
+                false
+            } else {
+                throw failure
+            }
+        } finally {
+            if (keyStore.containsAlias(HARDWARE_BACKED_PROBE_KEY_ALIAS)) {
+                keyStore.deleteEntry(HARDWARE_BACKED_PROBE_KEY_ALIAS)
+            }
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
