@@ -1,7 +1,7 @@
 # FORMA requirements traceability
 
 **Status:** Evidence-based working map; requirements remain subject to founder approval.
-**Last reconciled:** 2 January 2027
+**Last reconciled:** 29 December 2026
 
 States distinguish implementation from verification:
 - **Implemented:** source behavior exists in `main`; acceptance testing may still be incomplete.
@@ -87,7 +87,7 @@ The following identifiers are implementation traceability labels, **not new FRM 
 
 | Implementation ID | Authorized behavior | Design evidence | Verification / remaining decision | Status |
 |---|---|---|---|---|
-| AI-LOCAL-001 | App-wide, progressively rolled-out on-device inference using a FORMA-owned task boundary; no cloud inference or silent network fallback. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`. | Runtime/model selection, model provenance, install-time packaging, quality, resource and privacy gates remain open. PR #93 is integrated as an isolated prototype in draft PR #100; production integration remains unapproved. | Architecture documented; production AI not approved. |
+| AI-LOCAL-001 | App-wide, progressively rolled-out on-device inference using a FORMA-owned task boundary; no cloud inference or silent network fallback. | `docs/17-ai-integration-architecture.md`; `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`. | Runtime/model selection, model provenance, install-time packaging, quality, resource and privacy gates remain open. PR #93 is an isolated prototype, not production integration. | Architecture documented; production AI not approved. |
 | YT-SOURCE-001 | Preserve the existing YouTube feature as a separate, user-initiated metadata/player capability; no scraping, audiovisual downloading or unauthorised caption extraction. | `docs/adr/ADR-0010-bundled-local-ai-and-network-access.md`; `docs/21-local-ai-network-threat-model-and-implementation-plan.md`; `docs/SECURITY_PRIVACY.md`. | Exact endpoint-policy approval and implementation security tests remain required. Unrestricted web research is not authorized; the controlled public-source POC is separately scoped. | Scope retained; implementation/verification gates remain. |
 
 
@@ -95,37 +95,13 @@ The following identifiers are implementation traceability labels, **not new FRM 
 
 | Implementation ID | Directed behavior | Design reference | Current evidence / gap | Status |
 |---|---|---|---|---|
-| AI-HYBRID-001 | Offline-first assistant may use user-consented retrieval of current public sources; language-model inference remains on-device. | docs/22-controlled-online-retrieval-architecture.md; docs/adr/ADR-0012-controlled-online-retrieval-local-synthesis.md | PR #94 is merged into main and supplies the Research Online Sharesheet receiver; PR #98 implements FORMA AI Home and privacy-disclosed external search handoff in draft integration PR #100. Neither PR integrates retrieval into an AI model. No Android app network client, INTERNET permission, or production local inference adapter is approved. Physical-device acceptance and shared-file integration sequencing remain outstanding. | Architecture documented; app integration not implemented |
+| AI-HYBRID-001 | Offline-first assistant may use user-consented retrieval of current public sources; language-model inference remains on-device. | docs/22-controlled-online-retrieval-architecture.md; docs/adr/ADR-0012-controlled-online-retrieval-local-synthesis.md | PR #94 implements the bounded Research Online Sharesheet receiver, explicit preview/confirmation and session inbox; PR #98 independently implements the FORMA AI Home and privacy-disclosed external search handoff. Neither PR integrates retrieval into an AI model. No Android app network client, INTERNET permission, or production local inference adapter is approved. Physical-device acceptance and shared-file integration sequencing remain outstanding. | Architecture documented; app integration not implemented |
 | AI-HYBRID-POC-001 | Isolated developer-tooling POC calls You.com keyless MCP with one fixed synthetic public query, selects an HTTPS `gov.ph` / `.gov.ph` source (preferring `pco.gov.ph` when present), extracts that URL in memory and checks the dated current-officeholder terms without logging content. | `tools/youcom-mcp-poc/README.md`; `tools/youcom-mcp-poc/youcom-mcp-poc.mjs`; `docs/SECURITY_PRIVACY.md`. | Eleven offline Node contract tests and full Android CI #1590 passed on SHA `5f75a292b52afdba1ce04f602893bfa2d39b7044`. Guarded live POC workflow #9 (run `52712802854`) passed on the same SHA: five results, source host `tokyope.dfa.gov.ph`, 15,402 extracted characters and officeholder terms matched. Publication-date and citation validation are not part of this POC. No Android app code, permission, user data, local inference or backend is included. | Synthetic POC verified; production/app integration not implemented |
 
-## Motion system implementation traceability — pre-device integration
+## Library import destination-copy implementation traceability
 
-The following identifiers are implementation traceability labels, not new formal FRM requirement IDs.
-
-| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
-|---|---|---|---|---|
-| MOT-001 | Provide a shared app-wide motion policy with reduced-motion-aware transitions and consistent semantic motion tokens. | FormaMotion.kt, FormaMotionSettingsScreen.kt, MainActivity.kt, StudyLearningWorkspace.kt and motion-aware Home/Studio screens. | FormaMotionSpecTest; combined PR #100 run #2044 passed build, tests, lint and emulator checks. TalkBack, font scaling and reduced-motion behavior on OEM devices remain physical checks. | Implemented; physical acceptance pending |
-
-## Default Output Directory implementation traceability — pre-device integration
+This is an implementation traceability label, not a new formal FRM requirement ID. The formal requirements baseline remains draft unless separately adopted.
 
 | Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
 |---|---|---|---|---|
-| OUT-001 | Allow an optional user-selected SAF output folder, preserve per-save filename confirmation, and safely fall back when a stored grant is unavailable. | DefaultOutputDirectory.kt, DefaultOutputDirectoryStore, SafTreeStore, RecentDocumentStore, MainActivity.kt, ConvertStudioScreen.kt and backup/export screens. URI metadata is encrypted using the existing Keystore-backed helper; SAF grants are scoped and reference-counted. | Unit/instrumentation contract tests and combined PR #100 run #2044 passed. Physical provider behavior and permission-revocation acceptance remain pending (ATP-024–ATP-029 and ATP-036). | Implemented; physical acceptance pending |
-
-## Guided Study Path implementation traceability
-
-| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
-|---|---|---|---|---|
-| STU-010 | Provide a six-stage guided learning path over existing Study Studio methods, with learner-confirmed progression and session-scoped progress. | StudyStudioScreen.kt, StudyLearningWorkspace.kt, StudyLearningEngine.kt and GuidedStudyPathCard. | Stage-order, progression and invalid-boundary tests; combined PR #100 run #2044 passed. Physical UI, persistence, accessibility and reduced-motion acceptance remain pending (ATP-035). | Implemented; physical acceptance pending |
-
-## Local inference prototype implementation traceability
-
-| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
-|---|---|---|---|---|
-| AI-LOCAL-PROTOTYPE-001 | Stage a bounded local GGUF model, validate metadata, run isolated offline inference, and support cancellation/reload without cloud fallback. | BoundedModelStager, GgufMetadataReader, LocalInferenceEngine, NativeCancellationGate and JNI runtime in prototype-android. | Prototype/core regression tests and exact-head PR #93 run #2043 passed; combined PR #100 run #2044 passed real offline inference. Physical model import, sustained inference, cancellation/reload, memory, thermal and stability checks remain pending (ATP-037). This is a prototype, not production AI approval. | Prototype implemented; device evaluation pending |
-
-## FORMA AI Home pilot implementation traceability
-
-| Implementation ID | Authorized behavior | Implementation evidence | Verification evidence | Status |
-|---|---|---|---|---|
-| AI-HOME-001 | Provide a bounded local-context workspace, allow user-initiated local text import, and require explicit disclosure/confirmation before handing a query to an external search app. No cloud inference or silent network fallback. | FormaAiHomeScreen.kt, FormaResearchQueryPolicy.kt and the combined Research Online / AI Home destination resolver in MainActivity.kt. | FormaAiPilotContextTest, FormaResearchImportPolicyTest and FormaPrimaryDestinationTest; combined PR #100 run #2044 passed. OEM Sharesheet/search chooser, font scaling and lifecycle acceptance remain pending (ATP-038–ATP-039). | Pilot implemented; physical acceptance pending |
+| LIB-IMPORT-001 | Let the user select source documents and explicit destinations; copy without moving/modifying the source; register only a bounded, read-back-verified destination in encrypted Library metadata. | FormaOpenMultipleDocumentsContract.kt, LibraryDocumentImporter.kt, LibraryImportStatus.kt, RecentDocumentStore.kt, MainActivity.kt, docs/LIBRARY_IMPORT.md. | LibraryDocumentImporterTest, DefaultOutputDirectoryContractTest, exact-head PR #97 run #2083 and combined PR #100 run #2084; ATP-040 is pending on Galaxy A07/A33. | Implemented; physical provider/lifecycle acceptance pending |
