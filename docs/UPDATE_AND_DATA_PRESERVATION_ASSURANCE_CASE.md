@@ -45,7 +45,7 @@ Automatic checks are opportunistic when the user opens the screen and the interv
 2. Stream HTTPS bytes into a dedicated app-private temporary directory such as cache/updates.
 3. Enforce maximum APK size, declared content length and actual received-byte bounds.
 4. Use unique temporary filenames and bounded buffers; never load the whole APK into memory.
-5. Support cancellation/interruption. A partial file is never installable.
+5. Expose an explicit Cancel download control during transfer and Cancel verification during integrity checks. Route both through coroutine cancellation; a partial or unverified file is never installable. Remove incomplete temporary APK data and restore a retryable UI state.
 6. Flush and close the file and verify actual byte count before entering Verify.
 7. Cache is disposable and must never be authoritative storage for user documents, durable drafts or settings.
 
@@ -218,3 +218,11 @@ Update this section when evidence changes. Never convert planned tests into pass
 Changes to application ID, signer, versionCode policy, persistence keys, encryption aliases, purpose/AAD strings, document paths, backup policy, update endpoints, release manifest or migration behavior require impact assessment, migration/rollback strategy, regression tests, traceability updates and physical acceptance coverage. Founder approval is required for product, release identity, distribution or irreversible data-policy decisions.
 
 No content here authorizes merging PR #100, modifying main, publishing a release, creating a production signing key or changing product scope.
+
+
+## Explicit updater cancellation implementation record — 3 January 2027
+
+The approved in-app updater screen exposes **Cancel download** during transfer and **Cancel verification** during APK integrity/package/version/signer checks. Cancellation propagates through the coroutine to the cancellation-aware repository stream. Incomplete temporary APK files are removed by the repository failure path; the UI does not mark an APK Ready or start Android's installer. ATP-041 now includes explicit cancellation in both phases. This implementation is awaiting exact-head CI and physical acceptance on Galaxy A07 and Galaxy A33.
+
+**Last modified:** 2027-01-03 00:16 +08:00
+**Modification log:** 2027-01-03 00:16 +08:00 — clarified visible cancellation controls, safe temporary-file cleanup and acceptance evidence.
