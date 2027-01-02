@@ -1624,7 +1624,7 @@ private fun FormaWorkspace(
     }
 
     val importDocuments = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
+        contract = FormaOpenMultipleDocumentsContract()
     ) { selectedUris: List<Uri> ->
         if (selectedUris.isNotEmpty()) {
             workspaceScope.launch {

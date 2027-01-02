@@ -1,7 +1,8 @@
 package org.forma.app
 
 import android.content.Intent
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ClipData
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,14 +16,44 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DefaultOutputDirectoryContractTest {
     @Test
-    fun fileImportUsesAndroidSafDocumentPickerWithoutFolderTreeContract() {
+    fun fileImportRequestsPersistableReadOnlyDocumentAccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = ActivityResultContracts.OpenMultipleDocuments()
+        val intent = FormaOpenMultipleDocumentsContract()
             .createIntent(context, arrayOf("*/*"))
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(intent.categories?.contains(Intent.CATEGORY_OPENABLE) == true)
         assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
         assertEquals("*/*", intent.type)
+        assertTrue((intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        assertTrue((intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0)
+        assertFalse((intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0)
+    }
+
+    @Test
+    fun fileImportContractReturnsUniqueBoundedUrisFromDataAndClipData() {
+        val first = Uri.parse("content://example.documents/document/first")
+        val second = Uri.parse("content://example.documents/document/second")
+        val clip = ClipData.newRawUri("selected", first).apply {
+            addItem(ClipData.Item(second))
+            addItem(ClipData.Item(first))
+        }
+        val result = FormaOpenMultipleDocumentsContract().parseResult(
+            android.app.Activity.RESULT_OK,
+            Intent().setData(first).setClipData(clip)
+        )
+
+        assertEquals(listOf(first, second), result)
+    }
+
+    @Test
+    fun cancelledFileImportReturnsNoUris() {
+        assertTrue(
+            FormaOpenMultipleDocumentsContract().parseResult(
+                android.app.Activity.RESULT_CANCELED,
+                null
+            ).isEmpty()
+        )
     }
 
     @Test
