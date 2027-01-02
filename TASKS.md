@@ -271,7 +271,7 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [x] Harden TextDraftStore, EditorDraftStore and RecentDocumentStore so legacy sources are retained until verified encrypted replacement.
 - [x] Prevent recent/starred writes from overwriting unreadable encrypted metadata.
 - [x] Implement the segmented phase animation and reduced-motion behavior in FormaUpdateScreen.
-- [ ] Add Android instrumentation tests with Keystore and SharedPreferences failure injection for actual draft migration paths.
+- [x] Add Android instrumentation tests through production draft-store entry points for unreadable ciphertext, injected crypto/Keystore read failures, empty-autosave retention and failed SharedPreferences commits.
 - [ ] Add skipped-version migration regression tests and run ATP-041/042 on physical devices.
 - [ ] Pass exact-head CI after the implementation/documentation batch.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 with same-signer controlled update APKs.
@@ -284,7 +284,7 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [x] Add regression tests for the migration-source deletion policy.
 - [x] Implement segmented Download / Verify / Ready progress phases using real download bytes only.
 - [x] Respect Android's animator setting by removing animated progress transitions and indeterminate spinner motion when animations are disabled.
-- [ ] Add Android instrumentation tests with Keystore and SharedPreferences failure injection for actual draft migration paths.
+- [x] Add Android instrumentation tests through production draft-store entry points for unreadable ciphertext, injected crypto/Keystore read failures, empty-autosave retention and failed SharedPreferences commits.
 - [ ] Pass exact-head CI and inspect the exact run.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 using controlled same-signer APKs.
 
@@ -294,9 +294,20 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [x] Cross-link the approved update design and preservation policy to the canonical assurance case.
 - [x] Add update-specific acceptance supplement and evidence semantics to traceability and physical-device documentation.
 - [ ] Run and inspect exact-head CI for the final docs-inclusive PR #100 SHA.
-- [ ] Add Android instrumentation failure injection for Keystore and SharedPreferences migration failures.
+- [x] Add Android instrumentation failure injection for draft-store crypto reads and SharedPreferences commits.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07/A33 using controlled same-signer APKs.
 - [ ] Complete production signing custody, release workflow and founder release approval gates.
 
 - [x] Correct four missing Kotlin return statements in TextDraftStore and EditorDraftStore after compiler evidence from run #2144.
 - [ ] Confirm exact-head CI #2147 passes on 951915305e324c6b184776fa96ea1c7726d4a0ac; do not rely on earlier runs.
+
+
+## Draft overwrite guard and failure-injection follow-up — 2 January 2027
+
+- [x] Refuse to replace existing encrypted Text, CSV and Slides/presentation drafts when authentication, decoding or validation of the existing ciphertext fails.
+- [x] Prevent empty text autosave from clearing an unreadable encrypted recovery record.
+- [x] Add deterministic instrumentation coverage for unreadable ciphertext, injected crypto-read failure and failed SharedPreferences commit; assert the old encrypted/legacy recovery source remains.
+- [x] Add pure policy tests for absent, valid, corrupt, blank and throwing encrypted-value validation.
+- [ ] Pass Android CI on the final exact PR #100 head and inspect JVM/instrumentation reports.
+- [ ] Add skipped-version and concurrent save/migration/clear regression coverage.
+- [ ] Complete ATP-041/042 on Galaxy A07 and A33 with controlled same-signer update APKs.
