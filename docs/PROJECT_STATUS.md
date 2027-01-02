@@ -216,3 +216,10 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 The canonical [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md) now consolidates update UX, release trust boundary, bounded download, APK integrity and signer checks, segmented progress animation, persistence architecture, safe migrations, threat/failure analysis, automated test matrix, physical acceptance and release gates.
 
 Latest docs commit: 7a4c0e1f1b9348c28d7666146b5cfebb47381d05 on PR #100. Exact-head CI for this commit is not yet evidenced. ATP-041/042 remain Not Run on Galaxy A07/A33. Production signing and controlled same-signer upgrade are outstanding.
+
+## Latest update assurance status — 2 January 2027
+
+- Canonical documentation: [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md), cross-linked from update design, preservation policy, traceability, physical test plan, verification log and tasks.
+- Draft-loader compile correction: commit 951915305e324c6b184776fa96ea1c7726d4a0ac fixes four missing Kotlin return statements reported by run #2144 on an earlier head.
+- Exact-head CI [#2147](https://github.com/sudo-love-me/FORMA/actions/runs/53287475658) is pending for SHA 951915305e324c6b184776fa96ea1c7726d4a0ac. No success is claimed.
+- ATP-041/042 remain Not Run on Galaxy A07/A33. Production signing and controlled same-signer upgrade remain outstanding.

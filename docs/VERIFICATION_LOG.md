@@ -449,3 +449,10 @@ The subsequent RC.1 metadata, checksum and SBOM/license-report commit is a new c
 - Latest documentation commit at time of this entry: 7a4c0e1f1b9348c28d7666146b5cfebb47381d05 on integration/forma-pre-device-2027-01-02.
 - A new exact-head Android CI result has not yet been returned for this documentation commit. Prior runs on older SHAs do not verify it.
 - ATP-041/042 remain Not Run on Galaxy A07/A33; same-signer production update evidence is not yet available.
+
+## Latest update assurance verification — 2 January 2027
+
+- Corrected four missing Kotlin return statements in TextDraftStore and EditorDraftStore in commit 951915305e324c6b184776fa96ea1c7726d4a0ac after run #2144 exposed compilation failures on an earlier head.
+- Exact-head Android CI run [#2147](https://github.com/sudo-love-me/FORMA/actions/runs/53287475658) is pending for that correction commit. No pass is claimed.
+- The full update assurance case is [UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md](UPDATE_AND_DATA_PRESERVATION_ASSURANCE_CASE.md).
+- ATP-041 and ATP-042 remain Not Run on Galaxy A07/A33. Production same-signer upgrade evidence remains unavailable.

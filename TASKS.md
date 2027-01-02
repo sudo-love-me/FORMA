@@ -297,3 +297,6 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [ ] Add Android instrumentation failure injection for Keystore and SharedPreferences migration failures.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07/A33 using controlled same-signer APKs.
 - [ ] Complete production signing custody, release workflow and founder release approval gates.
+
+- [x] Correct four missing Kotlin return statements in TextDraftStore and EditorDraftStore after compiler evidence from run #2144.
+- [ ] Confirm exact-head CI #2147 passes on 951915305e324c6b184776fa96ea1c7726d4a0ac; do not rely on earlier runs.
