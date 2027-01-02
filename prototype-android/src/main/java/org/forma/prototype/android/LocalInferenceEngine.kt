@@ -83,10 +83,14 @@ class LocalInferenceEngine(private val privateModelDirectory: File) : Closeable 
                 throw ModelLoadCancelledException()
             }
             if (result != RESULT_OK) throw NativeInferenceException(result)
-            check(transitionState(State.LOADING, State.READY) {
+            val transitionedToReady = transitionState(State.LOADING, State.READY) {
                 if (cancellationGate.isCancellationRequested()) throw ModelLoadCancelledException()
                 qwen3NoThinking = architecture.equals("qwen3", ignoreCase = true)
-            }) { "Inference engine closed while the model was loading." }
+            }
+            if (!transitionedToReady) {
+                if (cancellationGate.isCancellationRequested()) throw ModelLoadCancelledException()
+                throw IllegalStateException("Inference engine closed or changed state while the model was loading.")
+            }
         } catch (failure: Throwable) {
             val safelyCancelled = failure is CancellationException ||
                 failure is ModelLoadCancelledException
