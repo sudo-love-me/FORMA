@@ -4,6 +4,9 @@
 **Version:** 1.0  
 **Prepared:** 2 January 2027  
 **Status:** Engineering control document; checklist items are not presumed complete  
+**Created:** Unknown — original repository creation timestamp not yet verified from history  
+**Last modified:** 2027-01-02T20:31:00+08:00 (Asia/Manila)  
+**Modification log:** 2027-01-02T20:31:00+08:00 — Adopted mandatory timestamp/change-log metadata; linked `docs/DOCUMENT_CONTROL_STANDARD.md`. Author: FORMA engineering assistant.  
 **Canonical roadmap:** [ROADMAP_TO_FIRST_RELEASE_1.0.0.md](ROADMAP_TO_FIRST_RELEASE_1.0.0.md)  
 **Working PR:** [#100](https://github.com/sudo-love-me/FORMA/pull/100)
 
