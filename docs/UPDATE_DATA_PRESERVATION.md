@@ -113,5 +113,5 @@ These limitations must be disclosed accurately. Do not promise that all app-priv
 - Harden legacy draft migration so failed secure migration never deletes the only recoverable source.
 - Add regression tests for encryption failure, commit failure, corrupted ciphertext and old-format migration.
 - Add ATP-042 update-over-install data preservation acceptance on both target devices.
-- Upgrade the current basic spinner/progress indicator to the documented segmented phase animation and reduced-motion behavior.
+- [x] Upgrade the download UI to Download → Verify → Ready phases, animate only real byte progress, and omit indeterminate spinner motion when Android animations are disabled.
 - Establish protected signing-key custody and a controlled same-signer test-release process before end-to-end installation acceptance.

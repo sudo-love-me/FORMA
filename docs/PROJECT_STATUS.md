@@ -202,3 +202,11 @@ The selected delivery route is GitHub Releases with a signed APK, but Android de
 - Code review found legacy Text/Editor draft migration paths that may remove legacy plaintext recovery values when encryption/decryption or commit fails. This is a data-preservation risk requiring correction and regression tests before release.
 - The current updater has a byte-based download progress bar and checking spinner. A truthful segmented Download → Verify → Ready to install animation with reduced-motion behavior is specified but not yet implemented.
 - **Release status:** these are outstanding engineering gates. No claim of zero data-loss risk or completed device acceptance is made.
+
+## Draft preservation and update progress hardening — 2 January 2027
+
+- TextDraftStore and EditorDraftStore legacy migration now retain original recovery values when encryption, persistence or read-back verification fails. Legacy keys are removed only after encrypted replacement commit and successful read-back/decryption.
+- Added DraftMigrationPolicyTest for failed write, failed verification and successful migration decisions. These pure policy tests do not replace Android Keystore/SharedPreferences failure-injection tests.
+- FormaUpdateScreen now has Download / Verify / Ready phases. Download fill is driven by actual received bytes and eased between callbacks; Verify is a separate indeterminate phase with no fabricated percentage. The UI omits spinner animation when Android's animator setting is disabled.
+- Android's system installer owns install progress and user confirmation.
+- Exact-head CI for this code/documentation batch is pending. ATP-041 and ATP-042 remain Not Run on Galaxy A07/A33.

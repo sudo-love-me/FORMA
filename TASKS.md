@@ -273,3 +273,14 @@ No new feature branch is planned before first-release acceptance. The next step 
 - [ ] Implement the segmented phase animation and reduced-motion behavior in FormaUpdateScreen.
 - [ ] Pass exact-head CI after the implementation/documentation batch.
 - [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 with same-signer controlled update APKs.
+
+## Update data preservation and animation — implementation follow-up — 2 January 2027
+
+- [x] Retain legacy Text draft data when encryption, decryption or preference commit fails.
+- [x] Retain legacy CSV, Slides and last-document-reference recovery data until encrypted replacements are committed and read-back verified.
+- [x] Add regression tests for the migration-source deletion policy.
+- [x] Implement segmented Download / Verify / Ready progress phases using real download bytes only.
+- [x] Respect Android's animator setting by removing animated progress transitions and indeterminate spinner motion when animations are disabled.
+- [ ] Add Android instrumentation tests with Keystore and SharedPreferences failure injection for actual draft migration paths.
+- [ ] Pass exact-head CI and inspect the exact run.
+- [ ] Complete ATP-041 and ATP-042 on Galaxy A07 and A33 using controlled same-signer APKs.

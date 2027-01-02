@@ -75,3 +75,11 @@ Use a subtle animated fill and optional restrained shimmer during real download 
 Respect the Android system animator/reduced-motion setting. When motion is disabled, remove shimmer, spring and morph effects and use immediate/static phase changes. Status text must remain visible and TalkBack-accessible. Avoid decorative 3D, parallax and wave effects in this critical workflow.
 
 The current implementation already displays a checking spinner and a byte-based linear download progress bar. The segmented phase indicator and reduced-motion-specific behavior are additional implementation requirements, not yet claimed as complete.
+
+## Segmented progress implementation update — 2 January 2027
+
+- The download bar now smooths transitions between actual byte-progress callbacks and exposes Download / Verify / Ready phases.
+- Verify begins only after the declared download length is received; digest, package, version and signing checks then run. No percentage is invented for verification.
+- The screen checks Android's animator setting on entry. With system animations disabled, progress transitions are immediate and indeterminate spinners are omitted.
+- Android's system installer owns actual installation progress and confirmation after handoff.
+- Draft migration sources are retained until encrypted replacements are committed and read back/decrypted. Exact-head CI and physical acceptance remain pending.

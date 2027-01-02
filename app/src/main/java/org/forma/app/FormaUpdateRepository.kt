@@ -167,7 +167,8 @@ internal object FormaUpdateRepository {
     suspend fun downloadAndVerify(
         context: Context,
         release: FormaUpdateRelease,
-        onProgress: (Long, Long) -> Unit
+        onProgress: (Long, Long) -> Unit,
+        onVerifying: () -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         val expectedDigest = release.apkSha256
             ?: throw IOException("Release does not publish a SHA-256 APK digest.")
@@ -250,6 +251,8 @@ internal object FormaUpdateRepository {
                 }
             }
             if (downloaded != release.apkSizeBytes) throw IOException("APK download was incomplete.")
+            onVerifying()
+            currentCoroutineContext().ensureActive()
             val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             if (!sha256Matches(expectedDigest, actual)) throw IOException("APK SHA-256 verification failed.")
             verifyApkIdentity(context, temporary)

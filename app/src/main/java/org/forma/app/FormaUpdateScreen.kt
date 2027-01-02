@@ -1,9 +1,12 @@
 package org.forma.app
 
 import android.content.ActivityNotFoundException
+import android.animation.ValueAnimator
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,13 +48,20 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("forma_preferences", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
+    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val installed = remember { FormaUpdateRepository.installedVersion(context) }
     var automaticChecks by remember { mutableStateOf(preferences.getBoolean(KEY_AUTO_CHECK, true)) }
     var latestRelease by remember { mutableStateOf<FormaUpdateRelease?>(null) }
     var checkedAt by remember { mutableStateOf(preferences.getLong(KEY_LAST_CHECKED, 0L)) }
     var isChecking by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
+    val animatedDownloadProgress by animateFloatAsState(
+        targetValue = downloadProgress,
+        animationSpec = tween(durationMillis = if (animationsEnabled) 180 else 0),
+        label = "forma-update-download-progress"
+    )
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var status by rememberSaveable { mutableStateOf("Check GitHub for the latest stable FORMA release.") }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -109,9 +119,9 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
         }
         UpdateInfoCard(title = "Update status") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (isChecking || isDownloading) {
+                if ((isChecking || isDownloading) && animationsEnabled) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                } else {
+                } else if (!isChecking && !isDownloading) {
                     Text(if (updateAvailable) "↑" else if (errorMessage == null && release != null) "✓" else "•",
                         style = MaterialTheme.typography.titleLarge)
                 }
@@ -126,7 +136,7 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
         }
         Button(onClick = { scope.launch { checkForUpdates() } },
             enabled = !isChecking && !isDownloading, modifier = Modifier.fillMaxWidth()) {
-            if (isChecking) {
+            if (isChecking && animationsEnabled) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.size(10.dp))
             }
@@ -146,17 +156,28 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                         scope.launch {
                             isDownloading = true
                             downloadProgress = 0f
+                            isVerifying = false
                             downloadedApk = null
                             errorMessage = null
                             status = "Downloading and verifying the APK…"
                             try {
-                                val apk = FormaUpdateRepository.downloadAndVerify(context, selectedRelease) { downloaded, total ->
-                                    scope.launch {
-                                        downloadProgress = if (total > 0L)
-                                            (downloaded.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
-                                        else 0f
+                                val apk = FormaUpdateRepository.downloadAndVerify(
+                                    context = context,
+                                    release = selectedRelease,
+                                    onProgress = { downloaded, total ->
+                                        scope.launch {
+                                            downloadProgress = if (total > 0L)
+                                                (downloaded.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+                                            else 0f
+                                        }
+                                    },
+                                    onVerifying = {
+                                        scope.launch {
+                                            isVerifying = true
+                                            status = "Verifying APK integrity and signing identity…"
+                                        }
                                     }
-                                }
+                                )
                                 downloadedApk = apk
                                 status = "APK verified. Android installation confirmation is next."
                             } catch (cancelled: CancellationException) {
@@ -173,15 +194,45 @@ internal fun FormaUpdateScreen(modifier: Modifier = Modifier) {
                     enabled = digestAvailable && !isDownloading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (isDownloading) {
+                    if (isDownloading && animationsEnabled) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.size(10.dp))
                     }
                     Text(if (isDownloading) "Downloading…" else "Update Now")
                 }
                 if (isDownloading) {
-                    LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
-                    Text("${(downloadProgress * 100f).toInt()}% downloaded", style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Download",
+                                color = if (!isVerifying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold)
+                            Text("Verify",
+                                color = if (isVerifying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isVerifying) FontWeight.SemiBold else FontWeight.Normal)
+                            Text("Ready", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (isVerifying) {
+                            if (animationsEnabled) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            } else {
+                                Text("Verifying integrity and signing identity…",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { animatedDownloadProgress },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("${(downloadProgress * 100f).toInt()}% downloaded",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
