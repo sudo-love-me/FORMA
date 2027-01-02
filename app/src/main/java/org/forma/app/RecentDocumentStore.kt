@@ -472,8 +472,6 @@ object RecentDocumentStore {
             try {
                 val decoded = RecentDocumentCrypto.decrypt(encrypted, encryptedDocumentsKey)
                 if (decoded.toByteArray(Charsets.UTF_8).size > maximumMetadataBytes) return emptyList()
-                // Authenticated content is usable; only now retire any older plaintext record.
-                prefs.edit().remove(legacyDocumentsKey).commit()
                 decoded
             } catch (_: Exception) {
                 // Authentication or key failure must not cause plaintext fallback. Preserve both
@@ -514,6 +512,8 @@ object RecentDocumentStore {
 
         return try {
             val array = JSONArray(serialized)
+            // Retire legacy metadata only after authenticated decryption and JSON parsing succeed.
+            prefs.edit().remove(legacyDocumentsKey).commit()
             val validDocuments = buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
