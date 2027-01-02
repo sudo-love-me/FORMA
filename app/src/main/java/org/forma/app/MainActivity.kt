@@ -1635,11 +1635,11 @@ private fun FormaWorkspace(
                 }
             }
         } else if (destinationUri != null) {
-            // A recreated Activity has no in-memory source queue. Remove the unused
-            // empty destination rather than leaving an orphan document behind.
-            workspaceScope.launch(Dispatchers.IO) {
-                LibraryDocumentImporter.discardUnusedDestination(context, destinationUri)
-            }
+            // The Activity may have been recreated while Android's picker was open.
+            // The URI may refer to an existing user document, so never delete it here.
+            filesImportStatus =
+                "Import was interrupted before copying. FORMA left the selected destination untouched; reselect the source and retry."
+            Toast.makeText(context, filesImportStatus, Toast.LENGTH_LONG).show()
         }
     }
 

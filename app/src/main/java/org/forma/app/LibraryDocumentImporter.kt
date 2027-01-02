@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runInterruptible
@@ -170,8 +169,7 @@ internal object LibraryDocumentImporter {
         }
 
         val resolver = context.contentResolver
-        try {
-            val reportedSize = querySourceSize(context, sourceUri)
+        val reportedSize = querySourceSize(context, sourceUri)
             if (reportedSize != null && reportedSize > maximumAllowedBytes) {
                 throw IOException("The selected file exceeds the remaining import size allowance.")
             }
@@ -200,11 +198,7 @@ internal object LibraryDocumentImporter {
             if (result.importedCount != 1 || result.failedCount != 0) {
                 throw IOException("The copied file could not be added to secure library storage.")
             }
-            return LibraryDocumentCopyResult(result.documents, copied.bytesCopied)
-        } catch (failure: Exception) {
-            deleteIncompleteDestination(context, destinationUri)
-            throw failure
-        }
+        return LibraryDocumentCopyResult(result.documents, copied.bytesCopied)
     }
 
     private fun queryDisplayName(context: Context, uri: Uri): String {
@@ -256,26 +250,6 @@ internal object LibraryDocumentImporter {
             }
         } catch (_: Exception) {
             null
-        }
-    }
-
-    internal fun discardUnusedDestination(context: Context, destinationUri: Uri) {
-        if (isValidCreateDocumentResultUri(destinationUri)) {
-            deleteIncompleteDestination(context, destinationUri)
-        }
-    }
-
-    private fun deleteIncompleteDestination(context: Context, destinationUri: Uri) {
-        try {
-            val deleted = DocumentsContract.deleteDocument(context.contentResolver, destinationUri)
-            if (!deleted) {
-                Log.w(LOG_TAG, "event=partial_destination_cleanup_not_confirmed")
-            }
-        } catch (cleanupFailure: Exception) {
-            Log.w(
-                LOG_TAG,
-                "event=partial_destination_cleanup_failed exception=${cleanupFailure.javaClass.simpleName}"
-            )
         }
     }
 
