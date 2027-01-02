@@ -750,9 +750,9 @@ Record device model, Android build, provider/package, app commit, exact output t
 8. Attempt a source larger than the 250 MB bound (or a provider-reported oversized source). Confirm it is rejected, no success is reported, and the source remains unchanged. If a partial destination was created, FORMA must not automatically delete it because a generic SAF provider cannot prove that the URI is a newly created, disposable file; inspect and remove only the synthetic test artifact manually if needed.
 9. Use a read-only or failing destination provider if available. Confirm a safe error is shown, no success is reported, and the source remains unchanged.
 10. Reopen the destination picker and recreate the Activity (for example, rotate the device) before returning a destination. Confirm FORMA does not delete or overwrite the selected destination when the in-memory import queue is unavailable, and reports that the import must be retried.
-10. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
-11. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
-12. Rotate/background/resume during a destination picker where supported. If the operation is interrupted, verify no source mutation occurs and the user can retry; record any empty/partial destination that the provider does not allow FORMA to clean up.
+11. Verify the import flow works offline with a local provider and does not request broad/all-files storage access.
+12. Enable TalkBack and repeat the source selection, destination selection and cancellation path. Confirm focus and system picker transitions remain understandable.
+13. Rotate/background/resume during a destination picker where supported. If the operation is interrupted, verify no source mutation occurs and the user can retry; record any empty/partial destination that the provider does not allow FORMA to clean up.
 
 **Expected**
 - The first SAF picker requests read plus persistable permission; no broad storage permission is requested.

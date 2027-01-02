@@ -80,7 +80,7 @@ internal object LibraryDocumentImporter {
         }
         val reportedSize = querySourceSize(context, sourceUri)
         if (reportedSize != null && reportedSize > maximumAllowedBytes) {
-            throw IOException("The selected file exceeds the remaining import size allowance.")
+        throw IOException("The selected file exceeds the remaining import size allowance.")
         }
         val displayName = queryDisplayName(context, sourceUri)
         val mimeType = queryMimeType(context, sourceUri)
@@ -94,17 +94,17 @@ internal object LibraryDocumentImporter {
         maximumAllowedBytes: Long = MAX_DOCUMENT_BYTES
     ): LibraryDocumentCopyResult {
         require(maximumAllowedBytes in 1L..MAX_DOCUMENT_BYTES) {
-            "The remaining import allowance is invalid."
+        "The remaining import allowance is invalid."
         }
         return try {
-            withTimeout(COPY_TIMEOUT_MILLIS) {
-                runInterruptible(Dispatchers.IO) {
-                    copyAndRememberBlocking(context, sourceUri, destinationUri, maximumAllowedBytes)
-                }
+        withTimeout(COPY_TIMEOUT_MILLIS) {
+            runInterruptible(Dispatchers.IO) {
+                copyAndRememberBlocking(context, sourceUri, destinationUri, maximumAllowedBytes)
             }
+        }
         } catch (timeout: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            throw IOException("The selected file could not be copied within the supported time limit.", timeout)
+        currentCoroutineContext().ensureActive()
+        throw IOException("The selected file could not be copied within the supported time limit.", timeout)
         }
     }
 
@@ -119,33 +119,33 @@ internal object LibraryDocumentImporter {
         var total = 0L
 
         while (true) {
-            if (Thread.currentThread().isInterrupted) {
-                throw InterruptedIOException("The document copy was interrupted.")
-            }
+        if (Thread.currentThread().isInterrupted) {
+            throw InterruptedIOException("The document copy was interrupted.")
+        }
 
-            val read = input.read(buffer)
-            if (read < 0) break
+        val read = input.read(buffer)
+        if (read < 0) break
 
-            val count = if (read == 0) {
-                val singleByte = input.read()
-                if (singleByte < 0) break
-                buffer[0] = singleByte.toByte()
-                1
-            } else {
-                read
-            }
+        val count = if (read == 0) {
+            val singleByte = input.read()
+            if (singleByte < 0) break
+            buffer[0] = singleByte.toByte()
+            1
+        } else {
+            read
+        }
 
-            total = try {
-                Math.addExact(total, count.toLong())
-            } catch (overflow: ArithmeticException) {
-                throw IOException("The selected file exceeds the supported size.", overflow)
-            }
-            if (total > maximumBytes) {
-                throw IOException("The selected file exceeds the remaining import size allowance.")
-            }
+        total = try {
+            Math.addExact(total, count.toLong())
+        } catch (overflow: ArithmeticException) {
+            throw IOException("The selected file exceeds the supported size.", overflow)
+        }
+        if (total > maximumBytes) {
+            throw IOException("The selected file exceeds the remaining import size allowance.")
+        }
 
-            digest.update(buffer, 0, count)
-            output.write(buffer, 0, count)
+        digest.update(buffer, 0, count)
+        output.write(buffer, 0, count)
         }
 
         output.flush()
@@ -159,45 +159,45 @@ internal object LibraryDocumentImporter {
         maximumAllowedBytes: Long
     ): LibraryDocumentCopyResult {
         if (!RecentDocumentStore.isValidDocumentUri(sourceUri.toString()) || DocumentsContract.isTreeUri(sourceUri)) {
-            throw IOException("The selected source document is invalid.")
+        throw IOException("The selected source document is invalid.")
         }
         if (!isValidCreateDocumentResultUri(destinationUri)) {
-            throw IOException("The selected destination is invalid.")
+        throw IOException("The selected destination is invalid.")
         }
         if (sourceUri == destinationUri) {
-            throw IOException("The source and destination must be different.")
+        throw IOException("The source and destination must be different.")
         }
 
         val resolver = context.contentResolver
         val reportedSize = querySourceSize(context, sourceUri)
-            if (reportedSize != null && reportedSize > maximumAllowedBytes) {
-                throw IOException("The selected file exceeds the remaining import size allowance.")
-            }
+        if (reportedSize != null && reportedSize > maximumAllowedBytes) {
+            throw IOException("The selected file exceeds the remaining import size allowance.")
+        }
 
-            val copied = resolver.openInputStream(sourceUri)?.use { input ->
-                resolver.openOutputStream(destinationUri, "wt")?.use { output ->
-                    copyBoundedStream(input, output, maximumAllowedBytes)
-                } ?: throw IOException("The selected destination could not be opened.")
-            } ?: throw IOException("The selected source could not be opened.")
+        val copied = resolver.openInputStream(sourceUri)?.use { input ->
+            resolver.openOutputStream(destinationUri, "wt")?.use { output ->
+                copyBoundedStream(input, output, maximumAllowedBytes)
+            } ?: throw IOException("The selected destination could not be opened.")
+        } ?: throw IOException("The selected source could not be opened.")
 
-            val verified = resolver.openInputStream(destinationUri)?.use { input ->
-                copyBoundedStream(input, DiscardingOutputStream, maximumAllowedBytes)
-            } ?: throw IOException("The copied file could not be read back for verification.")
+        val verified = resolver.openInputStream(destinationUri)?.use { input ->
+            copyBoundedStream(input, DiscardingOutputStream, maximumAllowedBytes)
+        } ?: throw IOException("The copied file could not be read back for verification.")
 
-            if (
-                copied.bytesCopied != verified.bytesCopied ||
-                !MessageDigest.isEqual(
-                    copied.sha256.toByteArray(Charsets.US_ASCII),
-                    verified.sha256.toByteArray(Charsets.US_ASCII)
-                )
-            ) {
-                throw IOException("The copied file did not pass read-back verification.")
-            }
+        if (
+            copied.bytesCopied != verified.bytesCopied ||
+            !MessageDigest.isEqual(
+                copied.sha256.toByteArray(Charsets.US_ASCII),
+                verified.sha256.toByteArray(Charsets.US_ASCII)
+            )
+        ) {
+            throw IOException("The copied file did not pass read-back verification.")
+        }
 
-            val result = RecentDocumentStore.rememberSelected(context, listOf(destinationUri))
-            if (result.importedCount != 1 || result.failedCount != 0) {
-                throw IOException("The copied file could not be added to secure library storage.")
-            }
+        val result = RecentDocumentStore.rememberSelected(context, listOf(destinationUri))
+        if (result.importedCount != 1 || result.failedCount != 0) {
+            throw IOException("The copied file could not be added to secure library storage.")
+        }
         return LibraryDocumentCopyResult(result.documents, copied.bytesCopied)
     }
 
