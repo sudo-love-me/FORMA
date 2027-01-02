@@ -127,3 +127,16 @@ Draft PR #97 on the isolated feature/default-output-directory branch implements 
 - **Product boundaries:** local inference is an isolated prototype; production runtime/model selection remains unapproved. AI Home generation remains disabled.
 - **Release blockers:** final v1 scope, distribution channel, public privacy policy/contact, store permission declarations (if Play is chosen), package registration, production signing and support/store assets.
 - **Governance:** PRs #90/#93/#96/#97/#98/#99/#100 remain open/draft; PR #94 and PR #87 are merged. No merge, ready-for-review transition or main modification occurred.
+
+
+## FORMA 1.0.0 release recommendation and current candidate — 2 January 2027
+
+- **Release recommendation:** use FORMA 1.0.0 as the first public stable version only after all technical and physical-device gates pass and the founder explicitly authorizes publication. Candidate naming: 1.0.0-rc.1, then rc.2 only if a correction is needed.
+- **Founder-selected first-release scope:** FORMA Files, FORMA Scan, FORMA PDF, FORMA Slides, FORMA Docs and Signature Studio. Study, Sheets, AI Home, local inference prototype, Image Studio and Vector Studio are not additional 1.0.0 feature commitments; existing work is preserved.
+- **Primary distribution route:** signed APK through GitHub Releases. This does not authorize publishing, production signing, creating credentials or a release tag.
+- **Release plan:** [docs/RELEASE_PLAN_1.0.0.md](RELEASE_PLAN_1.0.0.md).
+- **Current PR #100 head:** `144ffec13f1517ac5f7869b9ebf48860d1c33526` on `integration/forma-pre-device-2027-01-02`; base `main` remains `5698ee5e7cc099a26d50c661311099b81432956f`.
+- **Exact-head Android CI:** run [#2098](https://github.com/sudo-love-me/FORMA/actions/runs/53274584710) was in progress when this status entry was prepared. OSV and the actual dependency-vulnerability review jobs had passed; the main Android build/test/emulator job was still running. Do not claim full CI success until the run completes successfully.
+- **Physical-device acceptance:** Not Run on Galaxy A07 and Galaxy A33. Emulator/CI is not physical-device evidence.
+- **Release readiness:** no production signing key, signed production APK, release tag or public release exists. Known release gates include device acceptance, exact-head CI, supported workflow acceptance, dependency/licence inventory, privacy/contact publication decisions and artifact provenance.
+- **Governance:** PR #100 remains open and draft. No merge, ready-for-review transition or main modification has occurred.
