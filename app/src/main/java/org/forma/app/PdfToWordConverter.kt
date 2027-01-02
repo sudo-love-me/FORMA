@@ -265,11 +265,11 @@ internal fun estimatePdfToWordDocumentXmlBytes(pageText: List<String>, keepPageB
         var index = 0
         while (index < page.length) {
             when (page[index]) {
-                '\\r' -> {
+                '\r' -> {
                     addBytes(paragraphBytes)
-                    index += if (index + 1 < page.length && page[index + 1] == '\\n') 2 else 1
+                    index += if (index + 1 < page.length && page[index + 1] == '\n') 2 else 1
                 }
-                '\\n' -> {
+                '\n' -> {
                     addBytes(paragraphBytes)
                     index += 1
                 }
