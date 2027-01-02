@@ -180,3 +180,11 @@ The founder cancelled Research Online and general web-search integration while d
 - **Documentation correction:** restored the complete outstanding-work register after a prior documentation commit had unintentionally replaced the 198-line task register with a short diagnostic note. The restored register preserves existing task content and records the exact-head CI evidence.
 - **Governance:** active ruleset #30490710 now requires `Build, test, and emulator smoke test` and `OSV dependency vulnerability scan / osv-scan`; strict/up-to-date status enforcement is enabled. The ruleset is active and protects `main`.
 - **Outstanding:** PR #96/#97 combined integration review and Galaxy A07/A33 physical-device SAF acceptance. PR #97 remains open and draft; `main` is unchanged.
+
+
+## PR #99 documentation correction — current PR overlap inventory (2 January 2027)
+
+- **PR #99 exact head before this documentation correction:** `585fbc0379246b5d2ede51d9e88508e4f2a111c3`; CI #2029 passed on that exact head.
+- **Current changed-file intersection:** PR #96 and PR #97 share 17 changed paths, not 13. The intersection includes `MainActivity.kt`, `FormaFilesScreen.kt`, document/export screens and SAF-related code.
+- **Correction:** `FormaSheetsScreen.kt` is not in the current PR #96/#97 changed-file intersection. The task register and project status now describe the actual 17-file overlap and do not incorrectly block Sheets work on that file. Sheets work remains sequenced after the real SAF/export integration review.
+- **Scope:** documentation-only correction. This does not resolve or certify combined-branch runtime behavior. PR #96/#97 remain separate open draft PRs; no merge or rebase performed.

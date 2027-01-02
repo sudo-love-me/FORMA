@@ -156,7 +156,7 @@ All five feature branches are reconciled with current main. CI passes apply only
 ### Integration and merge gates
 
 - **#90/#96:** Both now use the same `FormaMotion.kt`, `FormaMotionSpecTest`, app-level provider and flashcard draft ownership model. The Study screens still require combined-tree review so Guided Study Path, animated transitions, draft isolation, Back/navigation state and compact layout work together. Verify one settings observer and disposal.
-- **#96/#97:** These branches overlap in 13 files, including `MainActivity.kt`, `FormaSheetsScreen.kt`, document/export flows and SAF stores. Reconcile default-output routing with motion transitions, then run one CI workflow on the combined candidate.
+- **#96/#97:** These branches overlap in 17 files, including `MainActivity.kt`, `FormaFilesScreen.kt`, document/export flows and SAF-related code. `FormaSheetsScreen.kt` is not in the current changed-file intersection. Reconcile default-output routing with motion transitions, then run one CI workflow on the combined candidate.
 - **#93:** Isolated prototype; no production runtime/model decision is implied. Physical model import/inference and resource tests remain.
 - **#98:** Pilot shell only. Study/Work context remains bounded, transient and local; external search receives only a user-approved query.
 - **#94:** Already merged. Preserve its canonical `ACTION_SEND`/`text/plain` Research Online intake and destination resolver; do not recreate a competing receiver.
@@ -164,7 +164,7 @@ All five feature branches are reconciled with current main. CI passes apply only
 
 ### Next engineering batch
 
-The next product engineering priority remains **FORMA Sheets data validation and validation UI**, but do not start while #96/#97 still change `FormaSheetsScreen.kt` and export integration. First complete the #90/#96 Study integration, #96/#97 SAF integration, exact-head CI and device acceptance. Then create a fresh Sheets branch from the then-current main. Preserve explicit rejection of unsupported workbook features; do not claim Excel Mobile parity.
+The next product engineering priority remains **FORMA Sheets data validation and validation UI**, but do not start until #96/#97 SAF and export integration is reviewed; `FormaSheetsScreen.kt` is not currently changed by both PRs. First complete the #90/#96 Study integration, #96/#97 SAF integration, exact-head CI and device acceptance. Then create a fresh Sheets branch from the then-current main. Preserve explicit rejection of unsupported workbook features; do not claim Excel Mobile parity.
 
 ### Governance and supply-chain blockers
 

@@ -69,7 +69,7 @@ All five feature branches are reconciled with the main baseline. Exact-head evid
 - PR #97's first CI attempt failed only because ADB reported the emulator offline during final install/launch. Retry attempt 2 passed; docs-inclusive run #2012 also passed.
 - PR #93's native cancellation-start race was fixed with a bounded cancellation gate and regression tests. It remains an isolated evaluation prototype.
 - PR #98 generation remains disabled. Context is transient, bounded and local; external search receives only a user-approved query.
-- PR #96/#97 still overlap in 13 files and require combined-tree review. PR #90/#96 Study UI still requires combined-tree review before merge.
+- PR #96/#97 currently overlap in 17 files and require combined-tree review; `FormaSheetsScreen.kt` is not in the changed-file intersection. PR #90/#96 Study UI still requires combined-tree review before merge.
 
 ## 6. Product/module status and limitations
 
@@ -116,7 +116,7 @@ Emulator CI does not replace physical-device, provider, OEM, accessibility or us
 
 ## 9. Next engineering priority
 
-After the open Study/motion/SAF branches are reconciled and physical acceptance is recorded, the next proposed high-value batch is **FORMA Sheets data validation and validation UI**. Do not start while PR #96/#97 still change `FormaSheetsScreen.kt` and export integration. Unsupported workbook features must continue to fail explicitly; do not claim Excel Mobile parity.
+After the open Study/motion/SAF branches are reconciled and physical acceptance is recorded, the next proposed high-value batch is **FORMA Sheets data validation and validation UI**. Do not start until PR #96/#97 SAF and export integration is reviewed; `FormaSheetsScreen.kt` is not currently changed by both PRs. Unsupported workbook features must continue to fail explicitly; do not claim Excel Mobile parity.
 
 ## 10. Release and legal status
 
