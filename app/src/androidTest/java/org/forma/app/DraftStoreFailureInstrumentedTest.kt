@@ -388,12 +388,73 @@ class DraftStoreFailureInstrumentedTest {
     private class CommitFailingPreferences(
         private val delegate: SharedPreferences
     ) : SharedPreferences by delegate {
-        override fun edit(): SharedPreferences.Editor {
-            val editor = delegate.edit()
-            return object : SharedPreferences.Editor by editor {
-                override fun commit(): Boolean = false
-                override fun apply() = Unit
+        override fun edit(): SharedPreferences.Editor =
+            CommitFailingEditor(delegate.edit())
+
+        private class CommitFailingEditor(
+            private val delegate: SharedPreferences.Editor
+        ) : SharedPreferences.Editor {
+            override fun putString(
+                key: String,
+                value: String?
+            ): SharedPreferences.Editor {
+                delegate.putString(key, value)
+                return this
             }
+
+            override fun putStringSet(
+                key: String,
+                values: Set<String>?
+            ): SharedPreferences.Editor {
+                delegate.putStringSet(key, values)
+                return this
+            }
+
+            override fun putInt(
+                key: String,
+                value: Int
+            ): SharedPreferences.Editor {
+                delegate.putInt(key, value)
+                return this
+            }
+
+            override fun putLong(
+                key: String,
+                value: Long
+            ): SharedPreferences.Editor {
+                delegate.putLong(key, value)
+                return this
+            }
+
+            override fun putFloat(
+                key: String,
+                value: Float
+            ): SharedPreferences.Editor {
+                delegate.putFloat(key, value)
+                return this
+            }
+
+            override fun putBoolean(
+                key: String,
+                value: Boolean
+            ): SharedPreferences.Editor {
+                delegate.putBoolean(key, value)
+                return this
+            }
+
+            override fun remove(key: String): SharedPreferences.Editor {
+                delegate.remove(key)
+                return this
+            }
+
+            override fun clear(): SharedPreferences.Editor {
+                delegate.clear()
+                return this
+            }
+
+            override fun commit(): Boolean = false
+
+            override fun apply() = Unit
         }
     }
 }
