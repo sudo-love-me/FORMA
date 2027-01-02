@@ -25,6 +25,13 @@ private const val PDF_TO_WORD_MAX_TEXT_CHARS = 2_000_000
 private const val PDF_TO_WORD_MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 private const val PDF_TO_WORD_LOG_TAG = "FormaPdfToWord"
 private const val PDF_TO_WORD_MAX_PARSER_STORAGE_BYTES = 64L * 1024L * 1024L
+private const val DOCX_DOCUMENT_PREFIX =
+    """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"""
+private const val DOCX_DOCUMENT_SUFFIX =
+    """<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>"""
+private const val DOCX_PARAGRAPH_PREFIX = """<w:p><w:r><w:t xml:space="preserve">"""
+private const val DOCX_PARAGRAPH_SUFFIX = "</w:t></w:r></w:p>"
+private const val DOCX_PAGE_BREAK_PARAGRAPH = """<w:p><w:r><w:br w:type="page"/></w:r></w:p>"""
 internal const val PDF_TO_WORD_PREVIEW_CHARS = 900
 internal const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -181,20 +188,23 @@ internal fun createPdfToWordDocx(pageText: List<String>, keepPageBreaks: Boolean
         require(totalChars <= PDF_TO_WORD_MAX_TEXT_CHARS) { "Extracted text exceeds the supported limit." }
     }
     require(pageText.any { it.isNotBlank() }) { "There is no selectable text to convert." }
+    require(estimatePdfToWordDocumentXmlBytes(pageText, keepPageBreaks) <= PDF_TO_WORD_MAX_OUTPUT_BYTES.toLong()) {
+        "The Word document exceeds the 10 MB output limit."
+    }
 
     val documentXml = buildString {
-        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""")
+        append(DOCX_DOCUMENT_PREFIX)
         pageText.forEachIndexed { pageIndex, page ->
             if (pageIndex > 0 && keepPageBreaks) {
-                append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""")
+                append(DOCX_PAGE_BREAK_PARAGRAPH)
             }
             page.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEach { line ->
-                append("""<w:p><w:r><w:t xml:space="preserve">""")
+                append(DOCX_PARAGRAPH_PREFIX)
                 append(escapeXml10(line))
-                append("</w:t></w:r></w:p>")
+                append(DOCX_PARAGRAPH_SUFFIX)
             }
         }
-        append("""<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>""")
+        append(DOCX_DOCUMENT_SUFFIX)
     }
     val output = ByteArrayOutputStream()
     ZipOutputStream(output).use { zip ->
@@ -218,6 +228,72 @@ internal fun createPdfToWordDocx(pageText: List<String>, keepPageBreaks: Boolean
         "The Word document exceeds the 10 MB output limit."
     }
     return bytes
+}
+
+
+/**
+ * Estimates the UTF-8 size of the uncompressed Word document XML before splitting
+ * pages into lines or allocating the XML StringBuilder. Paragraph markup can amplify
+ * newline-heavy extracted text far beyond its source character count.
+ */
+internal fun estimatePdfToWordDocumentXmlBytes(pageText: List<String>, keepPageBreaks: Boolean): Long {
+    val paragraphBytes = (
+        DOCX_PARAGRAPH_PREFIX.toByteArray(Charsets.UTF_8).size +
+            DOCX_PARAGRAPH_SUFFIX.toByteArray(Charsets.UTF_8).size
+        ).toLong()
+    var totalBytes = (
+        DOCX_DOCUMENT_PREFIX.toByteArray(Charsets.UTF_8).size +
+            DOCX_DOCUMENT_SUFFIX.toByteArray(Charsets.UTF_8).size
+        ).toLong()
+
+    fun addBytes(amount: Long) {
+        totalBytes = try {
+            Math.addExact(totalBytes, amount)
+        } catch (overflow: ArithmeticException) {
+            throw IllegalArgumentException("The Word document exceeds the supported output size.", overflow)
+        }
+        require(totalBytes <= PDF_TO_WORD_MAX_OUTPUT_BYTES.toLong()) {
+            "The Word document exceeds the 10 MB output limit."
+        }
+    }
+
+    pageText.forEachIndexed { pageIndex, page ->
+        if (pageIndex > 0 && keepPageBreaks) {
+            addBytes(DOCX_PAGE_BREAK_PARAGRAPH.toByteArray(Charsets.UTF_8).size.toLong())
+        }
+        addBytes(paragraphBytes)
+        var index = 0
+        while (index < page.length) {
+            when (page[index]) {
+                '\\r' -> {
+                    addBytes(paragraphBytes)
+                    index += if (index + 1 < page.length && page[index + 1] == '\\n') 2 else 1
+                }
+                '\\n' -> {
+                    addBytes(paragraphBytes)
+                    index += 1
+                }
+                else -> {
+                    val codePoint = Character.codePointAt(page, index)
+                    val escapedBytes = when (codePoint) {
+                        0x26 -> 5L // &amp;
+                        0x3C, 0x3E -> 4L // &lt; and &gt;
+                        0x22, 0x27 -> 6L // &quot; and &apos;
+                        0x9 -> 1L
+                        0xA, 0xD -> 1L
+                        in 0x20..0x7E -> 1L
+                        in 0x80..0x7FF -> 2L
+                        in 0x800..0xD7FF, in 0xE000..0xFFFD -> 3L
+                        in 0x10000..0x10FFFF -> 4L
+                        else -> 0L // Invalid XML code points are removed by escapeXml10.
+                    }
+                    addBytes(escapedBytes)
+                    index += Character.charCount(codePoint)
+                }
+            }
+        }
+    }
+    return totalBytes
 }
 
 internal fun escapeXml10(value: String): String {

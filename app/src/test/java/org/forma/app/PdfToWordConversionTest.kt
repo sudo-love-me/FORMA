@@ -69,6 +69,19 @@ class PdfToWordConversionTest {
 
 
     @Test
+    fun rejectsNewlineHeavyTextBeforeDocxParagraphExpansion() {
+        val text = "\\n".repeat(200_000)
+        val estimatedBytes = estimatePdfToWordDocumentXmlBytes(listOf(text), keepPageBreaks = true)
+        assertTrue(estimatedBytes > 10L * 1024L * 1024L)
+
+        val failure = runCatching {
+            createPdfToWordDocx(listOf(text), keepPageBreaks = true)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("10 MB output limit"))
+    }
+
+    @Test
     fun boundedWriterAcceptsTheExactCharacterLimit() {
         val writer = PdfToWordBoundedWriter(4)
         writer.write("text", 0, 4)
